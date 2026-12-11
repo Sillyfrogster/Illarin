@@ -10,6 +10,7 @@ import {
   readerAppFormat,
   sendActionLabel,
   sendFailureLine,
+  sendSetupState,
 } from "@/lib/work-send";
 
 function offered(
@@ -27,6 +28,9 @@ function connectedApp(over: Partial<WorkConnectedApp> = {}): WorkConnectedApp {
     name: "Desk",
     lastSeenAt: null,
     canReceive: true,
+    receivePermission: true,
+    formatSupported: true,
+    installSupported: true,
     reportsLibrary: true,
     send: null,
     installedVersion: null,
@@ -215,4 +219,52 @@ test("the main button sends to a connected app, else downloads for the chosen ap
     kind: "original",
   });
   expect(mainAction({ ...base, downloads: [] })).toBeNull();
+});
+
+test("sendSetupState tells a send-only card whether to sign in, verify, flip receiving on, or link a platform", () => {
+  const allowedApps = [{ id: "lumiverse", label: "Lumiverse" }];
+  const verified = {
+    id: "u1",
+    handle: "reader",
+    email: "reader@example.com",
+    emailVerified: true,
+    role: "user" as const,
+    hasPassword: true,
+    discordLinked: false,
+  };
+
+  expect(
+    sendSetupState({ account: null, allowedApps, connectedApps: [] }),
+  ).toEqual({ kind: "sign-in", platform: "Lumiverse" });
+
+  expect(
+    sendSetupState({
+      account: { ...verified, emailVerified: false },
+      allowedApps,
+      connectedApps: [],
+    }),
+  ).toEqual({ kind: "verify-email", platform: "Lumiverse" });
+
+  const offApp = connectedApp({ canReceive: false, receivePermission: false });
+  expect(
+    sendSetupState({ account: verified, allowedApps, connectedApps: [offApp] }),
+  ).toEqual({ kind: "enable-receive", apps: [offApp], platform: "Lumiverse" });
+
+  const wrongApp = connectedApp({
+    appName: "SillyTavern",
+    name: "Home",
+    canReceive: false,
+    formatSupported: false,
+  });
+  expect(
+    sendSetupState({
+      account: verified,
+      allowedApps,
+      connectedApps: [wrongApp],
+    }),
+  ).toEqual({
+    kind: "link-app",
+    platform: "Lumiverse",
+    incompatible: [wrongApp],
+  });
 });

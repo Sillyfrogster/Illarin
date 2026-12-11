@@ -3,18 +3,16 @@ import { isStringArray } from "./answer";
 import { readableDate } from "./dates";
 export type { ManagedConnectedApp };
 
-export function revoked(
-  app: ManagedConnectedApp,
-  at: string,
-): ManagedConnectedApp {
-  return {
-    ...app,
-    acceptedFormats: [],
-    appVersion: undefined,
-    capabilities: [],
-    protocolVersion: null,
-    revokedAt: at,
-  };
+const UNUSED_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** isUnusedApp reports whether a linked app has never checked in or has been idle for 30 days. */
+export function isUnusedApp(
+  app: Pick<ManagedConnectedApp, "lastSeenAt">,
+  now = Date.now(),
+): boolean {
+  if (!app.lastSeenAt) return true;
+  const seen = Date.parse(app.lastSeenAt);
+  return Number.isNaN(seen) || now - seen > UNUSED_WINDOW_MS;
 }
 
 export function installedHere(app: ManagedConnectedApp): string | null {

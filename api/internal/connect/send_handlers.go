@@ -283,9 +283,13 @@ func toAPIWorkConnectedApp(state AppState) WorkConnectedApp {
 	item := WorkConnectedApp{
 		ConnectedAppId: state.ConnectedAppID, AppName: state.AppName,
 		Name: state.Name, LastSeenAt: state.LastSeenAt,
-		CanReceive: state.CanReceive, ReportsLibrary: state.ReportsLibrary,
-		InstalledVersion: state.InstalledVersion,
-		UpdateAvailable:  state.UpdateAvailable,
+		CanReceive:        state.CanReceive,
+		ReceivePermission: state.ReceivePermission,
+		FormatSupported:   state.FormatSupported,
+		InstallSupported:  state.InstallSupported,
+		ReportsLibrary:    state.ReportsLibrary,
+		InstalledVersion:  state.InstalledVersion,
+		UpdateAvailable:   state.UpdateAvailable,
 	}
 	if state.Send != nil {
 		queued := toAPIQueuedSend(*state.Send)

@@ -425,8 +425,35 @@ func TestTheWorkPageOffersTheMostRecentlySeenConnectedAppFirst(t *testing.T) {
 		t.Fatalf("first connected app = %s, want the most recently seen %s",
 			state.Items[0].Name, newer.ConnectedApp.Name)
 	}
-	if !state.Items[0].CanReceive || state.Items[0].ReportsLibrary {
+	if !state.Items[0].CanReceive || !state.Items[0].ReceivePermission ||
+		!state.Items[0].FormatSupported || !state.Items[0].InstallSupported ||
+		state.Items[0].ReportsLibrary {
 		t.Fatalf("permissions on the picker = %+v, want receive only", state.Items[0])
+	}
+}
+
+func TestWorkConnectedAppsReportsWhyAnAppCannotReceive(t *testing.T) {
+	t.Parallel()
+	router, session, _ := harness.NewConnectRouter(t)
+	noPerm := apitest.ConnectApp(t, router, session, "Paper Lantern", "no-perm", []string{})
+	apitest.DeclareFormats(t, router, noPerm.AccessToken, []string{"test_opaque"})
+	wrongFormat := apitest.ConnectApp(t, router, session, "Paper Lantern", "wrong-format", []string{apitest.ReceivePermission})
+	apitest.DeclareFormats(t, router, wrongFormat.AccessToken, []string{"unrelated_format"})
+	workID := apitest.PublishedCharacter(t, router, session)
+
+	state := apitest.WorkConnectedApps(t, router, session, workID)
+	byName := make(map[string]apitest.WorkConnectedApp, len(state.Items))
+	for _, item := range state.Items {
+		byName[item.Name] = item
+	}
+
+	gotNoPerm := byName["no-perm"]
+	if gotNoPerm.CanReceive || gotNoPerm.ReceivePermission || !gotNoPerm.FormatSupported || !gotNoPerm.InstallSupported {
+		t.Fatalf("no-perm = %+v, want receivePermission=false, formatSupported=true, installSupported=true", gotNoPerm)
+	}
+	gotWrongFormat := byName["wrong-format"]
+	if gotWrongFormat.CanReceive || !gotWrongFormat.ReceivePermission || gotWrongFormat.FormatSupported || !gotWrongFormat.InstallSupported {
+		t.Fatalf("wrong-format = %+v, want receivePermission=true, formatSupported=false, installSupported=true", gotWrongFormat)
 	}
 }
 

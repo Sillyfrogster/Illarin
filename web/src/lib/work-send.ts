@@ -1,10 +1,14 @@
 import type {
   AppFormat,
+  AppName,
   DownloadFormat,
   QueuedSend,
   WorkConnectedApp,
   WorkDetail,
 } from "@/lib/api/query";
+import type { SignedInAccount } from "@/lib/auth";
+
+const platformList = new Intl.ListFormat("en-US", { type: "disjunction" });
 
 /** canSendWork says whether the API will send this work to a connected app. */
 export function canSendWork(
@@ -112,6 +116,48 @@ export function connectedAppStanding(app: WorkConnectedApp): string {
 
 export function sendFailureLine(reason: string | null | undefined): string {
   return FAILURES[reason ?? ""] ?? "This send did not arrive.";
+}
+
+export type SendSetupState =
+  | { kind: "loading" }
+  | { kind: "sign-in"; platform: string | null }
+  | { kind: "verify-email"; platform: string | null }
+  | {
+      kind: "enable-receive";
+      apps: WorkConnectedApp[];
+      platform: string | null;
+    }
+  | {
+      kind: "link-app";
+      platform: string | null;
+      incompatible: WorkConnectedApp[];
+    };
+
+/** sendSetupState returns the next setup step for a send-only card. */
+export function sendSetupState({
+  account,
+  allowedApps,
+  connectedApps,
+}: {
+  account: SignedInAccount | null | undefined;
+  allowedApps: AppName[];
+  connectedApps: WorkConnectedApp[];
+}): SendSetupState {
+  const platform =
+    allowedApps.length > 0
+      ? platformList.format(allowedApps.map((app) => app.label))
+      : null;
+  if (account === undefined) return { kind: "loading" };
+  if (!account) return { kind: "sign-in", platform };
+  if (!account.emailVerified) return { kind: "verify-email", platform };
+  const needsPermission = connectedApps.filter(
+    (app) =>
+      !app.receivePermission && app.formatSupported && app.installSupported,
+  );
+  if (needsPermission.length > 0) {
+    return { kind: "enable-receive", apps: needsPermission, platform };
+  }
+  return { kind: "link-app", platform, incompatible: connectedApps };
 }
 
 /** downloadAddress names the version where one is chosen. */

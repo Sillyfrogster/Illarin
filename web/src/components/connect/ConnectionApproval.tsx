@@ -25,6 +25,7 @@ import {
   isSafeLoopbackRedirect,
   type PendingConnection,
 } from "@/lib/connection-request";
+import { safeInternalReturnPath } from "@/lib/internal-return";
 import type { Permission } from "@/lib/permissions";
 import { ConnectionDecision, type Decision } from "./ConnectionDecision";
 
@@ -42,7 +43,7 @@ type Stage =
   | { kind: "confirm"; review: Review }
   | { kind: "deciding"; review: Review; decision: Decision }
   | { kind: "redirecting"; review: Review; decision: Decision }
-  | { kind: "approved"; connection: PendingConnection }
+  | { kind: "approved"; connection: PendingConnection; granted: Permission[] }
   | { kind: "denied"; connection: PendingConnection };
 
 const UNREACHABLE = "Can't reach Illarin. Check your connection and try again.";
@@ -51,8 +52,12 @@ export function ConnectionApproval() {
   const search = useSearchParams();
   const { account } = useAuth();
   const requestCode = search.get("request")?.trim() ?? "";
-  const returnTo = requestCode
-    ? `/connect?request=${encodeURIComponent(requestCode)}`
+  const backTo = safeInternalReturnPath(search.get("returnTo"));
+  const connectParams = new URLSearchParams();
+  if (requestCode) connectParams.set("request", requestCode);
+  if (backTo) connectParams.set("returnTo", backTo);
+  const returnTo = connectParams.size
+    ? `/connect?${connectParams.toString()}`
     : "/connect";
   const [stage, setStage] = useState<Stage>({ kind: "entry" });
   const [typed, setTyped] = useState("");
@@ -193,22 +198,42 @@ export function ConnectionApproval() {
   }
 
   if (stage.kind === "approved") {
+    const canReceive = stage.granted.includes("work:receive");
     return (
       <Frame lede="">
         <Panel capture={capturePanel}>
           <Landing
             action={
-              <Button asChild variant="primary">
-                <Link href="/settings">See connected apps</Link>
-              </Button>
+              <div className="flex flex-wrap items-center gap-3">
+                {backTo ? (
+                  <>
+                    <Button asChild variant="primary">
+                      <Link href={backTo}>Back to card</Link>
+                    </Button>
+                    <Button asChild variant="secondary">
+                      <Link href="/settings#connected-apps">
+                        See linked apps
+                      </Link>
+                    </Button>
+                  </>
+                ) : (
+                  <Button asChild variant="primary">
+                    <Link href="/settings#connected-apps">See linked apps</Link>
+                  </Button>
+                )}
+              </div>
             }
-            body={`Go back to ${stage.connection.appName}. The connection is approved, and the app can now finish connecting.`}
+            body={
+              canReceive
+                ? `Go back to ${stage.connection.appName} to finish linking. Once it connects, you can send cards to it.`
+                : `Go back to ${stage.connection.appName} to finish linking. Receiving is off, so turn it on before sending cards.`
+            }
             mark={
               <Mark tone="accent">
                 <Check aria-hidden="true" className="size-6" strokeWidth={2} />
               </Mark>
             }
-            title={`${stage.connection.name} is connected`}
+            title={`${stage.connection.name} is linked`}
           />
         </Panel>
       </Frame>
@@ -279,7 +304,7 @@ export function ConnectionApproval() {
   }
 
   return (
-    <Frame lede="Start connecting in your app, then enter the code it shows.">
+    <Frame lede="Start linking in your app, then enter the code it shows.">
       <form
         noValidate
         onSubmit={(event: FormEvent<HTMLFormElement>) => {
@@ -351,7 +376,7 @@ function Frame({ children, lede }: { children: ReactNode; lede: string }) {
     <>
       <header>
         <h1 className="font-display text-title font-medium text-balance">
-          Connect an app
+          Link an app
         </h1>
         {lede ? (
           <p className="mt-2 max-w-[58ch] font-ui text-ui text-mute">{lede}</p>
@@ -520,7 +545,7 @@ async function decide(
       setStage({ kind: "confirm", review });
       return;
     }
-    setStage({ connection: answer, kind: "approved" });
+    setStage({ connection: answer, granted, kind: "approved" });
   } catch {
     setTrouble(UNREACHABLE);
     setStage({ kind: "confirm", review });

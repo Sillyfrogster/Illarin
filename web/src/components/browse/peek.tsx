@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Download, Send } from "lucide-react";
+import { Check, Download, Plug, Send } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api/client";
@@ -22,6 +23,7 @@ import {
   readerAppFormat,
   sendActionLabel,
 } from "@/lib/work-send";
+import { workHref } from "@/lib/work-url";
 
 const appNames = new Intl.ListFormat("en-US", { type: "conjunction" });
 
@@ -135,7 +137,24 @@ export function GetIt({
     hasOriginal: false,
     readerApp: work.readerApp,
   });
-  if (!main || main.kind === "original") return null;
+  if (!main) {
+    if (!work.hasPrivatePrompts) return null;
+    const platforms = work.allowedApps.map((app) => app.label).join(", ");
+    return (
+      <div className={cn("flex flex-col gap-1.5", className)}>
+        <Button asChild className="w-full" variant="secondary">
+          <Link href={workHref(work.id, work.name)}>
+            <Plug aria-hidden="true" />
+            {platforms ? `Link ${platforms} to send` : "Set up sending"}
+          </Link>
+        </Button>
+        <p className="text-meta text-mute">
+          Send-only · private prompts can&apos;t be downloaded.
+        </p>
+      </div>
+    );
+  }
+  if (main.kind === "original") return null;
 
   if (main.kind === "send") {
     return (

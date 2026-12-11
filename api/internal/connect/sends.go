@@ -209,17 +209,21 @@ func (s *Sends) WorkApps(
 	}
 	found := WorkApps{VersionNumber: int(number), Items: []AppState{}}
 	for _, row := range rows {
-		_, _, canReceive := chooseFormat(
+		_, _, hasFormat := chooseFormat(
 			row.AcceptedFormats, sendable.Formats, sendable.HasOriginal,
 		)
+		hasReceivePermission := holdsPermission(row.Permissions, PermissionReceiveWorks)
+		canInstall := installs(row.Capabilities, sendable)
 		state := AppState{
-			ConnectedAppID: uuid.UUID(row.ID.Bytes),
-			AppName:        row.AppName,
-			Name:           row.Name,
-			LastSeenAt:     optionalTime(row.LastSeenAt),
-			CanReceive: holdsPermission(row.Permissions, PermissionReceiveWorks) &&
-				installs(row.Capabilities, sendable) && canReceive,
-			ReportsLibrary: holdsPermission(row.Permissions, PermissionSyncLibrary),
+			ConnectedAppID:    uuid.UUID(row.ID.Bytes),
+			AppName:           row.AppName,
+			Name:              row.Name,
+			LastSeenAt:        optionalTime(row.LastSeenAt),
+			CanReceive:        hasReceivePermission && canInstall && hasFormat,
+			ReceivePermission: hasReceivePermission,
+			FormatSupported:   hasFormat,
+			InstallSupported:  canInstall,
+			ReportsLibrary:    holdsPermission(row.Permissions, PermissionSyncLibrary),
 		}
 		if row.SendID.Valid {
 			waiting := sendFrom(

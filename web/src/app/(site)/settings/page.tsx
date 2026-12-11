@@ -76,7 +76,7 @@ export default async function SettingsPage({
               href="#connected-apps"
             >
               <Plug aria-hidden="true" className="size-4 text-accent" />
-              Connected apps
+              Linked apps
             </a>
             <a
               className="flex min-h-control items-center gap-3 rounded-control px-3 text-ui text-ink hover:bg-deep"

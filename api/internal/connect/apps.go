@@ -25,6 +25,7 @@ const (
 	accessTokenLifetime   = 30 * 24 * time.Hour
 	refreshIdleLifetime   = 90 * 24 * time.Hour
 	refreshReuseWindow    = 90 * 24 * time.Hour
+	unusedAppLifetime     = 30 * 24 * time.Hour
 
 	pollInterval = 5 * time.Second
 
@@ -506,6 +507,18 @@ func (s *Apps) Revoke(ctx context.Context, userID, appID uuid.UUID) error {
 		return ErrAppNotFound
 	}
 	return nil
+}
+
+// RevokeUnused revokes connected apps that have never checked in or have been idle for 30 days
+func (s *Apps) RevokeUnused(ctx context.Context, userID uuid.UUID) (int, error) {
+	removed, err := db.New(s.pool).RevokeUnusedConnectedApps(ctx, db.RevokeUnusedConnectedAppsParams{
+		UserID:      uuidValue(userID),
+		StaleBefore: timestamptz(time.Now().Add(-unusedAppLifetime)),
+	})
+	if err != nil {
+		return 0, fmt.Errorf("revoke unused connected apps: %w", err)
+	}
+	return int(removed), nil
 }
 
 // SetPermissions replaces what one of the owner's connected apps may do; dropping library:sync forgets its library

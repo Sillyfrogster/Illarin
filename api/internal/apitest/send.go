@@ -54,15 +54,18 @@ type QueuedSend struct {
 }
 
 type WorkConnectedApp struct {
-	ConnectedAppID   string      `json:"connectedAppId"`
-	AppName          string      `json:"appName"`
-	Name             string      `json:"name"`
-	LastSeenAt       *time.Time  `json:"lastSeenAt"`
-	CanReceive       bool        `json:"canReceive"`
-	ReportsLibrary   bool        `json:"reportsLibrary"`
-	Send             *QueuedSend `json:"send"`
-	InstalledVersion *int        `json:"installedVersion"`
-	UpdateAvailable  bool        `json:"updateAvailable"`
+	ConnectedAppID    string      `json:"connectedAppId"`
+	AppName           string      `json:"appName"`
+	Name              string      `json:"name"`
+	LastSeenAt        *time.Time  `json:"lastSeenAt"`
+	CanReceive        bool        `json:"canReceive"`
+	ReceivePermission bool        `json:"receivePermission"`
+	FormatSupported   bool        `json:"formatSupported"`
+	InstallSupported  bool        `json:"installSupported"`
+	ReportsLibrary    bool        `json:"reportsLibrary"`
+	Send              *QueuedSend `json:"send"`
+	InstalledVersion  *int        `json:"installedVersion"`
+	UpdateAvailable   bool        `json:"updateAvailable"`
 }
 
 type WorkConnectedAppList struct {

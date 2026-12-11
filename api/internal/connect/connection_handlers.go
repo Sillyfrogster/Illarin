@@ -291,6 +291,23 @@ func (h *Handlers) RevokeConnectedApp(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+func (h *Handlers) RevokeUnusedConnectedApps(c *gin.Context) {
+	if !api.FromIllarin(c) {
+		return
+	}
+	noStore(c)
+	creator, ok := api.SignedIn(c, "managing connected apps")
+	if !ok || !api.RequireBrowser(c, h.apps.BrowserOrigin()) {
+		return
+	}
+	removed, err := h.apps.RevokeUnused(c.Request.Context(), creator.ID)
+	if err != nil {
+		h.connectionError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, RemovedConnectedApps{Removed: removed})
+}
+
 func (h *Handlers) SetConnectedAppPermissions(c *gin.Context) {
 	id, ok := api.PathID(c, "id")
 	if !ok {

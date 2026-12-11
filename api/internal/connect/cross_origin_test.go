@@ -108,7 +108,7 @@ func TestOnlyAppEndpointsAnswerCrossOriginPreflights(t *testing.T) {
 	}
 
 	for _, path := range []string{
-		"/v1/auth/sign-out", "/v1/connected-apps", "/v1/instances",
+		"/v1/auth/sign-out", "/v1/connected-apps", "/v1/connected-apps/unused", "/v1/instances",
 		"/v1/connected-apps/00000000-0000-0000-0000-000000000001/permissions",
 		"/v1/connect/requests/ABCD-EFGH", "/v1/connect/requests/ABCD-EFGH/approve",
 		"/v1/connect/requests/ABCD-EFGH/deny", "/v1/connect/authorizations/code/approve",

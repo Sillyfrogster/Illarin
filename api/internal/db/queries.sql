@@ -941,7 +941,8 @@ select id, app_name, name, app_version,
        refresh_token_prefix, permissions, connected_at, last_seen_at, revoked_at
   from connected_apps
  where user_id = sqlc.arg('user_id')
- order by (revoked_at is not null), coalesce(last_seen_at, connected_at) desc, connected_at desc;
+   and revoked_at is null
+ order by coalesce(last_seen_at, connected_at) desc, connected_at desc;
 
 -- name: TouchConnectedAppByAccessToken :one
 update connected_apps as app
@@ -1045,6 +1046,32 @@ with revoked as (
      where entry.connected_app_id in (select revoked.id from revoked)
 )
 select exists(select 1 from revoked) as revoked;
+
+-- name: RevokeUnusedConnectedApps :one
+with revoked as (
+    update connected_apps as app
+       set refresh_token_hash = null,
+           app_version = null,
+           library_app_version = null,
+           protocol_version = null,
+           capabilities = '{}',
+           accepted_formats = '{}',
+           revoked_at = now()
+     where app.user_id = sqlc.arg('user_id')
+       and app.revoked_at is null
+       and (app.last_seen_at is null or app.last_seen_at < sqlc.arg('stale_before'))
+    returning app.id
+), deleted_access as (
+    delete from app_access_tokens as token
+     where token.connected_app_id in (select revoked.id from revoked)
+), deleted_sends as (
+    delete from sends as send
+     where send.connected_app_id in (select revoked.id from revoked)
+), deleted_library as (
+    delete from app_library_entries as entry
+     where entry.connected_app_id in (select revoked.id from revoked)
+)
+select count(*)::bigint as removed from revoked;
 
 -- name: RevokeConnectedAppByID :one
 with revoked as (

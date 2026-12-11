@@ -80,15 +80,18 @@ const (
 )
 
 type AppState struct {
-	ConnectedAppID   uuid.UUID
-	AppName          string
-	Name             string
-	LastSeenAt       *time.Time
-	CanReceive       bool
-	ReportsLibrary   bool
-	Send             *Send
-	InstalledVersion *int
-	UpdateAvailable  bool
+	ConnectedAppID    uuid.UUID
+	AppName           string
+	Name              string
+	LastSeenAt        *time.Time
+	CanReceive        bool
+	ReceivePermission bool
+	FormatSupported   bool
+	InstallSupported  bool
+	ReportsLibrary    bool
+	Send              *Send
+	InstalledVersion  *int
+	UpdateAvailable   bool
 }
 
 type WorkApps struct {

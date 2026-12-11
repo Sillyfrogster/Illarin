@@ -37,6 +37,9 @@ export function ConnectionDecision({
 }) {
   const busy = deciding !== null;
   const [granted, setGranted] = useState<Permission[]>([]);
+  const receiveUnchecked =
+    connection.permissions.includes("work:receive") &&
+    !granted.includes("work:receive");
 
   return (
     <div aria-busy={busy} className="grid gap-8">
@@ -113,6 +116,13 @@ export function ConnectionDecision({
         The app supplied these names and capabilities; Illarin has not verified
         them. Approve only if you started this request.
       </p>
+
+      {receiveUnchecked ? (
+        <p className="font-ui text-meta text-mute">
+          Receive is unchecked — check &ldquo;Receive works you send it&rdquo;
+          above if you want to send cards to this app.
+        </p>
+      ) : null}
 
       {trouble ? <Alert tone="stop">{trouble}</Alert> : null}
 

@@ -161,6 +161,10 @@ type ConnectedAppList struct {
 	Items []ManagedConnectedApp `json:"items"`
 }
 
+type RemovedConnectedApps struct {
+	Removed int `json:"removed"`
+}
+
 type UpdateCapabilities struct {
 	AppVersion      *string  `json:"appVersion,omitempty"`
 	ProtocolVersion int      `json:"protocolVersion" tstype:"1,required"`

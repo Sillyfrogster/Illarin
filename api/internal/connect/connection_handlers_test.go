@@ -249,9 +249,8 @@ func TestRefreshingRotatesTokensAndReuseRevokesTheConnectedApp(t *testing.T) {
 			t.Errorf("access token still works after refresh reuse: status %d", rec.Code)
 		}
 	}
-	revoked := connectedAppByID(t, listConnectedApps(t, r, session), initial.ConnectedApp.ID)
-	if revoked.RevokedAt == nil {
-		t.Error("refresh-token reuse did not leave a revoked connected app record")
+	if len(listConnectedApps(t, r, session)) != 0 {
+		t.Error("refresh-token reuse left a revoked connected app in the list")
 	}
 }
 
@@ -277,8 +276,8 @@ func TestAnIdleRefreshFamilyExpiresAndRevokesItsConnectedApp(t *testing.T) {
 	if rec := apitest.Send(t, r, apitest.AsApp(t, http.MethodGet, "/v1/connected-apps/me", credentials.AccessToken, nil)); rec.Code != http.StatusUnauthorized {
 		t.Errorf("access token survived idle-family revocation: status %d", rec.Code)
 	}
-	if revoked := connectedAppByID(t, listConnectedApps(t, r, session), credentials.ConnectedApp.ID); revoked.RevokedAt == nil {
-		t.Error("idle refresh family did not leave a revoked connected app record")
+	if len(listConnectedApps(t, r, session)) != 0 {
+		t.Error("idle refresh family left a revoked connected app in the list")
 	}
 }
 
@@ -359,16 +358,51 @@ func TestConnectedAppsOfOneAppStayIndependentThroughUpdateAndRevocation(t *testi
 	}
 
 	items := listConnectedApps(t, r, session)
-	cut := connectedAppByID(t, items, first.ConnectedApp.ID)
+	if len(items) != 1 {
+		t.Fatalf("listed %d connected apps after revocation, want only the live one", len(items))
+	}
 	live := connectedAppByID(t, items, second.ConnectedApp.ID)
-	if cut.RevokedAt == nil || cut.AppName != "Example client" || cut.Name != "studio workstation" {
-		t.Errorf("revoked audit record = %+v", cut)
-	}
-	if cut.AppVersion != nil || cut.ProtocolVersion != nil || len(cut.Capabilities) != 0 || len(cut.AcceptedFormats) != 0 {
-		t.Errorf("revoked connected app kept its live capabilities: %+v", cut)
-	}
 	if live.RevokedAt != nil || live.Name != "remote host" {
 		t.Errorf("other connected app record = %+v", live)
+	}
+}
+
+func TestRemoveAllUnusedClearsNeverSeenAndStaleAppsOnly(t *testing.T) {
+	t.Parallel()
+	r, session, pool := harness.NewConnectRouter(t)
+	neverSeen := apitest.ConnectApp(t, r, session, "Lumiverse", "never-seen", []string{"work:receive"})
+	stale := apitest.ConnectApp(t, r, session, "Lumiverse", "old-laptop", []string{"work:receive"})
+	active := apitest.ConnectApp(t, r, session, "Lumiverse", "desk", []string{"work:receive"})
+
+	if _, err := pool.Exec(context.Background(),
+		`update connected_apps set last_seen_at = now() - interval '31 days' where id = $1`, stale.ConnectedApp.ID); err != nil {
+		t.Fatalf("age stale app: %v", err)
+	}
+	if rec := apitest.Send(t, r, apitest.AsApp(t, http.MethodGet, "/v1/connected-apps/me", active.AccessToken, nil)); rec.Code != http.StatusOK {
+		t.Fatalf("touch active app status = %d, want 200", rec.Code)
+	}
+
+	prune := apitest.Send(t, r, apitest.BrowserRequest(t, http.MethodDelete, "/v1/connected-apps/unused", nil, session))
+	apitest.AssertNoStore(t, prune)
+	if prune.Code != http.StatusOK {
+		t.Fatalf("prune unused status = %d, want 200: %s", prune.Code, prune.Body.String())
+	}
+	result := apitest.DecodeResponse[struct {
+		Removed int `json:"removed"`
+	}](t, prune)
+	if result.Removed != 2 {
+		t.Fatalf("removed = %d, want 2", result.Removed)
+	}
+
+	items := listConnectedApps(t, r, session)
+	if len(items) != 1 || items[0].ID != active.ConnectedApp.ID {
+		t.Fatalf("remaining apps = %+v, want only active %s", items, active.ConnectedApp.ID)
+	}
+	if rec := apitest.Send(t, r, apitest.AsApp(t, http.MethodGet, "/v1/connected-apps/me", neverSeen.AccessToken, nil)); rec.Code != http.StatusUnauthorized {
+		t.Errorf("never-seen app token still worked: %d", rec.Code)
+	}
+	if rec := apitest.Send(t, r, apitest.AsApp(t, http.MethodGet, "/v1/connected-apps/me", stale.AccessToken, nil)); rec.Code != http.StatusUnauthorized {
+		t.Errorf("stale app token still worked: %d", rec.Code)
 	}
 }
 

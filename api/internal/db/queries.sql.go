@@ -1728,7 +1728,8 @@ select id, app_name, name, app_version,
        refresh_token_prefix, permissions, connected_at, last_seen_at, revoked_at
   from connected_apps
  where user_id = $1
- order by (revoked_at is not null), coalesce(last_seen_at, connected_at) desc, connected_at desc
+   and revoked_at is null
+ order by coalesce(last_seen_at, connected_at) desc, connected_at desc
 `
 
 type ListConnectedAppsRow struct {
@@ -2767,6 +2768,45 @@ func (q *Queries) RevokeConnectedAppByID(ctx context.Context, connectedAppID pgt
 	var revoked bool
 	err := row.Scan(&revoked)
 	return revoked, err
+}
+
+const revokeUnusedConnectedApps = `-- name: RevokeUnusedConnectedApps :one
+with revoked as (
+    update connected_apps as app
+       set refresh_token_hash = null,
+           app_version = null,
+           library_app_version = null,
+           protocol_version = null,
+           capabilities = '{}',
+           accepted_formats = '{}',
+           revoked_at = now()
+     where app.user_id = $1
+       and app.revoked_at is null
+       and (app.last_seen_at is null or app.last_seen_at < $2)
+    returning app.id
+), deleted_access as (
+    delete from app_access_tokens as token
+     where token.connected_app_id in (select revoked.id from revoked)
+), deleted_sends as (
+    delete from sends as send
+     where send.connected_app_id in (select revoked.id from revoked)
+), deleted_library as (
+    delete from app_library_entries as entry
+     where entry.connected_app_id in (select revoked.id from revoked)
+)
+select count(*)::bigint as removed from revoked
+`
+
+type RevokeUnusedConnectedAppsParams struct {
+	UserID      pgtype.UUID
+	StaleBefore pgtype.Timestamptz
+}
+
+func (q *Queries) RevokeUnusedConnectedApps(ctx context.Context, arg RevokeUnusedConnectedAppsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, revokeUnusedConnectedApps, arg.UserID, arg.StaleBefore)
+	var removed int64
+	err := row.Scan(&removed)
+	return removed, err
 }
 
 const rotateAppRefreshToken = `-- name: RotateAppRefreshToken :one

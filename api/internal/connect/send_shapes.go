@@ -7,15 +7,18 @@ import (
 )
 
 type WorkConnectedApp struct {
-	ConnectedAppId   uuid.UUID   `json:"connectedAppId"`
-	AppName          string      `json:"appName"`
-	Name             string      `json:"name"`
-	CanReceive       bool        `json:"canReceive"`
-	Send             *QueuedSend `json:"send" tstype:"QueuedSend | null,required"`
-	InstalledVersion *int        `json:"installedVersion" tstype:"number | null,required"`
-	LastSeenAt       *time.Time  `json:"lastSeenAt" tstype:"string | null,required"`
-	ReportsLibrary   bool        `json:"reportsLibrary"`
-	UpdateAvailable  bool        `json:"updateAvailable"`
+	ConnectedAppId    uuid.UUID   `json:"connectedAppId"`
+	AppName           string      `json:"appName"`
+	Name              string      `json:"name"`
+	CanReceive        bool        `json:"canReceive"`
+	ReceivePermission bool        `json:"receivePermission"`
+	FormatSupported   bool        `json:"formatSupported"`
+	InstallSupported  bool        `json:"installSupported"`
+	Send              *QueuedSend `json:"send" tstype:"QueuedSend | null,required"`
+	InstalledVersion  *int        `json:"installedVersion" tstype:"number | null,required"`
+	LastSeenAt        *time.Time  `json:"lastSeenAt" tstype:"string | null,required"`
+	ReportsLibrary    bool        `json:"reportsLibrary"`
+	UpdateAvailable   bool        `json:"updateAvailable"`
 }
 
 type WorkConnectedAppList struct {

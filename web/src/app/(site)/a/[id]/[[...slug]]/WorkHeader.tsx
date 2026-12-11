@@ -312,13 +312,6 @@ export function WorkHeader({
                       work={work}
                     />
                   )}
-                  {work.hasPrivatePrompts ? (
-                    <p className="mt-4 text-meta text-mute">
-                      This {typeLabel.toLowerCase()} has private prompts, so
-                      only an app its creator allows can use it:{" "}
-                      {work.allowedApps.map((app) => app.label).join(", ")}.
-                    </p>
-                  ) : null}
                   {work.takedown ? (
                     <TakedownNotice takedown={work.takedown} />
                   ) : null}

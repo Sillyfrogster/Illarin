@@ -41,6 +41,7 @@ func Register(routes api.Routes, h *Handlers) {
 		http.MethodGet: h.GetConnectedApp,
 		http.MethodPut: h.UpdateCapabilities,
 	})
+	routes.Handle(http.MethodDelete, "/v1/connected-apps/unused", d.JSON, h.RevokeUnusedConnectedApps)
 	routes.Handle(http.MethodDelete, "/v1/connected-apps/:id", d.JSON, h.RevokeConnectedApp)
 	routes.Handle(http.MethodPut, "/v1/connected-apps/:id/permissions", d.JSON, h.SetConnectedAppPermissions)
 	registerAppRoute(routes, "/v1/sends/collect", d.Collect, map[string]gin.HandlerFunc{http.MethodPost: h.CollectSends})
