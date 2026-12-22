@@ -7,6 +7,7 @@ import {
   fetchProfile,
   fetchWork,
   fetchWorkConnectedApps,
+  fetchWorks,
   type WorkDetail,
 } from "@/lib/api/query";
 import { DraftedChangesProvider } from "@/lib/drafted-changes";
@@ -17,6 +18,7 @@ import { canSendWork } from "@/lib/work-send";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { isWorkId, workRedirect } from "@/lib/work-url";
 import { GitHubReleases } from "./GitHubReleases";
+import { ReaderPage } from "./ReaderPage";
 import { WorkBlocks } from "./WorkBlocks";
 import { WorkHeader } from "./WorkHeader";
 import { EditCanvas } from "./workspace/Altitudes";
@@ -58,6 +60,19 @@ export default async function WorkPage({
     canSendWork(work) ? fetchWorkConnectedApps(work.id, cookie) : [],
     fetchProfile(work.creator, cookie).catch(() => null),
   ]);
+  if (!work.isOwner) {
+    const others = await fetchWorks({ creator: work.creator, limit: 8 }, cookie)
+      .then((page) => page.items.filter((one) => one.id !== work.id))
+      .catch(() => []);
+    return (
+      <ReaderPage
+        connectedApps={connectedApps}
+        creator={creator}
+        others={others}
+        work={work}
+      />
+    );
+  }
   const typeLabel = TYPE_LABELS[work.type];
   const isDraft = work.lifecycle === "draft";
   const sharedDate = new Date(work.createdAt).toLocaleDateString("en-US", {

@@ -337,7 +337,7 @@ function Avatar({
   );
 }
 
-function LinkRows({ profile }: { profile: Profile }) {
+export function LinkRows({ profile }: { profile: Profile }) {
   if (!profile.contactEmail && profile.links.length === 0) return null;
   return (
     <ul className="mt-4 -mx-2 flex list-none flex-col p-0">

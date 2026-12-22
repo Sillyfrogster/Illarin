@@ -22,6 +22,7 @@ import { toggleFeatured } from "@/lib/profile-portfolio";
 import { Banner } from "./Banner";
 import { FirstSteps } from "./FirstSteps";
 import { type Editing, IdentityCard, type ProfileDraft } from "./IdentityCard";
+import { ProfileOpening } from "./ProfileOpening";
 import { RecentVersions } from "./RecentVersions";
 import { Recommendations } from "./Recommendations";
 import { RestrictedControl } from "./RestrictedControl";
@@ -164,6 +165,45 @@ export function ProfilePage({
         saving,
       }
     : null;
+
+  if (!isOwner && !profile.restricted) {
+    return (
+      <div className="pb-chapter">
+        <ProfileOpening
+          address={address}
+          onFollowChange={(following, followers) =>
+            setProfile((current) => ({ ...current, followers, following }))
+          }
+          profile={profile}
+          works={initialPage?.items ?? []}
+        />
+        <Shell className="pt-14">
+          <Shelf
+            featured={featured}
+            filters={filters}
+            firstSteps={null}
+            handle={profile.handle}
+            initialPage={initialPage}
+            isOwner={false}
+            name={name}
+            pinning={null}
+            published={profile.works}
+            recommendations={
+              <Recommendations
+                onChange={setProfile}
+                preference={initialPage?.nsfwPreference ?? "blurred"}
+                profile={profile}
+              />
+            }
+          />
+          <RestrictedControl
+            handle={profile.handle}
+            restricted={profile.restricted}
+          />
+        </Shell>
+      </div>
+    );
+  }
 
   return (
     <div

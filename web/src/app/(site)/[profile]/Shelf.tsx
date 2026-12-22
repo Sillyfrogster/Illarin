@@ -5,9 +5,10 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Pin } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useId, useMemo } from "react";
-import { BrowsePoster } from "@/components/browse/BrowsePoster";
+import { BrowseCard } from "@/components/browse/BrowseCard";
 import { BrowseSearch } from "@/components/browse/BrowseSearch";
-import { BrowseLoading, GRID, Message } from "@/components/browse/BrowseStates";
+import { BrowseLoading, Message } from "@/components/browse/BrowseStates";
+import { CARDS } from "@/components/browse/cards";
 import { useBrowseNavigation } from "@/components/browse/use-browse-navigation";
 import { Button } from "@/components/ui/button";
 import { Scroller } from "@/components/ui/scroller";
@@ -125,7 +126,7 @@ export function Shelf({
       <section aria-labelledby={`${panel}-heading`} className="min-w-0">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
           <h2
-            className="flex items-baseline gap-3 font-display text-[clamp(1.75rem,2.6vw,2.25rem)] leading-[1.1] font-medium tracking-[-0.035em] text-ink"
+            className="flex items-baseline gap-3 text-section font-semibold text-ink"
             id={`${panel}-heading`}
           >
             {isOwner ? "Your work" : "Work"}
@@ -215,9 +216,10 @@ export function Shelf({
           ) : null}
 
           {works.length ? (
-            <ul className={GRID}>
+            <ul className={CARDS}>
               {works.map((work, index) => (
-                <BrowsePoster
+                <BrowseCard
+                  mixed
                   action={pinFor(work)}
                   byline={false}
                   eager={index < 5}
@@ -301,12 +303,12 @@ function Featured({
           first.
         </p>
       ) : (
-        <ul className={cn(GRID, "mt-5")}>
+        <ul className={cn(CARDS, "mt-5")}>
           <AnimatePresence initial={false}>
             {featured.map((work, index) => (
-              <BrowsePoster
+              <BrowseCard
+                mixed
                 action={pinFor(work)}
-                animated
                 byline={false}
                 eager={index < 4}
                 key={work.id}
@@ -359,8 +361,8 @@ function PinToggle({ pinning, work }: { pinning: Pinning; work: BrowseWork }) {
             "focus-visible:opacity-100 [@media(hover:hover)]:opacity-0",
           !pinned &&
             (full
-              ? "opacity-40 group-hover:opacity-40"
-              : "group-hover:opacity-100"),
+              ? "opacity-40 group-hover/card:opacity-40"
+              : "group-hover/card:opacity-100"),
         )}
         disabled={pinning.pending || full}
         onClick={() => pinning.toggle(work)}
@@ -435,7 +437,7 @@ function Nothing({
   if (isOwner) return firstSteps;
   return (
     <div>
-      <ul aria-hidden="true" className={GRID}>
+      <ul aria-hidden="true" className={CARDS}>
         {[0, 1, 2, 3].map((slot) => (
           <li
             className={cn(

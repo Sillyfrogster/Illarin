@@ -1,0 +1,288 @@
+import type { WorkDetail, WorkElement } from "@/lib/api/query";
+import type { Tone } from "./dress";
+
+type Texts = { texts: { id?: string; name?: string; text: string }[] };
+type Entry = {
+  id?: string;
+  name?: string;
+  keys: string[];
+  enabled: boolean;
+  constant?: boolean;
+  text: string;
+};
+type Fragment = {
+  id?: string;
+  name?: string;
+  enabled: boolean;
+  marker?: string;
+  private?: boolean;
+  text: string;
+};
+export type Script = {
+  id?: string;
+  name?: string;
+  enabled: boolean;
+  find: string;
+  replace: string;
+};
+
+export function element(
+  work: WorkDetail,
+  role: string,
+): WorkElement | undefined {
+  for (const block of work.blocks) {
+    if (block.hidden) continue;
+    const found = block.elements.find(
+      (one) => one.role === role && !one.isEmpty,
+    );
+    if (found) return found;
+  }
+  return undefined;
+}
+
+export function prose(work: WorkDetail, role: string): string {
+  return (
+    (element(work, role)?.content as { text?: string })?.text ?? ""
+  ).trim();
+}
+
+export function fill(text: string, name: string): string {
+  return text
+    .replace(/\{\{char\}\}|<char>/gi, name)
+    .replace(/\{\{user\}\}['’]s|<user>['’]s/gi, "your")
+    .replace(/\{\{user\}\}|<user>/gi, "you")
+    .replace(/\r/g, "");
+}
+
+export function shortName(name: string): string {
+  const clean = name
+    .replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu, "")
+    .trim();
+  return clean.split(/[,(|[]/)[0].trim() || clean || name;
+}
+
+export function openings(work: WorkDetail): string[] {
+  const name = shortName(work.name);
+  return ((element(work, "greetings")?.content as Texts)?.texts ?? [])
+    .map((one) =>
+      fill(one.text, name)
+        .replace(/^\s*(\[SCENARIO\]|-{3,})\s*/i, "")
+        .trim(),
+    )
+    .filter(Boolean);
+}
+
+export type Turn = { mine: boolean; text: string };
+
+export function talk(work: WorkDetail): Turn[] {
+  const name = shortName(work.name);
+  const turns =
+    (
+      element(work, "example_dialogue")?.content as {
+        turns?: { speaker: string | null; text: string }[];
+      }
+    )?.turns ?? [];
+  return turns
+    .map((turn) => ({
+      mine: /user/i.test(turn.speaker ?? ""),
+      text: fill(turn.text, name).trim(),
+    }))
+    .filter((turn) => turn.text);
+}
+
+export function entries(work: WorkDetail): Entry[] {
+  return (
+    (element(work, "lorebook_entries")?.content as { entries?: Entry[] })
+      ?.entries ?? []
+  );
+}
+
+export function fragments(work: WorkDetail): Fragment[] {
+  return (
+    (element(work, "prompt_fragments")?.content as { fragments?: Fragment[] })
+      ?.fragments ?? []
+  ).filter((one) => !one.marker);
+}
+
+export function scripts(work: WorkDetail): Script[] {
+  return (
+    (element(work, "regex_scripts")?.content as { scripts?: Script[] })
+      ?.scripts ?? []
+  );
+}
+
+export function spokenLines(work: WorkDetail): string[] {
+  if (work.type !== "character") return [];
+  const [first = "", ...rest] = openings(work);
+  const sources = [
+    first,
+    ...talk(work)
+      .filter((turn) => !turn.mine)
+      .map((turn) => turn.text),
+    ...rest,
+  ];
+  const lines = new Set<string>();
+  for (const source of sources) {
+    for (const match of source.matchAll(/["“]([^"“”\n]{12,150})["”]/g)) {
+      const line = match[1].replace(/\*/g, "").trim();
+      if (/[.!?…]$/.test(line) && !/^\p{Ll}/u.test(line)) lines.add(line);
+      if (lines.size === 14) return [...lines];
+    }
+  }
+  return [...lines];
+}
+
+export function facts(work: WorkDetail): { name: string; value: string }[] {
+  const lines = fill(prose(work, "description"), shortName(work.name))
+    .split("\n")
+    .filter((line) => line.trim());
+  const found: { name: string; value: string }[] = [];
+  for (const line of lines.slice(0, 40)) {
+    const match = line.match(
+      /^[\s\-•*#[(]*([A-Z][A-Za-z /&]{1,20}?)[*\]]*\s*:[*\]]*\s*(.{1,90}?)[\])]*$/,
+    );
+    if (!match || /name/i.test(match[1])) continue;
+    const value = match[2].replace(/[*;]/g, "").trim();
+    if (value && !/[,:]$/.test(value))
+      found.push({ name: match[1].trim(), value });
+    if (found.length === 10) break;
+  }
+  return found.length > 1 ? found : [];
+}
+
+const HEADING = /[═─━]{3}|-{3}|^\s*(✏️|📍)|[╒╘]/u;
+
+export function tidy(name: string | undefined): string {
+  return (name ?? "")
+    .replace(/\[[^\w\s]*\]/gu, " ")
+    .replace(
+      /\p{Extended_Pictographic}|\uFE0F|\u200D|[═─━╒╕╘╛›⚲☰↓🗫]|-{2,}/gu,
+      " ",
+    )
+    .replace(/\[\s*\]/g, " ")
+    .replace(/^\s*\[([^\]]+)\]\s*$/, "$1")
+    .replace(/^\s*(Rule|Option)\s*:\s*/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export type Item = {
+  id: string;
+  name: string;
+  text: string;
+  on: boolean;
+  keys: string[];
+  always: boolean;
+};
+export type Group = { name: string; items: Item[] };
+
+export function groups(list: (Entry | Fragment)[], first: string): Group[] {
+  const found: Group[] = [{ name: first, items: [] }];
+  list.forEach((one, at) => {
+    const keys = "keys" in one ? one.keys.filter((key) => key.trim()) : [];
+    const written = tidy(one.name);
+    const empty = !one.text?.trim();
+    if (
+      HEADING.test(one.name ?? "") &&
+      (empty || /[═─━]{3}|-{3}|[╒╘]/.test(one.name ?? ""))
+    ) {
+      if (written) found.push({ name: written, items: [] });
+      return;
+    }
+    const hidden = "private" in one && one.private;
+    if (empty && !hidden) return;
+    const opening = one.text
+      .replace(/<[^>]+>|[*#`_]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    const name =
+      written ||
+      keys[0] ||
+      (hidden ? "Private prompt" : `${opening.slice(0, 44)}…`);
+    found[found.length - 1].items.push({
+      id: one.id ?? String(at),
+      name,
+      on: one.enabled,
+      keys,
+      always: "constant" in one && Boolean(one.constant),
+      text: hidden ? "" : one.text.replace(/\r/g, ""),
+    });
+  });
+  return found.filter((group) => group.items.length);
+}
+
+export type Picture = {
+  id: string;
+  url: string;
+  thumb: string;
+  width: number;
+  height: number;
+  expression: boolean;
+};
+
+export type StageView = {
+  id: string;
+  name: string;
+  type: WorkDetail["type"];
+  blurb: string;
+  creator: string;
+  adult: boolean;
+  preference: WorkDetail["nsfwPreference"];
+  pictures: Picture[];
+  lines: string[];
+  parts: { label: string; href: string }[];
+  tags: { label: string; value: string }[];
+  downloads: number;
+  tones: Tone[];
+};
+
+function size(list: Group[]): number {
+  return list.reduce((sum, group) => sum + group.items.length, 0);
+}
+
+const count = (total: number, one: string, many = `${one}s`) =>
+  `${total.toLocaleString("en-US")} ${total === 1 ? one : many}`;
+
+export function stageView(work: WorkDetail, tones: Tone[]): StageView {
+  const media = [...work.media].sort(
+    (a, b) => Number(b.isCover) - Number(a.isCover),
+  );
+  const pictures = media.map((one) => ({
+    id: one.id,
+    url: one.detailUrl,
+    thumb: one.thumbUrl,
+    width: one.width,
+    height: one.height,
+    expression: one.role === "expression",
+  }));
+  const parts: StageView["parts"] = [];
+  const add = (total: number, href: string, one: string, many?: string) => {
+    if (total) parts.push({ label: count(total, one, many), href });
+  };
+  add(openings(work).length, "#openings", "opening");
+  add(
+    size(groups(entries(work), "")),
+    "#lorebook",
+    work.type === "lorebook" ? "entry" : "lorebook entry",
+    work.type === "lorebook" ? "entries" : "lorebook entries",
+  );
+  add(size(groups(fragments(work), "")), "#prompts", "prompt");
+  add(scripts(work).length, "#regex", "regex script");
+  if (pictures.length > 1) add(pictures.length, "#pictures", "picture");
+  const about = fill(work.blurb, shortName(work.name)).trim();
+  return {
+    id: work.id,
+    name: work.name,
+    type: work.type,
+    creator: work.creator,
+    blurb: about.length > 8 ? about : "",
+    adult: work.isNsfw === true,
+    preference: work.nsfwPreference,
+    pictures,
+    lines: spokenLines(work),
+    parts,
+    tags: work.tags.slice(0, 8),
+    downloads: work.downloadCount + work.sendCount,
+    tones,
+  };
+}

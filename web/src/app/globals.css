@@ -1,5 +1,6 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" source(none);
+@import "../components/dress/patterns.css";
 @source "../app";
 @source "../components";
 @source "../lib";

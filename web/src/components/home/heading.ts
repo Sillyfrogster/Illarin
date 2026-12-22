@@ -1,3 +1,2 @@
-/** HEADING is the size every home section's heading shares, below the hero's. */
 export const HEADING =
-  "font-display text-[clamp(2rem,3.4vw,3rem)] leading-[1.05] font-medium tracking-[-0.035em] text-ink";
+  "text-[clamp(1.625rem,2.2vw,2.125rem)] leading-[1.1] font-semibold tracking-[-0.02em] text-ink";

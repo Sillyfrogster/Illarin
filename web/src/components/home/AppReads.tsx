@@ -37,19 +37,18 @@ export function AppReads() {
     <div className="grid items-center gap-section lg:grid-cols-2">
       <div className="flex flex-col gap-6">
         <h2 className={cn(HEADING, "max-w-[16ch]")} id="home-apps">
-          Pick your app, Illarin does the rest
+          What your app can open
         </h2>
         <p className="max-w-[44ch] text-lede text-mute">
-          Every work page offers the version your app reads. Choose yours to see
-          what it opens.
+          Choose your app. Every work downloads in the format it reads.
         </p>
-        <fieldset className="m-0 flex w-fit min-w-0 flex-wrap gap-1 rounded-full border-0 bg-inset p-1">
+        <fieldset className="m-0 flex w-fit min-w-0 flex-wrap gap-1 rounded-control border-0 bg-inset p-1">
           <legend className="sr-only">Your app</legend>
           {APPS.map((one, index) => (
             <button
               aria-pressed={index === at}
               className={cn(
-                "h-9 rounded-full px-4 text-ui font-medium transition-colors duration-200",
+                "h-9 rounded-chip px-4 text-ui font-medium transition-colors duration-200",
                 index === at
                   ? "bg-plane text-ink shadow-card"
                   : "text-mute hover:text-ink",
@@ -102,7 +101,7 @@ export function AppReads() {
           <span className="text-meta text-mute">On every work page</span>
           <span
             aria-hidden="true"
-            className="inline-flex h-9 items-center rounded-full bg-action px-4 text-ui font-medium text-on-accent"
+            className="inline-flex h-9 items-center rounded-control bg-action px-4 text-ui font-medium text-on-accent"
           >
             Download for {app.name}
           </span>

@@ -3,8 +3,8 @@
 import { PinOff } from "lucide-react";
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
-import { BrowsePoster } from "@/components/browse/BrowsePoster";
-import { GRID } from "@/components/browse/BrowseStates";
+import { BrowseCard } from "@/components/browse/BrowseCard";
+import { CARDS } from "@/components/browse/cards";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -144,9 +144,10 @@ export function Recommendations({
         </>
       ) : null}
       {profile.recommendations.length ? (
-        <ul className={`${GRID} mt-5`}>
+        <ul className={`${CARDS} mt-5`}>
           {profile.recommendations.map((work) => (
-            <BrowsePoster
+            <BrowseCard
+              mixed
               action={
                 owner ? (
                   <Tooltip content="Remove recommendation">

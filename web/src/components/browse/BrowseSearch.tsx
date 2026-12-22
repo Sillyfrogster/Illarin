@@ -59,6 +59,7 @@ export function BrowseSearch({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    field.current?.blur();
     onSearch(written.trim() || undefined);
   }
 

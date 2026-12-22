@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { X } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Shell } from "@/components/layout/Shell";
 import { ANY_APP } from "@/components/preferences/PreferenceChoices";
@@ -28,10 +29,11 @@ import {
   readSessionPreference,
   writeSessionPreference,
 } from "@/lib/nsfw-preference";
-import { BrowseGrid } from "./BrowseGrid";
-import { BrowsePoster } from "./BrowsePoster";
+import { tagSearchHref } from "@/lib/tag-search";
+import { BrowseCard } from "./BrowseCard";
 import { BrowseSearch } from "./BrowseSearch";
-import { BrowseLoading, GRID, Message } from "./BrowseStates";
+import { BrowseLoading, Message } from "./BrowseStates";
+import { CARDS } from "./cards";
 import { FilterLine } from "./FilterLine";
 import { TypeIndex } from "./TypeIndex";
 import { useBrowseNavigation } from "./use-browse-navigation";
@@ -109,10 +111,6 @@ export function BrowseSurface({
   const preference =
     preferenceOverride ?? overview?.nsfwPreference ?? "blurred";
   const narrowedTo = overview?.apps.find((app) => app.value === overview.app);
-  const appLabels = useMemo(
-    () => new Map(overview?.apps.map((app) => [app.value, app.label])),
-    [overview?.apps],
-  );
   const asking = !creator && overview?.app === null && !answered;
   const suppressionKey =
     overview?.nsfwPreference === "hidden" && overview.suppressed > 0
@@ -162,7 +160,10 @@ export function BrowseSurface({
       className={cn("pb-chapter", creator ? "pt-4" : "pt-6 lg:pt-8")}
     >
       {showHeading ? (
-        <h1 className="sr-only" id={`${panel}-heading`}>
+        <h1
+          className="mb-5 text-display font-semibold tracking-[-0.02em] text-ink"
+          id={`${panel}-heading`}
+        >
           {heading}
         </h1>
       ) : (
@@ -171,7 +172,12 @@ export function BrowseSurface({
         </h2>
       )}
       <div className="flex flex-col-reverse gap-3 md:flex-row md:items-center md:justify-between md:gap-10">
-        <div className="min-w-0 flex-1">
+        <div
+          className={cn(
+            "min-w-0 flex-1",
+            !creator && filters.type && !filters.q && "lg:hidden",
+          )}
+        >
           <TypeIndex
             basePath={basePath}
             filters={filters}
@@ -216,7 +222,7 @@ export function BrowseSurface({
       <div
         aria-busy={pending || query.isFetching || undefined}
         className={cn(
-          "mt-4 transition-opacity duration-160 motion-reduce:transition-none",
+          "mt-5 transition-opacity duration-160 motion-reduce:transition-none",
           creator &&
             (pending || (query.isFetching && !query.isFetchingNextPage)) &&
             "opacity-60",
@@ -282,25 +288,33 @@ export function BrowseSurface({
         {showHeading && works.length ? (
           <h2 className="sr-only">Works</h2>
         ) : null}
+        {!creator && !filters.q ? <Subjects works={works} /> : null}
         {works.length && !creator ? (
-          <BrowseGrid preference={preference} works={works} />
+          <ul className={CARDS}>
+            {works.map((work, index) => (
+              <BrowseCard
+                eager={index < 5}
+                key={work.id}
+                mixed={!filters.type}
+                preference={preference}
+                work={work}
+              />
+            ))}
+          </ul>
         ) : null}
         {works.length && creator ? (
-          <ul className={GRID}>
+          <ul className={CARDS}>
             {works.map((work, index) => (
-              <BrowsePoster
+              <BrowseCard
                 action={
                   basePath === "/work" && account?.handle === creator ? (
                     <WorkOwnerMenu work={work} />
                   ) : undefined
                 }
-                apps={
-                  narrowedTo
-                    ? undefined
-                    : work.apps.map((app) => appLabels.get(app) ?? app)
-                }
+                byline={false}
                 eager={index < 5}
                 key={work.id}
+                mixed={!filters.type}
                 preference={preference}
                 work={work}
               />
@@ -326,6 +340,37 @@ export function BrowseSurface({
         ) : null}
       </div>
     </Shell>
+  );
+}
+
+function Subjects({ works }: { works: BrowsePage["items"] }) {
+  const counts = new Map<string, { label: string; total: number }>();
+  for (const work of works)
+    for (const tag of work.tags) {
+      const held = counts.get(tag.value);
+      counts.set(tag.value, {
+        label: held?.label ?? tag.label,
+        total: (held?.total ?? 0) + 1,
+      });
+    }
+  const shared = [...counts]
+    .filter(([, tag]) => tag.total > 1)
+    .sort(([, a], [, b]) => b.total - a.total)
+    .slice(0, 12);
+  if (shared.length < 3) return null;
+  return (
+    <ul className="m-0 mb-7 flex list-none flex-wrap gap-x-5 gap-y-1.5 p-0 text-ui">
+      {shared.map(([value, tag]) => (
+        <li key={value}>
+          <Link
+            className="text-mute hover:text-accent"
+            href={tagSearchHref(value)}
+          >
+            #{tag.label.toLowerCase()}
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 

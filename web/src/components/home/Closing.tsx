@@ -28,7 +28,7 @@ export function PublishBand() {
     >
       <div className="flex flex-col gap-6">
         <h2 className={cn(HEADING, "max-w-[18ch]")} id="home-publish">
-          Publish once, for every app that reads it
+          Publishing your own
         </h2>
         <p className="max-w-[40ch] text-lede text-mute">
           One upload reaches readers on SillyTavern, RisuAI and Lumiverse.

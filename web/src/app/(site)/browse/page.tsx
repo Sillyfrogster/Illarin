@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import { BrowseFront } from "@/components/browse/BrowseFront";
 import { BrowseSurface } from "@/components/browse/BrowseSurface";
+import { PhoneSearch } from "@/components/layout/HeaderSearch";
 import { fetchWorks } from "@/lib/api/query";
 import { readBrowseFilters } from "@/lib/browse-url";
 import { pageMetadata } from "@/lib/site-metadata";
@@ -28,21 +30,34 @@ export default async function BrowsePage({
 }: PageProps<"/browse">) {
   const filters = readBrowseFilters(await searchParams);
   const cookie = (await cookies()).toString();
+  const narrowed =
+    filters.type || filters.q || filters.sort || filters.facet?.length;
+  if (!narrowed)
+    return (
+      <>
+        <PhoneSearch />
+        <BrowseFront cookie={cookie} />
+      </>
+    );
   const initialPage = await fetchWorks({ ...filters, limit: 24 }, cookie).catch(
     () => null,
   );
 
   return (
-    <BrowseSurface
-      filters={filters}
-      heading="Browse"
-      initialPage={initialPage}
-      search={{
-        label: "Search works",
-        placeholder: "Search works, or tag:fantasy",
-        tags: true,
-      }}
-      showHeading
-    />
+    <>
+      <PhoneSearch />
+      <BrowseSurface
+        filters={filters}
+        heading={
+          filters.q
+            ? `Results for ${filters.q}`
+            : filters.type
+              ? TYPE_PLURALS[filters.type]
+              : "Everything"
+        }
+        initialPage={initialPage}
+        showHeading
+      />
+    </>
   );
 }
