@@ -57,6 +57,7 @@ type BrowseItem struct {
 	Apps       []string
 	ID         uuid.UUID
 	Name       string
+	Blurb      string
 	Creator    string
 	Type       string
 	IsNSFW     *bool
@@ -267,7 +268,7 @@ func (s *Service) Recommendations(ctx context.Context, creatorID uuid.UUID, pref
 func (s *Service) browseItem(row db.BrowseWorksRow, ownProfile bool, preference work.NSFWPreference) BrowseItem {
 	draft := work.Lifecycle(row.Lifecycle) == work.LifecycleDraft
 	item := BrowseItem{
-		ID: uuidFromPgtype(row.ID), Name: row.Name, Creator: row.Creator,
+		ID: uuidFromPgtype(row.ID), Name: row.Name, Blurb: row.Blurb, Creator: row.Creator,
 		Type: row.Type, IsNSFW: boolFromPgtype(row.IsNsfw),
 		Tags:  detailTags(row.Tags),
 		Apps:  format.AppsReading(row.Formats),

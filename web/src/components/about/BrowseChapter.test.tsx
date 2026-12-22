@@ -8,6 +8,7 @@ test("the landing gallery keeps public work links and respects adult cover prefe
     items: [
       {
         id: "00000000-0000-4000-8000-000000000001",
+        blurb: "",
         name: "Test character",
         apps: [],
         creator: "example_creator",

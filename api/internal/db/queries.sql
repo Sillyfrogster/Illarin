@@ -31,7 +31,7 @@ with ranking as (
     select coalesce((select day from work_rankings where day = sqlc.narg('ranked_on')::date limit 1),
                     (select max(day) from work_rankings)) as day
 )
-select a.id, a.name, coalesce(owner.username, 'unknown') as creator,
+select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        a.type, a.is_nsfw, a.tags, ranked.published_at, ranked.activity, ranking.day::date as ranked_on, a.lifecycle,
        cover.id as cover_id, cover.width as cover_width, cover.height as cover_height,
        a.visibility, a.taken_down_at, a.taken_down_reason,
@@ -113,7 +113,7 @@ select a.id, a.name, coalesce(owner.username, 'unknown') as creator,
  limit sqlc.arg('page_size');
 
 -- name: FeaturedWorks :many
-select a.id, a.name, coalesce(owner.username, 'unknown') as creator,
+select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        a.type, a.is_nsfw, a.tags, a.created_at::timestamptz as published_at, 0::int as activity, null::date as ranked_on, a.lifecycle,
        cover.id as cover_id, cover.width as cover_width, cover.height as cover_height,
        a.visibility, a.taken_down_at, a.taken_down_reason,
@@ -140,7 +140,7 @@ select a.id, a.name, coalesce(owner.username, 'unknown') as creator,
  order by featured.position;
 
 -- name: RecommendedWorks :many
-select a.id, a.name, coalesce(owner.username, 'unknown') as creator,
+select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        a.type, a.is_nsfw, a.tags, a.created_at::timestamptz as published_at, 0::int as activity, null::date as ranked_on, a.lifecycle,
        cover.id as cover_id, cover.width as cover_width, cover.height as cover_height,
        a.visibility, a.taken_down_at, a.taken_down_reason,

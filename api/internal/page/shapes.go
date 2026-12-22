@@ -219,6 +219,7 @@ type WorkTakedown struct {
 type BrowseWork struct {
 	Apps          []string              `json:"apps"`
 	Cover         *BrowseCover          `json:"cover" tstype:"BrowseCover | null,required"`
+	Blurb         string                `json:"blurb"`
 	Creator       string                `json:"creator"`
 	Id            uuid.UUID             `json:"id"`
 	IsNsfw        *bool                 `json:"isNsfw" tstype:"boolean | null,required"`

@@ -248,7 +248,7 @@ func ToAPIBrowseWorks(found []BrowseItem) []BrowseWork {
 		}
 		items = append(items, BrowseWork{
 			Apps: item.Apps,
-			Id:   item.ID, Name: item.Name, Creator: item.Creator,
+			Id:   item.ID, Name: item.Name, Blurb: item.Blurb, Creator: item.Creator,
 			Type: BrowseWorkType(item.Type), IsNsfw: item.IsNSFW, Cover: cover,
 			Tags:       toAPITags(item.Tags),
 			OwnerState: ownerState,
