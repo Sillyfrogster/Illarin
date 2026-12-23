@@ -6,9 +6,9 @@ import { type FrameParts, PageFrame } from "@/components/work-page/PageFrame";
 import type { Built, Parts } from "@/components/work-page/page-context";
 import { topicsName } from "@/components/work-page/Topics";
 import type { PresetView } from "@/lib/preset-view";
-import { Choices } from "./Choices";
 import { GUIDE, Guide } from "./Guide";
 import { Lead, LeadOptions, SampleReply } from "./Lead";
+import { Options } from "./Options";
 import { Prompts } from "./Prompts";
 import { type Preset, PresetProvider } from "./preset-context";
 import { Reading } from "./Reading";
@@ -52,7 +52,7 @@ export function PresetFrame({
         last: preset.guide.every((one) => one.links),
       });
     if (preset.choices.length)
-      sections.push({ id: "options", label: "Options", Draw: Choices });
+      sections.push({ id: "options", label: "Options", Draw: Options });
     if (preset.steady.length)
       sections.push({ id: "prompts", label: "Prompts", Draw: Prompts });
     if (pictures > 1)

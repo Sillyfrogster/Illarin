@@ -1,7 +1,13 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { ImageZoom } from "@/components/ui/image-zoom";
 import { cn, focusRing } from "@/lib/cn";
@@ -11,10 +17,20 @@ import { Section } from "./Section";
 
 const ZOOM = "overflow-hidden rounded-(--corner) bg-media";
 
-export function Gallery() {
+const NONE: string[] = [];
+
+export function Gallery({
+  lead,
+  without = NONE,
+}: {
+  lead?: ReactNode;
+  without?: string[];
+}) {
   const { theme, view } = usePage();
   const top = theme.top ?? view.pictures[0]?.id;
-  const rest = view.pictures.filter((one) => one.id !== top);
+  const rest = view.pictures.filter(
+    (one) => one.id !== top && !without.includes(one.id),
+  );
   const pictures = rest.filter((one) => !one.expression);
   const faces = rest.filter((one) => one.expression);
   const track = useRef<HTMLDivElement>(null);
@@ -54,46 +70,47 @@ export function Gallery() {
     watch.observe(row);
     return () => watch.disconnect();
   }, []);
-  if (!rest.length) return null;
+  if (!rest.length && !lead) return null;
   const main = pictures.length ? pictures : faces;
+  const arrows =
+    display === "row" && !(ends[0] && ends[1]) ? (
+      <div className="flex gap-2 max-sm:hidden">
+        <Button
+          aria-label="Back"
+          className="rounded-full"
+          disabled={ends[0]}
+          onClick={() => slide(-1)}
+          size="icon"
+        >
+          <ChevronLeft aria-hidden="true" />
+        </Button>
+        <Button
+          aria-label="Forward"
+          className="rounded-full"
+          disabled={ends[1]}
+          onClick={() => slide(1)}
+          size="icon"
+        >
+          <ChevronRight aria-hidden="true" />
+        </Button>
+      </div>
+    ) : null;
   return (
-    <Section
-      action={
-        display === "row" && !(ends[0] && ends[1]) ? (
-          <div className="flex gap-2 max-sm:hidden">
-            <Button
-              aria-label="Back"
-              className="rounded-full"
-              disabled={ends[0]}
-              onClick={() => slide(-1)}
-              size="icon"
-            >
-              <ChevronLeft aria-hidden="true" />
-            </Button>
-            <Button
-              aria-label="Forward"
-              className="rounded-full"
-              disabled={ends[1]}
-              onClick={() => slide(1)}
-              size="icon"
-            >
-              <ChevronRight aria-hidden="true" />
-            </Button>
-          </div>
-        ) : null
-      }
-      id="gallery"
-      title="Gallery"
-    >
-      {display === "slides" ? (
+    <Section action={lead ? null : arrows} id="gallery" title="Gallery">
+      {lead}
+      {lead && main.length ? (
+        <div className="mt-10 mb-4 flex min-h-11 items-center justify-between">
+          <h3 className="text-article font-semibold text-ink">More pictures</h3>
+          {arrows}
+        </div>
+      ) : null}
+      {!main.length ? null : display === "slides" ? (
         <Slides pictures={main} />
       ) : display === "grid" ? (
         <Grid pictures={main} />
       ) : (
         <section
-          className={cn(
-            "deal bleed flex snap-x snap-proximity gap-3 overflow-x-auto [scrollbar-width:none]",
-          )}
+          className="deal bleed flex snap-x snap-proximity gap-3 overflow-x-auto [scrollbar-width:none]"
           data-seen={seen}
           ref={track}
           // biome-ignore lint/a11y/noNoninteractiveTabindex: A row that scrolls has to take the arrow keys.

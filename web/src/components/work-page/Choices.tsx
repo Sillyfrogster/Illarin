@@ -1,20 +1,33 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useMemo, useState } from "react";
-import { usePage } from "@/components/work-page/page-context";
-import { More, Section } from "@/components/work-page/Section";
+import { type ReactNode, useMemo, useState } from "react";
 import { cn, focusRing } from "@/lib/cn";
-import type { LoreEntry } from "@/lib/page-view";
-import type { Choice, Option } from "@/lib/preset-view";
+import type { Choice, LoreEntry, Option } from "@/lib/page-view";
 import { timing } from "@/lib/timing";
-import { usePreset } from "./preset-context";
+import { usePage } from "./page-context";
+import { More, Section } from "./Section";
 
 const ROWS = 7;
 const NAMED = 8;
 
-export function Choices() {
-  const { choices } = usePreset();
+export function Choices({
+  before,
+  called,
+  choices,
+  id,
+  off,
+  on,
+  title,
+}: {
+  before?: ReactNode;
+  called: string;
+  choices: Choice[];
+  id: string;
+  off: string;
+  on: string;
+  title: string;
+}) {
   const { lore } = usePage().content;
   const [all, setAll] = useState(false);
   const [picked, setPicked] = useState<string>();
@@ -29,16 +42,17 @@ export function Choices() {
       action={
         <p className="flex gap-5 text-ui text-mute">
           <span className="flex items-center gap-2">
-            <Dot on /> On when you get it
+            <Dot on /> {on}
           </span>
           <span className="flex items-center gap-2">
-            <Dot /> Off
+            <Dot /> {off}
           </span>
         </p>
       }
-      id="options"
-      title="Options"
+      id={id}
+      title={title}
     >
+      {before}
       <dl className="runs options">
         {rows.map((choice) => (
           <Row
@@ -53,7 +67,7 @@ export function Choices() {
       {rows.length < choices.length ? (
         <p className="border-t border-ink/12 pt-6">
           <More onClick={() => setAll(true)}>
-            Show all {choices.length} options
+            Show all {choices.length} {called}
           </More>
         </p>
       ) : null}

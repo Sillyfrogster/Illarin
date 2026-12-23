@@ -17,6 +17,21 @@ export type LoreEntry = {
 };
 export type LoreChapter = { name: string; entries: LoreEntry[] };
 
+export type Option = {
+  id: string;
+  name: string;
+  on: boolean;
+  about: string;
+  entry?: string;
+};
+export type Choice = {
+  id: string;
+  name: string;
+  one: boolean;
+  about: string;
+  options: Option[];
+};
+
 export type Topic = { title: string; text: string; links?: boolean };
 
 export const ENTRIES = { one: "entry", many: "entries" };

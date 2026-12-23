@@ -52,7 +52,7 @@ export const FRAMES = {
   tape: "Taped photo",
 } as const;
 
-export const PATTERNS = {
+const PATTERNS = {
   none: "None",
   dots: "Dots",
   stripes: "Stripes",

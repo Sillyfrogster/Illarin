@@ -1,6 +1,12 @@
 "use client";
 
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Arrive } from "@/components/ui/arrive";
 import { cn } from "@/lib/cn";
 import { usePage } from "./page-context";
@@ -50,10 +56,12 @@ export function Deal({
   as: As = "div",
   children,
   className,
+  style,
 }: {
   as?: "div" | "ul";
   children: ReactNode;
   className?: string;
+  style?: CSSProperties;
 }) {
   const row = useRef<HTMLElement>(null);
   const [seen, setSeen] = useState<boolean>();
@@ -76,6 +84,7 @@ export function Deal({
   return (
     <As
       className={cn("deal", className)}
+      style={style}
       data-seen={seen}
       ref={(node: HTMLElement | null) => {
         row.current = node;

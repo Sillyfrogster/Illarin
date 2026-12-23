@@ -279,13 +279,24 @@ const count = (total: number, one: string, many = `${one}s`) =>
   `${total.toLocaleString("en-US")} ${total === 1 ? one : many}`;
 
 // a cover is often in the gallery too, so files of the same weight and size count as one picture
-function picturesOf(work: WorkDetail): WorkDetail["media"] {
+const sameness = (one: WorkDetail["media"][number]) =>
+  `${one.bytes} ${one.width} ${one.height}`;
+
+function keptPictures(work: WorkDetail) {
   const coverLast = [...work.media].sort(
     (a, b) => Number(a.isCover) - Number(b.isCover),
   );
-  const kept = new Map(
-    coverLast.map((one) => [`${one.bytes} ${one.width} ${one.height}`, one]),
-  );
+  return new Map(coverLast.map((one) => [sameness(one), one]));
+}
+
+// the same picture can be uploaded twice, and the page keeps only one of them
+export function shownPicture(work: WorkDetail, id?: string) {
+  const file = work.media.find((one) => one.id === id);
+  return file && keptPictures(work).get(sameness(file))?.id;
+}
+
+function picturesOf(work: WorkDetail): WorkDetail["media"] {
+  const kept = keptPictures(work);
   return [...kept.values()].sort(
     (a, b) => Number(b.isCover) - Number(a.isCover),
   );

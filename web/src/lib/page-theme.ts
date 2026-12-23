@@ -102,6 +102,8 @@ export type PageTheme = {
   added: Added[];
   greetings: Record<number, string>;
   chapters: Record<string, string>;
+  captions: Record<string, string>;
+  faces: Record<string, string>;
   passage?: string;
   models?: string;
   reply?: string;
@@ -140,6 +142,8 @@ export const FIRST: PageTheme = {
   added: [],
   greetings: {},
   chapters: {},
+  captions: {},
+  faces: {},
 };
 
 // the creator's own order, with anything they have not placed where it usually goes

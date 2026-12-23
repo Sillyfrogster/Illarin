@@ -683,9 +683,49 @@ function Chosen({ id }: { id: string }) {
       </button>
       {one ? <Edit one={one} set={set} /> : null}
       {id in DISPLAYS ? <Displays id={id as keyof Display} /> : null}
+      {id === "gallery" ? <Captions /> : null}
       {Options ? <Options /> : null}
       {one?.kind === "quote" ? null : <Behind id={id} />}
     </div>
+  );
+}
+
+function Captions() {
+  const { change, content, source, theme, view } = usePage();
+  const top = theme.top ?? view.pictures[0]?.id;
+  return (
+    <>
+      <p className="text-ui text-mute">Captions</p>
+      <ul className="m-0 grid list-none gap-2 p-0">
+        {view.pictures
+          .filter((one) => one.id !== top)
+          .map((one, at) => (
+            <li className="flex items-center gap-3" key={one.id}>
+              {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
+              <img
+                alt=""
+                className="h-11 w-16 shrink-0 rounded-(--radius-control) object-cover object-top"
+                loading="lazy"
+                src={source(one.thumb)}
+              />
+              <input
+                aria-label={`Caption for picture ${at + 1}`}
+                className={FIELD}
+                onChange={(event) =>
+                  change({
+                    captions: {
+                      ...theme.captions,
+                      [one.id]: event.target.value,
+                    },
+                  })
+                }
+                placeholder="No caption"
+                value={content.captions[one.id] ?? ""}
+              />
+            </li>
+          ))}
+      </ul>
+    </>
   );
 }
 

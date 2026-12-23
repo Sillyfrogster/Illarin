@@ -44,12 +44,16 @@ import { type Fact, Top } from "./Top";
 
 const SAME_CHANGE = 900;
 const COOKIE_ROOM = 2400;
-const SHELVES: Record<string, string> = { preset: "prompts", theme: "code" };
+const SHELVES: Record<string, string> = {
+  pack: "items",
+  preset: "prompts",
+  theme: "code",
+};
 
 // the entry named in the address, or an empty one when the reader is open at its start
 function placed(): string | undefined {
   const [tab, item] = location.hash.slice(1).split("/");
-  return /^(lorebook|prompts|code)$/.test(tab) && item !== undefined
+  return /^(lorebook|prompts|code|items)$/.test(tab) && item !== undefined
     ? decodeURIComponent(item)
     : undefined;
 }
@@ -68,7 +72,7 @@ export type FrameParts = {
 export function PageFrame({
   actions,
   built,
-  content,
+  content: written,
   creator,
   end,
   facts,
@@ -93,6 +97,11 @@ export function PageFrame({
   const [revealed, setRevealed] = useState(false);
   const [entry, setEntry] = useState<string>();
   const [art, setArt] = useState<string>();
+  const { captions } = theme;
+  const content = useMemo(
+    () => ({ ...written, captions: { ...written.captions, ...captions } }),
+    [captions, written],
+  );
   const info = useRef<HTMLDivElement>(null);
   const last = useRef({ keys: "", at: 0 });
   const key = `illarin-page-${view.id}`;

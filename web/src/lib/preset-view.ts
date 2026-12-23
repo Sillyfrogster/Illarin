@@ -5,9 +5,11 @@ import type {
 } from "@/lib/api/query";
 import {
   addedTopics,
+  type Choice,
   captionsOf,
   type LoreEntry,
   notesOf,
+  type Option,
   type PageView,
   plain,
   premiseOf,
@@ -26,20 +28,6 @@ import {
   tidy,
 } from "./work-view";
 
-export type Option = {
-  id: string;
-  name: string;
-  on: boolean;
-  about: string;
-  entry?: string;
-};
-export type Choice = {
-  id: string;
-  name: string;
-  one: boolean;
-  about: string;
-  options: Option[];
-};
 export type PresetView = PageView & {
   guide: Topic[];
   choices: Choice[];

@@ -18,10 +18,11 @@ import { canSendWork } from "@/lib/work-send";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { isWorkId, workRedirect } from "@/lib/work-url";
 import { CharacterPage } from "./CharacterPage";
+import { ExtensionPage } from "./ExtensionPage";
 import { GitHubReleases } from "./GitHubReleases";
 import { LorebookPage } from "./LorebookPage";
+import { PackPage } from "./PackPage";
 import { PresetPage } from "./PresetPage";
-import { ReaderPage } from "./ReaderPage";
 import { ThemePage } from "./ThemePage";
 import { WorkBlocks } from "./WorkBlocks";
 import { WorkHeader } from "./WorkHeader";
@@ -72,11 +73,12 @@ export default async function WorkPage({
     const parts = { connectedApps, creator, others, work };
     const Page = {
       character: CharacterPage,
+      extension: ExtensionPage,
       lorebook: LorebookPage,
+      pack: PackPage,
       preset: PresetPage,
       theme: ThemePage,
-    }[work.type as string];
-    if (!Page) return <ReaderPage {...parts} />;
+    }[work.type];
     const kept = (await cookies()).get(`illarin-page-${work.id}`)?.value;
     return <Page {...parts} asked={await searchParams} kept={kept} />;
   }
