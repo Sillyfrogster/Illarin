@@ -200,7 +200,7 @@ func TestGitHubStartDraftsTheLatestReleaseAndFollowsLaterOnes(t *testing.T) {
 	if published := apitest.PublishWork(t, router, session, id); published.Code != 200 {
 		t.Fatalf("publish: %d %s", published.Code, published.Body.String())
 	}
-	if err := service.Retry(t.Context(), owner, workID, 4); err != nil {
+	if err := service.ResumeHeld(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := service.ProcessNext(t.Context()); err != nil {

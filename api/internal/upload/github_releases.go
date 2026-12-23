@@ -227,7 +227,7 @@ func (s *GitHubReleases) Retry(ctx context.Context, ownerID, workID uuid.UUID, r
 	if err != nil {
 		return err
 	}
-	if status != "failed" && status != "held" {
+	if status != "failed" {
 		return releaseSourceError("This release is not waiting for a retry.")
 	}
 	if attachment != nil && assetID == nil {
@@ -244,17 +244,44 @@ func (s *GitHubReleases) Retry(ctx context.Context, ownerID, workID uuid.UUID, r
 			return releaseSourceError("This release still has no attachment named " + *attachment + ".")
 		}
 	}
-	if status == "held" {
+	if _, err := tx.Exec(ctx, `update extension_release_imports set status = 'queued', failure = null, asset_id = $3 where work_id = $1 and release_id = $2`, workID, releaseID, assetID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// ResumeHeld queues held releases whose owner has since published or discarded their edits
+func (s *GitHubReleases) ResumeHeld(ctx context.Context) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	rows, err := tx.Query(ctx, `
+		select distinct item.work_id
+		  from extension_release_imports item join works work on work.id = item.work_id
+		 where item.status = 'held' and work.lifecycle = 'published'
+		   and work.deleted_at is null and work.taken_down_at is null
+	`)
+	if err != nil {
+		return err
+	}
+	waiting, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return err
+	}
+	for _, workID := range waiting {
 		drafted, err := s.uploads.works.UnpublishedChanges(ctx, tx, workID)
 		if err != nil {
 			return err
 		}
 		if drafted {
-			return releaseSourceError("Publish or discard your unpublished edits, then resume this release.")
+			continue
 		}
-	}
-	if _, err := tx.Exec(ctx, `update extension_release_imports set status = 'queued', failure = null, asset_id = $3 where work_id = $1 and release_id = $2`, workID, releaseID, assetID); err != nil {
-		return err
+		if _, err := tx.Exec(ctx, `update extension_release_imports set status = 'queued', failure = null
+			where work_id = $1 and status = 'held'`, workID); err != nil {
+			return err
+		}
 	}
 	return tx.Commit(ctx)
 }
@@ -398,9 +425,9 @@ func (s *GitHubReleases) ProcessNext(ctx context.Context) (bool, error) {
 	message := importErr.Error()
 	if errors.Is(importErr, errGitHubImportHeld) {
 		status = "held"
-		message = "Unpublished edits are waiting. Publish or discard them, then resume this release."
+		message = "This release goes out once you publish or discard your changes."
 		if work.Lifecycle(lifecycle) == work.LifecycleDraft {
-			message = "This extension is still a draft. Publish it, then resume this release."
+			message = "This release goes out once you publish the draft."
 		}
 		if err := notify.Record(ctx, tx, notify.Event{Type: notify.GitHubReleaseHeld, Account: &ownerID, Work: &workID,
 			Words: notify.Words{WorkName: workName}}); err != nil {
@@ -418,6 +445,9 @@ func (s *GitHubReleases) ProcessNext(ctx context.Context) (bool, error) {
 func (s *GitHubReleases) Run(ctx context.Context, report func(error)) {
 	for {
 		checked, err := s.CheckNext(ctx)
+		if err == nil {
+			err = s.ResumeHeld(ctx)
+		}
 		if err == nil {
 			var processed bool
 			processed, err = s.ProcessNext(ctx)

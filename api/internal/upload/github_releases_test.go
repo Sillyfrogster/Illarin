@@ -229,13 +229,16 @@ func TestGitHubReleaseHoldsUnpublishedEditsAndLeavesFailuresVisible(t *testing.T
 	if status != "held" || apitest.VersionNumber(t, pool, workID) != 1 {
 		t.Fatalf("status %s changed published version", status)
 	}
-	if err := service.Retry(t.Context(), owner, id, 51); err == nil {
-		t.Fatal("resumed while edits still exist")
+	if err := service.ResumeHeld(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if processed, err := service.ProcessNext(t.Context()); err != nil || processed {
+		t.Fatalf("resumed while edits still exist: %v %v", processed, err)
 	}
 	if _, err := pool.Exec(t.Context(), `update works set is_nsfw = false where id = $1`, id); err != nil {
 		t.Fatal(err)
 	}
-	if err := service.Retry(t.Context(), owner, id, 51); err != nil {
+	if err := service.ResumeHeld(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := service.ProcessNext(t.Context()); err != nil {
@@ -279,7 +282,7 @@ func TestGitHubReleaseFailureKeepsPublishedBytes(t *testing.T) {
 	if _, err := pool.Exec(t.Context(), `update works set is_nsfw = false where id = $1`, id); err != nil {
 		t.Fatal(err)
 	}
-	if err := service.Retry(t.Context(), owner, id, 51); err != nil {
+	if err := service.ResumeHeld(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := service.ProcessNext(t.Context()); err != nil {
