@@ -270,7 +270,9 @@ type portfolioStack struct {
 
 type portfolioProfile struct {
 	apitest.PublicProfile
-	Banner *struct {
+	Status  string            `json:"status"`
+	Reviews map[string]string `json:"reviews"`
+	Banner  *struct {
 		URL    string `json:"url"`
 		Width  int    `json:"width"`
 		Height int    `json:"height"`

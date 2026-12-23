@@ -173,6 +173,38 @@ func TestConcurrentRecommendationsCannotExceedFour(t *testing.T) {
 	}
 }
 
+func TestVisitorsReadAStatusAndTheReviewsOfRecommendedWorks(t *testing.T) {
+	t.Parallel()
+	s := newPortfolioStack(t)
+	other := s.reader(t, "other@example.com", "other.creator")
+	kept := apitest.PublishedCharacter(t, s.router, other)
+	gone := apitest.PublishedCharacter(t, s.router, other)
+	for _, id := range []string{kept, gone} {
+		if got := s.recommend(t, s.creator, http.MethodPost, id); got.Code != http.StatusOK {
+			t.Fatalf("recommend = %d", got.Code)
+		}
+	}
+	save := func(body string) *httptest.ResponseRecorder { return apitest.SaveProfile(t, s.router, s.creator, body) }
+	if got := save(fmt.Sprintf(`{"links":[],"status":"Drawing a map.","reviews":{%q:"She stays in character.",%q:"Lost work."}}`, kept, gone)); got.Code != http.StatusOK {
+		t.Fatalf("save = %d: %s", got.Code, got.Body.String())
+	}
+	if _, err := s.pool.Exec(t.Context(), `update works set visibility = 'unlisted' where id = $1`, gone); err != nil {
+		t.Fatal(err)
+	}
+	if shown := s.profile(t, nil); shown.Status != "Drawing a map." || len(shown.Reviews) != 1 || shown.Reviews[kept] != "She stays in character." {
+		t.Fatalf("a visitor reads status %q and reviews %v", shown.Status, shown.Reviews)
+	}
+	if got := save(fmt.Sprintf(`{"links":[],"reviews":{%q:%q}}`, kept, strings.Repeat("a", 281))); got.Code != http.StatusBadRequest {
+		t.Errorf("a review of 281 letters = %d, want 400", got.Code)
+	}
+	if got := save(`{"links":[]}`); got.Code != http.StatusOK {
+		t.Fatalf("save without reviews = %d", got.Code)
+	}
+	if shown := s.profile(t, nil); shown.Reviews[kept] == "" {
+		t.Error("saving other fields cleared a review that was not sent")
+	}
+}
+
 func (s portfolioStack) recommend(t *testing.T, session *http.Cookie, method, id string) *httptest.ResponseRecorder {
 	t.Helper()
 	path := "/v1/account/profile/recommendations"

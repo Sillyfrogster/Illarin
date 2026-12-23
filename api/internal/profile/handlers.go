@@ -53,6 +53,8 @@ func (h *Handlers) SavePublicProfile(c *gin.Context) {
 		Biography:    request.Biography,
 		ContactEmail: request.ContactEmail,
 		Links:        links,
+		Status:       request.Status,
+		Reviews:      request.Reviews,
 	})
 	if err != nil {
 		refuseProfile(c, err)
@@ -222,6 +224,11 @@ func (h *Handlers) showProfile(c *gin.Context, found account.PublicProfile) {
 			return
 		}
 		shown.Recommendations = page.ToAPIBrowseWorks(recommended)
+		for _, work := range recommended {
+			if review := found.Reviews[work.ID]; review != "" {
+				shown.Reviews[work.ID] = review
+			}
+		}
 		if shown.IsOwner {
 			shown.RecommendationCount = count
 		}
@@ -255,6 +262,8 @@ func toAPIProfile(found account.PublicProfile) Profile {
 		Featured:        []page.BrowseWork{},
 		Recommendations: []page.BrowseWork{},
 		RecentVersions:  []RecentVersion{},
+		Reviews:         map[uuid.UUID]string{},
+		Status:          found.Status,
 		Works:           found.Works,
 		Restricted:      found.Restricted,
 	}

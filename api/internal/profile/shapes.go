@@ -13,10 +13,12 @@ type ProfileLink struct {
 }
 
 type SaveProfileRequest struct {
-	Biography    string        `json:"biography"`
-	ContactEmail string        `json:"contactEmail"`
-	DisplayName  string        `json:"displayName"`
-	Links        []ProfileLink `json:"links"`
+	Biography    string               `json:"biography"`
+	ContactEmail string               `json:"contactEmail"`
+	DisplayName  string               `json:"displayName"`
+	Links        []ProfileLink        `json:"links"`
+	Reviews      map[uuid.UUID]string `json:"reviews" tstype:"{ [workId: string]: string }"`
+	Status       string               `json:"status"`
 }
 
 type SaveFeaturedRequest struct {
@@ -28,24 +30,26 @@ type AddRecommendationRequest struct {
 }
 
 type Profile struct {
-	Avatar              *ProfilePicture   `json:"avatar,omitempty"`
-	Banner              *ProfilePicture   `json:"banner,omitempty"`
-	Biography           string            `json:"biography"`
-	ContactEmail        string            `json:"contactEmail"`
-	DisplayName         string            `json:"displayName"`
-	Featured            []page.BrowseWork `json:"featured"`
-	Followers           int               `json:"followers"`
-	Following           *bool             `json:"following,omitempty"`
-	Handle              string            `json:"handle"`
-	Id                  uuid.UUID         `json:"id"`
-	IsOwner             bool              `json:"isOwner"`
-	Links               []ProfileLink     `json:"links"`
-	RecentVersions      []RecentVersion   `json:"recentVersions"`
-	Recommendations     []page.BrowseWork `json:"recommendations"`
-	RecommendationCount int               `json:"recommendationCount"`
-	Restricted          bool              `json:"restricted"`
-	Tint                string            `json:"tint"`
-	Works               int               `json:"works"`
+	Avatar              *ProfilePicture      `json:"avatar,omitempty"`
+	Banner              *ProfilePicture      `json:"banner,omitempty"`
+	Biography           string               `json:"biography"`
+	ContactEmail        string               `json:"contactEmail"`
+	DisplayName         string               `json:"displayName"`
+	Featured            []page.BrowseWork    `json:"featured"`
+	Followers           int                  `json:"followers"`
+	Following           *bool                `json:"following,omitempty"`
+	Handle              string               `json:"handle"`
+	Id                  uuid.UUID            `json:"id"`
+	IsOwner             bool                 `json:"isOwner"`
+	Links               []ProfileLink        `json:"links"`
+	RecentVersions      []RecentVersion      `json:"recentVersions"`
+	Recommendations     []page.BrowseWork    `json:"recommendations"`
+	RecommendationCount int                  `json:"recommendationCount"`
+	Restricted          bool                 `json:"restricted"`
+	Reviews             map[uuid.UUID]string `json:"reviews" tstype:"{ [workId: string]: string }"`
+	Status              string               `json:"status"`
+	Tint                string               `json:"tint"`
+	Works               int                  `json:"works"`
 }
 
 type ProfilePicture struct {

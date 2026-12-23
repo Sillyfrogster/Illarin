@@ -22,6 +22,8 @@ const (
 	linkLabelLimit   = 32
 	linkAddressLimit = 300
 	profileLinkLimit = 6
+	statusLimit      = 80
+	reviewLimit      = 280
 )
 
 var (
@@ -72,6 +74,8 @@ type PublicProfile struct {
 	Handle                         string
 	DisplayName                    string
 	Biography                      string
+	Status                         string
+	Reviews                        map[uuid.UUID]string
 	ContactEmail                   string
 	Avatar                         *ProfilePicture
 	Banner                         *ProfilePicture
@@ -83,11 +87,14 @@ type PublicProfile struct {
 	Restricted                     bool
 }
 
+// a recommended work left out of Reviews keeps the review it has
 type ProfileEdit struct {
 	DisplayName  string
 	Biography    string
 	ContactEmail string
 	Links        []ProfileLink
+	Status       string
+	Reviews      map[uuid.UUID]string
 }
 
 func (s *Service) PublicProfile(ctx context.Context, handle string) (PublicProfile, error) {
@@ -98,14 +105,16 @@ func (s *Service) PublicProfile(ctx context.Context, handle string) (PublicProfi
 		select account.id, account.username, account.show_nsfw_contributions_on_profile,
 		       restricted.user_id is not null,
 		       coalesce(profile.display_name, ''), coalesce(profile.biography, ''),
-		       coalesce(profile.contact_email, ''), profile.banner_tint,
+		       coalesce(profile.contact_email, ''), coalesce(profile.status, ''), profile.banner_tint,
 		       avatar.id, avatar.width, avatar.height,
 		       banner.id, banner.width, banner.height,
 		       (select count(*) from works
 		         where owner_id = account.id and lifecycle = 'published' and visibility = 'listed'
 		           and deleted_at is null and taken_down_at is null),
 		       array(select work_id from profile_featured_works
-		              where user_id = account.id order by position)
+		              where user_id = account.id order by position),
+		       (select coalesce(jsonb_object_agg(work_id, review), '{}') from profile_recommendations
+		         where user_id = account.id and review <> '')
 		  from users account
 		  left join restricted_profiles restricted on restricted.user_id = account.id
 		  left join public_profiles profile on profile.user_id = account.id
@@ -116,10 +125,10 @@ func (s *Service) PublicProfile(ctx context.Context, handle string) (PublicProfi
 		 where account.username = $1
 	`, handle).Scan(
 		&found.ID, &found.Handle, &found.ShowNSFWContributionsOnProfile, &found.Restricted,
-		&found.DisplayName, &found.Biography, &found.ContactEmail, &tint,
+		&found.DisplayName, &found.Biography, &found.ContactEmail, &found.Status, &tint,
 		&avatar.id, &avatar.width, &avatar.height,
 		&banner.id, &banner.width, &banner.height,
-		&found.Works, &found.FeaturedWorkIDs,
+		&found.Works, &found.FeaturedWorkIDs, &found.Reviews,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return PublicProfile{}, ErrProfileNotFound
@@ -192,14 +201,15 @@ func (s *Service) SaveProfile(ctx context.Context, owner api.Account, in Profile
 		return PublicProfile{}, err
 	}
 	_, err = tx.Exec(ctx, `
-		insert into public_profiles (user_id, display_name, biography, contact_email)
-		values ($1, $2, $3, $4)
+		insert into public_profiles (user_id, display_name, biography, contact_email, status)
+		values ($1, $2, $3, $4, $5)
 		on conflict (user_id) do update
 		   set display_name = excluded.display_name,
 		       biography = excluded.biography,
 		       contact_email = excluded.contact_email,
+		       status = excluded.status,
 		       updated_at = now()
-	`, owner.ID, edit.DisplayName, edit.Biography, edit.ContactEmail)
+	`, owner.ID, edit.DisplayName, edit.Biography, edit.ContactEmail, edit.Status)
 	if err != nil {
 		return PublicProfile{}, fmt.Errorf("save profile fields: %w", err)
 	}
@@ -213,6 +223,12 @@ func (s *Service) SaveProfile(ctx context.Context, owner api.Account, in Profile
 		`, owner.ID, position, link.Label, link.Address)
 		if err != nil {
 			return PublicProfile{}, fmt.Errorf("save profile link: %w", err)
+		}
+	}
+	for work, review := range edit.Reviews {
+		if _, err := tx.Exec(ctx, `update profile_recommendations set review = $3 where user_id = $1 and work_id = $2`,
+			owner.ID, work, review); err != nil {
+			return PublicProfile{}, fmt.Errorf("save a review: %w", err)
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -427,6 +443,19 @@ func validateProfileEdit(in ProfileEdit) (ProfileEdit, error) {
 	if err != nil {
 		return ProfileEdit{}, err
 	}
+	status, err := plainField("status", in.Status, statusLimit, false)
+	if err != nil {
+		return ProfileEdit{}, err
+	}
+	if len(in.Reviews) > recommendationLimit {
+		return ProfileEdit{}, FieldError{Field: "reviews", Message: "You can review up to four recommended works."}
+	}
+	reviews := make(map[uuid.UUID]string, len(in.Reviews))
+	for work, review := range in.Reviews {
+		if reviews[work], err = plainField("reviews", review, reviewLimit, true); err != nil {
+			return ProfileEdit{}, err
+		}
+	}
 	contactEmail := strings.TrimSpace(in.ContactEmail)
 	if contactEmail != "" {
 		contactEmail, err = normalizeEmail(contactEmail)
@@ -456,6 +485,8 @@ func validateProfileEdit(in ProfileEdit) (ProfileEdit, error) {
 		Biography:    biography,
 		ContactEmail: contactEmail,
 		Links:        links,
+		Status:       status,
+		Reviews:      reviews,
 	}, nil
 }
 
