@@ -7,9 +7,7 @@ import { DressRoom } from "@/components/dress/DressRoom";
 import { Shell } from "@/components/layout/Shell";
 import { Clamp } from "@/components/reading/Clamp";
 import { Contents, Tryout } from "@/components/reading/Contents";
-import { Openings, Talk } from "@/components/reading/Openings";
 import { Regex } from "@/components/reading/Regex";
-import { Story } from "@/components/reading/Story";
 import { RichText } from "@/components/ui/RichText";
 import type {
   BrowseWork,
@@ -23,16 +21,13 @@ import { canSendWork } from "@/lib/work-send";
 import { TYPE_LABELS } from "@/lib/work-types";
 import {
   entries,
-  facts,
   fill,
   fragments,
   groups,
-  openings,
   prose,
   scripts,
   shortName,
   stageView,
-  talk,
 } from "@/lib/work-view";
 import { CreatorLine } from "./card/CreatorLine";
 import { CardStage } from "./card/stage";
@@ -115,16 +110,6 @@ export async function ReaderPage({
       work={work}
     />
   );
-  const face =
-    work.isNsfw && work.nsfwPreference !== "shown"
-      ? undefined
-      : cover?.thumbUrl;
-  const ways = openings(work);
-  const turns = talk(work);
-  const known = facts(work);
-  const about = fill(prose(work, "description"), name);
-  const personality = fill(prose(work, "personality"), name);
-  const scenario = fill(prose(work, "scenario"), name);
   const book = groups(entries(work), "Entries");
   const all = fragments(work);
   const readme = all
@@ -185,71 +170,6 @@ export async function ReaderPage({
           view={view}
         >
           <div className="pb-chapter">
-            {ways.length ? (
-              <Section
-                id="openings"
-                title={ways.length > 1 ? "Ways to start" : "How it starts"}
-              >
-                <Openings name={name} picture={face} texts={ways} />
-              </Section>
-            ) : null}
-            {turns.length > 1 ? (
-              <Section title={`Talking with ${name}`}>
-                <Talk name={name} picture={face} turns={turns} />
-              </Section>
-            ) : null}
-            {work.type === "character" && (about || personality) ? (
-              <Section title={`About ${name}`}>
-                <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_21rem]">
-                  <div className="min-w-0 max-w-[46rem] text-article text-ink/85">
-                    <Clamp height={330}>
-                      <Story text={about || personality} />
-                    </Clamp>
-                  </div>
-                  <div className="flex min-w-0 flex-col gap-8 lg:order-first lg:col-start-2 lg:row-start-1">
-                    {known.length ? (
-                      <dl className="m-0 rounded-art bg-plane px-5 py-3">
-                        {known.map((one) => (
-                          <div
-                            className="flex justify-between gap-5 py-2 text-ui"
-                            key={one.name}
-                          >
-                            <dt className="shrink-0 text-mute">{one.name}</dt>
-                            <dd className="m-0 text-right font-medium text-ink">
-                              {one.value}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    ) : null}
-                    {about && personality ? (
-                      <div>
-                        <h3 className="mb-2 text-lede font-semibold text-ink">
-                          Personality
-                        </h3>
-                        <div className="text-prose text-ink/85">
-                          <Clamp height={190}>
-                            <Story text={personality} />
-                          </Clamp>
-                        </div>
-                      </div>
-                    ) : null}
-                    {scenario ? (
-                      <div>
-                        <h3 className="mb-2 text-lede font-semibold text-ink">
-                          Where you come in
-                        </h3>
-                        <div className="text-prose text-ink/85">
-                          <Clamp height={170}>
-                            <Story text={scenario} />
-                          </Clamp>
-                        </div>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-              </Section>
-            ) : null}
             {work.type === "preset" ? notesPart : null}
             {work.type === "lorebook" ? (
               <Section
@@ -307,14 +227,7 @@ export async function ReaderPage({
               </Section>
             ) : null}
             {book.length ? (
-              <Section
-                id="lorebook"
-                title={
-                  work.type === "lorebook"
-                    ? "Everything in it"
-                    : `The world around ${name}`
-                }
-              >
+              <Section id="lorebook" title="Everything in it">
                 <Contents groups={book} kind="entry" />
               </Section>
             ) : null}

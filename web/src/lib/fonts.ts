@@ -32,7 +32,7 @@ const gothic = Grenze_Gotisch({
 const machine = Chakra_Petch({
   variable: "--font-machine",
   subsets: ["latin"],
-  weight: "600",
+  weight: ["400", "600"],
   preload: false,
 });
 const pixel = Pixelify_Sans({
@@ -49,7 +49,7 @@ const brush = Caveat_Brush({
 const mincho = Shippori_Mincho_B1({
   variable: "--font-mincho",
   subsets: ["latin"],
-  weight: "700",
+  weight: ["400", "700"],
   preload: false,
 });
 const pop = Mochiy_Pop_One({

@@ -12,3 +12,6 @@ export function holdScroll() {
     `${window.scrollY}px`,
   );
 }
+
+// the work whose cover is on its way to its page, so the page does not bring it in a second time
+export const flight = { work: "" };

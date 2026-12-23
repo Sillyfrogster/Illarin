@@ -10,25 +10,15 @@ import {
   Send,
 } from "lucide-react";
 import Link from "next/link";
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { api } from "@/lib/api/client";
 import {
   type DownloadFormat,
   fetchRecordedVersionDownloads,
   type WorkConnectedApp,
-  type WorkConnectedAppList,
-  type WorkDetail,
 } from "@/lib/api/query";
-import { useAuth } from "@/lib/auth";
 import { shortMoment } from "@/lib/dates";
 import { installTrack } from "@/lib/install-track";
 import { installedVersionsLine } from "@/lib/installed-app-versions";
@@ -36,13 +26,10 @@ import {
   downloadAddress,
   installsInApp,
   isWaiting,
-  mainAction,
   orderedFormats,
-  readerAppFormat,
   type SendSetupState,
   sendActionLabel,
   sendFailureLine,
-  sendSetupState,
 } from "@/lib/work-send";
 import { workHref } from "@/lib/work-url";
 import { CompareFormats } from "./CompareFormats";
@@ -52,28 +39,11 @@ import { useCardStage } from "./card/stage";
 import { versionName } from "./card/WorkCard";
 import { FollowOffer } from "./follow/FollowOffer";
 import { InstallProgress } from "./InstallProgress";
+import { useGetWork, type Work } from "./use-get-work";
 
-const POLL_INTERVAL_MS = 8000;
-const POLL_LIMIT = 20;
 const DOWNLOADED_MS = 2600;
 
 const appNames = new Intl.ListFormat("en-US", { type: "conjunction" });
-
-type Work = Pick<
-  WorkDetail,
-  | "id"
-  | "name"
-  | "type"
-  | "downloads"
-  | "appFormats"
-  | "readerApp"
-  | "original"
-  | "isOwner"
-  | "hasPrivatePrompts"
-  | "allowedApps"
-  | "installedAppVersions"
-  | "media"
->;
 
 /** GetWork is the work page's one download button: it sends to a connected app, else downloads the file the work's apps read best, and turns the card over for the rest. */
 export function GetWork({
@@ -91,55 +61,30 @@ export function GetWork({
   typeLabel: string;
   work: Work;
 }) {
-  const { account } = useAuth();
   const stage = useCardStage();
   const button = useRef<HTMLElement>(null);
-  const [connectedApps, setConnectedApps] = useState(initialApps);
-  const [busy, setBusy] = useState(false);
-  const [enablingApp, setEnablingApp] = useState("");
-  const [failure, setFailure] = useState("");
+  const {
+    busy,
+    connectedApps,
+    dismiss,
+    downloads,
+    enableReceive,
+    enablingApp,
+    failure,
+    main,
+    original,
+    receiving,
+    send: queue,
+    setup: needed,
+    waiting,
+  } = useGetWork({ connectedApps: initialApps, sendable, work });
+  const setup = primary ? needed : null;
   const [offering, setOffering] = useState(false);
   const [comparing, setComparing] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
-  const polls = useRef(0);
   const installs = installsInApp(work.type);
   const viewing = primary ? stage.viewing : null;
   const older = useOlderDownload(work.id, viewing?.number ?? null);
-
-  const read = useCallback(async () => {
-    const { data } = await api<WorkConnectedAppList>(
-      "GET",
-      `/v1/works/${work.id}/connected-apps`,
-      { cache: "no-store" },
-    );
-    setConnectedApps(data?.items ?? []);
-  }, [work.id]);
-
-  useEffect(() => {
-    if (account === undefined) return;
-    if (!account || !sendable) {
-      setConnectedApps([]);
-      return;
-    }
-    void read();
-  }, [account, sendable, read]);
-
-  const waiting = connectedApps.some((one) => isWaiting(one.send));
-  useEffect(() => {
-    if (!waiting) {
-      polls.current = 0;
-      return;
-    }
-    const timer = setInterval(() => {
-      polls.current += 1;
-      if (polls.current > POLL_LIMIT) {
-        clearInterval(timer);
-        return;
-      }
-      void read();
-    }, POLL_INTERVAL_MS);
-    return () => clearInterval(timer);
-  }, [waiting, read]);
 
   const { setCollecting } = stage;
   useEffect(() => {
@@ -151,32 +96,6 @@ export function GetWork({
     const timer = setTimeout(() => setDownloaded(false), DOWNLOADED_MS);
     return () => clearTimeout(timer);
   }, [downloaded]);
-
-  async function act(path: string, method: "POST" | "DELETE", body?: unknown) {
-    setBusy(true);
-    setFailure("");
-    try {
-      const { error, response } = await api<unknown>(method, path, { body });
-      if (!response.ok) {
-        setFailure(
-          typeof error === "object" &&
-            error !== null &&
-            "error" in error &&
-            typeof error.error === "string"
-            ? error.error
-            : "Illarin could not do that. Try again in a moment.",
-        );
-        return false;
-      }
-      await read();
-      return true;
-    } catch {
-      setFailure("Can't reach Illarin. Check your connection and try again.");
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
 
   const picture = work.media.find((image) => image.isCover)?.thumbUrl;
 
@@ -193,49 +112,9 @@ export function GetWork({
 
   async function send(app: WorkConnectedApp) {
     takeOff();
-    const sent = await act(`/v1/works/${work.id}/sends`, "POST", {
-      connectedAppId: app.connectedAppId,
-    });
-    if (sent) setOffering(true);
+    if (await queue(app)) setOffering(true);
   }
 
-  async function enableReceive(app: WorkConnectedApp) {
-    if (enablingApp || busy) return;
-    setEnablingApp(app.connectedAppId);
-    setFailure("");
-    const permissions = app.reportsLibrary
-      ? ["work:receive", "library:sync"]
-      : ["work:receive"];
-    try {
-      const { error, response } = await api<unknown>(
-        "PUT",
-        `/v1/connected-apps/${app.connectedAppId}/permissions`,
-        { body: { permissions } },
-      );
-      if (!response.ok) {
-        setFailure(
-          typeof error === "object" &&
-            error !== null &&
-            "error" in error &&
-            typeof error.error === "string"
-            ? error.error
-            : `Illarin could not turn on receiving for ${app.name}. Try again.`,
-        );
-        return;
-      }
-      await read();
-    } catch {
-      setFailure("Can't reach Illarin. Check your connection and try again.");
-    } finally {
-      setEnablingApp("");
-    }
-  }
-
-  const forApp = readerAppFormat(work.appFormats, work.readerApp);
-  const formats = orderedFormats(work.downloads, forApp?.format ?? null);
-  const downloads = work.hasPrivatePrompts ? [] : formats;
-  const receiving = connectedApps.filter((one) => one.canReceive);
-  const original = work.isOwner ? work.original : null;
   const versionsLine = installedVersionsLine(work);
   const tracks = installs
     ? connectedApps.map(installTrack).filter((track) => track !== null)
@@ -243,14 +122,6 @@ export function GetWork({
   const standing = installs
     ? []
     : connectedApps.filter((one) => one.send !== null);
-  const main = mainAction({
-    connected: connectedApps,
-    downloads,
-    forApp,
-    hasOriginal: original !== null,
-    readerApp: work.readerApp,
-  });
-
   const mainFormat = main?.kind === "download" ? main.format : null;
   const backFormat = mainFormat ?? downloads[0] ?? null;
   const otherSends = receiving.filter(
@@ -293,15 +164,6 @@ export function GetWork({
       : null;
 
   const cardUrl = workHref(work.id, work.name);
-  const setup =
-    !main && sendable && primary
-      ? sendSetupState({
-          account,
-          allowedApps: work.allowedApps,
-          connectedApps,
-        })
-      : null;
-
   if (!main) {
     if (!setup || setup.kind === "loading") {
       return (
@@ -435,9 +297,7 @@ export function GetWork({
           app={app}
           busy={busy}
           key={app.connectedAppId}
-          onDismiss={() =>
-            app.send && void act(`/v1/sends/${app.send.id}`, "DELETE")
-          }
+          onDismiss={() => void dismiss(app)}
         />
       ))}
       {offering ? <FollowOffer /> : null}
@@ -452,11 +312,7 @@ export function GetWork({
             <InstallProgress
               busy={busy}
               key={track.app.connectedAppId}
-              onDismiss={() => {
-                if (track.app.send) {
-                  void act(`/v1/sends/${track.app.send.id}`, "DELETE");
-                }
-              }}
+              onDismiss={() => void dismiss(track.app)}
               track={track}
             />
           ))}
@@ -474,7 +330,7 @@ type Older =
   | { state: "refused"; refusal: string };
 
 /** useOlderDownload loads the file an older version downloads as, once the reader moves to it. */
-function useOlderDownload(workId: string, number: number | null): Older {
+export function useOlderDownload(workId: string, number: number | null): Older {
   const [older, setOlder] = useState<Older>({ state: "none" });
   useEffect(() => {
     if (number === null) {
@@ -506,7 +362,7 @@ function useOlderDownload(workId: string, number: number | null): Older {
   return older;
 }
 
-function OlderButton({
+export function OlderButton({
   button,
   older,
   onDownload,
@@ -586,7 +442,7 @@ function SendButton({
 }
 
 /** SendSetupBox helps the reader get ready to send a send-only card. */
-function SendSetupBox({
+export function SendSetupBox({
   aside,
   cardUrl,
   enablingApp,

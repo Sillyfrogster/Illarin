@@ -1,8 +1,9 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" source(none);
 @import "../components/dress/patterns.css";
-@import "../components/profile/creator-card.css";
+@import "../components/character/character.css";
 @import "../components/brand/wings.css";
+@import "../components/profile/creator-card.css";
 @source "../app";
 @source "../components";
 @source "../lib";
@@ -483,10 +484,6 @@ img {
   animation-timing-function: var(--ease-wipe);
 }
 
-::view-transition-image-pair(.morph) {
-  animation: 560ms var(--ease-wipe) both via-blur;
-}
-
 ::view-transition-old(.morph),
 ::view-transition-new(.morph) {
   height: 100%;
@@ -515,12 +512,6 @@ html:active-view-transition-type(nav-forward)::view-transition-new(.page) {
 html:active-view-transition-type(nav-back)::view-transition-new(.page) {
   --wipe-from: inset(0 100% 0 0);
   animation: 560ms var(--ease-wipe) both page-wipe;
-}
-
-@keyframes via-blur {
-  35% {
-    filter: blur(4px);
-  }
 }
 
 @keyframes page-step-back {

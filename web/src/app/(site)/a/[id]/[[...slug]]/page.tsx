@@ -17,6 +17,7 @@ import { workMetadata } from "@/lib/work-metadata";
 import { canSendWork } from "@/lib/work-send";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { isWorkId, workRedirect } from "@/lib/work-url";
+import { CharacterPage } from "./CharacterPage";
 import { GitHubReleases } from "./GitHubReleases";
 import { ReaderPage } from "./ReaderPage";
 import { WorkBlocks } from "./WorkBlocks";
@@ -42,6 +43,7 @@ export async function generateMetadata({
 
 export default async function WorkPage({
   params,
+  searchParams,
 }: PageProps<"/a/[id]/[[...slug]]">) {
   const { id, slug } = await params;
   const published = await loadWork(id);
@@ -64,14 +66,10 @@ export default async function WorkPage({
     const others = await fetchWorks({ creator: work.creator, limit: 8 }, cookie)
       .then((page) => page.items.filter((one) => one.id !== work.id))
       .catch(() => []);
-    return (
-      <ReaderPage
-        connectedApps={connectedApps}
-        creator={creator}
-        others={others}
-        work={work}
-      />
-    );
+    const parts = { connectedApps, creator, others, work };
+    if (work.type !== "character") return <ReaderPage {...parts} />;
+    const kept = (await cookies()).get(`illarin-page-${work.id}`)?.value;
+    return <CharacterPage {...parts} asked={await searchParams} kept={kept} />;
   }
   const typeLabel = TYPE_LABELS[work.type];
   const isDraft = work.lifecycle === "draft";

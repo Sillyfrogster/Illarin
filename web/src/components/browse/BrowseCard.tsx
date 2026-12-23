@@ -3,10 +3,22 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Download, EyeOff } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  ViewTransition,
+} from "react";
+import { CreatorHover } from "@/components/profile/CreatorCard";
 import type { BrowseWork, NsfwPreference, WorkDetail } from "@/lib/api/query";
 import { cn } from "@/lib/cn";
 import { plainLook } from "@/lib/dress";
+import {
+  flight,
+  holdScroll,
+  workCoverTransition,
+} from "@/lib/view-transitions";
 import { workDisplayName } from "@/lib/work-name";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
@@ -46,6 +58,7 @@ export function BrowseCard({
 }) {
   const [resting, setResting] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const prefetch = usePrefetchPeek();
   const blurred = work.isNsfw === true && preference !== "shown";
@@ -72,28 +85,36 @@ export function BrowseCard({
       onPointerLeave={leave}
     >
       <div className="relative">
-        <div className="relative aspect-3/4 overflow-hidden rounded-control bg-inset">
-          {work.cover && !failed ? (
-            // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.
-            <img
-              alt=""
-              className="size-full object-cover object-top transition-[filter] duration-200 group-hover/card:brightness-110"
-              height={work.cover.height}
-              loading={eager ? "eager" : "lazy"}
-              onError={() => setFailed(true)}
-              src={work.cover.url}
-              width={work.cover.width}
-            />
-          ) : (
-            <NameCover id={work.id} name={name} type={TYPE_LABELS[work.type]} />
-          )}
-          {blurred ? (
-            <span className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-chip bg-media/85 px-2 py-1 text-meta font-medium text-on-media">
-              <EyeOff aria-hidden="true" className="size-3.5" />
-              Adult
-            </span>
-          ) : null}
-        </div>
+        <ViewTransition
+          {...(leaving ? workCoverTransition(work.id) : { default: "none" })}
+        >
+          <div className="relative aspect-3/4 overflow-hidden rounded-control bg-inset">
+            {work.cover && !failed ? (
+              // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.
+              <img
+                alt=""
+                className="size-full object-cover object-top transition-[filter] duration-200 group-hover/card:brightness-110"
+                height={work.cover.height}
+                loading={eager ? "eager" : "lazy"}
+                onError={() => setFailed(true)}
+                src={work.cover.url}
+                width={work.cover.width}
+              />
+            ) : (
+              <NameCover
+                id={work.id}
+                name={name}
+                type={TYPE_LABELS[work.type]}
+              />
+            )}
+            {blurred ? (
+              <span className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-chip bg-media/85 px-2 py-1 text-meta font-medium text-on-media">
+                <EyeOff aria-hidden="true" className="size-3.5" />
+                Adult
+              </span>
+            ) : null}
+          </div>
+        </ViewTransition>
         <AnimatePresence>
           {resting && !blurred ? <Inside key="inside" work={work} /> : null}
         </AnimatePresence>
@@ -106,6 +127,12 @@ export function BrowseCard({
           <Link
             className="text-ink outline-none group-hover/card:text-accent before:absolute before:inset-0 before:z-1 before:rounded-control focus-visible:before:ring-2 focus-visible:before:ring-accent"
             href={workHref(work.id, work.name)}
+            onClick={() => {
+              holdScroll();
+              flight.work = work.id;
+              setLeaving(true);
+            }}
+            transitionTypes={["nav-forward"]}
           >
             {name}
           </Link>
@@ -120,13 +147,15 @@ export function BrowseCard({
             <span className="shrink-0">{TYPE_LABELS[work.type]}</span>
           ) : null}
           {byline ? (
-            <Link
-              className="relative z-2 truncate hover:text-ink hover:underline"
-              href={`/@${work.creator}`}
-              prefetch={false}
-            >
-              {work.creator}
-            </Link>
+            <CreatorHover handle={work.creator}>
+              <Link
+                className="relative z-2 truncate hover:text-ink hover:underline"
+                href={`/@${work.creator}`}
+                prefetch={false}
+              >
+                {work.creator}
+              </Link>
+            </CreatorHover>
           ) : null}
           {work.downloadCount ? (
             <span className="ml-auto flex shrink-0 items-center gap-1 tabular-nums">
@@ -162,10 +191,10 @@ export function NameCover({
         data-pattern={pattern}
         style={{ background: `oklch(0.39 0.09 ${hue})` }}
       />
-      <span className="relative line-clamp-4 text-[clamp(1.125rem,14cqi,2rem)] leading-[1.05] font-semibold text-balance text-white">
+      <span className="relative line-clamp-4 text-[clamp(1.125rem,14cqi,2rem)] leading-[1.05] font-semibold text-balance text-on-media">
         {name}
       </span>
-      <span className="relative mt-2 text-meta text-white/75">{type}</span>
+      <span className="relative mt-2 text-meta text-on-media/75">{type}</span>
     </span>
   );
 }

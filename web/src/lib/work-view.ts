@@ -1,4 +1,5 @@
 import type { WorkDetail, WorkElement } from "@/lib/api/query";
+import type { Focus } from "./cover-focus";
 import type { Tone } from "./dress";
 
 type Texts = { texts: { id?: string; name?: string; text: string }[] };
@@ -139,12 +140,17 @@ export function facts(work: WorkDetail): { name: string; value: string }[] {
   const found: { name: string; value: string }[] = [];
   for (const line of lines.slice(0, 40)) {
     const match = line.match(
-      /^[\s\-•*#[(]*([A-Z][A-Za-z /&]{1,20}?)[*\]]*\s*:[*\]]*\s*(.{1,90}?)[\])]*$/,
+      /^[\s\-•*#[(]*([A-Z][A-Za-z /&]{1,20}?)[*\]]*\s*:[*\]]*\s*(.{1,90})$/,
     );
     if (!match || /name/i.test(match[1])) continue;
-    const value = match[2].replace(/[*;]/g, "").trim();
-    if (value && !/[,:]$/.test(value))
-      found.push({ name: match[1].trim(), value });
+    const open = match[2].replace(/\*/g, "").replace(/;\s*$/, "").trim();
+    const value = open.includes("(") ? open : open.replace(/[\])]+$/, "");
+    if (value && !/[,:]$/.test(value)) {
+      const name = match[1].trim();
+      const same = found.find((one) => one.name === name);
+      if (same) same.value += `, ${value}`;
+      else found.push({ name, value });
+    }
     if (found.length === 10) break;
   }
   return found.length > 1 ? found : [];
@@ -176,6 +182,7 @@ export type Item = {
 };
 export type Group = { name: string; items: Item[] };
 
+// an unnamed entry is often wrapped in a tag that names it, like <old_town>
 export function groups(list: (Entry | Fragment)[], first: string): Group[] {
   const found: Group[] = [{ name: first, items: [] }];
   list.forEach((one, at) => {
@@ -195,8 +202,15 @@ export function groups(list: (Entry | Fragment)[], first: string): Group[] {
       .replace(/<[^>]+>|[*#`_]/g, "")
       .replace(/\s+/g, " ")
       .trim();
+    const wrapper = one.text.match(
+      /^\s*<([a-z][a-z0-9]*(?:_[a-z0-9]+)*)>/i,
+    )?.[1];
+    const wrapped = wrapper
+      ?.replace(/_/g, " ")
+      .replace(/(^|\s)\p{Ll}/gu, (letter) => letter.toUpperCase());
     const name =
       written ||
+      wrapped ||
       keys[0] ||
       (hidden ? "Private prompt" : `${opening.slice(0, 44)}…`);
     found[found.length - 1].items.push({
@@ -221,6 +235,7 @@ export type Picture = {
 };
 
 export type StageView = {
+  focus?: Focus;
   id: string;
   name: string;
   type: WorkDetail["type"];

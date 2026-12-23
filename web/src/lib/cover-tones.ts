@@ -1,27 +1,35 @@
 import "server-only";
 import sharp from "sharp";
+import { coverFocus, type Focus } from "./cover-focus";
 import { BRAND_TONE, type Tone } from "./dress";
 import { mediaUrl } from "./site-metadata";
 
-const remembered = new Map<string, Promise<Tone[]>>();
+type Cover = { tones: Tone[]; focus?: Focus };
+
+const remembered = new Map<string, Promise<Cover>>();
 
 // reads through the media address, since the API answers picture requests with an empty body
-export function coverTones(url: string | undefined): Promise<Tone[]> {
-  if (!url) return Promise.resolve([BRAND_TONE]);
+export function readCover(url: string): Promise<Cover> {
   const known = remembered.get(url);
   if (known) return known;
   const reading = read(url).catch(() => {
     remembered.delete(url);
-    return [BRAND_TONE];
+    return { tones: [BRAND_TONE] };
   });
   remembered.set(url, reading);
   return reading;
 }
 
-async function read(url: string): Promise<Tone[]> {
+export async function coverTones(url: string | undefined): Promise<Tone[]> {
+  return url ? (await readCover(url)).tones : [BRAND_TONE];
+}
+
+async function read(url: string): Promise<Cover> {
   const answer = await fetch(new URL(url, mediaUrl));
-  if (!answer.ok) return [BRAND_TONE];
-  const { data } = await sharp(Buffer.from(await answer.arrayBuffer()))
+  if (!answer.ok) return { tones: [BRAND_TONE] };
+  const image = sharp(Buffer.from(await answer.arrayBuffer()));
+  const focus = await coverFocus(image);
+  const { data } = await image
     .resize(48, 48, { fit: "fill" })
     .removeAlpha()
     .toColourspace("srgb")
@@ -55,7 +63,10 @@ async function read(url: string): Promise<Tone[]> {
     if (!near) tones.push({ hue, chroma: Math.max(0.07, bin.c / bin.weight) });
     if (tones.length === 5) break;
   }
-  return tones.length ? tones : [{ hue: 293, chroma: 0.02 }];
+  return {
+    tones: tones.length ? tones : [{ hue: 293, chroma: 0.02 }],
+    focus,
+  };
 }
 
 function oklch(red: number, green: number, blue: number) {
