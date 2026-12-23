@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -92,7 +94,7 @@ type preparedUpload struct {
 	Name           string
 	Blurb          string
 	Tags           []string
-	IsNSFW         bool
+	IsNSFW         *bool
 	Visibility     work.Visibility
 	Blocks         []block.Block
 	SuppliedRoles  []block.Role
@@ -403,6 +405,16 @@ func (s *Service) leaseNextUpload(ctx context.Context) (uploadJob, bool, error) 
 	return job, true, nil
 }
 
+// nameFromFile names a work whose file carries no name: "harbor_lore.json" becomes "harbor lore"
+func nameFromFile(filename string) string {
+	stem := strings.TrimSuffix(filepath.Base(filename), filepath.Ext(filename))
+	words := strings.Join(strings.Fields(strings.NewReplacer("_", " ", "-", " ").Replace(stem)), " ")
+	if runes := []rune(words); len(runes) > page.MaxNameRunes {
+		words = string(runes[:page.MaxNameRunes])
+	}
+	return words
+}
+
 func prepareUpload(job uploadJob, parsed format.Parsed) (preparedUpload, error) {
 	workType := parsed.Type
 	if workType == "" {
@@ -416,6 +428,9 @@ func prepareUpload(job uploadJob, parsed format.Parsed) (preparedUpload, error) 
 	if job.Name != nil {
 		name = *job.Name
 	}
+	if strings.TrimSpace(name) == "" && job.Target == nil {
+		name = nameFromFile(job.Filename)
+	}
 	blurb := parsed.Header.Blurb
 	if job.Blurb != nil {
 		blurb = *job.Blurb
@@ -427,12 +442,9 @@ func prepareUpload(job uploadJob, parsed format.Parsed) (preparedUpload, error) 
 	if tags == nil {
 		tags = []string{}
 	}
-	isNSFW := false
-	if parsed.IsNSFW != nil {
-		isNSFW = *parsed.IsNSFW
-	}
+	isNSFW := parsed.IsNSFW
 	if job.IsNSFW != nil {
-		isNSFW = *job.IsNSFW
+		isNSFW = job.IsNSFW
 	}
 	return preparedUpload{
 		Type: workType, Format: parsed.Format,
@@ -632,14 +644,13 @@ func (s *Service) writeUploadResultWithDecisions(
 		return job.Target.WorkID, nil
 	}
 	workID := uuid.New()
-	isNSFW := prepared.IsNSFW
 	a := work.Work{
 		ID: workID, Type: prepared.Type, Format: prepared.Format,
 		OriginalFormat: &prepared.Format,
 		WorkVersion:    prepared.Header.WorkVersion,
 		CreditedAuthor: prepared.Header.CreditedAuthor, Nickname: prepared.Header.Nickname,
 		Name: prepared.Name, Blurb: prepared.Blurb, Tags: prepared.Tags,
-		IsNSFW: &isNSFW, Visibility: prepared.Visibility,
+		IsNSFW: prepared.IsNSFW, Visibility: prepared.Visibility,
 		Lifecycle: work.LifecycleDraft,
 	}
 	if _, err := work.InsertWork(ctx, tx, a, job.OwnerID, prepared.CreatedAt); err != nil {

@@ -25,6 +25,7 @@ func ExampleMetadata(name string) map[string]any {
 		"filename":   name + ".bin",
 		"name":       name,
 		"confirmed":  true,
+		"isNsfw":     false,
 		"visibility": "listed",
 	}
 }

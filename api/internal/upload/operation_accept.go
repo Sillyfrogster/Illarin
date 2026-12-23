@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -106,9 +105,7 @@ func (s *Service) uploadFailureMessage(reason string) string {
 	case "malformed_input":
 		return "The file is malformed and could not be read."
 	case "unsupported_format":
-		return "No supported format recognised this file. Illarin can read " +
-			joinReadable(s.reg.ReadableLabels()) +
-			". If yours is not one of those, start from nothing and build it here."
+		return "Illarin found no character, lorebook, preset, theme, pack or extension in this file."
 	case "unsupported_version":
 		return "The file uses a version Illarin cannot read safely."
 	case "safety_violation":
@@ -119,15 +116,5 @@ func (s *Service) uploadFailureMessage(reason string) string {
 		return "This file is a different type from the work it would update."
 	default:
 		return "Illarin could not finish this upload. Please try again."
-	}
-}
-func joinReadable(labels []string) string {
-	switch len(labels) {
-	case 0:
-		return "nothing yet"
-	case 1:
-		return labels[0]
-	default:
-		return strings.Join(labels[:len(labels)-1], ", ") + " and " + labels[len(labels)-1]
 	}
 }

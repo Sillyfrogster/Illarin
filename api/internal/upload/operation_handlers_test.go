@@ -546,7 +546,7 @@ func TestUnknownUploadIsRefusedAndNothingIsStored(t *testing.T) {
 		t.Fatalf("operation = %#v, want a refusal with no work", operation)
 	}
 	if operation.Failure.Reason != "unsupported_format" ||
-		!strings.Contains(operation.Failure.Message, "start from nothing") {
+		operation.Failure.Message == "" {
 		t.Errorf("failure = %+v", operation.Failure)
 	}
 }

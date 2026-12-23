@@ -144,7 +144,9 @@ func (s *Service) replacementPreview(ctx context.Context, tx pgx.Tx, workID uuid
 	current := roleContent(working)
 	incomingRoles := roleContent(incoming)
 	unsupported := make([]string, 0)
+	label := prepared.Format
 	if declaration, known := s.reg.Declaration(prepared.Format); known {
+		label = declaration.Label
 		for role := range current {
 			support, declared := declaration.Roles[role]
 			if _, supplied := incomingRoles[role]; supplied || (declared && support.Write.Grade != format.SupportNone) {
@@ -155,7 +157,7 @@ func (s *Service) replacementPreview(ctx context.Context, tx pgx.Tx, workID uuid
 	}
 	slices.Sort(unsupported)
 	return Preview{
-		Format: prepared.Format, Groups: groups, Conflicts: conflicts,
+		Format: label, Groups: groups, Conflicts: conflicts,
 		Unrepresentable: unsupported, MissingWording: missingWording,
 		PrivatePrompts: len(prepared.PrivatePrompts),
 	}, nil

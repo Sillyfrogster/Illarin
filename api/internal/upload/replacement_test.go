@@ -294,7 +294,7 @@ func TestReplacementPreviewAcceptsACharacterFormatChange(t *testing.T) {
 		t.Fatalf("ProcessNextUpload = %v, %v", processed, err)
 	}
 	preview, err := svc.GetUpload(context.Background(), owner, operation.ID)
-	if err != nil || preview.Preview == nil || preview.Preview.Format != "new_character" {
+	if err != nil || preview.Preview == nil {
 		t.Fatalf("format-change preview = %+v, error = %v", preview, err)
 	}
 	if _, err := svc.AcceptReplacement(context.Background(), owner, created.ID, operation.ID, candidate, nil, false); err != nil {

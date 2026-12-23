@@ -134,22 +134,6 @@ func (r *Registry) Declaration(id string) (Declaration, bool) {
 	return module.Declaration(), true
 }
 
-func (r *Registry) ReadableLabels() []string {
-	ids := make([]string, 0, len(r.modules))
-	for id := range r.modules {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	labels := make([]string, 0, len(ids))
-	for _, id := range ids {
-		declaration := r.modules[id].Declaration()
-		if declaration.Direction.Read && declaration.Input == InputFile {
-			labels = append(labels, declaration.Label)
-		}
-	}
-	return labels
-}
-
 func (r *Registry) Resolve(file Inspection) (Resolution, bool, error) {
 	var candidates []Resolution
 	for _, module := range r.modules {
