@@ -3,18 +3,17 @@
 import { useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { type CSSProperties, useEffect, useMemo, useRef } from "react";
+import {
+  takeFlight,
+  WING_SHAPE,
+  wingBody,
+  within,
+} from "@/components/brand/flight";
 import { sideMasks } from "@/components/brand/wing-mask";
 import type { HomeWork } from "@/lib/home-works";
 
 const COLUMNS = 9;
 const ROWS = 4;
-const SHAPE = 418 / 294;
-const PULL = 20;
-const DRAG = 8.4;
-const TILT = 13;
-
-const within = (value: number, least: number, most: number) =>
-  Math.min(Math.max(value, least), Math.max(least, most));
 
 // the best-known works go in the middle, where the butterfly rests
 function arranged(works: HomeWork[]): (HomeWork & { cell: number })[] {
@@ -99,10 +98,16 @@ function fly(stage: HTMLElement, still: boolean) {
   const skins = wings.map((wing) => wing.children[1] as HTMLElement);
   let wide = 0;
   let room = stage.getBoundingClientRect();
-  const at = { x: 0, y: 0, vx: 0, vy: 0, size: 1, grow: 0, beat: 0 };
-  const goal = { x: 0, y: 0 };
-  let frame = 0;
-  let last = 0;
+  const flight = takeFlight((at) => {
+    const skin = String(within(1.15 - at.size * 2.6, 0, 1));
+    wings.forEach((wing, side) => {
+      const body = wingBody(at, side, wide);
+      wing.style.transform = body.toString();
+      lights[side].style.transform = body.inverse().toString();
+      skins[side].style.opacity = skin;
+    });
+  }, still);
+  const { goal, wake } = flight;
 
   const rest = () => {
     goal.x = room.width / 2;
@@ -113,55 +118,13 @@ function fly(stage: HTMLElement, still: boolean) {
     wide = Math.min(room.width * 0.94, room.height * 1.02, 1080);
     for (const wing of wings) {
       wing.style.width = `${wide}px`;
-      wing.style.height = `${wide / SHAPE}px`;
+      wing.style.height = `${wide / WING_SHAPE}px`;
     }
     for (const light of lights) {
       light.style.width = `${room.width}px`;
       light.style.height = `${room.height}px`;
     }
     rest();
-  };
-
-  const draw = () => {
-    const speed = Math.hypot(at.vx, at.vy);
-    const push = Math.min(1, speed / 700);
-    const open = 1 - push * 0.62 * (0.5 - 0.5 * Math.cos(at.beat));
-    const lean = within(at.vx / 90, -TILT, TILT);
-    const skin = String(within(1.15 - at.size * 2.6, 0, 1));
-    wings.forEach((wing, side) => {
-      const body = new DOMMatrix()
-        .translate(at.x, at.y)
-        .rotate(lean)
-        .scale(at.size * open, at.size)
-        .skewY((side ? -1 : 1) * (1 - open) * 16)
-        .translate(-wide / 2, -wide / SHAPE / 2);
-      wing.style.transform = body.toString();
-      lights[side].style.transform = body.inverse().toString();
-      skins[side].style.opacity = skin;
-    });
-  };
-
-  const step = (now: number) => {
-    const gap = Math.min((now - last) / 1000, 1 / 30);
-    last = now;
-    at.vx += ((goal.x - at.x) * PULL - at.vx * DRAG) * gap;
-    at.vy += ((goal.y - at.y) * PULL - at.vy * DRAG) * gap;
-    at.x += at.vx * gap;
-    at.y += at.vy * gap;
-    at.grow += ((1 - at.size) * 16 - at.grow * 8) * gap;
-    at.size += at.grow * gap;
-    at.beat += gap * (9 + Math.hypot(at.vx, at.vy) / 110);
-    draw();
-    const moving =
-      Math.hypot(at.vx, at.vy) > 1.5 ||
-      Math.hypot(goal.x - at.x, goal.y - at.y) > 0.6 ||
-      Math.abs(1 - at.size) > 0.002;
-    frame = moving ? requestAnimationFrame(step) : 0;
-  };
-  const wake = () => {
-    if (frame || still) return;
-    last = performance.now();
-    frame = requestAnimationFrame(step);
   };
 
   const follow = (x: number, y: number) => {
@@ -188,22 +151,12 @@ function fly(stage: HTMLElement, still: boolean) {
   };
   const onResize = () => {
     measure();
-    at.x = goal.x;
-    at.y = goal.y;
-    draw();
+    flight.land();
   };
 
   measure();
-  at.x = goal.x;
-  at.y = goal.y;
-  const mark = document.querySelector("header a svg")?.getBoundingClientRect();
-  if (!still && mark && window.scrollY < 80) {
-    at.x = mark.left + mark.height / 2 - room.left;
-    at.y = mark.top + mark.height / 2 - room.top;
-    at.size = Math.max(0.04, mark.height / wide);
-    at.vy = 420;
-  }
-  draw();
+  flight.land();
+  flight.fromHeader(room, wide);
   stage.dataset.ready = "true";
   wake();
   stage.addEventListener("pointermove", onMove);
@@ -211,7 +164,7 @@ function fly(stage: HTMLElement, still: boolean) {
   stage.addEventListener("focusin", onFocus);
   window.addEventListener("resize", onResize);
   return () => {
-    cancelAnimationFrame(frame);
+    flight.stop();
     stage.removeEventListener("pointermove", onMove);
     stage.removeEventListener("pointerleave", onLeave);
     stage.removeEventListener("focusin", onFocus);
