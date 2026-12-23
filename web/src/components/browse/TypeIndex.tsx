@@ -26,12 +26,10 @@ const WING =
 
 /** TypeIndex lists every type browse holds with its count, with the butterfly resting on the chosen one. */
 export function TypeIndex({
-  basePath,
   filters,
   navigate,
   overview,
 }: {
-  basePath: string;
   filters: BrowseFilters;
   navigate: (next: BrowseFilters) => void;
   overview: BrowsePage | undefined;
@@ -79,10 +77,11 @@ export function TypeIndex({
                       here ? "text-ink" : "text-mute hover:text-ink",
                       empty && "opacity-45",
                     )}
-                    href={buildBrowseHref(
-                      { ...filters, type: entry.type, facet: undefined },
-                      basePath,
-                    )}
+                    href={buildBrowseHref({
+                      ...filters,
+                      type: entry.type,
+                      facet: undefined,
+                    })}
                     onClick={(event) => {
                       event.preventDefault();
                       setChosen(entry.key);

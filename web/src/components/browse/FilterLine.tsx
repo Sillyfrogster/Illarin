@@ -64,7 +64,7 @@ export function FilterLine({
   overview: BrowsePage | undefined;
   preference: NsfwPreference;
   setAdultOpen: (open: boolean) => void;
-  setApp: ((app: string) => void) | null;
+  setApp: (app: string) => void;
   setPreference: (next: NsfwPreference) => void;
 }) {
   const facets = overview?.facets ?? [];
@@ -81,7 +81,7 @@ export function FilterLine({
       <div className="-ml-4 min-w-0 flex-1">
         <Scroller>
           <div className="flex w-max items-center gap-2 pr-6 pl-4">
-            {setApp && overview ? (
+            {overview ? (
               <WordMenu
                 label={asking ? "Pick your app" : `For ${appName ?? "any app"}`}
                 locked={locked}

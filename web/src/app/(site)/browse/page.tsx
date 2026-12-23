@@ -56,7 +56,6 @@ export default async function BrowsePage({
               : "Everything"
         }
         initialPage={initialPage}
-        showHeading
       />
     </>
   );

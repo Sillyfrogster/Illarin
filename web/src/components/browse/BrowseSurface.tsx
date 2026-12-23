@@ -12,7 +12,6 @@ import { Shell } from "@/components/layout/Shell";
 import { ANY_APP } from "@/components/preferences/PreferenceChoices";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
-import { WorkOwnerMenu } from "@/components/work/WorkOwnerMenu";
 import {
   type BrowseCursor,
   type BrowseFilters,
@@ -31,7 +30,6 @@ import {
 } from "@/lib/nsfw-preference";
 import { tagSearchHref } from "@/lib/tag-search";
 import { BrowseCard } from "./BrowseCard";
-import { BrowseSearch } from "./BrowseSearch";
 import { BrowseLoading, Message } from "./BrowseStates";
 import { CARDS } from "./cards";
 import { FilterLine } from "./FilterLine";
@@ -41,30 +39,17 @@ import { useBrowseNavigation } from "./use-browse-navigation";
 const PAGE = 24;
 
 export function BrowseSurface({
-  basePath = "/browse",
-  creator,
   filters,
   heading,
   initialPage,
-  search,
-  showHeading = false,
 }: {
-  basePath?: string;
-  creator?: string;
   filters: BrowseFilters;
   heading: string;
   initialPage: BrowsePage | null;
-  search?: {
-    hint?: string;
-    label: string;
-    placeholder: string;
-    tags?: boolean;
-  };
-  showHeading?: boolean;
 }) {
   const queryClient = useQueryClient();
   const { account } = useAuth();
-  const { navigate, pending } = useBrowseNavigation(basePath);
+  const { navigate, pending } = useBrowseNavigation("/browse");
   const panel = useId();
 
   const [preferenceOverride, setPreferenceOverride] =
@@ -84,11 +69,10 @@ export function BrowseSurface({
   }, [account]);
 
   const query = useInfiniteQuery({
-    queryKey: workKeys.list(filters, preferenceOverride, creator),
+    queryKey: workKeys.list(filters, preferenceOverride),
     queryFn: ({ pageParam }) =>
       fetchWorks({
         ...filters,
-        creator,
         limit: PAGE,
         nsfw: preferenceOverride,
         ...pageParam,
@@ -111,7 +95,7 @@ export function BrowseSurface({
   const preference =
     preferenceOverride ?? overview?.nsfwPreference ?? "blurred";
   const narrowedTo = overview?.apps.find((app) => app.value === overview.app);
-  const asking = !creator && overview?.app === null && !answered;
+  const asking = overview?.app === null && !answered;
   const suppressionKey =
     overview?.nsfwPreference === "hidden" && overview.suppressed > 0
       ? `${JSON.stringify(filters)}:${overview.suppressed}`
@@ -157,47 +141,16 @@ export function BrowseSurface({
     <Shell
       aria-labelledby={`${panel}-heading`}
       as="section"
-      className={cn("pb-chapter", creator ? "pt-4" : "pt-6 lg:pt-8")}
+      className="pt-6 pb-chapter lg:pt-8"
     >
-      {showHeading ? (
-        <h1
-          className="mb-5 text-display font-semibold tracking-[-0.02em] text-ink"
-          id={`${panel}-heading`}
-        >
-          {heading}
-        </h1>
-      ) : (
-        <h2 className="sr-only" id={`${panel}-heading`}>
-          {heading}
-        </h2>
-      )}
-      <div className="flex flex-col-reverse gap-3 md:flex-row md:items-center md:justify-between md:gap-10">
-        <div
-          className={cn(
-            "min-w-0 flex-1",
-            !creator && filters.type && !filters.q && "lg:hidden",
-          )}
-        >
-          <TypeIndex
-            basePath={basePath}
-            filters={filters}
-            navigate={navigate}
-            overview={overview}
-          />
-        </div>
-        {search ? (
-          <div className="w-full md:w-64 xl:w-80">
-            <BrowseSearch
-              hint={search.hint}
-              id={`${panel}-search`}
-              label={search.label}
-              onSearch={(q) => navigate({ ...filters, q })}
-              placeholder={search.placeholder}
-              tags={search.tags}
-              value={filters.q ?? ""}
-            />
-          </div>
-        ) : null}
+      <h1
+        className="mb-5 text-display font-semibold tracking-[-0.02em] text-ink"
+        id={`${panel}-heading`}
+      >
+        {heading}
+      </h1>
+      <div className={cn(filters.type && !filters.q && "lg:hidden")}>
+        <TypeIndex filters={filters} navigate={navigate} overview={overview} />
       </div>
       <div className="sticky top-(--site-header-offset) z-20 -mx-(--gutter) mt-3 bg-field px-(--gutter) py-2 transition-[top] duration-240 ease-(--ease-wipe)">
         <FilterLine
@@ -209,7 +162,7 @@ export function BrowseSurface({
           overview={overview}
           preference={preference}
           setAdultOpen={setAdultOpen}
-          setApp={creator ? null : (app) => void setApp(app)}
+          setApp={(app) => void setApp(app)}
           setPreference={(next) => void setPreference(next)}
         />
       </div>
@@ -221,12 +174,7 @@ export function BrowseSurface({
 
       <div
         aria-busy={pending || query.isFetching || undefined}
-        className={cn(
-          "mt-5 transition-opacity duration-160 motion-reduce:transition-none",
-          creator &&
-            (pending || (query.isFetching && !query.isFetchingNextPage)) &&
-            "opacity-60",
-        )}
+        className="mt-5"
       >
         {suppressionKey && suppressionKey !== dismissedSuppression ? (
           <output className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-plate bg-deep px-5 py-4">
@@ -277,7 +225,6 @@ export function BrowseSurface({
                 : undefined
             }
             clear={() => navigate({})}
-            creator={creator}
             everything={() => void setApp(ANY_APP)}
             show={() => void setPreference("shown")}
             state={overview.emptyState}
@@ -285,11 +232,9 @@ export function BrowseSurface({
           />
         ) : null}
 
-        {showHeading && works.length ? (
-          <h2 className="sr-only">Works</h2>
-        ) : null}
-        {!creator && !filters.q ? <Subjects works={works} /> : null}
-        {works.length && !creator ? (
+        {works.length ? <h2 className="sr-only">Works</h2> : null}
+        {!filters.q ? <Subjects works={works} /> : null}
+        {works.length ? (
           <ul className={CARDS}>
             {works.map((work, index) => (
               <BrowseCard
@@ -302,26 +247,6 @@ export function BrowseSurface({
             ))}
           </ul>
         ) : null}
-        {works.length && creator ? (
-          <ul className={CARDS}>
-            {works.map((work, index) => (
-              <BrowseCard
-                action={
-                  basePath === "/work" && account?.handle === creator ? (
-                    <WorkOwnerMenu work={work} />
-                  ) : undefined
-                }
-                byline={false}
-                eager={index < 5}
-                key={work.id}
-                mixed={!filters.type}
-                preference={preference}
-                work={work}
-              />
-            ))}
-          </ul>
-        ) : null}
-
         {query.hasNextPage ? (
           <div className="mt-14 flex flex-col items-center gap-3">
             {query.isFetchNextPageError ? (
@@ -377,7 +302,6 @@ function Subjects({ works }: { works: BrowsePage["items"] }) {
 function Nothing({
   app,
   clear,
-  creator,
   everything,
   show,
   state,
@@ -385,16 +309,13 @@ function Nothing({
 }: {
   app?: string;
   clear: () => void;
-  creator?: string;
   everything: () => void;
   show: () => void;
   state: BrowsePage["emptyState"];
   suppressed: number;
 }) {
   if (state === "nothing_published") {
-    return creator ? (
-      <Message title="Nothing published yet" />
-    ) : (
+    return (
       <Message
         body="Upload a character or a lorebook and it shows up here."
         title="Nothing published yet"
