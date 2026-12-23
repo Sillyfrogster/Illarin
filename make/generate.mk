@@ -20,14 +20,3 @@ email-preview: ## Render sample account emails in .ai/issues/email-templates
 email-preview-serve: email-preview ## View sample emails at http://127.0.0.1:8899
 	cd .ai/issues/email-templates && python3 -m http.server 8899 --bind 127.0.0.1
 
-.PHONY: refractive-assets
-refractive-assets: ## Generate the refractive art assets
-	cd web && bun scripts/generate-refractive-assets.mjs
-
-.PHONY: quiet-page-art
-quiet-page-art: ## Generate the empty and barren page artwork, one piece per type
-	cd web && bun scripts/generate-quiet-page-art.mjs
-
-.PHONY: archive-cutouts
-archive-cutouts: ## Neutralize the archive mascot glass cutouts
-	cd web && bun scripts/neutralize-archive-cutouts.mjs

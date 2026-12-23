@@ -1,32 +1,14 @@
-import { cookies } from "next/headers";
-import { Suspense } from "react";
-import { BrowseChapter, BrowseLoading } from "@/components/about/BrowseChapter";
-import { Journey } from "@/components/about/Journey";
-import { fetchWorks } from "@/lib/api/query";
+import { Home } from "@/components/home/Home";
 import { pageMetadata } from "@/lib/site-metadata";
+
+// the works on show change, so the page is made when it is asked for
+export const dynamic = "force-dynamic";
 
 export const metadata = pageMetadata(
   "About",
-  "How a character goes from an idea to a work on Illarin.",
+  "What people publish on Illarin and what each kind does.",
 );
 
 export default function AboutPage() {
-  return (
-    <Journey>
-      <Suspense fallback={<BrowseLoading />}>
-        <RecentCreations />
-      </Suspense>
-    </Journey>
-  );
-}
-
-async function RecentCreations() {
-  const cookie = (await cookies()).toString();
-  const latest = await fetchWorks(
-    { limit: 3 },
-    cookie,
-    AbortSignal.timeout(6000),
-  ).catch(() => null);
-
-  return <BrowseChapter page={latest} />;
+  return <Home />;
 }

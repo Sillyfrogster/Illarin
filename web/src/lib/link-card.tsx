@@ -36,13 +36,14 @@ function loadResources() {
         style: "normal" as const,
       })),
     ),
-    fetchAsset("/brand/illarin-horizontal-white.svg")
-      .then((r) => r.text())
-      .then((svg) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`),
-    fetchAsset("/brand/link-card-fallback.png").then((r) =>
-      imageDataUrl(r, "image/png"),
-    ),
+    fetchDrawing("/brand/illarin-horizontal-white.svg"),
+    fetchDrawing("/brand/illarin-mark-on-dark.svg"),
   ]);
+}
+
+async function fetchDrawing(path: string): Promise<string> {
+  const svg = await (await fetchAsset(path)).text();
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
 async function fetchAsset(path: string): Promise<Response> {
@@ -66,7 +67,7 @@ export async function renderLinkCard(subject: CardSubject): Promise<Response> {
       throw error;
     });
   }
-  const [[fonts, logo, fallback], image, avatar] = await Promise.all([
+  const [[fonts, logo, mark], image, avatar] = await Promise.all([
     resources,
     drawable(subject.image?.url),
     drawable(subject.avatar?.url),
@@ -87,31 +88,43 @@ export async function renderLinkCard(subject: CardSubject): Promise<Response> {
         position: "relative",
       }}
     >
-      <img
-        alt=""
-        src={supplied ?? fallback}
-        width={portrait ? 720 : 1200}
-        height={630}
-        style={{
-          position: "absolute",
-          right: 0,
-          top: 0,
-          width: portrait ? 720 : "100%",
-          height: "100%",
-          objectFit: portrait ? "contain" : "cover",
-        }}
-      />
-      <div
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          width: "100%",
-          height: "100%",
-          backgroundImage:
-            "linear-gradient(90deg, rgba(6,6,8,0.97) 0%, rgba(6,6,8,0.90) 30%, rgba(6,6,8,0.55) 52%, rgba(6,6,8,0.04) 80%)",
-        }}
-      />
+      {supplied ? (
+        <>
+          <img
+            alt=""
+            src={supplied}
+            width={portrait ? 720 : 1200}
+            height={630}
+            style={{
+              position: "absolute",
+              right: 0,
+              top: 0,
+              width: portrait ? 720 : "100%",
+              height: "100%",
+              objectFit: portrait ? "contain" : "cover",
+            }}
+          />
+          <div
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "100%",
+              height: "100%",
+              backgroundImage:
+                "linear-gradient(90deg, rgba(6,6,8,0.97) 0%, rgba(6,6,8,0.90) 30%, rgba(6,6,8,0.55) 52%, rgba(6,6,8,0.04) 80%)",
+            }}
+          />
+        </>
+      ) : (
+        <img
+          alt=""
+          src={mark}
+          width={440}
+          height={306}
+          style={{ position: "absolute", right: 48, top: 162 }}
+        />
+      )}
       <div
         style={{
           display: "flex",
@@ -218,19 +231,6 @@ export async function renderLinkCard(subject: CardSubject): Promise<Response> {
           </div>
         ) : null}
       </div>
-      {!supplied ? (
-        <div
-          style={{
-            position: "absolute",
-            bottom: 25,
-            right: 30,
-            fontSize: 17,
-            color: "#dedee3",
-          }}
-        >
-          Illarin artwork
-        </div>
-      ) : null}
     </div>,
     {
       ...CARD_SIZE,

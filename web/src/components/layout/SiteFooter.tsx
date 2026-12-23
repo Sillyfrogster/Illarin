@@ -6,13 +6,12 @@ import { BLOG_HOME } from "@/lib/blog-paths";
 import { navLink } from "@/lib/cn";
 import { DISCORD_INVITE, KOFI_PAGE } from "@/lib/contact";
 import { LEGAL_DOCUMENTS } from "@/lib/legal-documents";
-import { ArtworkSwitch } from "./ArtworkSwitch";
 
 export function SiteFooter() {
   const destinations = [
     { label: "Guide", href: "/docs" },
     { label: "Blog", href: BLOG_HOME },
-    { label: "About", href: "/about" },
+    { label: "About Illarin", href: "/about" },
   ];
   return (
     <footer className="mt-chapter bg-field pb-16">
@@ -78,9 +77,6 @@ export function SiteFooter() {
               ))}
             </ul>
           </nav>
-        </div>
-        <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-2 border-t border-edge pt-4">
-          <ArtworkSwitch />
         </div>
       </div>
     </footer>

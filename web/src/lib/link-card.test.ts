@@ -100,7 +100,7 @@ test("drafts and taken-down works refuse a card before reading artwork", async (
   }
 });
 
-test("profile cards render with a banner, an avatar alone, or initials and fallback art", async () => {
+test("profile cards render with a banner, an avatar alone, or initials and the mark", async () => {
   for (const pictures of [
     {
       banner: { url: "/media/banner/detail/2", width: 1200, height: 630 },

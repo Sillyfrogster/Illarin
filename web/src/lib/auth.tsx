@@ -11,7 +11,6 @@ import {
 } from "react";
 import { api } from "@/lib/api/client";
 import type { Account, SessionState } from "@/lib/api/shapes";
-import { applyArtwork, readArtwork } from "@/lib/artwork";
 
 export type SignedInAccount = Account;
 
@@ -19,8 +18,6 @@ type AuthContextValue = {
   account: SignedInAccount | null | undefined;
   writer: boolean;
   identity: OwnIdentity;
-  artwork: boolean;
-  setArtwork: (on: boolean) => Promise<void>;
   refresh: () => Promise<void>;
   setAccount: (account: SignedInAccount | null) => void;
   signOut: () => Promise<void>;
@@ -39,9 +36,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
   const [writer, setWriter] = useState(false);
   const [identity, setIdentity] = useState<OwnIdentity>(NO_IDENTITY);
-  const [artwork, setArtworkState] = useState(true);
-
-  useEffect(() => setArtworkState(readArtwork()), []);
 
   const refresh = useCallback(async () => {
     try {
@@ -62,9 +56,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         displayName: state.displayName,
         avatarUrl: state.avatarUrl,
       });
-      if (!state.user) return;
-      setArtworkState(state.artwork);
-      applyArtwork(state.artwork);
     } catch {
       setAccount(null);
       setWriter(false);
@@ -84,31 +75,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIdentity(NO_IDENTITY);
   }, []);
 
-  const setArtwork = useCallback(
-    async (on: boolean) => {
-      setArtworkState(on);
-      applyArtwork(on);
-      if (!account) return;
-      const { response } = await api<void>("PUT", "/v1/account/artwork", {
-        body: { on },
-      });
-      if (!response.ok) throw new Error("Could not save the artwork setting");
-    },
-    [account],
-  );
-
   const value = useMemo(
     () => ({
       account,
-      artwork,
       identity,
-      setArtwork,
       refresh,
       setAccount,
       signOut,
       writer,
     }),
-    [account, artwork, identity, refresh, setArtwork, signOut, writer],
+    [account, identity, refresh, signOut, writer],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

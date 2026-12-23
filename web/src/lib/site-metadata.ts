@@ -9,11 +9,11 @@ export const SITE_NAME = "Illarin";
 export const CARD_SIZE = { width: 1200, height: 630 } as const;
 
 export const SITE_DESCRIPTION =
-  "Discover characters, lorebooks, presets and themes while keeping every creator's source file intact.";
+  "Characters, lorebooks, presets, themes, extensions and packs for AI roleplay, published by the people who made them.";
 
 export const SITE_CARD = {
   url: "/site-card.png",
-  alt: "Illarin. Worlds worth sharing.",
+  alt: "Illarin: characters for AI roleplay, and everything around them",
   width: 1200,
   height: 630,
   type: "image/png",
