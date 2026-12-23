@@ -49,7 +49,7 @@ import {
 } from "@/lib/page-theme";
 import { framed } from "./Art";
 import type { From } from "./glide";
-import { labelOf, useKinds } from "./Piece";
+import { useKinds, useLabel } from "./Piece";
 import { usePage } from "./page-context";
 
 const TABS = [
@@ -538,15 +538,10 @@ function Letters({
 }
 
 function Sections() {
-  const { add, change, character, drop, pick, picked, sections, theme } =
-    usePage();
+  const { add, change, drop, parts, pick, picked, sections, theme } = usePage();
   const kinds = useKinds();
+  const name = useLabel();
   if (picked && sections.includes(picked)) return <Chosen id={picked} />;
-  const parts = new Map(
-    character.chapters.map((one) => [one.id.replace(/-\d+$/, ""), one.part]),
-  );
-  if (character.turns.length) parts.set("example_dialogue", "Example dialogue");
-  if (character.notes.length > 20) parts.set("notes", "Creator’s notes");
   const show = (id: string, on: boolean) =>
     change(
       {
@@ -556,7 +551,6 @@ function Sections() {
       },
       sections.includes(id) ? "move" : undefined,
     );
-  const name = (id: string) => labelOf(id, theme.added);
   return (
     <>
       <Group name="On this page">
@@ -633,10 +627,10 @@ function Sections() {
           ))}
         </div>
       </Group>
-      {parts.size ? (
-        <Group name="Parts of the card">
+      {parts.all.length ? (
+        <Group name={parts.title}>
           <div className="grid gap-1">
-            {[...parts].map(([id, label]) => (
+            {parts.all.map(({ id, label }) => (
               <Switch
                 checked={!theme.hidden.includes(id)}
                 key={id}
@@ -652,8 +646,10 @@ function Sections() {
 }
 
 function Chosen({ id }: { id: string }) {
-  const { change, pick, theme, view } = usePage();
+  const { built, change, pick, theme } = usePage();
+  const label = useLabel();
   const one = theme.added.find((other) => other.id === id);
+  const Options = built.find((other) => other.id === id)?.Options;
   const set = (part: Partial<Added>) =>
     change({
       added: theme.added.map((other) =>
@@ -671,22 +667,18 @@ function Chosen({ id }: { id: string }) {
         type="button"
       >
         <ChevronLeft aria-hidden="true" className="size-5 shrink-0" />
-        <span className="truncate">{labelOf(id, theme.added)}</span>
+        <span className="truncate">{label(id)}</span>
         <span className="sr-only">, back to all sections</span>
       </button>
       {one ? <Edit one={one} set={set} /> : null}
-      {id === "greetings" || id === "gallery" || id === "lorebook" ? (
-        <Options id={id} />
-      ) : null}
-      {id === "greetings" && view.pictures.length > 1 ? (
-        <GreetingPictures />
-      ) : null}
+      {id in DISPLAYS ? <Displays id={id as keyof Display} /> : null}
+      {Options ? <Options /> : null}
       {one?.kind === "quote" ? null : <Behind id={id} />}
     </div>
   );
 }
 
-function Options<Key extends keyof Display>({ id }: { id: Key }) {
+function Displays<Key extends keyof Display>({ id }: { id: Key }) {
   const { change, theme } = usePage();
   const all = DISPLAYS[id] as Record<string, string>;
   return (
@@ -718,46 +710,6 @@ function Behind({ id }: { id: string }) {
   );
 }
 
-function GreetingPictures() {
-  const { change, character, theme } = usePage();
-  const [at, setAt] = useState(0);
-  return (
-    <>
-      <p className="text-ui text-mute">Picture for each greeting</p>
-      {character.openings.length > 1 ? (
-        <div className="flex flex-wrap gap-1">
-          {character.openings.map((one, index) => (
-            <button
-              aria-label={`Greeting ${index + 1}`}
-              aria-pressed={index === at}
-              className={cn(
-                "size-10 cursor-pointer rounded-(--radius-control) text-ui font-medium text-mute tabular-nums hover:bg-fill hover:text-ink aria-pressed:bg-fill aria-pressed:text-ink",
-                theme.greetings[index] && "text-accent",
-                focusRing,
-              )}
-              key={one.title}
-              onClick={() => setAt(index)}
-              type="button"
-            >
-              {index + 1}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      <Thumbs
-        none
-        onPick={(id) => {
-          const next = { ...theme.greetings };
-          if (id) next[at] = id;
-          else delete next[at];
-          change({ greetings: next });
-        }}
-        picked={theme.greetings[at]}
-      />
-    </>
-  );
-}
-
 function Edit({
   one,
   set,
@@ -765,8 +717,7 @@ function Edit({
   one: Added;
   set: (part: Partial<Added>) => void;
 }) {
-  const { character, view } = usePage();
-  const [wanted, setWanted] = useState("");
+  const { content, view } = usePage();
   if (one.kind === "quote")
     return (
       <>
@@ -777,9 +728,9 @@ function Edit({
           rows={2}
           value={one.line}
         />
-        {character.lines.length ? (
+        {content.lines.length ? (
           <div className="grid gap-1.5">
-            {character.lines.slice(0, 5).map((line) => (
+            {content.lines.slice(0, 5).map((line) => (
               <button
                 aria-pressed={one.line === line}
                 className={cn(
@@ -841,16 +792,6 @@ function Edit({
         />
       </>
     );
-  const query = wanted.trim().toLowerCase();
-  const found = query
-    ? character.lore
-        .filter(
-          (entry) =>
-            entry.name.toLowerCase().includes(query) &&
-            !one.people.some((person) => person.entry === entry.id),
-        )
-        .slice(0, 6)
-    : [];
   return (
     <>
       <input
@@ -867,7 +808,7 @@ function Edit({
         >
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-1.5 text-ui font-medium">
             <span className="truncate">
-              {character.lore.find((entry) => entry.id === person.entry)?.name}
+              {content.lore.find((entry) => entry.id === person.entry)?.name}
             </span>
             <Button
               aria-label="Remove"
@@ -903,6 +844,35 @@ function Edit({
           ) : null}
         </details>
       ))}
+      <EntryFinder
+        onPick={(entry) => set({ people: [...one.people, { entry }] })}
+        without={one.people.map((person) => person.entry)}
+      />
+    </>
+  );
+}
+
+export function EntryFinder({
+  onPick,
+  without,
+}: {
+  onPick: (id: string) => void;
+  without: string[];
+}) {
+  const { lore } = usePage().content;
+  const [wanted, setWanted] = useState("");
+  const query = wanted.trim().toLowerCase();
+  const found = query
+    ? lore
+        .filter(
+          (entry) =>
+            entry.name.toLowerCase().includes(query) &&
+            !without.includes(entry.id),
+        )
+        .slice(0, 6)
+    : [];
+  return (
+    <>
       <input
         aria-label="Find a lorebook entry"
         className={FIELD}
@@ -916,7 +886,7 @@ function Edit({
           className={cn(CHOICE, "truncate px-3.5 py-2.5 text-left", focusRing)}
           key={entry.id}
           onClick={() => {
-            set({ people: [...one.people, { entry: entry.id }] });
+            onPick(entry.id);
             setWanted("");
           }}
           type="button"
@@ -996,7 +966,7 @@ function Colors({
   );
 }
 
-function Thumbs({
+export function Thumbs({
   color = false,
   none = false,
   onPick,

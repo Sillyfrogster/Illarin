@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { ArrowLeft, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, X } from "lucide-react";
 import {
   Fragment,
   type ReactNode,
@@ -12,11 +12,13 @@ import {
   useState,
 } from "react";
 import { Button } from "@/components/ui/button";
-import { type LoreEntry, opened, readsWell } from "@/lib/character-view";
 import { cn, focusRing } from "@/lib/cn";
+import { type LoreEntry, opened, readsWell } from "@/lib/page-view";
 import { workDisplayName } from "@/lib/work-name";
 import { found, Marked, snippet } from "./find";
-import { usePage } from "./page-context";
+import { usePage, wordPattern } from "./page-context";
+import { SearchBox } from "./SearchBox";
+import { More } from "./Section";
 import { linked, TERM } from "./Told";
 
 export function Reader() {
@@ -47,14 +49,16 @@ export function Reader() {
   );
 }
 
+// a phone shows the list or the entry, so the list only follows along when both are on screen
 function Inside({ wantedEntry }: { wantedEntry: string }) {
-  const { character, open, source, view } = usePage();
-  const { lore } = character;
+  const { content, open, source, view } = usePage();
+  const { lore } = content;
   const [cover] = view.pictures;
   const [wanted, setWanted] = useState("");
   const [listed, setListed] = useState(!wantedEntry);
+  const [trail, setTrail] = useState<string[]>([]);
   const query = useDeferredValue(wanted.trim().toLowerCase());
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLElement>(null);
   const shown = useMemo(
     () => (query ? found(lore, query) : lore),
@@ -66,13 +70,27 @@ function Inside({ wantedEntry }: { wantedEntry: string }) {
     lore[0];
   const id = entry?.id;
   const at = shown.findIndex((one) => one.id === id);
+  const chapters = useMemo(() => {
+    const names = query ? [""] : [...new Set(lore.map((one) => one.chapter))];
+    return names.map((name) => ({
+      name: names.length > 1 ? name || "Other" : "",
+      entries: query ? shown : lore.filter((one) => one.chapter === name),
+    }));
+  }, [lore, query, shown]);
   const go = (next: string) => {
     open(next);
     setListed(false);
+    setTrail([]);
   };
+  const follow = (next: string) => {
+    open(next);
+    setTrail([...trail, id]);
+  };
+  const before = lore.find((one) => one.id === trail.at(-1));
 
   useEffect(() => {
-    page.current?.scrollTo(0, 0);
+    if (!page.current?.offsetParent) return;
+    page.current.scrollTo(0, 0);
     const box = list.current;
     const row = box?.querySelector<HTMLElement>(`[data-id="${id}"]`);
     if (!box || !row) return;
@@ -94,10 +112,16 @@ function Inside({ wantedEntry }: { wantedEntry: string }) {
           />
         ) : null}
         <Dialog.Title className="min-w-0 truncate text-article leading-normal font-semibold text-ink">
-          Lorebook
-          <span className="ml-2.5 font-normal text-mute max-sm:hidden">
-            {workDisplayName(view.name)}
-          </span>
+          {view.type === "lorebook" ? (
+            workDisplayName(view.name)
+          ) : (
+            <>
+              Lorebook
+              <span className="ml-2.5 font-normal text-mute max-sm:hidden">
+                {workDisplayName(view.name)}
+              </span>
+            </>
+          )}
         </Dialog.Title>
         <Dialog.Close
           aria-label="Close"
@@ -117,50 +141,44 @@ function Inside({ wantedEntry }: { wantedEntry: string }) {
           )}
         >
           {lore.length > 12 ? (
-            <label className="mx-4 mt-4 flex h-11 shrink-0 items-center gap-3 rounded-(--radius-control) bg-fill px-3.5 text-mute focus-within:text-ink focus-within:ring-2 focus-within:ring-accent">
-              <Search aria-hidden="true" className="size-4 shrink-0" />
-              <input
-                aria-label="Search"
-                className="min-w-0 flex-1 bg-transparent text-ui text-ink outline-none! placeholder:text-mute"
-                onChange={(event) => setWanted(event.target.value)}
-                placeholder={`Search ${lore.length.toLocaleString("en-US")} entries`}
-                type="search"
-                value={wanted}
-              />
-            </label>
+            <SearchBox
+              className="mx-4 mt-4 shrink-0 px-3.5"
+              label="Search"
+              onChange={setWanted}
+              total={lore.length}
+              value={wanted}
+            />
           ) : null}
-          <ul
-            className="relative m-0 min-h-0 flex-1 list-none overflow-y-auto p-4 [scrollbar-color:var(--v-edge)_transparent] [scrollbar-width:thin]"
+          <div
+            className="relative min-h-0 flex-1 overflow-y-auto px-4 pb-4 [scrollbar-color:var(--v-edge)_transparent] [scrollbar-width:thin]"
             ref={list}
           >
-            {shown.map((one) => (
-              <li data-id={one.id} key={one.id}>
-                <button
-                  aria-current={one.id === id || undefined}
-                  className={cn(
-                    "block w-full cursor-pointer rounded-(--radius-control) px-3 py-2 text-left text-ink/80 hover:bg-fill hover:text-ink aria-[current]:bg-fill aria-[current]:font-medium aria-[current]:text-accent",
-                    focusRing,
-                  )}
-                  onClick={() => go(one.id)}
-                  type="button"
+            {chapters.map((chapter) => (
+              <section key={chapter.name}>
+                {chapter.name ? (
+                  <h3 className="reader-chapter truncate">{chapter.name}</h3>
+                ) : null}
+                <ul
+                  className={cn("m-0 list-none p-0", !chapter.name && "pt-4")}
                 >
-                  <span className="block truncate text-ui">
-                    <Marked query={query} text={one.name} />
-                  </span>
-                  {query && !one.name.toLowerCase().includes(query) ? (
-                    <span className="mt-0.5 line-clamp-2 text-meta font-normal text-mute">
-                      <Marked query={query} text={snippet(one.text, query)} />
-                    </span>
-                  ) : null}
-                </button>
-              </li>
+                  {chapter.entries.map((one) => (
+                    <Row
+                      entry={one}
+                      key={one.id}
+                      on={one.id === id}
+                      onOpen={go}
+                      query={query}
+                    />
+                  ))}
+                </ul>
+              </section>
             ))}
             {shown.length ? null : (
-              <li className="px-3 py-6 text-ui text-mute">
+              <p className="px-3 py-2 text-ui text-mute">
                 Nothing mentions “{wanted.trim()}”.
-              </li>
+              </p>
             )}
-          </ul>
+          </div>
         </div>
         <section
           className={cn(
@@ -178,8 +196,24 @@ function Inside({ wantedEntry }: { wantedEntry: string }) {
               <ArrowLeft aria-hidden="true" className="size-4" />
               All entries
             </button>
+            {before ? (
+              <button
+                className={cn(
+                  "mb-6 flex max-w-full cursor-pointer items-center gap-2 self-start rounded-chip text-ui font-medium text-mute hover:text-ink",
+                  focusRing,
+                )}
+                onClick={() => {
+                  open(before.id);
+                  setTrail(trail.slice(0, -1));
+                }}
+                type="button"
+              >
+                <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
+                <span className="truncate">Back to {before.name}</span>
+              </button>
+            ) : null}
             <div className="opened swap flex-1" key={id}>
-              {entry ? <Entry entry={entry} /> : null}
+              {entry ? <Entry entry={entry} onFollow={follow} /> : null}
             </div>
             <nav
               aria-label="Next and previous"
@@ -196,6 +230,41 @@ function Inside({ wantedEntry }: { wantedEntry: string }) {
         </section>
       </div>
     </>
+  );
+}
+
+function Row({
+  entry,
+  on,
+  onOpen,
+  query,
+}: {
+  entry: LoreEntry;
+  on: boolean;
+  onOpen: (id: string) => void;
+  query: string;
+}) {
+  return (
+    <li data-id={entry.id}>
+      <button
+        aria-current={on || undefined}
+        className={cn(
+          "block w-full cursor-pointer rounded-(--radius-control) px-3 py-2 text-left text-ink/80 hover:bg-fill hover:text-ink aria-[current]:bg-fill aria-[current]:font-medium aria-[current]:text-accent",
+          focusRing,
+        )}
+        onClick={() => onOpen(entry.id)}
+        type="button"
+      >
+        <span className="block truncate text-ui">
+          <Marked query={query} text={entry.name} />
+        </span>
+        {query && !entry.name.toLowerCase().includes(query) ? (
+          <span className="mt-0.5 line-clamp-2 text-meta font-normal text-mute">
+            <Marked query={query} text={snippet(entry.text, query)} />
+          </span>
+        ) : null}
+      </button>
+    </li>
   );
 }
 
@@ -249,8 +318,24 @@ const trigger = (key: string) =>
 const letters = (text: string) =>
   text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
-function Entry({ entry }: { entry: LoreEntry }) {
-  const { lore, open } = usePage();
+const NAMED = 10;
+
+function Entry({
+  entry,
+  onFollow,
+}: {
+  entry: LoreEntry;
+  onFollow: (id: string) => void;
+}) {
+  const { content, lore } = usePage();
+  const [all, setAll] = useState(false);
+  const mentions = useMemo(() => {
+    const pattern = wordPattern(lore.words(entry.id));
+    if (!pattern) return [];
+    return content.lore.filter(
+      (one) => one.id !== entry.id && one.text.search(pattern) >= 0,
+    );
+  }, [content, entry, lore]);
   const { facts, rest } = opened(entry.text);
   const told = facts.filter(
     (one) => letters(one.value) !== letters(entry.name),
@@ -258,7 +343,11 @@ function Entry({ entry }: { entry: LoreEntry }) {
   const seen = new Set([entry.id]);
   const lines = rest.split(/\n+/).filter((line) => line.trim());
   const blocks = lines
-    .filter((line, at) => !lines[at + 1]?.startsWith(`${line.trim()}:`))
+    .filter(
+      (line, at) =>
+        !lines[at + 1]?.startsWith(`${line.trim()}:`) &&
+        (at > 0 || letters(line) !== letters(entry.name)),
+    )
     .map((line, at, all) => {
       const text = line.trim();
       const next = all[at + 1]?.trim() ?? "";
@@ -282,7 +371,11 @@ function Entry({ entry }: { entry: LoreEntry }) {
         lore,
         seen,
         (other, words) => (
-          <button className={TERM} onClick={() => open(other.id)} type="button">
+          <button
+            className={TERM}
+            onClick={() => onFollow(other.id)}
+            type="button"
+          >
             {words}
           </button>
         ),
@@ -301,16 +394,21 @@ function Entry({ entry }: { entry: LoreEntry }) {
     <>
       <Title>{entry.name}</Title>
       <p className="mt-3 text-ui text-mute">
-        {entry.always || !entry.keys.length ? (
-          "Always active"
-        ) : (
+        {!entry.on
+          ? "Switched off"
+          : entry.always
+            ? "Always active"
+            : entry.keys.length
+              ? null
+              : "No keywords"}
+        {entry.keys.length && !entry.always ? (
           <>
-            Triggered by{" "}
+            {entry.on ? "Triggered by " : " · Triggered by "}
             <span className="text-ink/85">
               {entry.keys.slice(0, 12).map(trigger).join(", ")}
             </span>
           </>
-        )}
+        ) : null}
       </p>
       {told.length ? <Values facts={told} /> : null}
       <div className="reading mt-7 text-ink/90">
@@ -338,6 +436,31 @@ function Entry({ entry }: { entry: LoreEntry }) {
           ),
         )}
       </div>
+      {mentions.length ? (
+        <div className="mt-12">
+          <h3 className="text-article font-semibold text-ink">Mentioned in</h3>
+          <ul className="m-0 mt-3 flex list-none flex-wrap gap-x-5 gap-y-2 p-0">
+            {mentions.slice(0, all ? undefined : NAMED).map((one) => (
+              <li className="min-w-0" key={one.id}>
+                <button
+                  className={cn(TERM, "max-w-full truncate")}
+                  onClick={() => onFollow(one.id)}
+                  type="button"
+                >
+                  {one.name}
+                </button>
+              </li>
+            ))}
+            {!all && mentions.length > NAMED ? (
+              <li>
+                <More onClick={() => setAll(true)}>
+                  {mentions.length - NAMED} more
+                </More>
+              </li>
+            ) : null}
+          </ul>
+        </div>
+      ) : null}
     </>
   );
 }

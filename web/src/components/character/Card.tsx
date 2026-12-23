@@ -12,13 +12,15 @@ import {
 import { Wings } from "@/components/brand/Wings";
 import { Button } from "@/components/ui/button";
 import { RichText } from "@/components/ui/RichText";
-import { type Chapter, opened, tokenCount } from "@/lib/character-view";
+import { usePage } from "@/components/work-page/page-context";
+import { Heading, Section } from "@/components/work-page/Section";
+import { Told } from "@/components/work-page/Told";
+import { useReading } from "@/components/work-page/use-reading";
+import type { Chapter } from "@/lib/character-view";
 import { cn, focusRing } from "@/lib/cn";
+import { opened, tokenCount } from "@/lib/page-view";
 import { timing } from "@/lib/timing";
-import { usePage } from "./page-context";
-import { Heading, Section } from "./Section";
-import { Told } from "./Told";
-import { useReading } from "./use-reading";
+import { useCharacter } from "./character-context";
 
 const FOLDED = 900;
 const SPARE = 260;
@@ -53,8 +55,8 @@ function Chaptered({ chapter }: { chapter: Chapter }) {
 }
 
 function useParts(): Part[] {
-  const { character, theme } = usePage();
-  const { chapters, notes, short, turns } = character;
+  const { theme } = usePage();
+  const { chapters, notes, short, turns } = useCharacter();
   const list: Part[] = chapters
     .filter((one) => !theme.hidden.includes(one.id.replace(/-\d+$/, "")))
     .map((one) => ({
@@ -189,8 +191,8 @@ export function Card() {
           ) : null}
         </div>
         {parts.length > 1 ? (
-          <nav aria-label="Parts of the card" className="card-index">
-            <p className="card-count">Tokens</p>
+          <nav aria-label="Parts of the card" className="index">
+            <p className="index-count">Tokens</p>
             <ol className="m-0 list-none p-0">
               {parts.map((one) => (
                 <li key={one.id}>
@@ -198,14 +200,14 @@ export function Card() {
                     aria-current={
                       `card-${one.id}` === here ? "location" : undefined
                     }
-                    className={cn("card-link", focusRing)}
+                    className={cn("index-link", focusRing)}
                     data-under={Boolean(one.under)}
                     onClick={() => jump(one.id)}
                     type="button"
                   >
                     {`card-${one.id}` === here ? (
                       <motion.span
-                        className="card-marker"
+                        className="index-marker"
                         layoutId="card-part"
                         transition={timing.settle}
                       />

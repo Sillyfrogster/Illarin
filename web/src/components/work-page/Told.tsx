@@ -2,7 +2,7 @@
 
 import { type CSSProperties, Fragment, type ReactNode } from "react";
 import { PreviewCard } from "@/components/ui/preview-card";
-import { gist, type LoreEntry } from "@/lib/character-view";
+import { gist, type LoreEntry } from "@/lib/page-view";
 import { type LoreIndex, usePage } from "./page-context";
 
 const MARKS = /(\*\*[^*]+\*\*|\*[^*]+\*|["“][^"“”\n]+["”])/g;
@@ -10,7 +10,13 @@ const MARKS = /(\*\*[^*]+\*\*|\*[^*]+\*|["“][^"“”\n]+["”])/g;
 export const TERM =
   "cursor-pointer rounded-[3px] underline decoration-accent/60 decoration-1 underline-offset-[0.22em] outline-none hover:text-accent hover:decoration-accent focus-visible:ring-2 focus-visible:ring-accent";
 
-function Term({ children, entry }: { children: ReactNode; entry: LoreEntry }) {
+export function Term({
+  children,
+  entry,
+}: {
+  children: ReactNode;
+  entry: LoreEntry;
+}) {
   const { dressed, open } = usePage();
   return (
     <PreviewCard

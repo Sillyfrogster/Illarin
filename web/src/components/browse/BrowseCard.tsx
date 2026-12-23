@@ -14,11 +14,7 @@ import { CreatorHover } from "@/components/profile/CreatorCard";
 import type { BrowseWork, NsfwPreference, WorkDetail } from "@/lib/api/query";
 import { cn } from "@/lib/cn";
 import { plainLook } from "@/lib/dress";
-import {
-  flight,
-  holdScroll,
-  workCoverTransition,
-} from "@/lib/view-transitions";
+import { holdScroll, workCoverTransition } from "@/lib/view-transitions";
 import { workDisplayName } from "@/lib/work-name";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
@@ -129,7 +125,6 @@ export function BrowseCard({
             href={workHref(work.id, work.name)}
             onClick={() => {
               holdScroll();
-              flight.work = work.id;
               setLeaving(true);
             }}
             transitionTypes={["nav-forward"]}

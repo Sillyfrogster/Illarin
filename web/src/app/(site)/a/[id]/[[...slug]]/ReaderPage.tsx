@@ -6,7 +6,7 @@ import { CARDS } from "@/components/browse/cards";
 import { DressRoom } from "@/components/dress/DressRoom";
 import { Shell } from "@/components/layout/Shell";
 import { Clamp } from "@/components/reading/Clamp";
-import { Contents, Tryout } from "@/components/reading/Contents";
+import { Contents } from "@/components/reading/Contents";
 import { Regex } from "@/components/reading/Regex";
 import { RichText } from "@/components/ui/RichText";
 import type {
@@ -20,7 +20,6 @@ import { DEFAULT_DRESS, plainLook } from "@/lib/dress";
 import { canSendWork } from "@/lib/work-send";
 import { TYPE_LABELS } from "@/lib/work-types";
 import {
-  entries,
   fill,
   fragments,
   groups,
@@ -45,7 +44,6 @@ const TOLD = new Set([
   "personality",
   "scenario",
   "creator_notes",
-  "lorebook_entries",
   "prompt_fragments",
   "regex_scripts",
   "gallery",
@@ -110,7 +108,6 @@ export async function ReaderPage({
       work={work}
     />
   );
-  const book = groups(entries(work), "Entries");
   const all = fragments(work);
   const readme = all
     .find((one) => /read ?me/i.test(one.name ?? ""))
@@ -171,14 +168,6 @@ export async function ReaderPage({
         >
           <div className="pb-chapter">
             {work.type === "preset" ? notesPart : null}
-            {work.type === "lorebook" ? (
-              <Section
-                note="A lorebook tells the AI about someone or something when the chat mentions it. Write a message to see which entries this one adds."
-                title="Try it"
-              >
-                <Tryout groups={book} />
-              </Section>
-            ) : null}
             {pictures.length > 1 && clear ? (
               <Section id="pictures" title="Pictures">
                 <ul className="m-0 flex list-none flex-wrap gap-3 p-0 after:grow-[99]">
@@ -226,14 +215,9 @@ export async function ReaderPage({
                 </ul>
               </Section>
             ) : null}
-            {book.length ? (
-              <Section id="lorebook" title="Everything in it">
-                <Contents groups={book} kind="entry" />
-              </Section>
-            ) : null}
             {prompts.length ? (
               <Section id="prompts" title="Prompts">
-                <Contents groups={prompts} kind="prompt" />
+                <Contents groups={prompts} />
               </Section>
             ) : null}
             {regex.length ? (

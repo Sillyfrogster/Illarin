@@ -1,0 +1,353 @@
+"use client";
+
+import {
+  type CSSProperties,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  readSessionPreference,
+  readWorkReveal,
+  writeWorkReveal,
+} from "@/lib/nsfw-preference";
+import {
+  type Added,
+  FIRST,
+  type PageTheme,
+  readKept,
+  sectionsOf,
+  themeStyle,
+} from "@/lib/page-theme";
+import type { PageView } from "@/lib/page-view";
+import type { StageView } from "@/lib/work-view";
+import { AddedSection } from "./AddedSection";
+import { Bar } from "./Bar";
+import { Customize } from "./Customize";
+import { Dock } from "./Dock";
+import { Effect } from "./Effect";
+import { glide } from "./glide";
+import { Piece } from "./Piece";
+import {
+  type Built,
+  type Change,
+  loreIndex,
+  type Page,
+  PageProvider,
+  type Parts,
+} from "./page-context";
+import { Reader } from "./Reader";
+import { type Fact, Top } from "./Top";
+
+const SAME_CHANGE = 900;
+const COOKIE_ROOM = 2400;
+
+// the entry named in the address, or an empty one when the lorebook is open at its start
+function placed(): string | undefined {
+  const [tab, item] = location.hash.slice(1).split("/");
+  return tab === "lorebook" && item !== undefined
+    ? decodeURIComponent(item)
+    : undefined;
+}
+
+export type FrameParts = {
+  actions: ReactNode;
+  creator: ReactNode;
+  end: ReactNode;
+  facts: Fact[];
+  inBar: ReactNode;
+  more: ReactNode;
+  start: PageTheme;
+  view: StageView;
+};
+
+export function PageFrame({
+  actions,
+  built,
+  content,
+  creator,
+  end,
+  facts,
+  inBar,
+  more,
+  parts,
+  start,
+  view,
+}: FrameParts & { built: Built[]; content: PageView; parts: Parts }) {
+  const [theme, setTheme] = useState<PageTheme>(start);
+  const [past, setPast] = useState<PageTheme[]>([]);
+  const [editing, setEditing] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const [picked, setPicked] = useState<string>();
+  const [revealed, setRevealed] = useState(false);
+  const [entry, setEntry] = useState<string>();
+  const [art, setArt] = useState<string>();
+  const info = useRef<HTMLDivElement>(null);
+  const last = useRef({ keys: "", at: 0 });
+  const key = `illarin-page-${view.id}`;
+
+  useEffect(() => {
+    if (/[?&]layout=/.test(location.search)) return;
+    const kept = localStorage.getItem(key);
+    if (kept) setTheme(readKept(kept));
+  }, [key]);
+
+  useEffect(() => {
+    const read = () => setEntry(placed());
+    read();
+    addEventListener("popstate", read);
+    return () => removeEventListener("popstate", read);
+  }, []);
+
+  useEffect(() => {
+    if (view.adult)
+      setRevealed(
+        readWorkReveal(view.id) || readSessionPreference() === "shown",
+      );
+  }, [view.adult, view.id]);
+
+  const go = useCallback((next?: string) => {
+    const inside = placed() !== undefined;
+    setEntry(next);
+    const { pathname, search } = location;
+    if (next === undefined) history.replaceState(null, "", pathname + search);
+    else {
+      const hash = `#lorebook/${encodeURIComponent(next)}`;
+      if (inside) history.replaceState(null, "", hash);
+      else history.pushState(null, "", hash);
+    }
+  }, []);
+  const open = useCallback(
+    (next: string) => {
+      const card =
+        next && placed() === undefined
+          ? document.querySelector(`[data-entry="${CSS.escape(next)}"]`)
+          : null;
+      if (!card) return go(next);
+      card.classList.add("opened");
+      glide("open", () => {
+        card.classList.remove("opened");
+        go(next);
+      });
+    },
+    [go],
+  );
+
+  const keep = useCallback(
+    (make: (now: PageTheme) => PageTheme) =>
+      setTheme((now) => {
+        const next = make(now);
+        const text = JSON.stringify(next);
+        localStorage.setItem(key, text);
+        // biome-ignore lint/suspicious/noDocumentCookie: The server draws the kept page from it on the next visit.
+        document.cookie = `${key}=${encodeURIComponent(text)}; path=/a/${view.id}; max-age=${text.length < COOKIE_ROOM ? 31536000 : 0}; samesite=lax`;
+        return next;
+      }),
+    [key, view.id],
+  );
+
+  const change: Change = useCallback(
+    (part, how) => {
+      const keys = Object.keys(part).join();
+      const now = Date.now();
+      const same =
+        !how &&
+        last.current.keys === keys &&
+        now - last.current.at < SAME_CHANGE;
+      last.current = { keys, at: now };
+      if (!same) setPast((before) => [...before.slice(-40), theme]);
+      const apply = () => keep((before) => ({ ...before, ...part }));
+      if (!how) apply();
+      else if (how === "move") glide("move", apply);
+      else glide("paint", apply, how);
+    },
+    [keep, theme],
+  );
+
+  const sections = useMemo(() => sectionsOf(theme, built), [built, theme]);
+  const seen = sections.filter((id) => !theme.hidden.includes(id));
+
+  const see = (id: string) =>
+    setTimeout(
+      () =>
+        document
+          .getElementById(id)
+          ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+      80,
+    );
+
+  function add(kind: Added["kind"], at: number) {
+    const id = `${kind}-${Date.now()}`;
+    const fresh: Record<Added["kind"], Added> = {
+      quote: {
+        id,
+        kind: "quote",
+        line: content.lines[0] ?? "",
+        picture: view.pictures.find((one) => one.width > one.height)?.id,
+      },
+      picture: {
+        id,
+        kind: "picture",
+        picture: view.pictures[1]?.id ?? view.pictures[0]?.id,
+        caption: "",
+      },
+      text: { id, kind: "text", title: "", text: "" },
+      cast: { id, kind: "cast", title: "Characters", people: [] },
+    };
+    change(
+      {
+        added: [...theme.added, fresh[kind]],
+        order: [...sections.slice(0, at), id, ...sections.slice(at)],
+      },
+      "move",
+    );
+    setPicked(id);
+    see(id);
+  }
+
+  function move(id: string, by: number) {
+    const from = sections.indexOf(id);
+    const to = from + by;
+    if (to < 0 || to >= sections.length) return;
+    const order = sections.filter((one) => one !== id);
+    order.splice(to, 0, id);
+    change({ order }, "move");
+    see(id);
+  }
+
+  function drop(id: string) {
+    const own = theme.added.some((one) => one.id === id);
+    if (picked === id) setPicked(undefined);
+    change(
+      own
+        ? { added: theme.added.filter((one) => one.id !== id) }
+        : { hidden: [...theme.hidden, id] },
+      "move",
+    );
+  }
+
+  const lore = useMemo(() => loreIndex(content.lore, content.short), [content]);
+  const clear = !view.adult || view.preference === "shown" || revealed;
+  const page: Page = {
+    add,
+    art,
+    built,
+    change,
+    clear,
+    close: () => go(),
+    content,
+    dressed: themeStyle(theme.style),
+    drop,
+    editing,
+    entry,
+    lore,
+    move,
+    open,
+    parts,
+    pick: setPicked,
+    picked,
+    picture: (id) => view.pictures.find((one) => one.id === id),
+    sections,
+    setArt,
+    show: () => {
+      setRevealed(true);
+      writeWorkReveal(view.id);
+    },
+    source: (url) => (clear ? url.replace("_blurred/", "/") : url),
+    theme,
+    view,
+  };
+
+  const { style } = theme;
+  const backdrop = page.picture(style.backdrop);
+  const edit = (on: boolean) => {
+    glide("move", () => {
+      setEditing(on);
+      setSettled(true);
+      setPicked(undefined);
+    });
+  };
+  return (
+    <PageProvider value={page}>
+      <div
+        className="page relative isolate pb-chapter"
+        data-boxes={style.boxes}
+        data-editing={editing}
+        data-settled={settled}
+        style={
+          {
+            ...page.dressed,
+            ...(editing ? { "--dock": "var(--panel-width)" } : null),
+          } as CSSProperties
+        }
+      >
+        <div aria-hidden="true" className="behind">
+          <div>
+            {backdrop ? (
+              <span
+                className="absolute inset-0 bg-cover bg-center"
+                style={{
+                  backgroundImage: `url("${page.source(backdrop.url)}")`,
+                  opacity: 1 - style.dim,
+                  ...(style.tiled
+                    ? { backgroundSize: "22rem", backgroundRepeat: "repeat" }
+                    : null),
+                }}
+              />
+            ) : null}
+          </div>
+        </div>
+        {style.effect === "none" ? null : (
+          <div aria-hidden="true" className="weather">
+            <div>
+              <Effect kind={style.effect} />
+            </div>
+          </div>
+        )}
+        <div className="stage">
+          <Top actions={actions} creator={creator} facts={facts} info={info}>
+            {seen.map((id) => {
+              const added = theme.added.find((one) => one.id === id);
+              const Draw = built.find((one) => one.id === id)?.Draw;
+              return (
+                <Piece id={id} key={id}>
+                  {added ? <AddedSection section={added} /> : null}
+                  {Draw ? <Draw /> : null}
+                </Piece>
+              );
+            })}
+            <div className="tail">{more}</div>
+            <div className="tail">{end}</div>
+          </Top>
+        </div>
+        <Dock info={info} />
+        <Bar
+          info={info}
+          links={seen.flatMap(
+            (id) => built.find((one) => one.id === id && !one.unlisted) ?? [],
+          )}
+        >
+          {inBar}
+        </Bar>
+        <Reader />
+        <Customize
+          canUndo={past.length > 0}
+          onOpen={edit}
+          onReset={(from) => {
+            setPast((before) => [...before, theme]);
+            setPicked(undefined);
+            glide("paint", () => keep(() => FIRST), from);
+          }}
+          onUndo={() => {
+            const before = past.at(-1);
+            if (before) glide("move", () => keep(() => before));
+            setPast(past.slice(0, -1));
+          }}
+        />
+      </div>
+    </PageProvider>
+  );
+}

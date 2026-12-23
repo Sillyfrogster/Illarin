@@ -5,16 +5,14 @@ import { Eye, Move } from "lucide-react";
 import {
   type CSSProperties,
   type PointerEvent,
-  useEffect,
   useRef,
-  useState,
   ViewTransition,
 } from "react";
 import { Button } from "@/components/ui/button";
 import { ImageZoom } from "@/components/ui/image-zoom";
 import { cn } from "@/lib/cn";
 import type { PageTheme } from "@/lib/page-theme";
-import { flight, workCoverTransition } from "@/lib/view-transitions";
+import { workCoverTransition } from "@/lib/view-transitions";
 import type { Picture, StageView } from "@/lib/work-view";
 import { usePage } from "./page-context";
 
@@ -46,16 +44,11 @@ export function crop(theme: PageTheme, view: StageView): CSSProperties {
 
 export function Art({ shown }: { shown: Picture }) {
   const { art, clear, editing, picture, show, source, theme, view } = usePage();
-  const [flown] = useState(() => flight.work === view.id);
-  useEffect(() => {
-    flight.work = "";
-  }, []);
   const now = picture(art) ?? shown;
   const over = now === shown ? undefined : now;
   return (
     <div
       className="top-art glides"
-      data-flown={flown}
       data-frame={framed(theme) ? theme.style.frame : "none"}
       data-round={framed(theme) && theme.shape === "circle"}
       data-words={false}

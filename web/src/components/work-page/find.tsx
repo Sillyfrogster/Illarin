@@ -1,10 +1,4 @@
-import type { LoreEntry } from "@/lib/character-view";
-
-const plain = (text: string) =>
-  text
-    .replace(/[*#_`]+/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+import { type LoreEntry, plain } from "@/lib/page-view";
 
 export function found(entries: LoreEntry[], query: string): LoreEntry[] {
   const rank = (one: LoreEntry) => {

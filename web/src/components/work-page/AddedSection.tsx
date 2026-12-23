@@ -9,7 +9,7 @@ import { usePage } from "./page-context";
 import { Deal, Section } from "./Section";
 
 export function AddedSection({ section }: { section: Added }) {
-  const { character, editing, open, picture, source } = usePage();
+  const { content, editing, open, picture, source } = usePage();
   if (section.kind === "quote")
     return section.line || editing ? (
       <Said
@@ -76,7 +76,7 @@ export function AddedSection({ section }: { section: Added }) {
     );
   }
   const people = section.people.flatMap((one) => {
-    const entry = character.lore.find((other) => other.id === one.entry);
+    const entry = content.lore.find((other) => other.id === one.entry);
     return entry ? [{ entry, face: picture(one.picture) }] : [];
   });
   if (!people.length && !editing) return null;

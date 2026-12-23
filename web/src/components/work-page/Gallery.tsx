@@ -147,8 +147,8 @@ function Shot({
   picture: Picture;
   style?: CSSProperties;
 }) {
-  const { character, source } = usePage();
-  const caption = character.captions[picture.id];
+  const { content, source } = usePage();
+  const caption = content.captions[picture.id];
   const ratio = picture.width / picture.height;
   return (
     <figure className="m-0 shrink-0" style={style}>
@@ -194,10 +194,10 @@ function Grid({ pictures }: { pictures: Picture[] }) {
 }
 
 function Slides({ pictures }: { pictures: Picture[] }) {
-  const { character, source } = usePage();
+  const { content, source } = usePage();
   const [at, setAt] = useState(0);
   const now = pictures[Math.min(at, pictures.length - 1)];
-  const caption = character.captions[now.id];
+  const caption = content.captions[now.id];
   return (
     <div>
       <div className="swap" key={now.id}>

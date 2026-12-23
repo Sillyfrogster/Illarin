@@ -1,0 +1,106 @@
+"use client";
+
+import {
+  type ComponentType,
+  type CSSProperties,
+  createContext,
+  useContext,
+} from "react";
+import type { Added, PageTheme } from "@/lib/page-theme";
+import type { LoreEntry, PageView } from "@/lib/page-view";
+import type { Picture, StageView } from "@/lib/work-view";
+import type { From } from "./glide";
+
+export type LoreIndex = {
+  pattern: RegExp | null;
+  find: (words: string) => LoreEntry | undefined;
+  words: (id: string) => string[];
+};
+
+export type Part = Partial<PageTheme>;
+
+export type Change = (part: Part, how?: "move" | From) => void;
+
+// a section made from the work itself, where the last ones follow anything the creator added
+export type Built = {
+  id: string;
+  label: string;
+  Draw: ComponentType;
+  Options?: ComponentType;
+  last?: boolean;
+  unlisted?: boolean;
+};
+
+// the smaller parts inside the sections that a creator can switch off
+export type Parts = { title: string; all: { id: string; label: string }[] };
+
+export type Page = {
+  view: StageView;
+  content: PageView;
+  theme: PageTheme;
+  lore: LoreIndex;
+  built: Built[];
+  parts: Parts;
+  sections: string[];
+  entry?: string;
+  open: (entry: string) => void;
+  close: () => void;
+  dressed: CSSProperties;
+  art?: string;
+  setArt: (id?: string) => void;
+  picture: (id?: string) => Picture | undefined;
+  source: (url: string) => string;
+  clear: boolean;
+  show: () => void;
+  editing: boolean;
+  picked?: string;
+  pick: (id?: string) => void;
+  change: Change;
+  add: (kind: Added["kind"], at: number) => void;
+  move: (id: string, by: number) => void;
+  drop: (id: string) => void;
+};
+
+const PageContext = createContext<Page | null>(null);
+export const PageProvider = PageContext.Provider;
+
+export function usePage(): Page {
+  const page = useContext(PageContext);
+  if (!page) throw new Error("usePage needs a PageFrame above it");
+  return page;
+}
+
+const escaped = (key: string) => key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export const wordPattern = (words: string[]) =>
+  words.length
+    ? new RegExp(
+        `(?<![\\p{L}\\p{N}-])((?:${words.map(escaped).join("|")})s?)(?![\\p{L}\\p{N}]|-\\p{L})`,
+        "giu",
+      )
+    : null;
+
+// a word that names one entry and is a keyword of another leads to the one it names
+export function loreIndex(entries: LoreEntry[], name: string): LoreIndex {
+  const own = new Set(name.toLowerCase().split(/\s+/));
+  const byKey = new Map<string, LoreEntry>();
+  const learn = (entry: LoreEntry, raw: string) => {
+    const key = raw.trim().toLowerCase();
+    const fits =
+      key.length > 3 && key.length < 41 && /^\p{L}[\p{L}\p{N}' -]+$/u.test(key);
+    if (!fits || own.has(key) || key === name.toLowerCase()) return;
+    if (!byKey.has(key)) byKey.set(key, entry);
+  };
+  const named = entries.filter((one) => !one.always);
+  for (const entry of named) learn(entry, entry.name);
+  for (const entry of named) for (const key of entry.keys) learn(entry, key);
+  const keys = [...byKey.keys()].sort((a, b) => b.length - a.length);
+  return {
+    pattern: wordPattern(keys),
+    find: (words) => {
+      const key = words.toLowerCase();
+      return byKey.get(key) ?? byKey.get(key.replace(/s$/, ""));
+    },
+    words: (id) => keys.filter((key) => byKey.get(key)?.id === id),
+  };
+}

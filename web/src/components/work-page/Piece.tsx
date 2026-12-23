@@ -18,7 +18,6 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn, focusRing } from "@/lib/cn";
-import type { Added } from "@/lib/page-theme";
 import { usePage } from "./page-context";
 
 export const KINDS = [
@@ -28,28 +27,24 @@ export const KINDS = [
   { kind: "cast", label: "Characters", Icon: Users },
 ] as const;
 
-const BUILT: Record<string, string> = {
-  card: "Character",
-  greetings: "Greetings",
-  gallery: "Gallery",
-  lorebook: "Lorebook",
-};
-
 export function useKinds() {
-  const { character, view } = usePage();
+  const { content, view } = usePage();
   return KINDS.filter(
     ({ kind }) =>
-      (kind !== "cast" || character.lore.length > 0) &&
+      (kind !== "cast" || content.lore.length > 0) &&
       (kind !== "picture" || view.pictures.length > 0),
   );
 }
 
-export function labelOf(id: string, added: Added[]): string {
-  const one = added.find((other) => other.id === id);
-  if (!one) return BUILT[id];
-  const kind = KINDS.find((other) => other.kind === one.kind);
-  const own = "title" in one ? one.title : "line" in one ? one.line : "";
-  return own || kind?.label || "";
+export function useLabel() {
+  const { built, theme } = usePage();
+  return (id: string): string => {
+    const one = theme.added.find((other) => other.id === id);
+    if (!one) return built.find((other) => other.id === id)?.label ?? "";
+    const kind = KINDS.find((other) => other.kind === one.kind);
+    const own = "title" in one ? one.title : "line" in one ? one.line : "";
+    return own || kind?.label || "";
+  };
 }
 
 export function Piece({ children, id }: { children: ReactNode; id: string }) {
@@ -67,7 +62,7 @@ export function Piece({ children, id }: { children: ReactNode; id: string }) {
 
 function Handles({ id }: { id: string }) {
   const { drop, move, pick, picked, sections, theme } = usePage();
-  const label = labelOf(id, theme.added);
+  const label = useLabel()(id);
   const own = theme.added.some((one) => one.id === id);
   const at = sections.indexOf(id);
   const on = picked === id;

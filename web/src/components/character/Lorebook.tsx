@@ -1,20 +1,22 @@
 "use client";
 
-import { ArrowRight, Search } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { gist, type LoreEntry, readsWell } from "@/lib/character-view";
+import { EntryPreview } from "@/components/work-page/EntryPreview";
+import { found } from "@/components/work-page/find";
+import { usePage } from "@/components/work-page/page-context";
+import { SearchBox } from "@/components/work-page/SearchBox";
+import { Section } from "@/components/work-page/Section";
 import { cn, focusRing } from "@/lib/cn";
-import { found, Marked, snippet } from "./find";
-import { usePage } from "./page-context";
-import { Section } from "./Section";
+import { readsWell } from "@/lib/page-view";
 
 const SHOWN = 9;
 const NAMES = 60;
 
 export function Lorebook() {
-  const { character, open, theme } = usePage();
-  const { lore } = character;
+  const { content, open, theme } = usePage();
+  const { lore } = content;
   const [wanted, setWanted] = useState("");
   const query = useDeferredValue(wanted.trim().toLowerCase());
   const names = theme.display.lorebook === "names";
@@ -34,17 +36,13 @@ export function Lorebook() {
     <Section
       action={
         lore.length > SHOWN ? (
-          <label className="flex h-11 w-full items-center gap-3 rounded-(--radius-control) bg-fill px-4 text-mute focus-within:text-ink focus-within:ring-2 focus-within:ring-accent @lg:w-80">
-            <Search aria-hidden="true" className="size-4 shrink-0" />
-            <input
-              aria-label="Search the lorebook"
-              className="min-w-0 flex-1 bg-transparent text-ui text-ink outline-none! placeholder:text-mute"
-              onChange={(event) => setWanted(event.target.value)}
-              placeholder={`Search ${all} entries`}
-              type="search"
-              value={wanted}
-            />
-          </label>
+          <SearchBox
+            className="w-full @lg:w-80"
+            label="Search the lorebook"
+            onChange={setWanted}
+            total={lore.length}
+            value={wanted}
+          />
         ) : null
       }
       id="lorebook"
@@ -76,7 +74,7 @@ export function Lorebook() {
           )}
         >
           {list.slice(0, most).map((one) => (
-            <Preview entry={one} key={one.id} query={query} />
+            <EntryPreview entry={one} key={one.id} query={query} />
           ))}
         </ul>
       )}
@@ -96,32 +94,5 @@ export function Lorebook() {
         </Button>
       )}
     </Section>
-  );
-}
-
-function Preview({ entry, query }: { entry: LoreEntry; query: string }) {
-  const { open } = usePage();
-  return (
-    <li className="min-w-0">
-      <button
-        className={cn(
-          "group/entry block w-full cursor-pointer rounded-chip text-left",
-          focusRing,
-        )}
-        data-entry={entry.id}
-        onClick={() => open(entry.id)}
-        type="button"
-      >
-        <span className="block truncate text-[1.125rem] font-semibold text-ink group-hover/entry:text-accent">
-          <Marked query={query} text={entry.name} />
-        </span>
-        <span className="mt-1.5 line-clamp-3 leading-relaxed text-ink/70">
-          <Marked
-            query={query}
-            text={query ? snippet(entry.text, query) : gist(entry.text)}
-          />
-        </span>
-      </button>
-    </li>
   );
 }

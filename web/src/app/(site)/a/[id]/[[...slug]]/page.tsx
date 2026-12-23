@@ -19,6 +19,7 @@ import { TYPE_LABELS } from "@/lib/work-types";
 import { isWorkId, workRedirect } from "@/lib/work-url";
 import { CharacterPage } from "./CharacterPage";
 import { GitHubReleases } from "./GitHubReleases";
+import { LorebookPage } from "./LorebookPage";
 import { ReaderPage } from "./ReaderPage";
 import { WorkBlocks } from "./WorkBlocks";
 import { WorkHeader } from "./WorkHeader";
@@ -67,9 +68,12 @@ export default async function WorkPage({
       .then((page) => page.items.filter((one) => one.id !== work.id))
       .catch(() => []);
     const parts = { connectedApps, creator, others, work };
-    if (work.type !== "character") return <ReaderPage {...parts} />;
+    const Page = { character: CharacterPage, lorebook: LorebookPage }[
+      work.type as string
+    ];
+    if (!Page) return <ReaderPage {...parts} />;
     const kept = (await cookies()).get(`illarin-page-${work.id}`)?.value;
-    return <CharacterPage {...parts} asked={await searchParams} kept={kept} />;
+    return <Page {...parts} asked={await searchParams} kept={kept} />;
   }
   const typeLabel = TYPE_LABELS[work.type];
   const isDraft = work.lifecycle === "draft";

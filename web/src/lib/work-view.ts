@@ -182,6 +182,22 @@ export type Item = {
 };
 export type Group = { name: string; items: Item[] };
 
+// unnamed entries often say their name first, as "Location: Harbor" or "name(Harbor)"
+function labelled(text: string): string {
+  const inside =
+    text.slice(0, 300).match(/\bname\(([^()\n]{2,60})\)/i) ??
+    text.match(/^[\s[]*\w+\(([^()\n]{2,60})\)/);
+  if (inside) return tidy(inside[1]);
+  const [first] = text.trim().split("\n");
+  const said = first.match(
+    /^[[\s*#-]*([\p{L}][^:.]{2,48}?)[*\s]*:[*\s]*(.*)$/u,
+  );
+  if (!said) return "";
+  const value = said[2].replace(/[*;\s]+$/, "");
+  const short = value.length > 1 && value.length < 90 && !/[.,!?]$/.test(value);
+  return tidy(short ? value : said[1]);
+}
+
 // an unnamed entry is often wrapped in a tag that names it, like <old_town>
 export function groups(list: (Entry | Fragment)[], first: string): Group[] {
   const found: Group[] = [{ name: first, items: [] }];
@@ -194,12 +210,12 @@ export function groups(list: (Entry | Fragment)[], first: string): Group[] {
       (empty || /[═─━]{3}|-{3}|[╒╘]/.test(one.name ?? ""))
     ) {
       if (written) found.push({ name: written, items: [] });
-      return;
+      if (empty || !("keys" in one)) return;
     }
     const hidden = "private" in one && one.private;
     if (empty && !hidden) return;
     const opening = one.text
-      .replace(/<[^>]+>|[*#`_]/g, "")
+      .replace(/<[^>]+>|[*#`_]|^\s*\[?\s*(\w+\()?/g, "")
       .replace(/\s+/g, " ")
       .trim();
     const wrapper = one.text.match(
@@ -212,6 +228,7 @@ export function groups(list: (Entry | Fragment)[], first: string): Group[] {
       written ||
       wrapped ||
       keys[0] ||
+      labelled(one.text) ||
       (hidden ? "Private prompt" : `${opening.slice(0, 44)}…`);
     found[found.length - 1].items.push({
       id: one.id ?? String(at),

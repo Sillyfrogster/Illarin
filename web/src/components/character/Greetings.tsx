@@ -3,14 +3,16 @@
 import { motion, useInView } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { usePage } from "@/components/work-page/page-context";
+import { Fold, Section } from "@/components/work-page/Section";
+import { Told } from "@/components/work-page/Told";
 import { cn, focusRing } from "@/lib/cn";
 import { timing } from "@/lib/timing";
-import { usePage } from "./page-context";
-import { Fold, Section } from "./Section";
-import { Told } from "./Told";
+import { useCharacter } from "./character-context";
 
 export function Greetings() {
-  const { character, clear, picture, setArt, source, theme, view } = usePage();
+  const { clear, picture, setArt, source, theme, view } = usePage();
+  const character = useCharacter();
   const [at, setAt] = useState(0);
   const ways = character.openings;
   const shown = picture(theme.greetings[at]);

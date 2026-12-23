@@ -1,19 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import {
-  type CSSProperties,
-  type ReactNode,
-  type Ref,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import type { CSSProperties, ReactNode, Ref } from "react";
 import { cn, focusRing } from "@/lib/cn";
 import { tagSearchHref } from "@/lib/tag-search";
-import { flight } from "@/lib/view-transitions";
 import { workDisplayName } from "@/lib/work-name";
-import { Art, crop, Face, ratioOf } from "./Art";
+import { Art, Face, ratioOf } from "./Art";
 import { usePage } from "./page-context";
 
 export type Fact = { label: string; value: string; to?: string };
@@ -28,32 +20,13 @@ type TopParts = {
   info: Ref<HTMLDivElement>;
 };
 
-// the opening can end before the page loads, so its animations are read instead of an end event
 export function Top({ actions, children, creator, facts, info }: TopParts) {
-  const { clear, editing, picture, source, theme, view } = usePage();
-  const [opens, setOpens] = useState(() => flight.work !== view.id);
-  const [opened, setOpened] = useState(false);
-  const layer = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const running = layer.current?.getAnimations() ?? [];
-    const done = () => {
-      setOpens(false);
-      setOpened(running.length > 0);
-    };
-    Promise.all(running.map((one) => one.finished)).then(done, done);
-  }, []);
+  const { picture, theme, view } = usePage();
   const [cover] = view.pictures;
   const shown = picture(theme.top) ?? cover;
   const layout = shown ? theme.layout : "none";
   const face = layout === "banner" && shown !== cover ? cover : undefined;
   const ratio = shown ? ratioOf(shown, theme) : 1;
-  const opening =
-    opens &&
-    clear &&
-    !editing &&
-    layout === "side" &&
-    theme.style.frame === "none" &&
-    theme.shape !== "circle";
   const style = {
     "--ratio": ratio,
     "--even": Math.sqrt(ratio / 0.7).toFixed(3),
@@ -79,27 +52,10 @@ export function Top({ actions, children, creator, facts, info }: TopParts) {
         data-face={Boolean(face)}
         data-flip={theme.flip}
         data-layout={layout}
-        data-opening={opening ? "true" : opened ? "done" : "false"}
         ref={info}
         style={style}
       >
         {shown ? <Art shown={shown} /> : null}
-        {shown && opening ? (
-          <div
-            aria-hidden="true"
-            className="opening motion-reduce:hidden"
-            ref={layer}
-          >
-            {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
-            <img
-              alt=""
-              className="size-full object-cover"
-              fetchPriority="high"
-              src={source(shown.url)}
-              style={crop(theme, view)}
-            />
-          </div>
-        ) : null}
         {face ? <Face picture={face} /> : null}
         <TopWords creator={creator} />
         <TopActs actions={actions} facts={facts} />
@@ -187,12 +143,12 @@ function Name() {
 }
 
 function Summary() {
-  const { premise } = usePage().character;
+  const { premise } = usePage().content;
   if (!premise) return null;
   return (
     <p
       className={cn(
-        "top-line follow-in line-clamp-6 max-w-[40rem] leading-normal text-pretty text-ink/85",
+        "top-line follow-in line-clamp-8 max-w-[40rem] leading-normal text-pretty whitespace-pre-line text-ink/85",
         premise.length < 170 ? "text-[1.25rem]" : "text-[1.0625rem]",
       )}
       style={at(2)}

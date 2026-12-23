@@ -1,0 +1,160 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { BrowseCard } from "@/components/browse/BrowseCard";
+import type { FrameParts } from "@/components/work-page/PageFrame";
+import { Section } from "@/components/work-page/Section";
+import type { Fact } from "@/components/work-page/Top";
+import type {
+  BrowseWork,
+  Profile,
+  WorkConnectedApp,
+  WorkDetail,
+} from "@/lib/api/query";
+import { readCover } from "@/lib/cover-tones";
+import { plainLook } from "@/lib/dress";
+import { type Asked, startingTheme } from "@/lib/page-theme";
+import { canSendWork } from "@/lib/work-send";
+import { TYPE_LABELS } from "@/lib/work-types";
+import { stageView } from "@/lib/work-view";
+import { CreatorLine } from "./card/CreatorLine";
+import { CardStage } from "./card/stage";
+import { VersionTimeline } from "./card/VersionTimeline";
+import { FollowControl } from "./follow/FollowControl";
+import { WorkFollowProvider } from "./follow/state";
+import { Get, GetInBar, GetProvider } from "./Get";
+import { GetWork } from "./GetWork";
+import { TakedownNotice } from "./TakedownNotice";
+
+const DAY = new Intl.DateTimeFormat("en-US", {
+  day: "numeric",
+  month: "short",
+});
+export const COUNT = new Intl.NumberFormat("en-US");
+export const COMPACT = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+export type WorkPageProps = {
+  connectedApps: WorkConnectedApp[];
+  creator: Profile | null;
+  others: BrowseWork[];
+  asked: Asked;
+  kept?: string;
+  work: WorkDetail;
+};
+
+// the buttons get the work without its contents, which can weigh megabytes
+export async function WorkPageParts({
+  asked,
+  children,
+  connectedApps,
+  creator,
+  end,
+  facts,
+  kept,
+  others,
+  work,
+}: WorkPageProps & {
+  children: (frame: FrameParts) => ReactNode;
+  end?: ReactNode;
+  facts: Fact[];
+}) {
+  const cover = work.media.find((one) => one.isCover);
+  const { focus, tones } = cover
+    ? await readCover(cover.thumbUrl)
+    : {
+        focus: undefined,
+        tones: [{ hue: plainLook(work.id).hue, chroma: 0.12 }],
+      };
+  const creatorName = creator?.displayName || work.creator;
+  const updated = new Date(work.latestVersion?.recordedAt ?? work.createdAt);
+  const typeName = TYPE_LABELS[work.type].toLowerCase();
+  const sendable = canSendWork(work);
+  const light = { ...work, blocks: [] };
+  return (
+    <WorkFollowProvider
+      initial={work.follow}
+      typeName={typeName}
+      workId={work.id}
+    >
+      <CardStage recorded={Boolean(work.latestVersion)} workId={work.id}>
+        <GetProvider
+          connectedApps={connectedApps}
+          sendable={sendable}
+          typeLabel={typeName}
+          work={light}
+        >
+          {children({
+            actions: work.takedown ? (
+              <TakedownNotice takedown={work.takedown} />
+            ) : (
+              <Get aside={<FollowControl />} />
+            ),
+            creator: <CreatorLine handle={work.creator} profile={creator} />,
+            facts: [
+              {
+                label: "Downloads",
+                value: COMPACT.format(work.downloadCount + work.sendCount),
+              },
+              ...facts,
+              { label: "Updated", value: DAY.format(updated) },
+            ],
+            more: others.length ? (
+              <Section
+                action={
+                  <Link
+                    className="text-ui font-semibold text-accent hover:underline"
+                    href={`/@${work.creator}`}
+                  >
+                    See all
+                  </Link>
+                }
+                id="more"
+                title={`More from ${creatorName}`}
+              >
+                <ul className="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-9 p-0 @2xl:grid-cols-3 @4xl:grid-cols-6 @max-4xl:[&>li:nth-child(n+5)]:hidden">
+                  {others.slice(0, 6).map((one) => (
+                    <BrowseCard
+                      byline={false}
+                      key={one.id}
+                      mixed
+                      preference={work.nsfwPreference}
+                      work={one}
+                    />
+                  ))}
+                </ul>
+              </Section>
+            ) : null,
+            end: (
+              <>
+                {end}
+                {work.latestVersion && work.latestVersion.number > 1 ? (
+                  <Section id="versions" title="Versions">
+                    <VersionTimeline
+                      download={
+                        <GetWork
+                          connectedApps={connectedApps}
+                          primary={false}
+                          sendable={sendable}
+                          typeLabel={typeName}
+                          work={light}
+                        />
+                      }
+                      typeLabel={TYPE_LABELS[work.type]}
+                      typeName={typeName}
+                      work={light}
+                    />
+                  </Section>
+                ) : null}
+              </>
+            ),
+            inBar: work.takedown ? null : <GetInBar />,
+            start: startingTheme(asked, kept),
+            view: { ...stageView(work, tones), focus },
+          })}
+        </GetProvider>
+      </CardStage>
+    </WorkFollowProvider>
+  );
+}

@@ -47,6 +47,7 @@ export const DISPLAYS = {
   greetings: { one: "One at a time", chat: "Chat", all: "List" },
   gallery: { row: "Row", grid: "Grid", slides: "Slideshow" },
   lorebook: { cards: "Previews", names: "Names" },
+  entries: { cards: "Previews", names: "Names" },
 } as const;
 export type Display = {
   [Key in keyof typeof DISPLAYS]: keyof (typeof DISPLAYS)[Key];
@@ -100,6 +101,8 @@ export type PageTheme = {
   order: string[];
   added: Added[];
   greetings: Record<number, string>;
+  chapters: Record<string, string>;
+  passage?: string;
 };
 
 export const PLAIN: Style = {
@@ -122,23 +125,30 @@ export const FIRST: PageTheme = {
   zoom: 1,
   shape: "original",
   titleSize: 100,
-  display: { greetings: "one", gallery: "row", lorebook: "cards" },
+  display: {
+    greetings: "one",
+    gallery: "row",
+    lorebook: "cards",
+    entries: "cards",
+  },
   bands: {},
   hidden: [],
   order: [],
   added: [],
   greetings: {},
+  chapters: {},
 };
 
+// the creator's own order, with anything they have not placed where it usually goes
 export function sectionsOf(
   theme: PageTheme,
-  has: Record<"card" | "greetings" | "gallery" | "lorebook", boolean>,
+  built: { id: string; last?: boolean }[],
 ): string[] {
-  const added = theme.added.map((one) => one.id);
-  const usual = has.greetings
-    ? ["card", "greetings", "gallery", ...added, "lorebook"]
-    : ["card", "lorebook", ...added, "gallery"];
-  const there = usual.filter((id) => has[id as keyof typeof has] ?? true);
+  const there = [
+    ...built.filter((one) => !one.last),
+    ...theme.added,
+    ...built.filter((one) => one.last),
+  ].map((one) => one.id);
   const placed = theme.order.filter((id) => there.includes(id));
   return [...placed, ...there.filter((id) => !placed.includes(id))];
 }
@@ -281,10 +291,11 @@ export function readKept(text?: string | null): PageTheme {
   try {
     const kept = JSON.parse(text || "null") as PageTheme | null;
     if (!kept || Array.isArray(kept)) return FIRST;
-    const { at, style, top } = kept;
+    const { at, passage, style, top } = kept;
     return {
       ...fit(FIRST, kept),
       at,
+      passage,
       top,
       display: fit(FIRST.display, kept.display),
       style: {
