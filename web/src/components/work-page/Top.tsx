@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import type { CSSProperties, ReactNode, Ref } from "react";
+import { tagHref } from "@/lib/browse-url";
 import { cn, focusRing } from "@/lib/cn";
-import { tagSearchHref } from "@/lib/tag-search";
 import { workDisplayName } from "@/lib/work-name";
 import { Art, Face, ratioOf } from "./Art";
 import { usePage } from "./page-context";
@@ -178,7 +178,7 @@ function Tags() {
               "text-mute hover:text-ink hover:underline",
               focusRing,
             )}
-            href={tagSearchHref(tag.value)}
+            href={tagHref(tag.value)}
             prefetch={false}
           >
             {tag.label}

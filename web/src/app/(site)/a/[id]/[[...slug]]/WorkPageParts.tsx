@@ -11,7 +11,7 @@ import type {
   WorkDetail,
 } from "@/lib/api/query";
 import { readCover } from "@/lib/cover-tones";
-import { plainLook } from "@/lib/dress";
+import { BRAND_TONE } from "@/lib/dress";
 import { type Asked, startingTheme } from "@/lib/page-theme";
 import { canSendWork } from "@/lib/work-send";
 import { TYPE_LABELS } from "@/lib/work-types";
@@ -63,10 +63,7 @@ export async function WorkPageParts({
   const cover = work.media.find((one) => one.isCover);
   const { focus, tones } = cover
     ? await readCover(cover.thumbUrl)
-    : {
-        focus: undefined,
-        tones: [{ hue: plainLook(work.id).hue, chroma: 0.12 }],
-      };
+    : { focus: undefined, tones: [BRAND_TONE] };
   const creatorName = creator?.displayName || work.creator;
   const updated = new Date(work.latestVersion?.recordedAt ?? work.createdAt);
   const typeName = TYPE_LABELS[work.type].toLowerCase();

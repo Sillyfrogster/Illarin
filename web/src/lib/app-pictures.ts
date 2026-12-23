@@ -46,3 +46,7 @@ export async function appPictures(work: string): Promise<AppPicture[]> {
     ];
   });
 }
+
+export async function picturedWorks(): Promise<string[]> {
+  return readdir(join(process.cwd(), "public", FOLDER)).catch(() => []);
+}

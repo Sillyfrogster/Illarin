@@ -6,7 +6,7 @@ import {
   type WorkDetail,
 } from "@/lib/api/query";
 import { readCover } from "./cover-tones";
-import { plainLook, type Tone } from "./dress";
+import { BRAND_TONE, type Tone } from "./dress";
 import { premiseOf } from "./page-view";
 import type { ShownWork } from "./profile-shown";
 import { shortName, spokenLines } from "./work-view";
@@ -37,7 +37,10 @@ function chosen(profile: Profile, works: BrowseWork[]): BrowseWork[] {
   return [...kept, ...same].slice(0, SHOWN);
 }
 
-async function dressed(work: BrowseWork, cookie: string): Promise<ShownWork> {
+export async function dressed(
+  work: BrowseWork,
+  cookie: string,
+): Promise<ShownWork> {
   const [cover, detail] = await Promise.all([
     work.cover ? readCover(work.cover.url) : null,
     fetchWork(work.id, cookie).catch((): WorkDetail | null => null),
@@ -48,7 +51,7 @@ async function dressed(work: BrowseWork, cookie: string): Promise<ShownWork> {
     about: detail ? premiseOf(detail, name) : work.blurb,
     focus: cover?.focus,
     line: detail ? spokenLines(detail)[0] : undefined,
-    tone: cover?.tones[0] ?? { hue: plainLook(work.id).hue, chroma: 0.1 },
+    tone: cover?.tones[0] ?? BRAND_TONE,
   };
 }
 

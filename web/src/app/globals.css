@@ -5,6 +5,8 @@
 @import "../components/work-page/page.css";
 @import "../components/brand/wings.css";
 @import "../components/profile/creator-card.css";
+@import "../components/work/slices.css";
+@import "../components/browse/browse.css";
 @import "../components/profile/profile.css";
 @source "../app";
 @source "../components";
@@ -307,11 +309,6 @@ body {
 [data-side="left"],
 [data-side="right"] {
   --pop-y: 0px;
-}
-
-/* Every piece of art carries data-artwork so the reader's switch can remove it. */
-html[data-artwork="off"] [data-artwork] {
-  display: none;
 }
 
 /* Publish catches the light once each time the pointer arrives, and its plus spins */

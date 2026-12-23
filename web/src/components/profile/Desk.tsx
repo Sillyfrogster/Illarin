@@ -5,7 +5,7 @@ import { Lock, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { NameCover } from "@/components/browse/BrowseCard";
+import { BareCover } from "@/components/browse/BareCover";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -66,7 +66,7 @@ export function Desk() {
                       src={work.cover.url}
                     />
                   ) : (
-                    <NameCover id={work.id} name="" type="" />
+                    <BareCover type={work.type} />
                   )}
                 </span>
                 <span className="min-w-0">

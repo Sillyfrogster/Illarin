@@ -1,24 +1,24 @@
 import { describe, expect, test } from "bun:test";
-import { buildBrowseHref, chooseFilter, readBrowseFilters } from "./browse-url";
+import { buildBrowseHref, readBrowseFilters, toggleTag } from "./browse-url";
 
 describe("browse URL state", () => {
-  test("round-trips the complete search expression through one q parameter", () => {
-    const expression = '  moon tag:"original character" mood:gentle  ';
-    const href = buildBrowseHref({
-      type: "character",
-      q: expression,
-      facet: ["tone=gentle"],
-      sort: "views",
-    });
-    const url = new URL(href, "https://illarin.test");
+  test("a link to a filtered list opens the same list", () => {
+    const filters = {
+      type: "character" as const,
+      q: "  moon & stars  ",
+      tag: ["original character", "fantasy"],
+      sort: "downloads" as const,
+    };
+    const url = new URL(buildBrowseHref(filters), "https://illarin.test");
 
-    expect(url.searchParams.getAll("q")).toEqual([expression]);
-    expect(readBrowseFilters(Object.fromEntries(url.searchParams))).toEqual({
-      type: "character",
-      q: expression,
-      facet: ["tone=gentle"],
-      sort: "views",
-    });
+    expect(
+      readBrowseFilters({
+        type: url.searchParams.get("type") ?? undefined,
+        q: url.searchParams.get("q") ?? undefined,
+        tag: url.searchParams.getAll("tag"),
+        sort: url.searchParams.get("sort") ?? undefined,
+      }),
+    ).toEqual(filters);
   });
 
   test("keeps creator profile filters on the creator profile", () => {
@@ -27,31 +27,20 @@ describe("browse URL state", () => {
     ).toBe("/@verified.creator?type=lorebook&q=moonlit");
   });
 
-  test("keeps Pack as a type", () => {
-    expect(readBrowseFilters({ type: "pack" }).type).toBe("pack");
-    expect(buildBrowseHref({ type: "pack" })).toBe("/browse?type=pack");
-  });
-
   test("still reads the type from links that say kind", () => {
     expect(readBrowseFilters({ kind: "lorebook" }).type).toBe("lorebook");
   });
 
-  test("choosing a filter replaces its earlier value and keeps the others", () => {
-    const filters = {
-      type: "character" as const,
-      q: "moon",
-      facet: ["lorebook=true", "alternate_greetings=1"],
-    };
+  test("newest is only written down when a search would order by match", () => {
+    expect(buildBrowseHref({ sort: "recent" })).toBe("/browse");
+    expect(buildBrowseHref({ q: "moon", sort: "recent" })).toBe(
+      "/browse?q=moon&sort=recent",
+    );
+  });
 
-    expect(chooseFilter(filters, "alternate_greetings", "2-4")).toEqual({
-      ...filters,
-      facet: ["lorebook=true", "alternate_greetings=2-4"],
-    });
-    expect(chooseFilter(filters, "lorebook", null).facet).toEqual([
-      "alternate_greetings=1",
-    ]);
-    expect(
-      chooseFilter({ facet: ["lorebook=true"] }, "lorebook", null).facet,
-    ).toBeUndefined();
+  test("choosing a tag twice takes it away again", () => {
+    const chosen = toggleTag({ q: "moon" }, "fantasy");
+    expect(chosen.tag).toEqual(["fantasy"]);
+    expect(toggleTag(chosen, "fantasy")).toEqual({ q: "moon" });
   });
 });

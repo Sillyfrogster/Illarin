@@ -63,11 +63,13 @@ import type {
   RestrictedProfile,
   SaveWorkBlockRequest,
   ScriptListContent,
+  SearchSuggestions,
   SettingGroupContent,
   Shelf,
   ShelfImport,
   ShelfPiece,
   StylesheetSetContent,
+  SuggestedCreator,
   TypedValue,
   UploadOperation,
   VariableSchemaContent,
@@ -83,7 +85,6 @@ import type {
   WorkImage,
   WorkList,
   WorkTag,
-  WorkTagSuggestionList,
   WorkVersion,
   WorkVersionNotesRequest,
   WorkVersionRequest,
@@ -150,8 +151,10 @@ export type {
   ReplacementPreview,
   SaveWorkBlockRequest,
   ScriptListContent,
+  SearchSuggestions,
   SettingGroupContent,
   StylesheetSetContent,
+  SuggestedCreator,
   TypedValue,
   VariableSchemaContent,
   PlacedImport,
@@ -180,7 +183,7 @@ export type NsfwPreference = NsfwPreferenceRequest["preference"];
 
 export type BrowseFilters = Pick<
   ListWorksParams,
-  "type" | "q" | "facet" | "sort"
+  "type" | "q" | "tag" | "sort"
 >;
 export type BrowseSort = NonNullable<ListWorksParams["sort"]>;
 
@@ -273,18 +276,22 @@ export async function fetchWorks(
   return data;
 }
 
-/** fetchTagSuggestions lists listed tags containing what the reader typed. */
-export async function fetchTagSuggestions(
+export async function fetchSuggestions(
   typed: string,
-  nsfw: NsfwPreference | undefined,
+  { cookie, nsfw }: { cookie?: string; nsfw?: NsfwPreference } = {},
   signal?: AbortSignal,
-) {
-  const { data, error } = await api<WorkTagSuggestionList>("GET", "/v1/tags", {
-    query: { q: typed, nsfw },
-    signal,
-  });
-  if (error || !data) throw new Error("Could not load tag suggestions");
-  return data.tags;
+): Promise<SearchSuggestions> {
+  const { data, error } = await api<SearchSuggestions>(
+    "GET",
+    "/v1/suggestions",
+    {
+      query: { q: typed, nsfw },
+      headers: cookie ? { cookie } : undefined,
+      signal,
+    },
+  );
+  if (error || !data) throw new Error("Could not load suggestions");
+  return data;
 }
 
 export async function fetchDeletedWorks(

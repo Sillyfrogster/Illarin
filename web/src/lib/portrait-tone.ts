@@ -1,7 +1,7 @@
 export const PORTRAIT_GROUNDS: string[] = [
   "bg-accent-wash text-accent",
   "bg-deep text-ink",
-  "bg-media text-on-media",
+  "bg-action text-on-accent",
   "bg-rule/50 text-ink",
 ];
 

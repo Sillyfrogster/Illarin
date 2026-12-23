@@ -7,7 +7,7 @@ import { buildBrowseHref, readBrowseFilters } from "@/lib/browse-url";
 
 export function HeaderSearch() {
   return (
-    <div className="w-56 max-md:hidden lg:w-64">
+    <div className="min-w-0 max-w-[30rem] flex-1 max-md:hidden">
       <Suspense fallback={null}>
         <Field id="site-search" />
       </Suspense>
@@ -36,8 +36,8 @@ function Field({ id }: { id: string }) {
       onSearch={(q) =>
         router.push(buildBrowseHref({ q, type: q ? undefined : type }))
       }
-      placeholder="Search"
-      tags
+      placeholder="Search works, creators and tags"
+      suggest
       value={params.get("q") ?? ""}
     />
   );

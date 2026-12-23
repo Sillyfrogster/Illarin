@@ -124,21 +124,3 @@ export function dressStyle(dress: Dress, tones: Tone[]): CSSProperties {
     "--dress-size": lettering.size,
   } as CSSProperties;
 }
-
-const PLAIN_HUES = [293, 262, 325, 210, 350, 170];
-const PLAIN_PATTERNS = ["dots", "stars", "petals", "waves", "stripes"] as const;
-
-function hash(id: string) {
-  let sum = 0;
-  for (const letter of id)
-    sum = (sum * 31 + (letter.codePointAt(0) ?? 0)) % 9973;
-  return sum;
-}
-
-export function plainLook(id: string) {
-  const seed = hash(id);
-  return {
-    hue: PLAIN_HUES[seed % PLAIN_HUES.length],
-    pattern: PLAIN_PATTERNS[seed % PLAIN_PATTERNS.length],
-  };
-}

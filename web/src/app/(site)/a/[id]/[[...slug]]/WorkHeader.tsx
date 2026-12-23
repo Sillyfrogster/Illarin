@@ -7,9 +7,9 @@ import { Badge, BadgeList } from "@/components/ui/badge";
 import { FormattingNotice, RichText } from "@/components/ui/RichText";
 import { WorkOwnerMenu } from "@/components/work/WorkOwnerMenu";
 import type { Profile, WorkConnectedApp, WorkDetail } from "@/lib/api/query";
+import { tagHref } from "@/lib/browse-url";
 import { cn, focusRing } from "@/lib/cn";
 import { formattingWasRemoved } from "@/lib/rich-text";
-import { tagSearchHref } from "@/lib/tag-search";
 import { holdScroll, workCoverTransition } from "@/lib/view-transitions";
 import { workDisplayName } from "@/lib/work-name";
 import { canSendWork } from "@/lib/work-send";
@@ -149,9 +149,7 @@ export function WorkHeader({
           {workspace.details.tags.length > 0 ? (
             <BadgeList
               items={workspace.details.tags.map((tag) => ({
-                href: isDraft
-                  ? undefined
-                  : tagSearchHref(tag.trim().toLowerCase()),
+                href: isDraft ? undefined : tagHref(tag.trim().toLowerCase()),
                 id: tag,
                 label: tag,
               }))}

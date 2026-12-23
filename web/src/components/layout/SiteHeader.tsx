@@ -8,12 +8,10 @@ import { useEffect, useRef, useState } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/cn";
+import { cn, navLink } from "@/lib/cn";
 import { timing } from "@/lib/timing";
 import { AccountMenu } from "./AccountMenu";
-import { BrowseMenu } from "./BrowseMenu";
-import { PUBLISH } from "./destinations";
-import { HeaderNav } from "./HeaderNav";
+import { BROWSE, PUBLISH } from "./destinations";
 import { HeaderSearch } from "./HeaderSearch";
 import { shellClasses } from "./Shell";
 
@@ -72,12 +70,15 @@ export function SiteHeader() {
           <BrandLogo className="w-8 sm:hidden" shape="mark" />
           <BrandLogo className="w-28 max-sm:hidden" />
         </Link>
-        <div className="xl:hidden">
-          <BrowseMenu />
-        </div>
-        <HeaderNav />
+        <Link
+          aria-current={pathname === BROWSE.href ? "page" : undefined}
+          className={cn(navLink, "px-1 hover:no-underline hover:text-accent")}
+          href={BROWSE.href}
+        >
+          {BROWSE.label}
+        </Link>
+        <HeaderSearch />
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
-          <HeaderSearch />
           <Button
             asChild
             className="publish max-sm:px-3 sm:mr-1 max-[380px]:size-control max-[380px]:p-0"

@@ -5,19 +5,17 @@ import {
   useInfiniteQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { X } from "lucide-react";
-import Link from "next/link";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Shell } from "@/components/layout/Shell";
 import { ANY_APP } from "@/components/preferences/PreferenceChoices";
 import { Button } from "@/components/ui/button";
-import { Tooltip } from "@/components/ui/tooltip";
 import {
   type BrowseCursor,
   type BrowseFilters,
   type BrowsePage,
   fetchWorks,
   type NsfwPreference,
+  type SuggestedCreator,
   saveAppPreference,
   saveNsfwPreference,
   workKeys,
@@ -28,44 +26,42 @@ import {
   readSessionPreference,
   writeSessionPreference,
 } from "@/lib/nsfw-preference";
-import { tagSearchHref } from "@/lib/tag-search";
-import { BrowseCard } from "./BrowseCard";
+import { TYPE_PLURALS, WORK_TYPES } from "@/lib/work-types";
 import { BrowseLoading, Message } from "./BrowseStates";
-import { CARDS } from "./cards";
+import { Creators } from "./Creators";
 import { FilterLine } from "./FilterLine";
-import { TypeIndex } from "./TypeIndex";
+import { Kinds } from "./Kinds";
 import { useBrowseNavigation } from "./use-browse-navigation";
+import { WorkList } from "./WorkList";
 
 const PAGE = 24;
 
 export function BrowseSurface({
+  creators,
   filters,
-  heading,
   initialPage,
+  screens,
 }: {
+  creators: SuggestedCreator[];
   filters: BrowseFilters;
-  heading: string;
   initialPage: BrowsePage | null;
+  screens: string[];
 }) {
   const queryClient = useQueryClient();
   const { account } = useAuth();
-  const { navigate, pending } = useBrowseNavigation("/browse");
-  const panel = useId();
+  const { navigate: open, pending } = useBrowseNavigation("/browse");
+  const top = useRef<HTMLDivElement>(null);
 
   const [preferenceOverride, setPreferenceOverride] =
     useState<NsfwPreference>();
   const [trouble, setTrouble] = useState("");
   const [saving, setSaving] = useState(false);
-  const [answered, setAnswered] = useState(false);
   const [adultOpen, setAdultOpen] = useState(false);
-  const [dismissedSuppression, setDismissedSuppression] = useState<string>();
 
   useEffect(() => {
-    if (account !== null) {
-      setPreferenceOverride(undefined);
-      return;
-    }
-    setPreferenceOverride(readSessionPreference());
+    setPreferenceOverride(
+      account === null ? readSessionPreference() : undefined,
+    );
   }, [account]);
 
   const query = useInfiniteQuery({
@@ -94,39 +90,41 @@ export function BrowseSurface({
   );
   const preference =
     preferenceOverride ?? overview?.nsfwPreference ?? "blurred";
-  const narrowedTo = overview?.apps.find((app) => app.value === overview.app);
-  const asking = overview?.app === null && !answered;
-  const suppressionKey =
-    overview?.nsfwPreference === "hidden" && overview.suppressed > 0
-      ? `${JSON.stringify(filters)}:${overview.suppressed}`
-      : undefined;
+  const settling = pending || (query.isFetching && !query.isFetchingNextPage);
+  const { q, tag, type } = filters;
+  const found = q ?? (type ? "" : (tag ?? []).join(", "));
+  const kinds = type
+    ? [type]
+    : WORK_TYPES.filter((one) => works.some((work) => work.type === one));
+
+  // a new list starts at its first work, even when the reader changed it from far down the old one
+  function navigate(next: BrowseFilters) {
+    const from = top.current?.getBoundingClientRect().top ?? 0;
+    if (from < 0) top.current?.scrollIntoView();
+    open(next);
+  }
 
   async function save(write: () => Promise<void>, failed: string) {
-    if (account === undefined || saving) return false;
+    if (account === undefined || saving) return;
     setTrouble("");
     setSaving(true);
     try {
       await write();
-      return true;
     } catch {
       setTrouble(failed);
-      return false;
     } finally {
       setSaving(false);
     }
   }
 
-  async function setApp(app: string) {
-    setAnswered(true);
-    const saved = await save(async () => {
+  const setApp = (app: string) =>
+    save(async () => {
       await saveAppPreference(app, Boolean(account));
       await queryClient.invalidateQueries({ queryKey: workKeys.all });
     }, "Your app could not be saved. Try again.");
-    if (!saved) setAnswered(false);
-  }
 
-  async function setPreference(next: NsfwPreference) {
-    await save(async () => {
+  const setPreference = (next: NsfwPreference) =>
+    save(async () => {
       if (account) {
         await saveNsfwPreference(next);
         await queryClient.invalidateQueries({ queryKey: workKeys.all });
@@ -134,28 +132,31 @@ export function BrowseSurface({
         writeSessionPreference(next);
         setPreferenceOverride(next);
       }
-    }, "That preference could not be saved. Try again.");
-  }
+    }, "Your adult content setting could not be saved. Try again.");
 
   return (
     <Shell
-      aria-labelledby={`${panel}-heading`}
+      aria-labelledby="browse-heading"
       as="section"
-      className="pt-6 pb-chapter lg:pt-8"
+      className="pt-3 pb-chapter lg:pt-5"
     >
       <h1
-        className="mb-5 text-display font-semibold tracking-[-0.02em] text-ink"
-        id={`${panel}-heading`}
+        className={
+          found ? "mb-3 text-section font-semibold text-ink" : "sr-only"
+        }
+        id="browse-heading"
       >
-        {heading}
+        {found ? `“${found}”` : type ? TYPE_PLURALS[type] : "Browse"}
       </h1>
-      <div className={cn(filters.type && !filters.q && "lg:hidden")}>
-        <TypeIndex filters={filters} navigate={navigate} overview={overview} />
-      </div>
-      <div className="sticky top-(--site-header-offset) z-20 -mx-(--gutter) mt-3 bg-field px-(--gutter) py-2 transition-[top] duration-240 ease-(--ease-wipe)">
+      {q && creators.length ? (
+        <Creators className="mb-5" creators={creators} />
+      ) : null}
+
+      <div className="scroll-mt-(--header-height)" ref={top} />
+      <div className="sticky top-(--site-header-offset) z-20 -mx-(--gutter) flex flex-wrap items-center justify-between gap-x-6 gap-y-1 bg-field px-(--gutter) py-2 transition-[top] duration-240 ease-(--ease-wipe) max-lg:flex-col max-lg:flex-nowrap max-lg:items-stretch">
+        <Kinds filters={filters} navigate={navigate} overview={overview} />
         <FilterLine
           adultOpen={adultOpen}
-          asking={asking}
           filters={filters}
           locked={account === undefined || saving}
           navigate={navigate}
@@ -164,43 +165,17 @@ export function BrowseSurface({
           setAdultOpen={setAdultOpen}
           setApp={(app) => void setApp(app)}
           setPreference={(next) => void setPreference(next)}
+          settled={!query.isPlaceholderData}
         />
       </div>
       {trouble ? (
-        <p className="font-ui text-meta text-stop" role="alert">
+        <p className="text-meta text-stop" role="alert">
           {trouble}
         </p>
       ) : null}
 
-      <div
-        aria-busy={pending || query.isFetching || undefined}
-        className="mt-5"
-      >
-        {suppressionKey && suppressionKey !== dismissedSuppression ? (
-          <output className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-plate bg-deep px-5 py-4">
-            <span className="font-ui text-ui text-ink">
-              {overview.suppressed === 1
-                ? "1 matching work is hidden by your adult content setting."
-                : `${overview.suppressed} matching works are hidden by your adult content setting.`}
-            </span>
-            <Button onClick={() => setAdultOpen(true)} size="compact">
-              Change adult content
-            </Button>
-            <Tooltip content="Dismiss">
-              <Button
-                aria-label="Dismiss"
-                className="ml-auto"
-                onClick={() => setDismissedSuppression(suppressionKey)}
-                size="icon"
-                variant="ghost"
-              >
-                <X aria-hidden="true" />
-              </Button>
-            </Tooltip>
-          </output>
-        ) : null}
-
-        {query.isPending ? <BrowseLoading /> : null}
+      <div aria-busy={settling || undefined} className="mt-4 lg:mt-5">
+        {query.isPending ? <BrowseLoading type={type} /> : null}
 
         {query.isError && !works.length ? (
           <Message
@@ -216,50 +191,50 @@ export function BrowseSurface({
 
         {!query.isPending && !query.isError && overview?.total === 0 ? (
           <Nothing
-            app={
-              narrowedTo &&
-              !filters.type &&
-              !filters.q &&
-              !filters.facet?.length
-                ? narrowedTo.label
-                : undefined
-            }
-            clear={() => navigate({})}
+            clear={() => navigate({ type })}
             everything={() => void setApp(ANY_APP)}
-            show={() => void setPreference("shown")}
-            state={overview.emptyState}
-            suppressed={overview.suppressed}
+            filters={filters}
+            overview={overview}
+            show={() => setAdultOpen(true)}
           />
         ) : null}
 
-        {works.length ? <h2 className="sr-only">Works</h2> : null}
-        {!filters.q ? <Subjects works={works} /> : null}
-        {works.length ? (
-          <ul className={CARDS}>
-            {works.map((work, index) => (
-              <BrowseCard
-                eager={index < 5}
-                key={work.id}
-                mixed={!filters.type}
-                preference={preference}
-                work={work}
-              />
-            ))}
-          </ul>
-        ) : null}
+        {kinds.map((kind) => (
+          <section
+            aria-label={TYPE_PLURALS[kind]}
+            className={cn(
+              "transition-opacity duration-160 not-first:mt-14",
+              settling && "opacity-60",
+            )}
+            key={kind}
+          >
+            <h2
+              className={
+                type ? "sr-only" : "mb-5 text-section font-semibold text-ink"
+              }
+            >
+              {TYPE_PLURALS[kind]}
+            </h2>
+            <WorkList
+              preference={preference}
+              screens={screens}
+              type={type}
+              works={works.filter((work) => work.type === kind)}
+            />
+          </section>
+        ))}
         {query.hasNextPage ? (
           <div className="mt-14 flex flex-col items-center gap-3">
             {query.isFetchNextPageError ? (
-              <p className="font-ui text-meta text-stop" role="alert">
+              <p className="text-meta text-stop" role="alert">
                 More works could not load. Try again.
               </p>
             ) : null}
             <Button
               loading={query.isFetchingNextPage}
               onClick={() => void query.fetchNextPage()}
-              variant="secondary"
             >
-              {query.isFetchingNextPage ? "Loading" : "Show more"}
+              Show more
             </Button>
           </div>
         ) : null}
@@ -268,92 +243,56 @@ export function BrowseSurface({
   );
 }
 
-function Subjects({ works }: { works: BrowsePage["items"] }) {
-  const counts = new Map<string, { label: string; total: number }>();
-  for (const work of works)
-    for (const tag of work.tags) {
-      const held = counts.get(tag.value);
-      counts.set(tag.value, {
-        label: held?.label ?? tag.label,
-        total: (held?.total ?? 0) + 1,
-      });
-    }
-  const shared = [...counts]
-    .filter(([, tag]) => tag.total > 1)
-    .sort(([, a], [, b]) => b.total - a.total)
-    .slice(0, 12);
-  if (shared.length < 3) return null;
-  return (
-    <ul className="m-0 mb-7 flex list-none flex-wrap gap-x-5 gap-y-1.5 p-0 text-ui">
-      {shared.map(([value, tag]) => (
-        <li key={value}>
-          <Link
-            className="text-mute hover:text-accent"
-            href={tagSearchHref(value)}
-          >
-            #{tag.label.toLowerCase()}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function Nothing({
-  app,
   clear,
   everything,
+  filters,
+  overview,
   show,
-  state,
-  suppressed,
 }: {
-  app?: string;
   clear: () => void;
   everything: () => void;
+  filters: BrowseFilters;
+  overview: BrowsePage;
   show: () => void;
-  state: BrowsePage["emptyState"];
-  suppressed: number;
 }) {
-  if (state === "nothing_published") {
+  const { app, apps, emptyState, suppressed } = overview;
+  const appName = apps.find((one) => one.id === app)?.label;
+
+  if (emptyState === "nothing_published")
     return (
       <Message
         body="Upload a character or a lorebook and it shows up here."
         title="Nothing published yet"
       />
     );
-  }
-
-  if (state === "suppressed") {
+  if (emptyState === "suppressed")
     return (
       <Message
         action={
           <Button onClick={show} variant="primary">
-            Show adult content
+            Change the setting
           </Button>
         }
         body={
           suppressed === 1
-            ? "1 matching work is hidden by your adult content setting."
-            : `${suppressed} matching works are hidden by your adult content setting.`
+            ? "Your adult content setting hides 1 work."
+            : `Your adult content setting hides ${suppressed} works.`
         }
-        title="Matching works are hidden"
+        title="Only adult work matches"
       />
     );
-  }
-
-  if (app) {
+  if (appName)
     return (
       <Message
         action={
           <Button onClick={everything} variant="primary">
-            Show every app
+            Look in every app
           </Button>
         }
-        title={`Nothing for ${app} yet`}
+        title={`Nothing for ${appName} matches`}
       />
     );
-  }
-
   return (
     <Message
       action={
@@ -361,8 +300,12 @@ function Nothing({
           Clear filters
         </Button>
       }
-      body="Try a different search or remove filters."
-      title="No matches"
+      body={
+        filters.tag?.length && filters.tag.length > 1
+          ? "No work has all of these tags."
+          : undefined
+      }
+      title={filters.q ? `Nothing matches “${filters.q}”` : "Nothing matches"}
     />
   );
 }

@@ -1,0 +1,65 @@
+/* a phone stands on the corner of the computer's screen, and steps up when the theme is pointed at */
+.screen-phone {
+  position: absolute;
+  right: 5%;
+  bottom: -0.75rem;
+  width: 17%;
+  overflow: hidden;
+  border-radius: 7px;
+  box-shadow:
+    0 0 0 2px var(--v-field),
+    0 10px 24px rgb(0 0 0 / 45%);
+  transition: translate 420ms var(--ease-wipe);
+}
+
+.screen-phone img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (hover: hover) {
+  .group\/card:hover .screen-phone {
+    translate: 0 -0.75rem;
+  }
+}
+
+/* a new list settles upward, the first works a moment before the rest */
+@media (prefers-reduced-motion: no-preference) {
+  .work-list > li {
+    animation: work-settle 420ms var(--ease-wipe) backwards;
+    animation-delay: calc(min(var(--at, 0), 9) * 26ms);
+  }
+
+  .work-list > li:nth-child(2) {
+    --at: 1;
+  }
+  .work-list > li:nth-child(3) {
+    --at: 2;
+  }
+  .work-list > li:nth-child(4) {
+    --at: 3;
+  }
+  .work-list > li:nth-child(5) {
+    --at: 4;
+  }
+  .work-list > li:nth-child(6) {
+    --at: 5;
+  }
+  .work-list > li:nth-child(7) {
+    --at: 6;
+  }
+  .work-list > li:nth-child(8) {
+    --at: 7;
+  }
+  .work-list > li:nth-child(n + 9) {
+    --at: 8;
+  }
+}
+
+@keyframes work-settle {
+  from {
+    opacity: 0.35;
+    translate: 0 1.25rem;
+  }
+}

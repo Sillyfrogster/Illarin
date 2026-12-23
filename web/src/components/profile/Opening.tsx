@@ -25,9 +25,8 @@ const count = (many: number, one: string) =>
   `${COMPACT.format(many)} ${one}${many === 1 ? "" : "s"}`;
 
 export function Opening({ actions, children, info }: TopParts) {
-  const { editing, theme, view } = usePage();
+  const { editing, theme } = usePage();
   const { profile } = useProfile();
-  const hue = (theme.style.accent ?? view.tones[0])?.hue;
   const desk = profile.isOwner && !editing ? <Desk /> : null;
   const beside = theme.layout === "sidebar" || theme.layout === "side";
   const recommends =
@@ -40,9 +39,7 @@ export function Opening({ actions, children, info }: TopParts) {
       className="who"
       data-flip={theme.flip}
       data-layout={beside ? "card" : theme.layout}
-      style={
-        { "--size": theme.size / 100, "--plain-hue": hue } as CSSProperties
-      }
+      style={{ "--size": theme.size / 100 } as CSSProperties}
     >
       <Banner />
       <div className="who-body" ref={info}>

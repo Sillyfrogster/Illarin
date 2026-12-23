@@ -7,23 +7,23 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { BrowseType } from "@/lib/api/query";
+import { cn } from "@/lib/cn";
+import { FORM_GRIDS, FORMS, type Form } from "./WorkList";
 
-export const GRID =
-  "m-0 grid list-none grid-cols-2 items-start gap-x-4 gap-y-9 p-0 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 xl:grid-cols-5";
+const SHAPES: Record<Form, string> = {
+  covers: "aspect-3/4",
+  listings: "h-36",
+  screens: "aspect-[2160/1350]",
+};
 
-/** Ten placeholder cards while a listing loads. */
-export function BrowseLoading() {
+export function BrowseLoading({ type }: { type?: BrowseType }) {
+  const form = type ? FORMS[type] : "covers";
   return (
-    <output aria-label="Loading works" className="block">
-      <div className={GRID}>
-        {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((slot) => (
-          <div key={slot}>
-            <Skeleton className="aspect-3/4 rounded-plate" />
-            <Skeleton className="mt-4 h-4 w-3/4" />
-            <Skeleton className="mt-2 h-3 w-1/2" />
-          </div>
-        ))}
-      </div>
+    <output aria-label="Loading works" className={cn("grid", FORM_GRIDS[form])}>
+      {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((slot) => (
+        <Skeleton className={cn("rounded-control", SHAPES[form])} key={slot} />
+      ))}
     </output>
   );
 }

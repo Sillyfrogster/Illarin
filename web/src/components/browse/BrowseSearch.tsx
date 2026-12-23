@@ -9,16 +9,18 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
-import { TagSuggestionList, useTagSuggestions } from "./TagSuggestions";
+import {
+  SearchSuggestionList,
+  useSearchSuggestions,
+} from "./SearchSuggestions";
 
-/** BrowseSearch is a list's search field, focused by "/"; on the catalog it also suggests tags as you type. */
 export function BrowseSearch({
   hint,
   id,
   label,
   onSearch,
   placeholder,
-  tags = false,
+  suggest = false,
   value,
 }: {
   hint?: string;
@@ -26,7 +28,7 @@ export function BrowseSearch({
   label: string;
   onSearch: (query: string | undefined) => void;
   placeholder: string;
-  tags?: boolean;
+  suggest?: boolean;
   value: string;
 }) {
   const [written, setWritten] = useState(value);
@@ -49,13 +51,7 @@ export function BrowseSearch({
     return () => window.removeEventListener("keydown", focusOnSlash);
   }, []);
 
-  const suggestions = useTagSuggestions({
-    onChoose: (query) => {
-      setWritten(query);
-      onSearch(query.trim() || undefined);
-    },
-    written: tags ? written : "",
-  });
+  const suggestions = useSearchSuggestions(suggest ? written : "");
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -74,7 +70,7 @@ export function BrowseSearch({
             <Search aria-hidden="true" />
           </InputGroupAddon>
           <InputGroupInput
-            {...(tags ? suggestions.inputProps : {})}
+            {...(suggest ? suggestions.inputProps : {})}
             aria-describedby={hint ? `${id}-hint` : undefined}
             autoComplete="off"
             className="[&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
@@ -108,7 +104,7 @@ export function BrowseSearch({
           </InputGroupAddon>
         </InputGroup>
       </form>
-      {tags ? <TagSuggestionList state={suggestions.list} /> : null}
+      {suggest ? <SearchSuggestionList state={suggestions.list} /> : null}
       {hint ? (
         <p className="mt-1.5 font-ui text-meta text-mute" id={`${id}-hint`}>
           {hint}

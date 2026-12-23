@@ -5,8 +5,8 @@ export const WORK_TYPES: readonly BrowseType[] = [
   "lorebook",
   "preset",
   "theme",
-  "pack",
   "extension",
+  "pack",
 ];
 
 export const TYPE_LABELS: Record<BrowseType, string> = {

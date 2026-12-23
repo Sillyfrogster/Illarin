@@ -13,7 +13,7 @@ import {
 import { CreatorHover } from "@/components/profile/CreatorCard";
 import type { BrowseWork, NsfwPreference, WorkDetail } from "@/lib/api/query";
 import { cn } from "@/lib/cn";
-import { plainLook } from "@/lib/dress";
+import { appOnly } from "@/lib/one-app";
 import { holdScroll, workCoverTransition } from "@/lib/view-transitions";
 import { workDisplayName } from "@/lib/work-name";
 import { TYPE_LABELS } from "@/lib/work-types";
@@ -29,6 +29,7 @@ import {
   shortName,
   spokenLines,
 } from "@/lib/work-view";
+import { BareCover } from "./BareCover";
 import { usePeek, usePrefetchPeek } from "./peek";
 
 const REST = 220;
@@ -72,6 +73,11 @@ export function BrowseCard({
   const blurred = work.isNsfw === true && preference !== "shown";
   const name = workDisplayName(work.name);
   const about = fill(work.blurb, shortName(work.name)).trim();
+  const app = appOnly(work);
+  const kind = [mixed ? TYPE_LABELS[work.type] : "", app ? `${app} only` : ""]
+    .filter(Boolean)
+    .join(", ");
+  const bare = !work.cover && about.length > 8;
   useEffect(() => () => clearTimeout(timer.current), []);
 
   function rest() {
@@ -109,11 +115,7 @@ export function BrowseCard({
                 width={work.cover.width}
               />
             ) : (
-              <NameCover
-                id={work.id}
-                name={name}
-                type={TYPE_LABELS[work.type]}
-              />
+              <BareCover type={work.type} words={bare ? about : undefined} />
             )}
             <span className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5 text-meta font-medium text-on-media">
               {blurred ? (
@@ -151,19 +153,16 @@ export function BrowseCard({
             {name}
           </Link>
         </h3>
-        {about.length > 8 ? (
+        {about.length > 8 && !bare ? (
           <p className="mt-1 line-clamp-2 text-ui leading-snug text-ink/75">
             {about}
           </p>
         ) : null}
-        <p className="mt-1.5 flex min-w-0 items-center gap-2 text-meta text-mute">
-          {mixed ? (
-            <span className="shrink-0">{TYPE_LABELS[work.type]}</span>
-          ) : null}
+        <div className="mt-1 flex min-w-0 items-center gap-2 text-ui text-mute">
           {byline ? (
             <CreatorHover handle={work.creator}>
               <Link
-                className="relative z-2 truncate hover:text-ink hover:underline"
+                className="relative z-2 min-w-0 truncate hover:text-ink hover:underline"
                 href={`/@${work.creator}`}
                 prefetch={false}
               >
@@ -171,51 +170,27 @@ export function BrowseCard({
               </Link>
             </CreatorHover>
           ) : null}
+          {kind ? (
+            <span className="truncate text-meta first-letter:uppercase">
+              {kind}
+            </span>
+          ) : null}
           {updated ? (
-            <span className="shrink-0">
+            <span className="shrink-0 text-meta">
               <span className="sr-only">Updated </span>
               {DAY.format(new Date(updated))}
             </span>
           ) : null}
           {work.downloadCount ? (
-            <span className="ml-auto flex shrink-0 items-center gap-1 tabular-nums">
+            <span className="ml-auto flex shrink-0 items-center gap-1 text-meta tabular-nums">
               <Download aria-hidden="true" className="size-3" />
               <span className="sr-only">Downloads: </span>
               {COMPACT.format(work.downloadCount)}
             </span>
           ) : null}
-        </p>
+        </div>
       </div>
     </li>
-  );
-}
-
-export function NameCover({
-  id,
-  name,
-  type,
-}: {
-  id: string;
-  name: string;
-  type: string;
-}) {
-  const { hue, pattern } = plainLook(id);
-  return (
-    <span
-      aria-hidden="true"
-      className="name-cover absolute inset-0 flex flex-col justify-end p-4 [container-type:inline-size]"
-      style={{ background: `oklch(0.3 0.075 var(--plain-hue, ${hue}))` }}
-    >
-      <span
-        className="dress-pattern absolute inset-0"
-        data-pattern={pattern}
-        style={{ background: `oklch(0.39 0.09 var(--plain-hue, ${hue}))` }}
-      />
-      <span className="relative line-clamp-4 text-[clamp(1.125rem,14cqi,2rem)] leading-[1.05] font-semibold text-balance text-on-media">
-        {name}
-      </span>
-      <span className="relative mt-2 text-meta text-on-media/75">{type}</span>
-    </span>
   );
 }
 

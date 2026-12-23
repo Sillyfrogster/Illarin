@@ -1,56 +1,56 @@
 import type { BrowseFilters, BrowseSort } from "./api/query";
 import { isWorkType } from "./work-types";
 
+const SORTS: readonly BrowseSort[] = ["recent", "downloads", "match"];
+
 function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
+}
+
+// the order a list takes when the reader has not picked one
+export function usualSort(filters: BrowseFilters): BrowseSort {
+  return filters.q ? "match" : "recent";
 }
 
 export function readBrowseFilters(
   values: Record<string, string | string[] | undefined>,
 ): BrowseFilters {
   const requestedType = first(values.type) ?? first(values.kind);
-  const type = isWorkType(requestedType) ? requestedType : undefined;
-  const q = first(values.q) || undefined;
-  const facets = Array.isArray(values.facet)
-    ? values.facet
-    : values.facet
-      ? [values.facet]
-      : undefined;
-
-  const sort = first(values.sort);
-
-  return {
-    type,
-    q,
-    facet: facets,
-    sort: isActivitySort(sort) ? sort : undefined,
+  const tags = [values.tag ?? []].flat().filter(Boolean);
+  const filters: BrowseFilters = {
+    type: isWorkType(requestedType) ? requestedType : undefined,
+    q: first(values.q) || undefined,
+    tag: tags.length ? tags : undefined,
   };
-}
-
-function isActivitySort(value: string | undefined): value is BrowseSort {
-  return value === "downloads" || value === "views";
+  const sort = SORTS.find((one) => one === first(values.sort));
+  return {
+    ...filters,
+    sort:
+      sort === usualSort(filters) || (sort === "match" && !filters.q)
+        ? undefined
+        : sort,
+  };
 }
 
 export function buildBrowseHref(filters: BrowseFilters, basePath = "/browse") {
   const params = new URLSearchParams();
   if (filters.type) params.set("type", filters.type);
   if (filters.q) params.set("q", filters.q);
-  for (const facet of filters.facet ?? []) params.append("facet", facet);
-  if (filters.sort && filters.sort !== "recent")
+  for (const tag of filters.tag ?? []) params.append("tag", tag);
+  if (filters.sort && filters.sort !== usualSort(filters))
     params.set("sort", filters.sort);
   const query = params.toString();
   return query ? `${basePath}?${query}` : basePath;
 }
 
-/** Sets one filter to a value, or clears it with null, keeping the rest. */
-export function chooseFilter(
-  filters: BrowseFilters,
-  key: string,
-  value: string | null,
-): BrowseFilters {
-  const kept = (filters.facet ?? []).filter(
-    (one) => !one.startsWith(`${key}=`),
-  );
-  const facet = value === null ? kept : [...kept, `${key}=${value}`];
-  return { ...filters, facet: facet.length ? facet : undefined };
+export function tagHref(tag: string) {
+  return buildBrowseHref({ tag: [tag] });
+}
+
+export function toggleTag(filters: BrowseFilters, tag: string): BrowseFilters {
+  const held = filters.tag ?? [];
+  const tags = held.includes(tag)
+    ? held.filter((one) => one !== tag)
+    : [...held, tag];
+  return { ...filters, tag: tags.length ? tags : undefined };
 }

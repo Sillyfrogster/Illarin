@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { NameCover } from "@/components/browse/BrowseCard";
+import { BareCover } from "@/components/browse/BareCover";
 import { usePage } from "@/components/work-page/page-context";
 import { Section } from "@/components/work-page/Section";
 import type { BrowseWork } from "@/lib/api/query";
@@ -40,7 +40,7 @@ function Row({ work }: { work: BrowseWork }) {
             src={work.cover.url}
           />
         ) : (
-          <NameCover id={work.id} name="" type="" />
+          <BareCover type={work.type} />
         )}
       </span>
       <div className="min-w-0 flex-1 py-0.5">
