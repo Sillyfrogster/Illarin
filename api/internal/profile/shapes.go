@@ -29,6 +29,11 @@ type AddRecommendationRequest struct {
 	WorkId uuid.UUID `json:"workId"`
 }
 
+type ReportRequest struct {
+	Note   string `json:"note"`
+	Reason string `json:"reason"`
+}
+
 type Profile struct {
 	Avatar              *ProfilePicture      `json:"avatar,omitempty"`
 	Banner              *ProfilePicture      `json:"banner,omitempty"`
