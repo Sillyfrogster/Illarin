@@ -11,18 +11,22 @@ import { useReading } from "./use-reading";
 
 export function Bar({
   children,
+  face,
   info,
   links,
 }: {
   children: ReactNode;
+  face?: string | null;
   info: RefObject<HTMLDivElement | null>;
   links: { id: string; label: string }[];
 }) {
   const { source, theme, view } = usePage();
   const [shown, setShown] = useState(false);
   const [cover] = view.pictures;
-  const beside = Boolean(cover) && theme.layout === "sidebar";
-  const docks = Boolean(cover) && theme.layout === "side";
+  const thumb = face === undefined ? cover && source(cover.thumb) : face;
+  const beside =
+    (Boolean(cover) || face !== undefined) && theme.layout === "sidebar";
+  const docks = Boolean(cover) && face === undefined && theme.layout === "side";
   const slot = docks ? (
     <span className="bar-rest h-10 w-8 shrink-0" data-dock="" />
   ) : null;
@@ -66,12 +70,12 @@ export function Bar({
           onClick={() => scrollTo({ top: 0, behavior: "smooth" })}
           type="button"
         >
-          {cover ? (
+          {thumb ? (
             // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.
             <img
               alt=""
               className="bar-cover size-9 shrink-0 rounded-chip object-cover object-top"
-              src={source(cover.thumb)}
+              src={thumb}
             />
           ) : null}
           <span className="bar-name max-w-56 truncate">

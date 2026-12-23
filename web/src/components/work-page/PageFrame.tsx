@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type ComponentType,
   type CSSProperties,
   type ReactNode,
   useCallback,
@@ -23,7 +24,7 @@ import {
   themeStyle,
 } from "@/lib/page-theme";
 import type { PageView } from "@/lib/page-view";
-import type { StageView } from "@/lib/work-view";
+import type { FrameView } from "@/lib/work-view";
 import { AddedSection } from "./AddedSection";
 import { Bar } from "./Bar";
 import { Customize } from "./Customize";
@@ -40,7 +41,7 @@ import {
   type Parts,
 } from "./page-context";
 import { Reader } from "./Reader";
-import { type Fact, Top } from "./Top";
+import { type Fact, Top, type TopParts } from "./Top";
 
 const SAME_CHANGE = 900;
 const COOKIE_ROOM = 2400;
@@ -66,29 +67,41 @@ export type FrameParts = {
   inBar: ReactNode;
   more: ReactNode;
   start: PageTheme;
-  view: StageView;
+  view: FrameView;
 };
 
 export function PageFrame({
   actions,
+  address,
   built,
   content: written,
   creator,
+  Details,
   end,
+  face,
   facts,
   inBar,
+  Layouts,
   Lead,
   LeadOptions,
   more,
+  onDone,
+  Opening = Top,
   parts,
   Reading,
   start,
+  usual = FIRST,
   view,
 }: FrameParts & {
+  address?: string;
   built: Built[];
   content: PageView;
+  face?: string | null;
+  onDone?: () => Promise<boolean>;
+  Opening?: ComponentType<TopParts>;
   parts: Parts;
-} & Pick<Page, "Lead" | "LeadOptions" | "Reading">) {
+  usual?: PageTheme;
+} & Pick<Page, "Details" | "Layouts" | "Lead" | "LeadOptions" | "Reading">) {
   const [theme, setTheme] = useState<PageTheme>(start);
   const [past, setPast] = useState<PageTheme[]>([]);
   const [editing, setEditing] = useState(false);
@@ -164,10 +177,10 @@ export function PageFrame({
         const text = JSON.stringify(next);
         localStorage.setItem(key, text);
         // biome-ignore lint/suspicious/noDocumentCookie: The server draws the kept page from it on the next visit.
-        document.cookie = `${key}=${encodeURIComponent(text)}; path=/a/${view.id}; max-age=${text.length < COOKIE_ROOM ? 31536000 : 0}; samesite=lax`;
+        document.cookie = `${key}=${encodeURIComponent(text)}; path=${address ?? `/a/${view.id}`}; max-age=${text.length < COOKIE_ROOM ? 31536000 : 0}; samesite=lax`;
         return next;
       }),
-    [key, view.id],
+    [address, key, view.id],
   );
 
   const change: Change = useCallback(
@@ -255,6 +268,13 @@ export function PageFrame({
     [content, Reading],
   );
   const clear = !view.adult || view.preference === "shown" || revealed;
+  const edit = (on: boolean) => {
+    glide("move", () => {
+      setEditing(on);
+      setSettled(true);
+      setPicked(undefined);
+    });
+  };
   const page: Page = {
     add,
     art,
@@ -263,10 +283,13 @@ export function PageFrame({
     clear,
     close: () => go(),
     content,
+    Details,
     dressed: themeStyle(theme.style),
     drop,
+    edit,
     editing,
     entry,
+    Layouts,
     Lead,
     LeadOptions,
     lore,
@@ -290,13 +313,6 @@ export function PageFrame({
 
   const { style } = theme;
   const backdrop = page.picture(style.backdrop);
-  const edit = (on: boolean) => {
-    glide("move", () => {
-      setEditing(on);
-      setSettled(true);
-      setPicked(undefined);
-    });
-  };
   return (
     <PageProvider value={page}>
       <div
@@ -335,7 +351,12 @@ export function PageFrame({
           </div>
         )}
         <div className="stage">
-          <Top actions={actions} creator={creator} facts={facts} info={info}>
+          <Opening
+            actions={actions}
+            creator={creator}
+            facts={facts}
+            info={info}
+          >
             {seen.map((id) => {
               const added = theme.added.find((one) => one.id === id);
               const Draw = built.find((one) => one.id === id)?.Draw;
@@ -348,10 +369,11 @@ export function PageFrame({
             })}
             <div className="tail">{more}</div>
             <div className="tail">{end}</div>
-          </Top>
+          </Opening>
         </div>
-        <Dock info={info} />
+        {Opening === Top ? <Dock info={info} /> : null}
         <Bar
+          face={face}
           info={info}
           links={seen.flatMap(
             (id) => built.find((one) => one.id === id && !one.unlisted) ?? [],
@@ -362,11 +384,12 @@ export function PageFrame({
         <Reader />
         <Customize
           canUndo={past.length > 0}
+          onDone={onDone}
           onOpen={edit}
           onReset={(from) => {
             setPast((before) => [...before, theme]);
             setPicked(undefined);
-            glide("paint", () => keep(() => FIRST), from);
+            glide("paint", () => keep(() => usual), from);
           }}
           onUndo={() => {
             const before = past.at(-1);

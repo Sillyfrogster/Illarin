@@ -37,7 +37,7 @@ export function linkBrand(address: string): LinkBrand | null {
 }
 
 /** The host a link points at, without www, or empty when the address is not one. */
-export function linkHost(address: string): string {
+function linkHost(address: string): string {
   try {
     return new URL(address).hostname.replace(/^www\./, "").toLowerCase();
   } catch {

@@ -8,7 +8,7 @@ import {
 } from "react";
 import type { Added, PageTheme } from "@/lib/page-theme";
 import type { LoreEntry, PageView } from "@/lib/page-view";
-import type { Picture, StageView } from "@/lib/work-view";
+import type { FrameView, Picture } from "@/lib/work-view";
 import type { From } from "./glide";
 
 export type LoreIndex = {
@@ -35,7 +35,7 @@ export type Built = {
 export type Parts = { title: string; all: { id: string; label: string }[] };
 
 export type Page = {
-  view: StageView;
+  view: FrameView;
   content: PageView;
   theme: PageTheme;
   lore: LoreIndex;
@@ -48,6 +48,8 @@ export type Page = {
   Reading?: ComponentType<{ entry: LoreEntry }>;
   Lead?: ComponentType;
   LeadOptions?: ComponentType;
+  Layouts?: ComponentType;
+  Details?: ComponentType;
   dressed: CSSProperties;
   art?: string;
   setArt: (id?: string) => void;
@@ -56,6 +58,7 @@ export type Page = {
   clear: boolean;
   show: () => void;
   editing: boolean;
+  edit: (on: boolean) => void;
   picked?: string;
   pick: (id?: string) => void;
   change: Change;

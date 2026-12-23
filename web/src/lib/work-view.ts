@@ -271,6 +271,11 @@ export type StageView = {
   tones: Tone[];
 };
 
+// what a page is drawn from, which is a work or the profile of its creator
+export type FrameView = Omit<StageView, "type"> & {
+  type: StageView["type"] | "profile";
+};
+
 function size(list: Group[]): number {
   return list.reduce((sum, group) => sum + group.items.length, 0);
 }

@@ -12,7 +12,7 @@ export type Fact = { label: string; value: string; to?: string };
 
 const at = (place: number) => ({ "--at": place }) as CSSProperties;
 
-type TopParts = {
+export type TopParts = {
   actions: ReactNode;
   children: ReactNode;
   creator: ReactNode;
@@ -104,7 +104,7 @@ function TopActs({ actions, facts }: Pick<TopParts, "actions" | "facts">) {
   );
 }
 
-function EditName() {
+export function EditName() {
   const { pick, picked } = usePage();
   return (
     <button
@@ -118,7 +118,7 @@ function EditName() {
 }
 
 // sized so the longest word fits the space the layout gives it, whatever the font
-function Name() {
+export function Name() {
   const { theme, view } = usePage();
   const name = workDisplayName(view.name);
   const longest = Math.max(...name.split(/\s+/).map((word) => word.length));
@@ -190,6 +190,7 @@ function Tags() {
 }
 
 function Facts({ facts }: { facts: Fact[] }) {
+  if (!facts.length) return null;
   return (
     <ul className="facts m-0 list-none p-0">
       {facts.map((fact, index) => {

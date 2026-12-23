@@ -45,7 +45,7 @@ export function WorkOwnerMenu({
       onDelete={async () => {
         await deleteWork(work.id);
         await query.invalidateQueries({ queryKey: workKeys.all });
-        router.push("/work?deleted=true");
+        router.push("/work");
         router.refresh();
       }}
       visibilityItems={

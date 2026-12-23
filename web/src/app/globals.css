@@ -4,6 +4,7 @@
 @import "../components/work-page/page.css";
 @import "../components/brand/wings.css";
 @import "../components/profile/creator-card.css";
+@import "../components/profile/profile.css";
 @source "../app";
 @source "../components";
 @source "../lib";

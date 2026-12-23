@@ -1,5 +1,11 @@
 import { type Answer, ask } from "./request";
-import type { CreatorFollow, Profile, SaveProfileRequest } from "./shapes";
+import type {
+  CreatorFollow,
+  CreatorStats,
+  Profile,
+  ReportRequest,
+  SaveProfileRequest,
+} from "./shapes";
 
 export type ProfilePictureKind = "avatar" | "banner";
 
@@ -57,4 +63,19 @@ export function stopFollowingCreator(
     "DELETE",
     `/profiles/${encodeURIComponent(handle)}/follow`,
   );
+}
+
+export function reportProfile(
+  handle: string,
+  report: ReportRequest,
+): Promise<Answer<void>> {
+  return ask<void>("POST", `/profiles/${encodeURIComponent(handle)}/reports`, {
+    body: report,
+  });
+}
+
+export async function fetchStats(): Promise<CreatorStats> {
+  const { error, value } = await ask<CreatorStats>("GET", "/account/stats");
+  if (!value) throw new Error(error);
+  return value;
 }

@@ -32,6 +32,16 @@ import {
 import { usePeek, usePrefetchPeek } from "./peek";
 
 const REST = 220;
+const DAY = new Intl.DateTimeFormat("en-US", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+const OWN_STATE = {
+  draft: "Draft",
+  taken_down: "Taken down",
+  unlisted: "Unlisted",
+};
 const COMPACT = new Intl.NumberFormat("en-US", {
   notation: "compact",
   maximumFractionDigits: 1,
@@ -43,6 +53,7 @@ export function BrowseCard({
   eager = false,
   mixed = false,
   preference,
+  updated,
   work,
 }: {
   action?: ReactNode;
@@ -50,6 +61,7 @@ export function BrowseCard({
   eager?: boolean;
   mixed?: boolean;
   preference: NsfwPreference;
+  updated?: string;
   work: BrowseWork;
 }) {
   const [resting, setResting] = useState(false);
@@ -103,12 +115,19 @@ export function BrowseCard({
                 type={TYPE_LABELS[work.type]}
               />
             )}
-            {blurred ? (
-              <span className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-chip bg-media/85 px-2 py-1 text-meta font-medium text-on-media">
-                <EyeOff aria-hidden="true" className="size-3.5" />
-                Adult
-              </span>
-            ) : null}
+            <span className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5 text-meta font-medium text-on-media">
+              {blurred ? (
+                <span className="flex items-center gap-1.5 rounded-chip bg-media/85 px-2 py-1">
+                  <EyeOff aria-hidden="true" className="size-3.5" />
+                  Adult
+                </span>
+              ) : null}
+              {work.ownerState ? (
+                <span className="rounded-chip bg-media/85 px-2 py-1">
+                  {OWN_STATE[work.ownerState]}
+                </span>
+              ) : null}
+            </span>
           </div>
         </ViewTransition>
         <AnimatePresence>
@@ -152,6 +171,12 @@ export function BrowseCard({
               </Link>
             </CreatorHover>
           ) : null}
+          {updated ? (
+            <span className="shrink-0">
+              <span className="sr-only">Updated </span>
+              {DAY.format(new Date(updated))}
+            </span>
+          ) : null}
           {work.downloadCount ? (
             <span className="ml-auto flex shrink-0 items-center gap-1 tabular-nums">
               <Download aria-hidden="true" className="size-3" />
@@ -178,13 +203,13 @@ export function NameCover({
   return (
     <span
       aria-hidden="true"
-      className="absolute inset-0 flex flex-col justify-end p-4 [container-type:inline-size]"
-      style={{ background: `oklch(0.3 0.075 ${hue})` }}
+      className="name-cover absolute inset-0 flex flex-col justify-end p-4 [container-type:inline-size]"
+      style={{ background: `oklch(0.3 0.075 var(--plain-hue, ${hue}))` }}
     >
       <span
         className="dress-pattern absolute inset-0"
         data-pattern={pattern}
-        style={{ background: `oklch(0.39 0.09 ${hue})` }}
+        style={{ background: `oklch(0.39 0.09 var(--plain-hue, ${hue}))` }}
       />
       <span className="relative line-clamp-4 text-[clamp(1.125rem,14cqi,2rem)] leading-[1.05] font-semibold text-balance text-on-media">
         {name}

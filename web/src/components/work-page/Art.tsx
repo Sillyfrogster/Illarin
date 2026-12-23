@@ -13,7 +13,7 @@ import { ImageZoom } from "@/components/ui/image-zoom";
 import { cn } from "@/lib/cn";
 import type { PageTheme } from "@/lib/page-theme";
 import { workCoverTransition } from "@/lib/view-transitions";
-import type { Picture, StageView } from "@/lib/work-view";
+import type { FrameView, Picture } from "@/lib/work-view";
 import { usePage } from "./page-context";
 
 const SHAPED = { tall: 2 / 3, square: 1, wide: 16 / 10, circle: 1 } as const;
@@ -29,11 +29,11 @@ export function ratioOf(picture: Picture, theme: PageTheme): number {
 
 const UPPER = { x: 50, y: 25 };
 
-const aim = (theme: PageTheme, view: StageView) =>
+const aim = (theme: PageTheme, view: FrameView) =>
   theme.at ?? (theme.top ? UPPER : (view.focus ?? UPPER));
 
 // the creator's own framing, or the face when they have not set one
-export function crop(theme: PageTheme, view: StageView): CSSProperties {
+export function crop(theme: PageTheme, view: FrameView): CSSProperties {
   const { x, y } = aim(theme, view);
   return {
     objectPosition: `${x}% ${y}%`,

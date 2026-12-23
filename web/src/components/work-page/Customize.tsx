@@ -57,7 +57,7 @@ const TABS = [
   { value: "style", label: "Style" },
   { value: "sections", label: "Sections" },
 ] as const;
-type Tab = (typeof TABS)[number]["value"];
+type Tab = (typeof TABS)[number]["value"] | "details";
 
 export const FIELD =
   "w-full rounded-(--radius-control) bg-fill px-3.5 py-2.5 text-ui text-ink outline-none placeholder:text-mute focus:ring-2 focus:ring-accent";
@@ -71,25 +71,45 @@ const point = (event: MouseEvent<HTMLElement>): From => {
 
 export function Customize({
   canUndo,
+  onDone,
   onOpen,
   onReset,
   onUndo,
 }: {
   canUndo: boolean;
+  onDone?: () => Promise<boolean>;
   onOpen: (open: boolean) => void;
   onReset: (from: From) => void;
   onUndo: () => void;
 }) {
-  const { editing, pick, picked } = usePage();
-  const [tab, setTab] = useState<Tab>("layout");
+  const { Details, editing, Layouts: Own, pick, picked } = usePage();
+  const [tab, setTab] = useState<Tab>(Details ? "details" : "layout");
+  const [saving, setSaving] = useState(false);
   const body = useRef<HTMLDivElement>(null);
+  const hasDetails = Boolean(Details);
   useEffect(() => {
     if (!picked) return;
     setTab(
-      picked === "top" ? "layout" : picked === "title" ? "style" : "sections",
+      picked === "top"
+        ? "layout"
+        : picked === "title"
+          ? hasDetails
+            ? "details"
+            : "style"
+          : "sections",
     );
     body.current?.scrollTo(0, 0);
-  }, [picked]);
+  }, [hasDetails, picked]);
+
+  async function finish() {
+    setSaving(true);
+    const kept = onDone ? await onDone() : true;
+    setSaving(false);
+    if (kept) onOpen(false);
+    else setTab("details");
+  }
+
+  if (!editing && Details) return null;
   if (!editing)
     return (
       <Button
@@ -115,7 +135,10 @@ export function Customize({
             pick();
             body.current?.scrollTo(0, 0);
           }}
-          options={[...TABS]}
+          options={[
+            ...(Details ? [{ value: "details" as const, label: "About" }] : []),
+            ...TABS,
+          ]}
           value={tab}
         />
       </div>
@@ -123,7 +146,8 @@ export function Customize({
         className="grid min-h-0 flex-1 grid-cols-1 content-start gap-9 overflow-y-auto px-5 py-6 [scrollbar-color:var(--v-edge)_transparent] [scrollbar-width:thin]"
         ref={body}
       >
-        {tab === "layout" ? <Layouts /> : null}
+        {tab === "details" && Details ? <Details /> : null}
+        {tab === "layout" ? Own ? <Own /> : <Layouts /> : null}
         {tab === "style" ? <Styles /> : null}
         {tab === "sections" ? <Sections /> : null}
       </div>
@@ -136,7 +160,8 @@ export function Customize({
         </Button>
         <Button
           className="ml-auto font-semibold"
-          onClick={() => onOpen(false)}
+          loading={saving}
+          onClick={() => void finish()}
           variant="primary"
         >
           Done
@@ -238,7 +263,7 @@ function Mini({
   );
 }
 
-function Pick({
+export function Pick({
   children,
   label,
   on,
@@ -476,7 +501,7 @@ function Styles() {
   );
 }
 
-function Choices<Key extends string>({
+export function Choices<Key extends string>({
   all,
   onPick,
   picked,
@@ -1086,7 +1111,7 @@ export function Thumbs({
   );
 }
 
-function Slide({
+export function Slide({
   label,
   max = 100,
   min = 0,
