@@ -1,0 +1,55 @@
+.wing {
+  transform-box: view-box;
+  transform-origin: 221px 160px;
+}
+
+.wings[data-motion="shut"] .wing {
+  transform: scaleX(0.06);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wings[data-motion="beat"] .wing {
+    animation: wing-beat 0.42s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
+  .wings[data-motion="beat"] {
+    animation: wing-lift 0.84s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+  .wings[data-motion="open"] .wing {
+    animation: wing-open 1.5s cubic-bezier(0.3, 0, 0.2, 1) both;
+  }
+}
+
+.wing[data-side="right"] {
+  --lean: -1;
+}
+
+@keyframes wing-beat {
+  to {
+    transform: scaleX(0.16) skewY(calc(var(--lean, 1) * 14deg));
+  }
+}
+
+@keyframes wing-lift {
+  0%,
+  100% {
+    translate: 0 6%;
+  }
+  50% {
+    translate: 0 -8%;
+  }
+}
+
+@keyframes wing-open {
+  0% {
+    transform: scaleX(0.06) skewY(calc(var(--lean, 1) * 16deg));
+  }
+  40% {
+    transform: none;
+  }
+  62% {
+    transform: scaleX(0.5) skewY(calc(var(--lean, 1) * 8deg));
+  }
+  100% {
+    transform: none;
+  }
+}

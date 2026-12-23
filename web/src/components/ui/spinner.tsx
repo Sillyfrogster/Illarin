@@ -1,16 +1,8 @@
-import { LoaderCircle } from "lucide-react";
-import type { ComponentProps } from "react";
+import { Wings } from "@/components/brand/Wings";
 import { cn } from "@/lib/cn";
 
-/** Spinner marks work of unknown length. */
-function Spinner({ className, ...props }: ComponentProps<"svg">) {
-  return (
-    <LoaderCircle
-      aria-hidden="true"
-      className={cn("size-4 shrink-0 animate-spin", className)}
-      {...props}
-    />
-  );
+function Spinner({ className }: { className?: string }) {
+  return <Wings className={cn("size-[1.2em]", className)} motion="beat" />;
 }
 
 export { Spinner };
