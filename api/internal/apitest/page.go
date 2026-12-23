@@ -32,12 +32,13 @@ type WorkPageResponse struct {
 		Width     int    `json:"width"`
 		Height    int    `json:"height"`
 	} `json:"media"`
-	Preview        *string `json:"preview"`
-	NSFWPreference string  `json:"nsfwPreference"`
-	ViewCount      int     `json:"viewCount"`
-	DownloadCount  int     `json:"downloadCount"`
-	SendCount      int     `json:"sendCount"`
-	FollowerCount  *int    `json:"followerCount"`
+	Look           json.RawMessage `json:"look"`
+	Preview        *string         `json:"preview"`
+	NSFWPreference string          `json:"nsfwPreference"`
+	ViewCount      int             `json:"viewCount"`
+	DownloadCount  int             `json:"downloadCount"`
+	SendCount      int             `json:"sendCount"`
+	FollowerCount  *int            `json:"followerCount"`
 	Takedown       *struct {
 		Reason string    `json:"reason"`
 		At     time.Time `json:"at"`

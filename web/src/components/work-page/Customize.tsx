@@ -5,7 +5,6 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
-  Paintbrush,
   Pipette,
   Trash2,
   Undo2,
@@ -19,6 +18,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { PublishBar } from "@/components/owner/PublishBar";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import {
@@ -109,17 +109,7 @@ export function Customize({
     else setTab("details");
   }
 
-  if (!editing && Details) return null;
-  if (!editing)
-    return (
-      <Button
-        className="fixed right-5 bottom-5 z-60 rounded-full pr-5 pl-4 font-semibold shadow-popover max-sm:size-12 max-sm:px-0!"
-        onClick={() => onOpen(true)}
-      >
-        <Paintbrush aria-hidden="true" />
-        <span className="max-sm:sr-only">Customize</span>
-      </Button>
-    );
+  if (!editing) return null;
   return (
     <aside
       aria-label="Customize page"
@@ -151,6 +141,7 @@ export function Customize({
         {tab === "style" ? <Styles /> : null}
         {tab === "sections" ? <Sections /> : null}
       </div>
+      <PublishBar />
       <div className="flex items-center gap-1 border-t border-rule px-5 py-3">
         <Button disabled={!canUndo} onClick={onUndo} variant="ghost">
           <Undo2 aria-hidden="true" /> Undo
@@ -162,7 +153,7 @@ export function Customize({
           className="ml-auto font-semibold"
           loading={saving}
           onClick={() => void finish()}
-          variant="primary"
+          variant={onDone ? "primary" : "secondary"}
         >
           Done
         </Button>

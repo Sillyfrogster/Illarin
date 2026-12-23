@@ -642,6 +642,7 @@ type Work struct {
 	OriginalFormat        pgtype.Text
 	PublishedVersionID    pgtype.UUID
 	DraftedChangesVersion int64
+	Look                  []byte
 }
 
 type WorkBlock struct {
@@ -726,7 +727,7 @@ type WorkPublicWork struct {
 	OwnerID            pgtype.UUID
 	Name               interface{}
 	Blurb              interface{}
-	Tags               []string
+	Tags               interface{}
 	CoverMediaID       interface{}
 	IsNsfw             interface{}
 	Visibility         string
@@ -745,6 +746,7 @@ type WorkPublicWork struct {
 	OriginalFormat     interface{}
 	VersionNumber      pgtype.Int4
 	PublishedVersionID pgtype.UUID
+	Look               interface{}
 }
 
 type WorkPublicWorkBlock struct {
@@ -853,6 +855,8 @@ type WorkVersion struct {
 	Blurb                 pgtype.Text
 	CoverMediaID          pgtype.UUID
 	IsNsfw                pgtype.Bool
+	Tags                  []string
+	Look                  []byte
 }
 
 type WorkVersionMedium struct {

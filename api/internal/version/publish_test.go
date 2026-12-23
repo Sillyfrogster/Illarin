@@ -9,7 +9,6 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
-	"github.com/Sillyfrogster/Illarin/api/internal/block/edit"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/preset"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
@@ -124,7 +123,7 @@ func publishedWork(t *testing.T, svc *work.Service, pool *pgxpool.Pool, handle s
 	}, apitest.CurrentCandidate(t, svc, id)); err != nil {
 		t.Fatalf("save the header: %v", err)
 	}
-	if _, err := apitest.Pages(svc).Publish(context.Background(), owner, id, apitest.CurrentCandidate(t, svc, id), false); err != nil {
+	if _, err := apitest.Pages(svc).Publish(context.Background(), owner, id, apitest.CurrentCandidate(t, svc, id), nil, false); err != nil {
 		t.Fatalf("publish the work: %v", err)
 	}
 	return owner, id
@@ -190,19 +189,13 @@ func TestPublishingAVersionRecordsTheReviewedCandidateAndMovesTheNumber(t *testi
 	}
 }
 
-func TestAVersionWithoutAChangeOrASummaryIsRefused(t *testing.T) {
+func TestAVersionWithoutAChangeIsRefused(t *testing.T) {
 	t.Parallel()
 	svc, pool := apitest.Works(t)
 	ctx := context.Background()
 	owner, id := apitest.PublishedWork(t, svc, "unchanged.owner")
 
 	_, _, err := version.NewService(svc.Pool(), svc).PublishVersion(ctx, version.PublishRequest{
-		OwnerID: owner, WorkID: id, Summary: "  ",
-	}, apitest.CurrentCandidate(t, svc, id))
-	if !errors.Is(err, version.ErrSummaryRequired) {
-		t.Fatalf("publishing without a summary = %v, want ErrSummaryRequired", err)
-	}
-	_, _, err = version.NewService(svc.Pool(), svc).PublishVersion(ctx, version.PublishRequest{
 		OwnerID: owner, WorkID: id, Summary: "Nothing has changed",
 		Notes: "But the notes are new.",
 	}, apitest.CurrentCandidate(t, svc, id))
@@ -223,33 +216,6 @@ func TestAVersionWithoutAChangeOrASummaryIsRefused(t *testing.T) {
 	}
 	if got := recordedVersions(t, pool, id); got != 2 {
 		t.Fatalf("recorded versions = %d, want 2", got)
-	}
-}
-
-func TestArrangementCannotPublishAVersion(t *testing.T) {
-	t.Parallel()
-	svc, pool := apitest.Works(t)
-	ctx := context.Background()
-	owner, id := apitest.PublishedWork(t, svc, "presentation.owner")
-	number := apitest.VersionNumber(t, pool, id.String())
-	arrangement := make([]edit.BlockArrangement, 0)
-	for _, holder := range apitest.DraftBlocks(t, pool, id) {
-		arrangement = append(arrangement, edit.BlockArrangement{
-			ID: holder.ID, Hidden: holder.Definition == "character_core", Width: holder.Width,
-		})
-	}
-	if _, err := apitest.Blocks(svc).ArrangeBlocks(ctx, owner, id, arrangement, apitest.CurrentCandidate(t, svc, id)); err != nil {
-		t.Fatalf("rearrange the page: %v", err)
-	}
-
-	_, _, err := version.NewService(svc.Pool(), svc).PublishVersion(ctx, version.PublishRequest{
-		OwnerID: owner, WorkID: id, Summary: "Hid the character block",
-	}, apitest.CurrentCandidate(t, svc, id))
-	if !errors.Is(err, version.ErrNothingToPublish) {
-		t.Fatalf("publish arrangement: %v, want nothing to publish", err)
-	}
-	if got := apitest.VersionNumber(t, pool, id.String()); got != number {
-		t.Fatalf("arrangement moved version number from %d to %d", number, got)
 	}
 }
 

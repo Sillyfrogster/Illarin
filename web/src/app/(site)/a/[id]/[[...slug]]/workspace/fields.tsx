@@ -1,22 +1,10 @@
 "use client";
 
-import { ArrowDown, ArrowUp, FileText, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
-
-/** FileMark marks a field written into the downloaded file, which waits for Publish on a published work. */
-export function FileMark() {
-  return (
-    <Tooltip content="This is written into the downloaded file, so a change reaches readers when you publish.">
-      <span className="inline-flex items-center gap-1 text-label font-medium text-mute">
-        <FileText aria-hidden="true" className="size-3.5" />
-        In the file
-      </span>
-    </Tooltip>
-  );
-}
 
 export function FieldGroup({
   children,

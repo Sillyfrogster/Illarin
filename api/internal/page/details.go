@@ -2,6 +2,7 @@ package page
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -12,11 +13,15 @@ import (
 	"github.com/google/uuid"
 )
 
-const MaxNameRunes = 200
+const (
+	MaxNameRunes = 200
+	MaxLookBytes = 64 << 10
+)
 
 var (
 	ErrNameTooLong        = errors.New("the name is too long")
 	ErrBlurbTooLong       = errors.New("the blurb is too long")
+	ErrInvalidLook        = errors.New("the look is not an object or is too large")
 	ErrRatingUnanswerable = errors.New("a published work needs an adult content answer")
 )
 
@@ -27,6 +32,7 @@ type Details struct {
 	Blurb   string
 	Tags    []string
 	IsNSFW  *bool
+	Look    json.RawMessage
 }
 
 func (s *Service) SetDetails(ctx context.Context, in Details, candidate *work.Candidate) error {
@@ -38,6 +44,9 @@ func (s *Service) SetDetails(ctx context.Context, in Details, candidate *work.Ca
 	if utf8.RuneCountInString(in.Blurb) > format.MaxBlurbRunes {
 		return fmt.Errorf("%w: %d characters is past %d", ErrBlurbTooLong,
 			utf8.RuneCountInString(in.Blurb), format.MaxBlurbRunes)
+	}
+	if in.Look != nil && (len(in.Look) > MaxLookBytes || in.Look[0] != '{') {
+		return ErrInvalidLook
 	}
 	tags := in.Tags
 	if tags != nil {
@@ -67,9 +76,9 @@ func (s *Service) SetDetails(ctx context.Context, in Details, candidate *work.Ca
 	}
 	if _, err := tx.Exec(ctx, `
 		update works set name = $2, blurb = $3, is_nsfw = $4,
-		       tags = coalesce($5::text[], tags), updated_at = now()
+		       tags = coalesce($5::text[], tags), look = coalesce($6::jsonb, look), updated_at = now()
 		 where id = $1
-	`, in.WorkID, name, in.Blurb, in.IsNSFW, tags); err != nil {
+	`, in.WorkID, name, in.Blurb, in.IsNSFW, tags, in.Look); err != nil {
 		return fmt.Errorf("save work header: %w", err)
 	}
 	return candidate.Commit(ctx, tx, in.WorkID)

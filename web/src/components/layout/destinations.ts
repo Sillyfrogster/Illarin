@@ -6,8 +6,8 @@ export type Destination = { label: string; href: string };
 
 export const BROWSE: Destination = { label: "Browse", href: "/browse" };
 
-// Publish always reads "Publish"; the upload page asks for sign-in after the press.
-export const PUBLISH: Destination = { label: "Publish", href: "/upload" };
+// a work's own page has the Publish button; the upload page asks for sign-in after the press
+export const UPLOAD: Destination = { label: "Upload", href: "/upload" };
 
 export type AccountDestination = Destination & {
   id: "work" | "settings" | "posts" | "blog-admin" | "staff" | "verify";

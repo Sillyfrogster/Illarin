@@ -19,6 +19,7 @@ import {
 import { Input } from "./input";
 
 export function OwnerMenu({
+  children,
   name,
   noun,
   href,
@@ -28,11 +29,12 @@ export function OwnerMenu({
   visibility,
   visibilityItems,
 }: {
+  children?: ReactNode;
   name: string;
   noun: string;
   href: string | null;
   frozen?: boolean;
-  onEdit: () => void;
+  onEdit?: () => void;
   onDelete: () => Promise<void>;
   visibility?: ReactNode;
   visibilityItems?: ReactNode;
@@ -70,10 +72,13 @@ export function OwnerMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem disabled={frozen} onSelect={onEdit}>
-            <PencilLine aria-hidden="true" />
-            Edit
-          </DropdownMenuItem>
+          {onEdit ? (
+            <DropdownMenuItem disabled={frozen} onSelect={onEdit}>
+              <PencilLine aria-hidden="true" />
+              Edit
+            </DropdownMenuItem>
+          ) : null}
+          {children}
           {visibility ? (
             <DropdownMenuItem
               disabled={frozen}

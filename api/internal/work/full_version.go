@@ -70,14 +70,15 @@ type FullVersion struct {
 }
 
 type VersionMetadata struct {
-	Name           string     `json:"name"`
-	Blurb          string     `json:"blurb"`
-	Tags           []string   `json:"tags"`
-	IsNSFW         *bool      `json:"is_nsfw"`
-	CreditedAuthor string     `json:"credited_author"`
-	Nickname       string     `json:"nickname"`
-	WorkVersion    string     `json:"work_version"`
-	Cover          *uuid.UUID `json:"cover_media_id"`
+	Name           string          `json:"name"`
+	Blurb          string          `json:"blurb"`
+	Tags           []string        `json:"tags"`
+	IsNSFW         *bool           `json:"is_nsfw"`
+	CreditedAuthor string          `json:"credited_author"`
+	Nickname       string          `json:"nickname"`
+	WorkVersion    string          `json:"work_version"`
+	Cover          *uuid.UUID      `json:"cover_media_id"`
+	Look           json.RawMessage `json:"look"`
 }
 
 type VersionPreserved struct {

@@ -14,7 +14,9 @@ export function versionSummary(
   if (version.initial) {
     return `Recorded from what this ${typeName} already was when Illarin began keeping history.`;
   }
-  return `The version this ${typeName} was first published as.`;
+  return version.number === 1
+    ? `The version this ${typeName} was first published as.`
+    : "";
 }
 
 export function versionDate(version: RecordedVersion): string {

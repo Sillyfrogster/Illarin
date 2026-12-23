@@ -62,6 +62,13 @@ func (s *Service) workDigest(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (
 			if err != nil {
 				return versionDigest{}, err
 			}
+			if element.Role == block.RoleCreatorNotes {
+				notes, err := element.ContentJSON()
+				if err != nil {
+					return versionDigest{}, err
+				}
+				fmt.Fprintf(whole, "notes\x00%s\n", notes)
+			}
 			fmt.Fprintf(whole, "display\x00%s\x00%s\x00%s\x00%s\n", element.Type, element.Role, element.Slot, options)
 		}
 	}
@@ -73,11 +80,12 @@ func digestDetails(ctx context.Context, tx pgx.Tx, workID uuid.UUID, into hash.H
 	var tags []string
 	var isNSFW *bool
 	var cover pgtype.UUID
+	var look string
 	err := tx.QueryRow(ctx, `
-		select name, blurb, tags, is_nsfw,
+		select name, blurb, tags, is_nsfw, look::text,
 		       (select blob_id from work_media where id = works.cover_media_id)
 		  from works where id = $1
-	`, workID).Scan(&name, &blurb, &tags, &isNSFW, &cover)
+	`, workID).Scan(&name, &blurb, &tags, &isNSFW, &look, &cover)
 	if err != nil {
 		return fmt.Errorf("read the details to compare: %w", err)
 	}
@@ -85,8 +93,8 @@ func digestDetails(ctx context.Context, tx pgx.Tx, workID uuid.UUID, into hash.H
 	if isNSFW != nil {
 		nsfw = strconv.FormatBool(*isNSFW)
 	}
-	fmt.Fprintf(into, "catalog\x00%s\x00%s\x00%s\x00%s\x00%s\n",
-		name, blurb, strings.Join(tags, "\x00"), nsfw, uuidFromPgtype(cover))
+	fmt.Fprintf(into, "catalog\x00%s\x00%s\x00%s\x00%s\x00%s\x00%s\n",
+		name, blurb, strings.Join(tags, "\x00"), nsfw, uuidFromPgtype(cover), look)
 	return nil
 }
 
@@ -96,7 +104,7 @@ func (s *Service) UnpublishedChanges(ctx context.Context, tx pgx.Tx, workID uuid
 	return drafted.Any, err
 }
 
-// Drafted says whether the drafted changes differs from the published version at all, and whether its content does
+// Drafted says whether anything waits for Publish, and whether that includes the work itself
 type Drafted struct {
 	Any     bool
 	Content bool

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
+	"github.com/Sillyfrogster/Illarin/api/internal/format/modules"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
@@ -271,7 +272,11 @@ func resolveCorrespondence(
 
 func TestMediaRecordedInAnOlderVersionStaysPublic(t *testing.T) {
 	t.Parallel()
-	router, session := harness.NewVerifiedRouter(t)
+	registry, err := modules.Registry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	router, session, _ := harness.NewVerifiedUploadRouter(t, registry)
 	started := apitest.StartCharacter(t, router, session)
 	apitest.WriteCharacterFloor(t, router, session, started)
 	if got := apitest.Send(t, router, apitest.Authorized(

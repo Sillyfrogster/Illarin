@@ -268,3 +268,16 @@ func TestAVersionComparisonLeavesOutPageEdits(t *testing.T) {
 		t.Fatalf("changes = %+v, want only the name the preset's file carries", changes)
 	}
 }
+
+func TestTheSameExtrasStoredAnotherWayAreNotAChange(t *testing.T) {
+	t.Parallel()
+	extras := func(payload string) []work.VersionPreserved {
+		return []work.VersionPreserved{{Owner: "item", OwnerID: uuid.New(), Namespace: "depth_prompt", Payload: payload}}
+	}
+	if changes := ComparePreserved(extras(`{"depth":4,"role":"system"}`), extras(`{"role": "system", "depth": 4}`)); len(changes) != 0 {
+		t.Errorf("changes = %+v, want none", changes)
+	}
+	if changes := ComparePreserved(extras(`{"depth":4}`), extras(`{"depth":2}`)); len(changes) != 1 {
+		t.Errorf("changes = %+v, want one", changes)
+	}
+}

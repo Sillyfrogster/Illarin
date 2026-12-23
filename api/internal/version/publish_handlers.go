@@ -25,7 +25,7 @@ func (h *Handlers) PublishWorkVersion(c *gin.Context) {
 	}
 	var request WorkVersionRequest
 	if err := api.DecodeOneJSON(c.Request.Body, &request); err != nil {
-		api.Refuse(c, http.StatusBadRequest, "Send a summary of what changed, and any notes with it.")
+		api.Refuse(c, http.StatusBadRequest, "The publish request could not be read.")
 		return
 	}
 	candidate := &work.Candidate{Version: draftedChangesVersion}
@@ -38,8 +38,6 @@ func (h *Handlers) PublishWorkVersion(c *gin.Context) {
 		return
 	}
 	switch {
-	case errors.Is(err, ErrSummaryRequired):
-		api.Refuse(c, http.StatusBadRequest, "Say what changed in this version.")
 	case errors.Is(err, ErrSummaryTooLong):
 		api.Refuse(c, http.StatusBadRequest, "The summary, notes or version label is too long.")
 	case errors.Is(err, work.ErrPublishFloor):

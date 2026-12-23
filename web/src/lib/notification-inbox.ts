@@ -75,9 +75,8 @@ export function notificationWords(entry: Notification): NotificationWords {
       return {
         lead: "GitHub release waiting for",
         subject: workName,
-        detail:
-          "Publish or discard your drafted changes, then resume the import.",
-        href: workPage ? `${workPage}#github-releases` : null,
+        detail: "It goes out once you publish or discard your changes.",
+        href: workPage ? `${workPage}?edit` : null,
       };
   }
 }

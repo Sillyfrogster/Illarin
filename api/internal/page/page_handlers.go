@@ -132,8 +132,8 @@ func ToPage(found Detail, preference work.NSFWPreference) (WorkDetail, error) {
 	addable := toAPIAddableBlocks(found.Type, found.IsOwner)
 	return WorkDetail{
 		DraftedChangesVersion: found.DraftedChangesVersion,
-		FileFields:            found.FileFields,
-		UnpublishedChanges:    found.UnpublishedChanges,
+		UnpublishedChanges:    waitingChanges(found.Drafted),
+		Look:                  found.Look,
 		ViewCount:             found.ViewCount,
 		DownloadCount:         found.DownloadCount,
 		SendCount:             found.SendCount,
@@ -168,6 +168,17 @@ func ToPage(found Detail, preference work.NSFWPreference) (WorkDetail, error) {
 		LatestVersion:         toAPILatestVersion(found.LatestVersion),
 		Takedown:              toAPITakedown(found.Takedown),
 	}, nil
+}
+
+func waitingChanges(drafted *work.Drafted) *UnpublishedChanges {
+	if drafted == nil || !drafted.Any {
+		return nil
+	}
+	waiting := UnpublishedChangesPage
+	if drafted.Content {
+		waiting = UnpublishedChangesWork
+	}
+	return &waiting
 }
 
 func toAPIExtensionDependencies(dependencies []Dependency) []ExtensionDependency {

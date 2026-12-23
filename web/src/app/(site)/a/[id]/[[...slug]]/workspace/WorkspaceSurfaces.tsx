@@ -2,21 +2,12 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ShieldAlert } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { WorkspaceRail } from "@/components/workspace/WorkspaceRail";
-import type {
-  ReadinessItem,
-  WorkDetail,
-  WorkElement,
-  WorkImage,
-} from "@/lib/api/query";
-import { fetchWaitingReplacement, type UploadOperation } from "@/lib/api/query";
+import type { WorkDetail, WorkElement, WorkImage } from "@/lib/api/query";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
-import type { PageTarget } from "@/lib/readiness";
 import { ElementFields, elementHint } from "../ElementEditors";
 import { MakePublicConfirmation } from "../MakePublicConfirmation";
 import { PreservedPanel } from "../PreservedPanel";
@@ -29,9 +20,7 @@ import {
 import { RecordedPromptsPanel } from "../RecordedPromptsPanel";
 import { TakedownControl } from "../TakedownControl";
 import { AddBlock } from "./AddBlock";
-import { PublishDialog } from "./PublishDialog";
 import { RemoveBlock } from "./RemoveBlock";
-import { ReplacementStep } from "./ReplacementStep";
 import { ShelfPane } from "./ShelfPane";
 import { useShelf } from "./shelf";
 import { useWorkspace } from "./state";
@@ -43,7 +32,6 @@ export type WorkspaceSurfacesProps = {
   hasOriginal: boolean;
   images: WorkImage[];
   typeName: string;
-  readiness?: ReadinessItem[];
   preservedPrompts?: number;
   hasPrivatePrompts: boolean;
   takenDown: boolean;
@@ -57,26 +45,13 @@ export function WorkspaceSurfaces(props: WorkspaceSurfacesProps) {
   const canTakeDown = Boolean(
     account?.role === "admin" && !workspace.isDraft && !props.takenDown,
   );
-  function goToPage(target: PageTarget) {
-    workspace.closePane();
-    if (target.where === "block") {
-      goToBlock(target.blockId);
-      return;
-    }
-    document
-      .getElementById(
-        target.where === "name" ? "work-name" : "adult-content-answer",
-      )
-      ?.scrollIntoView({ block: "center" });
-    if (target.where === "name") workspace.setCursor("identity:name");
-  }
-
   const editProps = {
     detail: detail(
       workspace.isDraft,
       workspace.saveState,
       workspace.unpublishedChanges,
     ),
+    keepsData: props.hasOriginal,
     takenDown: props.takenDown,
     typeName: props.typeName,
     visibility: props.visibility,
@@ -193,33 +168,13 @@ export function WorkspaceSurfaces(props: WorkspaceSurfacesProps) {
           </WorkspaceRail>
         ) : null}
 
-        {pane?.kind === "publication" ? (
-          <PublishDialog
-            key="publication"
-            typeName={props.typeName}
-            onGo={(target) =>
-              target.where === "replacement"
-                ? workspace.openPane({ kind: "replacement" })
-                : goToPage(target)
-            }
-            readiness={props.readiness ?? []}
-            unlisted={props.visibility === "unlisted"}
-          />
-        ) : null}
-
-        {pane?.kind === "replacement" ? (
+        {pane?.kind === "preserved" ? (
           <WorkspaceRail
-            description={
-              "Upload the file you changed in your app. You see what changed before you publish."
-            }
-            key="replacement"
-            title="Upload a new version"
+            key="preserved"
             onClose={workspace.closePane}
+            title="Kept from your file"
           >
-            <Replacement typeName={props.typeName} />
-            {props.hasOriginal ? (
-              <PreservedPanel workId={workspace.workId} />
-            ) : null}
+            <PreservedPanel workId={workspace.workId} />
           </WorkspaceRail>
         ) : null}
 
@@ -298,12 +253,6 @@ export function WorkspaceSurfaces(props: WorkspaceSurfacesProps) {
       <ActivationSweep />
     </>
   );
-}
-
-function goToBlock(blockId: string) {
-  document
-    .getElementById(`block-${blockId}`)
-    ?.scrollIntoView({ block: "start" });
 }
 
 /** PromptPrivacy switches each prompt the work holds between public and private. */
@@ -398,50 +347,4 @@ function detail(isDraft: boolean, state: string, unpublished: boolean): string {
   if (isDraft) return "Only you can see this draft.";
   if (unpublished) return "Readers still see the published version.";
   return "Readers see this page.";
-}
-
-function Replacement({ typeName }: { typeName: string }) {
-  const workspace = useWorkspace();
-  const router = useRouter();
-  const [waiting, setWaiting] = useState<UploadOperation | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let active = true;
-    void fetchWaitingReplacement(workspace.workId)
-      .then((upload) => {
-        if (active) {
-          setWaiting(upload);
-          setLoaded(true);
-        }
-      })
-      .catch(() => {
-        if (active)
-          setError(
-            "Could not load your upload. Close this panel and try again.",
-          );
-      });
-    return () => {
-      active = false;
-    };
-  }, [workspace.workId]);
-  function settled() {
-    workspace.closePane();
-    router.refresh();
-  }
-  return error ? (
-    <p role="alert" className="text-ui text-stop">
-      {error}
-    </p>
-  ) : loaded ? (
-    <ReplacementStep
-      typeName={typeName}
-      onApplied={settled}
-      onDiscarded={settled}
-      waiting={waiting}
-      onWaiting={setWaiting}
-    />
-  ) : (
-    <output>Loading…</output>
-  );
 }

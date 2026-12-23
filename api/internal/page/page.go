@@ -2,6 +2,7 @@ package page
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -23,8 +24,8 @@ type DetailTag struct {
 
 type Detail struct {
 	DraftedChangesVersion *int64
-	FileFields            []string
-	UnpublishedChanges    *bool
+	Drafted               *work.Drafted
+	Look                  json.RawMessage
 	ID                    uuid.UUID
 	Type                  string
 	Name                  string
@@ -105,6 +106,7 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 		Type:       row.Type,
 		Name:       row.Name,
 		Blurb:      row.Blurb,
+		Look:       row.Look,
 		Tags:       detailTags(row.Tags),
 		Creator:    row.Creator,
 		IsNSFW:     boolFromPgtype(row.IsNsfw),
@@ -124,9 +126,6 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 			return Detail{}, err
 		}
 		found.DraftedChangesVersion = &version
-	}
-	if found.IsOwner {
-		found.FileFields = s.reg.FileFields(found.Type)
 	}
 	var followers int
 	found.ViewCount, found.DownloadCount, found.SendCount, followers, err = lifetimeCounts(ctx, tx, id)
@@ -155,11 +154,11 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 		return Detail{}, err
 	}
 	if working && found.Lifecycle == work.LifecyclePublished {
-		unpublished, err := s.works.UnpublishedChanges(ctx, tx, id)
+		drafted, err := s.works.DraftedChanges(ctx, tx, id)
 		if err != nil {
 			return Detail{}, err
 		}
-		found.UnpublishedChanges = &unpublished
+		found.Drafted = &drafted
 	}
 	if !working && !found.IsOwner {
 		if err := private.ApplyPublishedPolicy(ctx, tx, id, found.Blocks); err != nil {

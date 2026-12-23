@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { cn, navLink } from "@/lib/cn";
 import { timing } from "@/lib/timing";
 import { AccountMenu } from "./AccountMenu";
-import { BROWSE, PUBLISH } from "./destinations";
+import { BROWSE, UPLOAD } from "./destinations";
 import { HeaderSearch } from "./HeaderSearch";
 import { shellClasses } from "./Shell";
 
@@ -85,11 +85,11 @@ export function SiteHeader() {
             variant="primary"
           >
             <Link
-              aria-current={pathname === PUBLISH.href ? "page" : undefined}
-              href={PUBLISH.href}
+              aria-current={pathname === UPLOAD.href ? "page" : undefined}
+              href={UPLOAD.href}
             >
               <Plus aria-hidden="true" className="min-[381px]:max-sm:hidden" />
-              <span className="max-[380px]:sr-only">{PUBLISH.label}</span>
+              <span className="max-[380px]:sr-only">{UPLOAD.label}</span>
             </Link>
           </Button>
           <NotificationBell />

@@ -1,4 +1,3 @@
-// The content fingerprint says whether a change would alter the bytes a download or send hands out.
 package work
 
 import (
@@ -22,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+// contentFingerprint covers the work itself and leaves out its page: the look, blurb, tags and notes
 func (s *Service) contentFingerprint(
 	ctx context.Context,
 	q db.DBTX,
@@ -58,6 +58,9 @@ func (s *Service) contentFingerprint(
 		format.HeaderNickname:       nickname,
 	}
 	for _, field := range s.reg.ExportedHeaderFields(workType) {
+		if field == format.HeaderBlurb {
+			continue
+		}
 		fmt.Fprintf(digest, "header\x00%s\x00%s\n", field, values[field])
 	}
 
@@ -80,7 +83,7 @@ func (s *Service) contentFingerprint(
 		return strings.Compare(names[a.ID], names[b.ID])
 	})
 	for _, element := range elements {
-		if element.Content == nil || element.Content.Empty() {
+		if element.Content == nil || element.Content.Empty() || element.Role == block.RoleCreatorNotes {
 			continue
 		}
 		if prompts, ok := element.Content.(block.PromptList); ok {
@@ -110,7 +113,11 @@ func (s *Service) contentFingerprint(
 	if err := fingerprintPreserved(ctx, q, workID, names, digest); err != nil {
 		return "", err
 	}
-	if err := fingerprintPictures(ctx, q, workID, elements, uuidOrNil(cover), names, digest); err != nil {
+	ownCover := uuidOrNil(cover)
+	if !slices.Contains(s.reg.FileFields(workType), "cover") {
+		ownCover = nil
+	}
+	if err := fingerprintPictures(ctx, q, workID, elements, ownCover, names, digest); err != nil {
 		return "", err
 	}
 	return hex.EncodeToString(digest.Sum(nil)), nil

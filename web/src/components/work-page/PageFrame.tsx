@@ -10,6 +10,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { About } from "@/components/owner/About";
+import { useMaybeOwner } from "@/components/owner/owner-context";
 import {
   readSessionPreference,
   readWorkReveal,
@@ -66,6 +68,7 @@ export type FrameParts = {
   facts: Fact[];
   inBar: ReactNode;
   more: ReactNode;
+  opened?: boolean;
   start: PageTheme;
   view: FrameView;
 };
@@ -76,7 +79,7 @@ export function PageFrame({
   built,
   content: written,
   creator,
-  Details,
+  Details: Given,
   end,
   face,
   facts,
@@ -86,12 +89,13 @@ export function PageFrame({
   LeadOptions,
   more,
   onDone,
+  opened = false,
   Opening = Top,
   parts,
   Reading,
   start,
   usual = FIRST,
-  view,
+  view: drawn,
 }: FrameParts & {
   address?: string;
   built: Built[];
@@ -102,28 +106,64 @@ export function PageFrame({
   parts: Parts;
   usual?: PageTheme;
 } & Pick<Page, "Details" | "Layouts" | "Lead" | "LeadOptions" | "Reading">) {
+  const owner = useMaybeOwner();
+  const Details = owner ? About : Given;
   const [theme, setTheme] = useState<PageTheme>(start);
   const [past, setPast] = useState<PageTheme[]>([]);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(opened);
   const [settled, setSettled] = useState(false);
   const [picked, setPicked] = useState<string>();
   const [revealed, setRevealed] = useState(false);
   const [entry, setEntry] = useState<string>();
   const [art, setArt] = useState<string>();
   const { captions } = theme;
+  const words = owner?.words;
+  const view = useMemo(
+    () =>
+      words
+        ? {
+            ...drawn,
+            adult: words.isNsfw === true,
+            name: words.name,
+            tags: words.tags.map((label) => ({
+              label,
+              value: label.toLowerCase(),
+            })),
+          }
+        : drawn,
+    [drawn, words],
+  );
   const content = useMemo(
-    () => ({ ...written, captions: { ...written.captions, ...captions } }),
-    [captions, written],
+    () => ({
+      ...written,
+      captions: { ...written.captions, ...captions },
+      premise: words?.blurb.trim() || written.premise,
+    }),
+    [captions, words, written],
   );
   const info = useRef<HTMLDivElement>(null);
   const last = useRef({ keys: "", at: 0 });
   const key = `illarin-page-${view.id}`;
 
   useEffect(() => {
-    if (/[?&]layout=/.test(location.search)) return;
+    if (!address || /[?&]layout=/.test(location.search)) return;
     const kept = localStorage.getItem(key);
     if (kept) setTheme(readKept(kept));
-  }, [key]);
+  }, [address, key]);
+
+  const epoch = owner?.epoch ?? 0;
+  const arriving = useRef(start);
+  arriving.current = start;
+  useEffect(() => {
+    if (!epoch) return;
+    setTheme(arriving.current);
+    setPast([]);
+    setPicked(undefined);
+  }, [epoch]);
+
+  useEffect(() => {
+    if (opened) history.replaceState(null, "", location.pathname);
+  }, [opened]);
 
   useEffect(() => {
     const read = () => setEntry(placed());
@@ -170,17 +210,23 @@ export function PageFrame({
     [go],
   );
 
+  const keepLook = owner?.keepLook;
+  const newest = useRef(theme);
+  newest.current = theme;
   const keep = useCallback(
-    (make: (now: PageTheme) => PageTheme) =>
-      setTheme((now) => {
-        const next = make(now);
+    (make: (now: PageTheme) => PageTheme) => {
+      const next = make(newest.current);
+      newest.current = next;
+      setTheme(next);
+      if (keepLook) keepLook(next);
+      if (address) {
         const text = JSON.stringify(next);
         localStorage.setItem(key, text);
         // biome-ignore lint/suspicious/noDocumentCookie: The server draws the kept page from it on the next visit.
-        document.cookie = `${key}=${encodeURIComponent(text)}; path=${address ?? `/a/${view.id}`}; max-age=${text.length < COOKIE_ROOM ? 31536000 : 0}; samesite=lax`;
-        return next;
-      }),
-    [address, key, view.id],
+        document.cookie = `${key}=${encodeURIComponent(text)}; path=${address}; max-age=${text.length < COOKIE_ROOM ? 31536000 : 0}; samesite=lax`;
+      }
+    },
+    [address, keepLook, key],
   );
 
   const change: Change = useCallback(

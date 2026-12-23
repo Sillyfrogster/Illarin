@@ -1,293 +1,308 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Upload as UploadIcon } from "lucide-react";
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { TypeMark } from "@/components/browse/TypeMark";
+import { Shell } from "@/components/layout/Shell";
 import { Button } from "@/components/ui/button";
-import {
-  type BrowseType,
-  readUploadOperation,
-  type UploadOperation,
-} from "@/lib/api/query";
-import type { BuildChoices } from "@/lib/api/shapes";
+import type { BrowseType } from "@/lib/api/query";
 import { useAuth } from "@/lib/auth";
-import { timing } from "@/lib/timing";
+import { cn } from "@/lib/cn";
+import type { HomeWork } from "@/lib/home-works";
+import { useDroppedFiles } from "@/lib/use-dropped-files";
+import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
-import { DropStage } from "./DropStage";
-import { ScanView, type Upload } from "./ScanView";
-import { StartFromNothing } from "./StartFromNothing";
-import { revokeScan, type ScanPart, scanFile } from "./scan-file";
+import { Butterfly } from "./Butterfly";
+import { Covers } from "./Covers";
+import { FromGitHub } from "./FromGitHub";
+import { type Going, said, usePicture } from "./going";
 import { sendFile } from "./send-file";
 
-const POLL_MS = 600;
+const AT_ONCE = 2;
 
-/** How long the found work stays on screen before its draft opens. */
-const FOUND_MS = 1100;
+const READS: [BrowseType, string, RegExp][] = [
+  ["character", "PNG, CHARX, JSON", /^image|json/],
+  ["lorebook", "JSON", /json/],
+  ["preset", "JSON", /json/],
+  ["theme", "JSON, ZIP", /json|zip/],
+  ["pack", "JSON", /json/],
+  ["extension", "ZIP, GitHub", /zip/],
+];
 
-type Phase =
-  | { at: "choosing" }
-  | {
-      at: "busy";
-      file: File;
-      upload: Upload;
-      operation?: UploadOperation;
-      found?: string;
-    };
-
-const SWAP = {
-  initial: { opacity: 0, y: 12 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -8 },
-  transition: timing.settle,
-} as const;
-
-/** UploadFlow offers the two starts side by side, sends a chosen file straight away, scans it on screen while it travels, and opens the draft it becomes. */
-export function UploadFlow({ choices }: { choices: BuildChoices | null }) {
+export function UploadFlow({ covers }: { covers: HomeWork[] }) {
   const { account } = useAuth();
   const router = useRouter();
-  const still = useReducedMotion();
-  const [phase, setPhase] = useState<Phase>({ at: "choosing" });
-  const [parts, setParts] = useState<ScanPart[] | null>(null);
-  const [scanned, setScanned] = useState(false);
-  const top = useRef<HTMLDivElement>(null);
-  const over = useFileOverWindow(
-    phase.at === "choosing" && Boolean(account?.emailVerified),
-    send,
-  );
+  const [all, setAll] = useState<Going[]>([]);
+  const [github, setGithub] = useState(false);
+  const [turn, setTurn] = useState(0);
+  const stage = useRef<HTMLElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const next = useRef(0);
+  const ready = Boolean(account?.emailVerified);
+  const over = useDroppedFiles(ready, add);
 
-  useEffect(() => () => revokeScan(parts ?? []), [parts]);
+  const change = (id: number, part: Partial<Going>) =>
+    setAll((now) =>
+      now.map((one) => (one.id === id ? { ...one, ...part } : one)),
+    );
 
-  const busy = phase.at === "busy" ? phase : null;
-  const polling = busy?.upload.at === "reading" && busy.operation ? busy : null;
+  function add(files: File[]) {
+    setGithub(false);
+    setAll((now) => [
+      ...(now.length === 1 && now[0].error ? [] : now),
+      ...files.map((file) => ({
+        id: next.current++,
+        file,
+        sent: 0,
+        started: false,
+      })),
+    ]);
+  }
+
+  const active = all.filter(
+    (one) => one.started && !one.work && !one.error,
+  ).length;
+  const waiting =
+    active < AT_ONCE ? all.find((one) => !one.started) : undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Each file starts once, when its turn comes.
   useEffect(() => {
-    if (!polling?.operation) return;
-    const operation = polling.operation;
-    let active = true;
-    const timer = setTimeout(async () => {
-      try {
-        const next = await readUploadOperation(operation.url);
-        if (!active) return;
-        if (next.status === "failed") {
-          setPhase({
-            ...polling,
-            upload: {
-              at: "refused",
-              message:
-                next.failure?.message ?? "Illarin could not read this file.",
-            },
-          });
-        } else if (next.status === "success" && next.work) {
-          setPhase({
-            ...polling,
-            upload: {
-              at: "found",
-              name: next.work.name,
-              type: next.work.type as BrowseType,
-            },
-            found: workHref(next.work.id, next.work.name),
-          });
-        } else {
-          setPhase({ ...polling, operation: next });
-        }
-      } catch {
-        if (active) setPhase({ ...polling, upload: { at: "lost" } });
-      }
-    }, POLL_MS);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [polling]);
+    if (!waiting) return;
+    const { file, id } = waiting;
+    change(id, { started: true });
+    void sendFile(file, (sent) => change(id, { sent })).then((done) =>
+      change(id, done),
+    );
+  }, [waiting?.id]);
 
-  const opening = busy?.found && scanned ? busy.found : null;
+  const only = all.length === 1 ? all[0] : undefined;
+  const made = only?.work;
   useEffect(() => {
-    if (!opening) return;
-    const timer = setTimeout(() => router.push(opening), FOUND_MS);
-    return () => clearTimeout(timer);
-  }, [opening, router]);
+    if (made) router.push(`${workHref(made.id, made.name)}?edit`);
+  }, [made, router]);
 
-  async function send(file: File) {
-    setParts(null);
-    setScanned(false);
-    setPhase({ at: "busy", file, upload: { at: "sending", sent: 0 } });
-    top.current?.scrollIntoView({
-      behavior: still ? "auto" : "smooth",
-      block: "center",
-    });
-    void scanFile(file).then(setParts);
-    const sent = await sendFile(file, (fraction) =>
-      setPhase((current) =>
-        current.at === "busy" && current.upload.at === "sending"
-          ? { ...current, upload: { at: "sending", sent: fraction } }
-          : current,
-      ),
-    );
-    setPhase(
-      sent.operation
-        ? {
-            at: "busy",
-            file,
-            upload: { at: "reading" },
-            operation: sent.operation,
-          }
-        : { at: "busy", file, upload: { at: "refused", message: sent.error } },
-    );
-  }
-
-  if (account === undefined) {
-    return (
-      <output className="mt-8 block text-ui text-mute">
-        Loading your account…
-      </output>
-    );
-  }
-
-  if (!account) {
-    return (
-      <Gate
-        action="Sign in"
-        href="/sign-in?returnTo=%2Fupload"
-        heading="Sign in to publish"
-      />
-    );
-  }
-
-  if (!account.emailVerified) {
-    return (
-      <Gate
-        action="Verify email"
-        href="/verify-email?returnTo=%2Fupload"
-        heading="Verify your email to publish"
-      >
-        Open the link Illarin emailed you.
-      </Gate>
-    );
-  }
+  const picture = usePicture(only?.file);
+  const drafts = all.filter((one) => one.work).length;
+  const left = all.filter((one) => !one.work && !one.error).length;
+  const choose = () => picker.current?.click();
+  const worn = covers[turn % (covers.length || 1)];
+  const after = covers[(turn + 1) % (covers.length || 1)];
+  const view = github ? "github" : only ? "one" : all.length ? "many" : "start";
 
   return (
-    <div className="mt-8 scroll-mt-32" ref={top}>
-      <AnimatePresence initial={false} mode="wait">
-        <motion.div
-          key={phase.at === "choosing" ? "stage" : "file"}
-          {...(still ? {} : SWAP)}
-        >
-          {phase.at === "choosing" ? (
-            <div className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-              <DropStage onFile={send} over={over} />
-              <StartFromNothing choices={choices} />
-            </div>
+    <section
+      className="relative isolate flex min-h-[calc(100svh-var(--header-height))] flex-col"
+      ref={stage}
+    >
+      <Butterfly
+        full={only ? (only.error ? 0 : made ? 1 : only.sent) : 1}
+        mood={
+          over
+            ? "chase"
+            : left || made
+              ? "carry"
+              : only?.error
+                ? "shut"
+                : "rest"
+        }
+        onTurn={covers.length > 1 ? () => setTurn((now) => now + 1) : undefined}
+        perch={view}
+        picture={only ? picture : worn?.cover}
+        stage={stage}
+      />
+      <input
+        hidden
+        multiple
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])];
+          event.target.value = "";
+          if (files.length) add(files);
+        }}
+        ref={picker}
+        type="file"
+      />
+      {after ? <link as="image" href={after.cover} rel="preload" /> : null}
+      {view === "many" ? (
+        <Shell className="pt-10 pb-24">
+          <div className="mb-10 flex flex-wrap items-center gap-x-6 gap-y-5">
+            <div className="h-14 w-20 shrink-0" data-perch="" />
+            <h1
+              aria-live="polite"
+              className="min-w-0 flex-1 text-display font-semibold tracking-[-0.03em] text-ink"
+            >
+              {left
+                ? `Uploading ${left} ${left === 1 ? "file" : "files"}`
+                : drafts
+                  ? `${drafts} ${drafts === 1 ? "draft" : "drafts"} ready`
+                  : "None of these could be used"}
+            </h1>
+            <Button onClick={choose}>
+              <Plus aria-hidden="true" /> Add files
+            </Button>
+          </div>
+          <Covers
+            all={all}
+            onAway={(id) =>
+              setAll((now) => now.filter((other) => other.id !== id))
+            }
+          />
+        </Shell>
+      ) : (
+        <Shell className="flex flex-1 flex-col pt-6 pb-10">
+          <div className="min-h-52 flex-1" data-perch="" />
+          <p className="mt-2 mb-6 min-h-5 text-center text-meta text-mute">
+            {!only && worn && worn.creator !== account?.handle ? (
+              <Link
+                className="hover:text-ink hover:underline"
+                href={worn.href}
+                target="_blank"
+              >
+                {worn.name} by {worn.creator}
+              </Link>
+            ) : null}
+          </p>
+          {github ? (
+            <FromGitHub onBack={() => setGithub(false)} />
+          ) : only ? (
+            <Words
+              said={
+                <span
+                  aria-live="polite"
+                  className={only.error ? "text-stop" : undefined}
+                >
+                  {said(only)}
+                </span>
+              }
+              title={made?.name || only.file.name}
+            >
+              {only.error ? (
+                <Button
+                  className="h-12 px-7"
+                  onClick={choose}
+                  variant="primary"
+                >
+                  Choose another file
+                </Button>
+              ) : null}
+            </Words>
+          ) : account === null ? (
+            <Words said="An account is free." title="Sign in to upload">
+              <Button asChild className="h-12 px-7" variant="primary">
+                <Link href="/sign-in?returnTo=%2Fupload">Sign in</Link>
+              </Button>
+            </Words>
+          ) : account && !ready ? (
+            <Words
+              said="Open the link Illarin emailed you, then come back."
+              title="Verify your email to upload"
+            >
+              <Button asChild className="h-12 px-7" variant="primary">
+                <Link href="/verify-email?returnTo=%2Fupload">
+                  Verify email
+                </Link>
+              </Button>
+            </Words>
           ) : (
-            <div className="rounded-card bg-inset p-6 sm:p-8">
-              <ScanView
-                file={phase.file}
-                onBeginAgain={() => setPhase({ at: "choosing" })}
-                onCheckAgain={() =>
-                  setPhase({ ...phase, upload: { at: "reading" } })
-                }
-                onScanned={() => setScanned(true)}
-                parts={parts}
-                upload={phase.upload}
-              />
-            </div>
+            <Words
+              said="Each one becomes a draft only you can see."
+              title={
+                over ? (
+                  "Let go to upload"
+                ) : (
+                  <>
+                    <span className="pointer-coarse:hidden">
+                      Drop your files here
+                    </span>
+                    <span className="hidden pointer-coarse:inline">
+                      Upload your files
+                    </span>
+                  </>
+                )
+              }
+            >
+              <Button
+                className="h-12 px-7"
+                disabled={!ready}
+                onClick={choose}
+                variant="primary"
+              >
+                Choose files
+              </Button>
+              <Button
+                className="h-12 px-7"
+                disabled={!ready}
+                onClick={() => setGithub(true)}
+              >
+                From GitHub
+              </Button>
+            </Words>
           )}
-        </motion.div>
-      </AnimatePresence>
+          {github ? null : <Kinds held={over} hidden={Boolean(only)} />}
+        </Shell>
+      )}
+    </section>
+  );
+}
 
-      <AnimatePresence>
-        {over ? (
-          <motion.div
-            animate={{ opacity: 1 }}
-            aria-hidden="true"
-            className="pointer-events-none fixed inset-0 z-85 bg-field/90 p-4 sm:p-6"
-            exit={{ opacity: 0 }}
-            initial={{ opacity: 0 }}
-            transition={timing.quick}
-          >
-            <div className="flex size-full flex-col items-center justify-center gap-4 rounded-card border border-dashed border-accent bg-accent-wash/60">
-              <span className="flex size-12 items-center justify-center rounded-plate bg-action text-on-accent">
-                <UploadIcon className="size-5" strokeWidth={1.8} />
-              </span>
-              <p className="font-display text-title font-medium text-ink">
-                Let go to upload
-              </p>
-            </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+function Words({
+  children,
+  said: line,
+  title,
+}: {
+  children?: ReactNode;
+  said: ReactNode;
+  title: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-7">
+      <div className="min-w-0">
+        <h1 className="-mb-[0.15em] line-clamp-2 pb-[0.15em] text-hero font-semibold tracking-[-0.035em] text-balance wrap-anywhere text-ink">
+          {title}
+        </h1>
+        <p className="mt-3 text-lede text-ink/80">{line}</p>
+      </div>
+      <div className="flex flex-wrap gap-3 lg:pb-1.5">{children}</div>
     </div>
   );
 }
 
-/** useFileOverWindow reports a file held over the page and takes it when dropped anywhere. */
-function useFileOverWindow(enabled: boolean, onFile: (file: File) => void) {
-  const [over, setOver] = useState(false);
-  const take = useRef(onFile);
-  take.current = onFile;
-
-  useEffect(() => {
-    if (!enabled) return;
-    let depth = 0;
-    const holdsFile = (event: DragEvent) =>
-      event.dataTransfer?.types.includes("Files") ?? false;
-    const enter = (event: DragEvent) => {
-      if (!holdsFile(event)) return;
-      depth += 1;
-      setOver(true);
-    };
-    const leave = (event: DragEvent) => {
-      if (!holdsFile(event)) return;
-      depth = Math.max(0, depth - 1);
-      if (depth === 0) setOver(false);
-    };
-    const hover = (event: DragEvent) => {
-      if (holdsFile(event)) event.preventDefault();
-    };
-    const drop = (event: DragEvent) => {
-      if (!holdsFile(event)) return;
-      event.preventDefault();
-      depth = 0;
-      setOver(false);
-      const file = event.dataTransfer?.files[0];
-      if (file) take.current(file);
-    };
-    window.addEventListener("dragenter", enter);
-    window.addEventListener("dragleave", leave);
-    window.addEventListener("dragover", hover);
-    window.addEventListener("drop", drop);
-    return () => {
-      window.removeEventListener("dragenter", enter);
-      window.removeEventListener("dragleave", leave);
-      window.removeEventListener("dragover", hover);
-      window.removeEventListener("drop", drop);
-      setOver(false);
-    };
-  }, [enabled]);
-
-  return over;
-}
-
-function Gate({
-  action,
-  children,
-  heading,
-  href,
-}: {
-  action: string;
-  children?: string;
-  heading: string;
-  href: string;
-}) {
+// what Illarin reads, with only the kinds a held file could be left lit
+function Kinds({ held, hidden }: { held: string[] | null; hidden: boolean }) {
+  const known = held?.filter(Boolean) ?? [];
   return (
-    <section className="mt-10 rounded-card bg-inset p-6">
-      <h2 className="font-display text-section font-medium text-ink">
-        {heading}
-      </h2>
-      {children ? <p className="mt-2 text-ui text-mute">{children}</p> : null}
-      <Button asChild className="mt-5" variant="primary">
-        <Link href={href}>{action}</Link>
-      </Button>
-    </section>
+    <ul
+      className={cn(
+        "m-0 mt-12 grid list-none grid-cols-2 gap-x-6 gap-y-5 p-0 transition-opacity duration-200 sm:grid-cols-3 lg:grid-cols-6",
+        hidden && "invisible opacity-0",
+      )}
+    >
+      {READS.map(([type, formats, reads]) => {
+        const fits = known.some((one) => reads.test(one));
+        return (
+          <li
+            className={cn(
+              "flex items-start gap-3 transition-opacity duration-200",
+              known.length && !fits && "opacity-30",
+            )}
+            key={type}
+          >
+            <TypeMark
+              className={cn(
+                "mt-0.5 size-5 shrink-0 transition-colors duration-200",
+                fits ? "text-accent" : "text-mute",
+              )}
+              type={type}
+            />
+            <span>
+              <span className="block text-ui font-semibold text-ink">
+                {TYPE_LABELS[type]}
+              </span>
+              <span className="block text-meta text-mute">{formats}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

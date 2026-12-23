@@ -2,18 +2,18 @@
 
 import { motion } from "framer-motion";
 import {
-  Check,
   ChevronDown,
   Ellipsis,
   EyeOff,
+  FileCog,
   Globe,
   LibraryBig,
   Link2,
   LockKeyhole,
   PencilLine,
   RefreshCw,
-  Upload,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -26,6 +26,7 @@ import { DockTool, SaveStatus } from "@/components/workspace/Dock";
 import type { WorkDetail } from "@/lib/api/query";
 import { cn, focusRing } from "@/lib/cn";
 import { timing } from "@/lib/timing";
+import { workHref } from "@/lib/work-url";
 import { AltitudeSwitch } from "./Altitudes";
 import { type Pane, useWorkspace } from "./state";
 
@@ -39,6 +40,7 @@ const SHOWN = {
 
 type EditProps = {
   detail: string;
+  keepsData: boolean;
   takenDown: boolean;
   typeName: string;
   visibility: WorkDetail["visibility"];
@@ -48,29 +50,29 @@ type EditProps = {
 type Tool = {
   key: string;
   pane: Pane["kind"];
-  icon: typeof Upload;
+  icon: typeof FileCog;
   label: string;
   words?: string;
   count?: number;
 };
 
-function useTools(waiting: number): Tool[] {
+function useTools(waiting: number, keepsData: boolean): Tool[] {
   const workspace = useWorkspace();
   const holdsPrompts = workspace.blocks.some((block) =>
     block.elements.some((element) => element.type === "prompt_list"),
   );
   return [
-    ...(workspace.isDraft
-      ? []
-      : [
+    ...(keepsData
+      ? [
           {
-            icon: Upload,
-            key: "replacement",
-            label: "Upload a new version",
-            pane: "replacement" as const,
-            words: "New version",
+            icon: FileCog,
+            key: "preserved",
+            label: "Kept from your file",
+            pane: "preserved" as const,
+            words: "Kept from your file",
           },
-        ]),
+        ]
+      : []),
     {
       count: waiting,
       icon: LibraryBig,
@@ -112,7 +114,7 @@ function Tools({ tools }: { tools: Tool[] }) {
 }
 
 /** MoreTools folds the tools into one menu where the bar has no room for them. */
-function MoreTools({ tools, done }: { tools: Tool[]; done?: boolean }) {
+function MoreTools({ tools }: { tools: Tool[] }) {
   const workspace = useWorkspace();
   return (
     <DropdownMenu>
@@ -136,37 +138,23 @@ function MoreTools({ tools, done }: { tools: Tool[]; done?: boolean }) {
             ) : null}
           </DropdownMenuItem>
         ))}
-        {done ? (
-          <DropdownMenuItem onSelect={workspace.stopEditing}>
-            <Check />
-            Done editing
-          </DropdownMenuItem>
-        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
-/** PublishButton reads what Publish would do now: publish a draft, publish changes, or nothing because readers already see this. */
-function PublishButton() {
+function BackToPage() {
   const workspace = useWorkspace();
-  const upToDate = !workspace.isDraft && !workspace.unpublishedChanges;
-  const waiting =
-    workspace.busy || workspace.dirty || workspace.arrangement.busy;
-  if (upToDate && !workspace.dirty)
-    return (
-      <Button className="text-mute" disabled variant="secondary">
-        <Check aria-hidden="true" />
-        Published
-      </Button>
-    );
+  const router = useRouter();
   return (
     <Button
-      disabled={waiting}
-      onClick={() => workspace.openPane({ kind: "publication" })}
+      disabled={workspace.busy || workspace.dirty || workspace.arrangement.busy}
+      onClick={() =>
+        router.push(workHref(workspace.workId, workspace.details.name))
+      }
       variant="primary"
     >
-      {workspace.isDraft ? "Publish" : "Publish changes"}
+      Back to the page
     </Button>
   );
 }
@@ -185,7 +173,7 @@ function TryAgain() {
 /** WorkspaceDock is the arrange-map editor's strip at the bottom: whether the edits are saved, writing or arranging, the tools, and Publish. */
 export function WorkspaceDock(props: EditProps) {
   const workspace = useWorkspace();
-  const tools = useTools(props.waiting ?? 0);
+  const tools = useTools(props.waiting ?? 0, props.keepsData);
   return (
     <div
       className={cn(
@@ -214,16 +202,9 @@ export function WorkspaceDock(props: EditProps) {
           <Tools tools={tools} />
         </div>
         <div className="md:hidden">
-          <MoreTools done tools={tools} />
+          <MoreTools tools={tools} />
         </div>
-        <Button
-          className="max-md:hidden"
-          onClick={workspace.stopEditing}
-          variant="secondary"
-        >
-          Done
-        </Button>
-        <PublishButton />
+        <BackToPage />
       </motion.div>
     </div>
   );

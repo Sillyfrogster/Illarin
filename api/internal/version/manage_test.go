@@ -61,9 +61,6 @@ func TestRestoringARecordedVersionStagesItWithoutReplacingNewerWork(t *testing.T
 	if got := blockText(t, public.Blocks, "character_core"); got != "The second public description." {
 		t.Fatalf("restore changed public description to %q", got)
 	}
-	if got := apitest.PublishWorkVersion(t, r, session, started.ID, `{"summary":""}`); got.Code != http.StatusBadRequest {
-		t.Fatalf("restoration published without fresh notes = %d: %s", got.Code, got.Body.String())
-	}
 	published := apitest.PublishWorkVersion(t, r, session, started.ID, `{"summary":"Restored the original description"}`)
 	if published.Code != http.StatusOK || !strings.Contains(published.Body.String(), `"number":3`) {
 		t.Fatalf("restoration did not become a new update: %d %s", published.Code, published.Body.String())

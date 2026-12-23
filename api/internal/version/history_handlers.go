@@ -88,14 +88,12 @@ func (h *Handlers) CorrectWorkVersionNotes(c *gin.Context) {
 	}
 	var request WorkVersionNotesRequest
 	if err := api.DecodeOneJSON(c.Request.Body, &request); err != nil {
-		api.Refuse(c, http.StatusBadRequest, "Send the corrected summary and notes.")
+		api.Refuse(c, http.StatusBadRequest, "The corrected notes could not be read.")
 		return
 	}
 	err := h.versions.CorrectVersionNotes(c.Request.Context(), owner.ID, id, number,
 		request.Summary, valueOrEmpty(request.Notes))
 	switch {
-	case errors.Is(err, ErrSummaryRequired):
-		api.Refuse(c, http.StatusBadRequest, "Keep a summary for this version.")
 	case errors.Is(err, ErrSummaryTooLong):
 		api.Refuse(c, http.StatusBadRequest, "The summary or notes are too long.")
 	case errors.Is(err, work.ErrNotFound):

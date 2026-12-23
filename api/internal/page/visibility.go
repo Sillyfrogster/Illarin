@@ -66,6 +66,7 @@ func (s *Service) Publish(
 	ownerID uuid.UUID,
 	workID uuid.UUID,
 	candidate *work.Candidate,
+	chosen *work.Visibility,
 	announce bool,
 ) ([]work.ReadinessItem, error) {
 	tx, err := s.pool.Begin(ctx)
@@ -78,7 +79,8 @@ func (s *Service) Publish(
 		return nil, err
 	}
 
-	var workType, name, lifecycle, visibility, creator, creatorName string
+	var workType, name, lifecycle, creator, creatorName string
+	var visibility work.Visibility
 	var isNSFW *bool
 	err = tx.QueryRow(ctx, `
 		select owned.type, owned.name, owned.is_nsfw, owned.lifecycle, owned.visibility,
@@ -95,6 +97,9 @@ func (s *Service) Publish(
 	if work.Lifecycle(lifecycle) != work.LifecycleDraft {
 		return nil, ErrAlreadyPublished
 	}
+	if chosen != nil {
+		visibility = *chosen
+	}
 
 	blocks, err := block.Read(ctx, tx, workID)
 	if err != nil {
@@ -109,15 +114,15 @@ func (s *Service) Publish(
 	}
 
 	if _, err := tx.Exec(ctx, `
-		update works set lifecycle = 'published', updated_at = now()
+		update works set lifecycle = 'published', visibility = $2, updated_at = now()
 		 where id = $1
-	`, workID); err != nil {
+	`, workID, visibility); err != nil {
 		return nil, fmt.Errorf("publish work: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `select record_initial_work_version($1, false)`, workID); err != nil {
 		return nil, fmt.Errorf("record initial publication: %w", err)
 	}
-	if work.Visibility(visibility) == work.VisibilityListed {
+	if visibility == work.VisibilityListed {
 		if err := notify.Record(ctx, tx, notify.Event{
 			Type: notify.WorkPublished, Work: &workID,
 			Words: notify.Words{WorkName: name, Creator: creator, CreatorName: creatorName},

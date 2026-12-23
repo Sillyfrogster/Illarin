@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -719,21 +720,37 @@ func ComparePreserved(earlier, later []work.VersionPreserved) []Change {
 		now, holds := after[namespace]
 		switch {
 		case !held:
-			changes = append(changes, Change{Type: ChangeAdded, Name: namespace})
+			changes = append(changes, Change{Type: ChangeAdded, Name: format.PreservedLabel(namespace)})
 		case !holds:
-			changes = append(changes, Change{Type: ChangeRemoved, Name: namespace})
+			changes = append(changes, Change{Type: ChangeRemoved, Name: format.PreservedLabel(namespace)})
 		case was != now:
-			changes = append(changes, Change{Type: ChangeEdited, Name: namespace})
+			changes = append(changes, Change{Type: ChangeEdited, Name: format.PreservedLabel(namespace)})
 		}
 	}
 	return changes
 }
 
+// sameSpacing is needed because published copies and drafts differ in spacing and key order
+func sameSpacing(payload string) string {
+	decoder := json.NewDecoder(strings.NewReader(payload))
+	decoder.UseNumber()
+	var held any
+	if err := decoder.Decode(&held); err != nil {
+		return payload
+	}
+	written, err := json.Marshal(held)
+	if err != nil {
+		return payload
+	}
+	return string(written)
+}
+
+// preservedDigests leaves out who owns each piece, because a new file gives every entry a new id
 func preservedDigests(preserved []work.VersionPreserved) map[string]string {
 	keyed := make(map[string][]string)
 	for _, item := range preserved {
 		keyed[item.Namespace] = append(keyed[item.Namespace],
-			item.Owner+"\x00"+item.OwnerID.String()+"\x00"+item.Payload)
+			item.Owner+"\x00"+sameSpacing(item.Payload))
 	}
 	digests := make(map[string]string, len(keyed))
 	for namespace, entries := range keyed {

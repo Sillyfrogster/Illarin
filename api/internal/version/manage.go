@@ -49,11 +49,13 @@ func (s *Service) RestoreVersion(ctx context.Context, ownerID, workID uuid.UUID,
 		update works set name = $2, blurb = $3, tags = $4, is_nsfw = $5,
 		       credited_author = $6, nickname = $7, work_version = $8,
 		       original_format = $9, original_file_id = $10, cover_media_id = $11,
+		       look = case when published_version_id = $12 then $13 else look end,
 		       updated_at = now()
 		 where id = $1
 	`, workID, metadata.Name, metadata.Blurb, metadata.Tags, metadata.IsNSFW,
 		metadata.CreditedAuthor, metadata.Nickname, metadata.WorkVersion,
-		recorded.OriginalFormat, recorded.OriginalFileID, metadata.Cover)
+		recorded.OriginalFormat, recorded.OriginalFileID, metadata.Cover,
+		recorded.ID, metadata.Look)
 	if err != nil {
 		return fmt.Errorf("restore the recorded header: %w", err)
 	}
@@ -91,9 +93,6 @@ func (s *Service) RestoreVersion(ctx context.Context, ownerID, workID uuid.UUID,
 func (s *Service) CorrectVersionNotes(ctx context.Context, ownerID, workID uuid.UUID, number int, summary, notes string) error {
 	summary = strings.TrimSpace(summary)
 	notes = strings.TrimSpace(notes)
-	if summary == "" {
-		return ErrSummaryRequired
-	}
 	if utf8.RuneCountInString(summary) > MaxSummaryRunes || utf8.RuneCountInString(notes) > MaxNotesRunes {
 		return ErrSummaryTooLong
 	}

@@ -26,7 +26,7 @@ export async function Home() {
               <Link href="/browse">Browse</Link>
             </Button>
             <Button asChild className="h-12 px-7">
-              <Link href="/upload">Publish</Link>
+              <Link href="/upload">Upload</Link>
             </Button>
             <a
               className="sr-only rounded-control bg-plane px-4 text-ui text-ink shadow-popover focus:not-sr-only focus:flex focus:h-12 focus:items-center"

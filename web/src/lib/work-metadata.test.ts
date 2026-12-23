@@ -28,6 +28,7 @@ function work(over: Partial<WorkDetail> = {}): WorkDetail {
     createdAt: "2026-08-13T00:00:00Z",
     blocks: [],
     media: [],
+    look: {},
     preview: "/media/aaaa/og/1",
     nsfwPreference: "blurred",
     viewCount: 0,

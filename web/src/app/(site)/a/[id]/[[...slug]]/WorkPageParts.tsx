@@ -1,6 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BrowseCard } from "@/components/browse/BrowseCard";
+import {
+  OwnerActions,
+  OwnerInBar,
+  OwnerTools,
+} from "@/components/owner/OwnerActions";
 import type { FrameParts } from "@/components/work-page/PageFrame";
 import { Section } from "@/components/work-page/Section";
 import type { Fact } from "@/components/work-page/Top";
@@ -40,7 +45,6 @@ export type WorkPageProps = {
   creator: Profile | null;
   others: BrowseWork[];
   asked: Asked;
-  kept?: string;
   work: WorkDetail;
 };
 
@@ -52,7 +56,6 @@ export async function WorkPageParts({
   creator,
   end,
   facts,
-  kept,
   others,
   work,
 }: WorkPageProps & {
@@ -85,15 +88,25 @@ export async function WorkPageParts({
           {children({
             actions: work.takedown ? (
               <TakedownNotice takedown={work.takedown} />
+            ) : work.isOwner ? (
+              <OwnerActions>
+                <Get aside={<OwnerTools />} />
+              </OwnerActions>
             ) : (
               <Get aside={<FollowControl />} />
             ),
             creator: <CreatorLine handle={work.creator} profile={creator} />,
             facts: [
-              {
-                label: "Downloads",
-                value: COMPACT.format(work.downloadCount + work.sendCount),
-              },
+              ...(work.lifecycle === "draft"
+                ? []
+                : [
+                    {
+                      label: "Downloads",
+                      value: COMPACT.format(
+                        work.downloadCount + work.sendCount,
+                      ),
+                    },
+                  ]),
               ...facts,
               { label: "Updated", value: DAY.format(updated) },
             ],
@@ -146,8 +159,13 @@ export async function WorkPageParts({
                 ) : null}
               </>
             ),
-            inBar: work.takedown ? null : <GetInBar />,
-            start: startingTheme(asked, kept),
+            inBar: work.takedown ? null : work.isOwner ? (
+              <OwnerInBar />
+            ) : (
+              <GetInBar />
+            ),
+            opened: work.isOwner && !work.takedown && asked.edit !== undefined,
+            start: startingTheme(asked, work.look),
             view: { ...stageView(work, tones), focus },
           })}
         </GetProvider>

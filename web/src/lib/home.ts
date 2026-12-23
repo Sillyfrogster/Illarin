@@ -150,6 +150,20 @@ async function madeOf(characters: BrowseWork[]): Promise<HomeWorks["made"]> {
   }
 }
 
+// the creator's own covers, or popular characters until they have a sharp one of their own
+export async function uploadCovers(handle?: string): Promise<HomeWork[]> {
+  const own = handle
+    ? await fetchWorks({ creator: handle, limit: 12, nsfw: "hidden" }, "")
+        .then((page) =>
+          page.items.filter((one) => fitForHome(one) && sharp(one)),
+        )
+        .catch((): BrowseWork[] => [])
+    : [];
+  if (own.length) return own.map(shown);
+  const characters = (await popular("character")).filter(sharp);
+  return fromManyCreators(characters, 1).slice(0, 8).map(shown);
+}
+
 export async function homeWorks(): Promise<HomeWorks> {
   const [characters, lorebooks, presets, themes, extensions] =
     await Promise.all(

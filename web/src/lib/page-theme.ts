@@ -255,8 +255,8 @@ export function toneOf(hex: string): Tone {
 
 export type Asked = Record<string, string | string[] | undefined>;
 
-// the page a visitor lands on: the layout the address asks for, or what this browser kept
-export function startingTheme(asked: Asked, kept?: string): PageTheme {
+// the page a visitor lands on: the layout the address asks for, or the look that was kept
+export function startingTheme(asked: Asked, kept?: unknown): PageTheme {
   const wanted = Object.keys(LAYOUTS).find(
     (one) =>
       LAYOUTS[one as Layout].toLowerCase().replace(/ /g, "-") === asked.layout,
@@ -294,9 +294,11 @@ function fit<Shape extends object>(usual: Shape, kept: unknown): Shape {
   return Object.fromEntries(entries) as Shape;
 }
 
-export function readKept(text?: string | null): PageTheme {
+export function readKept(text?: unknown): PageTheme {
   try {
-    const kept = JSON.parse(text || "null") as PageTheme | null;
+    const kept = (
+      typeof text === "string" ? JSON.parse(text || "null") : text
+    ) as PageTheme | null;
     if (!kept || Array.isArray(kept)) return FIRST;
     const { at, models, passage, reply, style, top, twin } = kept;
     return {

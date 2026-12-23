@@ -60,9 +60,18 @@ func (h *Handlers) PublishWork(c *gin.Context) {
 			return
 		}
 	}
+	var chosen *work.Visibility
+	if request.Visibility != nil {
+		if !request.Visibility.Valid() {
+			api.Refuse(c, http.StatusBadRequest, "Choose listed or unlisted.")
+			return
+		}
+		visibility := work.Visibility(*request.Visibility)
+		chosen = &visibility
+	}
 	candidate := &work.Candidate{Version: version}
 	announce := request.Discord == nil || *request.Discord
-	items, err := h.works.Publish(c.Request.Context(), owner.ID, id, candidate, announce)
+	items, err := h.works.Publish(c.Request.Context(), owner.ID, id, candidate, chosen, announce)
 	if CandidateResult(c, candidate, err) {
 		return
 	}

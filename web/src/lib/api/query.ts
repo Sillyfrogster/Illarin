@@ -17,7 +17,6 @@ import type {
   BlogWorkspace,
   BrowseCursor,
   BrowseWork,
-  BuildChoices,
   ColorSetContent,
   DeletedWork,
   DeletedWorkList,
@@ -331,26 +330,6 @@ export async function fetchWorkConnectedApps(
     { headers: { cookie } },
   );
   return data?.items ?? [];
-}
-
-/** fetchBuildChoices asks which types can be built from nothing and which apps each asks for. */
-export async function fetchBuildChoices(): Promise<BuildChoices> {
-  const { data, error } = await api<BuildChoices>("GET", "/v1/build-choices");
-  if (error || !data) throw new Error("Could not load the types to build");
-  return data;
-}
-
-export async function startWork(
-  type: string,
-  app?: string,
-): Promise<WorkDetail> {
-  const { data, error } = await api<WorkDetail>("POST", "/v1/works", {
-    body: app ? { type, app } : { type },
-  });
-  if (error || !data || !("blocks" in data)) {
-    throw new Error("Could not start the work");
-  }
-  return data;
 }
 
 /** fetchApps lists the apps a reader can pick as theirs. */
@@ -667,7 +646,7 @@ export async function saveWorkDetails(
 export async function publishWork(
   candidate: Candidate,
   id: string,
-  discord: boolean,
+  choices: PublishWorkRequest,
 ): Promise<
   | { published: true }
   | { published: false; error: string; readiness?: ReadinessItem[] }
@@ -675,7 +654,7 @@ export async function publishWork(
   const { data, error } = await api<WorkDetail>(
     "POST",
     `/v1/works/${id}/publish`,
-    { candidate, body: { discord } satisfies PublishWorkRequest },
+    { candidate, body: choices },
   );
   if (data) return { published: true };
   const refusal = error as

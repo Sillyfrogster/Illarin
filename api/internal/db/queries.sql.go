@@ -4071,7 +4071,7 @@ func (q *Queries) WorkDeletionState(ctx context.Context, arg WorkDeletionStatePa
 
 const workPage = `-- name: WorkPage :one
 select a.id, a.type, a.name, a.blurb, a.tags, a.is_nsfw, a.visibility,
-       a.lifecycle, a.created_at,
+       a.lifecycle, a.created_at, a.look,
        original.format as original_format, original.media_type as original_media_type,
        original.created_at as original_arrived_at,
        coalesce(original.identifier, '')::text as identifier,
@@ -4102,6 +4102,7 @@ type WorkPageRow struct {
 	Visibility        string
 	Lifecycle         string
 	CreatedAt         pgtype.Timestamptz
+	Look              []byte
 	OriginalFormat    pgtype.Text
 	OriginalMediaType pgtype.Text
 	OriginalArrivedAt pgtype.Timestamptz
@@ -4125,6 +4126,7 @@ func (q *Queries) WorkPage(ctx context.Context, arg WorkPageParams) (WorkPageRow
 		&i.Visibility,
 		&i.Lifecycle,
 		&i.CreatedAt,
+		&i.Look,
 		&i.OriginalFormat,
 		&i.OriginalMediaType,
 		&i.OriginalArrivedAt,

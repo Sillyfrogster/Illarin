@@ -25,7 +25,6 @@ import { WorkCounts } from "./WorkCounts";
 import { coverMedia, WorkMedia } from "./WorkMedia";
 import { useAltitudeShift } from "./workspace/Altitudes";
 import { EditableText } from "./workspace/EditableText";
-import { FileMark } from "./workspace/fields";
 import { InlineDetails } from "./workspace/Identity";
 import { useWorkspace } from "./workspace/state";
 
@@ -114,8 +113,6 @@ export function WorkHeader({
   const isDraft = work.lifecycle === "draft";
   const mapped = workspace.editing && workspace.altitude === "arrange";
   const writing = workspace.editing && !mapped;
-  const inFile = (field: string) =>
-    !isDraft && writing && Boolean(work.fileFields?.includes(field));
   const cover = coverMedia(work.media).find((image) => image.isCover);
   const aspect = cover ? cover.width / cover.height : 3 / 4;
   const sendable = canSendWork(work);
@@ -207,7 +204,7 @@ export function WorkHeader({
                       unpublished={workspace.unpublishedChanges}
                     />
                   </div>
-                  <WorkOwnerMenu work={work} onEdit={workspace.startEditing} />
+                  <WorkOwnerMenu work={work} />
                 </>
               ) : null}
             </div>
@@ -243,7 +240,6 @@ export function WorkHeader({
                         media={work.media}
                         name={work.name}
                         preference={work.nsfwPreference}
-                        coverInFile={inFile("cover")}
                         writing={work.isOwner && writing}
                       />
                     </ViewTransition>
@@ -268,33 +264,30 @@ export function WorkHeader({
                   hasBack={hasBack}
                   live={live}
                   name={
-                    <>
-                      <EditableText
-                        active={workspace.cursor === "identity:name"}
-                        activate={() => workspace.setCursor("identity:name")}
-                        as="h1"
-                        className={cn(
-                          "font-display font-medium tracking-[-0.02em] text-balance break-words",
-                          cardNameSize(workspace.details.name),
-                          work.name ? "text-ink" : "text-mute italic",
-                        )}
-                        done={() => workspace.setCursor(null)}
-                        id="work-name"
-                        label="Name"
-                        live={writing}
-                        onChange={(name) =>
-                          workspace.writeDetails({ ...workspace.details, name })
-                        }
-                        placeholder={`Name this ${typeLabel.toLowerCase()}`}
-                        singleLine
-                        value={
-                          writing
-                            ? workspace.details.name
-                            : workDisplayName(workspace.details.name)
-                        }
-                      />
-                      {inFile("name") ? <FileMark /> : null}
-                    </>
+                    <EditableText
+                      active={workspace.cursor === "identity:name"}
+                      activate={() => workspace.setCursor("identity:name")}
+                      as="h1"
+                      className={cn(
+                        "font-display font-medium tracking-[-0.02em] text-balance break-words",
+                        cardNameSize(workspace.details.name),
+                        work.name ? "text-ink" : "text-mute italic",
+                      )}
+                      done={() => workspace.setCursor(null)}
+                      id="work-name"
+                      label="Name"
+                      live={writing}
+                      onChange={(name) =>
+                        workspace.writeDetails({ ...workspace.details, name })
+                      }
+                      placeholder={`Name this ${typeLabel.toLowerCase()}`}
+                      singleLine
+                      value={
+                        writing
+                          ? workspace.details.name
+                          : workDisplayName(workspace.details.name)
+                      }
+                    />
                   }
                 />
               </div>

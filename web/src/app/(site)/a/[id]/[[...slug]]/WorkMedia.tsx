@@ -23,7 +23,6 @@ interface WorkMediaProps {
   name: string;
   isNsfw: boolean | null;
   preference: NsfwPreference;
-  coverInFile: boolean;
   writing: boolean;
 }
 
@@ -45,7 +44,6 @@ export function WorkMedia({
   name,
   isNsfw,
   preference,
-  coverInFile,
   writing,
 }: WorkMediaProps) {
   const { account } = useAuth();
@@ -169,12 +167,6 @@ export function WorkMedia({
             </li>
           ))}
         </ul>
-      ) : null}
-
-      {writing && coverInFile ? (
-        <p className="mt-2 text-label text-mute">
-          The cover is in the file, so a new one waits for Publish.
-        </p>
       ) : null}
     </div>
   );

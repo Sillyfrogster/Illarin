@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { shellClasses } from "@/components/layout/Shell";
+import { OwnerProvider } from "@/components/owner/owner-context";
+import { notesIn } from "@/components/owner/save-notes";
 import {
   fetchProfile,
   fetchWork,
@@ -19,7 +21,6 @@ import { TYPE_LABELS } from "@/lib/work-types";
 import { isWorkId, workRedirect } from "@/lib/work-url";
 import { CharacterPage } from "./CharacterPage";
 import { ExtensionPage } from "./ExtensionPage";
-import { GitHubReleases } from "./GitHubReleases";
 import { LorebookPage } from "./LorebookPage";
 import { PackPage } from "./PackPage";
 import { PresetPage } from "./PresetPage";
@@ -66,7 +67,10 @@ export default async function WorkPage({
     canSendWork(work) ? fetchWorkConnectedApps(work.id, cookie) : [],
     fetchProfile(work.creator, cookie).catch(() => null),
   ]);
-  if (!work.isOwner) {
+  const asked = await searchParams;
+  const editingContents =
+    work.isOwner && !work.takedown && asked.edit === "contents";
+  if (!editingContents) {
     const others = await fetchWorks({ creator: work.creator, limit: 8 }, cookie)
       .then((page) => page.items.filter((one) => one.id !== work.id))
       .catch(() => []);
@@ -79,8 +83,19 @@ export default async function WorkPage({
       preset: PresetPage,
       theme: ThemePage,
     }[work.type];
-    const kept = (await cookies()).get(`illarin-page-${work.id}`)?.value;
-    return <Page {...parts} asked={await searchParams} kept={kept} />;
+    const page = <Page {...parts} asked={asked} />;
+    if (!work.isOwner) return page;
+    return (
+      <DraftedChangesProvider
+        key={work.id}
+        version={work.draftedChangesVersion}
+        workId={work.id}
+      >
+        <OwnerProvider notes={notesIn(work)} work={{ ...work, blocks: [] }}>
+          {page}
+        </OwnerProvider>
+      </DraftedChangesProvider>
+    );
   }
   const typeLabel = TYPE_LABELS[work.type];
   const isDraft = work.lifecycle === "draft";
@@ -135,9 +150,6 @@ export default async function WorkPage({
                       type={work.type}
                       shellClassName={shellClasses}
                     />
-                    {work.isOwner && !isDraft && work.type === "extension" ? (
-                      <GitHubReleases workId={work.id} />
-                    ) : null}
                   </article>
                 </EditCanvas>
               </div>
@@ -149,7 +161,6 @@ export default async function WorkPage({
             hasOriginal={Boolean(work.original)}
             images={work.media}
             typeName={typeLabel.toLowerCase()}
-            readiness={work.readiness}
             preservedPrompts={work.preservedPrompts}
             hasPrivatePrompts={work.hasPrivatePrompts}
             takenDown={Boolean(work.takedown)}

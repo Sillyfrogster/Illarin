@@ -1,0 +1,155 @@
+"use client";
+
+import { Paintbrush, PenLine, Undo2 } from "lucide-react";
+import Link from "next/link";
+import { type ReactNode, useState } from "react";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { WorkOwnerMenu } from "@/components/work/WorkOwnerMenu";
+import { usePage } from "@/components/work-page/page-context";
+import { useAuth } from "@/lib/auth";
+import { TYPE_LABELS } from "@/lib/work-types";
+import { workHref } from "@/lib/work-url";
+import { type Owner, useOwner } from "./owner-context";
+
+const WAITING = {
+  draft: { line: "Only you can see this draft", action: "Publish" },
+  page: { line: "Visitors can’t see your changes yet", action: "Update page" },
+  work: {
+    line: "Visitors can’t see your changes yet",
+    action: "Publish changes",
+  },
+} as const;
+
+export const waitingLine = (waiting: NonNullable<Owner["waiting"]>) =>
+  WAITING[waiting].line;
+
+export function PublishButton({ small = false }: { small?: boolean }) {
+  const { busy, publish, waiting } = useOwner();
+  if (!waiting) return null;
+  return (
+    <Button
+      className="font-semibold"
+      disabled={Boolean(busy)}
+      loading={busy === "publish"}
+      onClick={publish}
+      size={small ? "compact" : "default"}
+      variant="primary"
+    >
+      {WAITING[waiting].action}
+    </Button>
+  );
+}
+
+export function OwnerActions({ children }: { children: ReactNode }) {
+  const { waiting } = useOwner();
+  if (waiting === "draft")
+    return (
+      <div data-get="">
+        <div className="flex flex-wrap items-center gap-2">
+          <PublishButton />
+          <OwnerTools />
+        </div>
+        <p className="mt-2.5 min-h-6 text-meta text-mute">
+          {waitingLine(waiting)}
+        </p>
+      </div>
+    );
+  return (
+    <>
+      {children}
+      {waiting ? (
+        <div className="mt-3" data-get="">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <PublishButton small />
+            <p className="text-meta text-mute">{waitingLine(waiting)}</p>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+export function OwnerInBar() {
+  const { waiting } = useOwner();
+  return waiting ? <PublishButton small /> : <EditButton small />;
+}
+
+// the server refuses every edit until the owner's email is verified
+function EditButton({ small = false }: { small?: boolean }) {
+  const { account } = useAuth();
+  const { edit, editing } = usePage();
+  const { work } = useOwner();
+  const size = small ? "compact" : "default";
+  if (account && !account.emailVerified)
+    return (
+      <Button asChild size={size}>
+        <Link
+          href={`/verify-email?returnTo=${encodeURIComponent(workHref(work.id, work.name))}`}
+        >
+          Verify email
+        </Link>
+      </Button>
+    );
+  return (
+    <Button disabled={editing} onClick={() => edit(true)} size={size}>
+      <Paintbrush aria-hidden="true" />
+      <span>
+        Edit<span className={small ? "sr-only" : "max-sm:sr-only"}> page</span>
+      </span>
+    </Button>
+  );
+}
+
+export function OwnerTools() {
+  const { discard, waiting, work } = useOwner();
+  const [asking, setAsking] = useState(false);
+  const kind = TYPE_LABELS[work.type].toLowerCase();
+  return (
+    <>
+      <EditButton />
+      <WorkOwnerMenu work={work}>
+        <DropdownMenuItem asChild>
+          <Link href={`${workHref(work.id, work.name)}?edit=contents`}>
+            <PenLine aria-hidden="true" /> Edit {kind}
+          </Link>
+        </DropdownMenuItem>
+        {waiting && waiting !== "draft" ? (
+          <DropdownMenuItem onSelect={() => setAsking(true)}>
+            <Undo2 aria-hidden="true" /> Discard changes
+          </DropdownMenuItem>
+        ) : null}
+      </WorkOwnerMenu>
+      <AlertDialog onOpenChange={setAsking} open={asking}>
+        <AlertDialogContent>
+          <AlertDialogTitle>Discard your changes?</AlertDialogTitle>
+          <AlertDialogDescription>
+            The page goes back to what visitors see now.
+          </AlertDialogDescription>
+          <AlertDialogFooter>
+            <AlertDialogCancel asChild>
+              <Button variant="ghost">Cancel</Button>
+            </AlertDialogCancel>
+            <Button
+              onClick={() => {
+                setAsking(false);
+                discard();
+              }}
+              variant="stop"
+            >
+              Discard changes
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}

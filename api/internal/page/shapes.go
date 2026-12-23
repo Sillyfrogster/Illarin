@@ -1,6 +1,7 @@
 package page
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
@@ -65,7 +66,7 @@ type WorkDetail struct {
 	Visibility            WorkDetailVisibility     `json:"visibility"`
 	Downloads             []DownloadFormat         `json:"downloads"`
 	EligibleApps          []AppName                `json:"eligibleApps"`
-	FileFields            []string                 `json:"fileFields,omitempty"`
+	Look                  json.RawMessage          `json:"look" tstype:"{ [key: string]: unknown }"`
 	ExtensionDependencies []ExtensionDependency    `json:"extensionDependencies"`
 	Id                    uuid.UUID                `json:"id"`
 	Identifier            *string                  `json:"identifier,omitempty"`
@@ -84,7 +85,7 @@ type WorkDetail struct {
 	ReaderApp             *string                  `json:"readerApp" tstype:"string | null,required"`
 	PreservedPrompts      *int                     `json:"preservedPrompts,omitempty"`
 	Tags                  []WorkTag                `json:"tags"`
-	UnpublishedChanges    *bool                    `json:"unpublishedChanges,omitempty"`
+	UnpublishedChanges    *UnpublishedChanges      `json:"unpublishedChanges,omitempty"`
 	NSFWPreference        WorkDetailNSFWPreference `json:"nsfwPreference"`
 	Follow                *notify.WorkFollow       `json:"follow,omitempty"`
 	Takedown              *WorkTakedown            `json:"takedown,omitempty"`
@@ -94,6 +95,14 @@ type WorkDetail struct {
 	SendCount             int                      `json:"sendCount"`
 	FollowerCount         *int                     `json:"followerCount,omitempty"`
 }
+
+// UnpublishedChanges says whether the work itself waits for Publish, or only its page
+type UnpublishedChanges string
+
+const (
+	UnpublishedChangesPage UnpublishedChanges = "page"
+	UnpublishedChangesWork UnpublishedChanges = "work"
+)
 
 type WorkDetailVisibility string
 
@@ -418,15 +427,17 @@ const (
 )
 
 type WorkDetailsRequest struct {
-	Blurb  string   `json:"blurb"`
-	IsNsfw *bool    `json:"isNsfw" tstype:"boolean | null,required"`
-	Name   string   `json:"name"`
-	Tags   []string `json:"tags,omitempty"`
+	Blurb  string          `json:"blurb"`
+	IsNsfw *bool           `json:"isNsfw" tstype:"boolean | null,required"`
+	Look   json.RawMessage `json:"look,omitempty" tstype:"object"`
+	Name   string          `json:"name"`
+	Tags   []string        `json:"tags,omitempty"`
 }
 
-// PublishWorkRequest says whether a draft's first publication goes to the creator's Discord channel; it does unless turned off
+// PublishWorkRequest says who can find the published work, and whether the creator's Discord hears
 type PublishWorkRequest struct {
-	Discord *bool `json:"discord,omitempty"`
+	Discord    *bool                            `json:"discord,omitempty"`
+	Visibility *WorkVisibilityRequestVisibility `json:"visibility,omitempty"`
 }
 
 type PublishRefusal struct {

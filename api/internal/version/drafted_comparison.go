@@ -33,7 +33,7 @@ func (s *Service) CompareDraftedChanges(ctx context.Context, ownerID, workID uui
 	}
 	groups := compareVersions(earlier, later, s.works.Registry().FileFields(later.Type))
 	if !sameMedia(earlier.OriginalFileID, later.OriginalFileID) {
-		groups = AddGroup(groups, "original_file", "Uploaded file", []Change{{Type: ChangeEdited, Name: "Original file"}})
+		groups = AddGroup(groups, "original_file", "File", []Change{{Type: ChangeEdited, Name: "The file you uploaded"}})
 	}
 	for _, group := range groups {
 		for i := range group.Changes {

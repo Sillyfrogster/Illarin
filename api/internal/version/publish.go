@@ -21,7 +21,6 @@ const (
 )
 
 var (
-	ErrSummaryRequired  = errors.New("a version needs a summary")
 	ErrSummaryTooLong   = errors.New("the version text is too long")
 	ErrNothingToPublish = errors.New("nothing has changed since the last version")
 )
@@ -63,9 +62,6 @@ func (s *Service) PublishLocked(ctx context.Context, tx pgx.Tx, in PublishReques
 	in.Summary = strings.TrimSpace(in.Summary)
 	in.Notes = strings.TrimSpace(in.Notes)
 	in.VersionLabel = strings.TrimSpace(in.VersionLabel)
-	if in.Summary == "" {
-		return Version{}, nil, ErrSummaryRequired
-	}
 	if utf8.RuneCountInString(in.Summary) > MaxSummaryRunes ||
 		utf8.RuneCountInString(in.Notes) > MaxNotesRunes ||
 		utf8.RuneCountInString(in.VersionLabel) > MaxVersionLabelRunes {
@@ -109,7 +105,12 @@ func (s *Service) PublishLocked(ctx context.Context, tx pgx.Tx, in PublishReques
 		return Version{}, nil, ErrNothingToPublish
 	}
 
-	recorded, err := s.record(ctx, tx, in, drafted.Content)
+	if !drafted.Content {
+		shown, err := s.updatePage(ctx, tx, in.WorkID)
+		return shown, items, err
+	}
+
+	recorded, err := s.record(ctx, tx, in)
 	if err != nil {
 		return Version{}, nil, err
 	}
@@ -121,11 +122,24 @@ func (s *Service) PublishLocked(ctx context.Context, tx pgx.Tx, in PublishReques
 	return recorded, items, nil
 }
 
+// updatePage shows readers the page as it stands under the version they already have, and tells nobody
+func (s *Service) updatePage(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (Version, error) {
+	shown := Version{WorkID: workID}
+	err := tx.QueryRow(ctx, `
+		select id, number, recorded_at, version_label, summary, notes
+		  from work_versions where id = update_published_page($1)
+	`, workID).Scan(&shown.ID, &shown.Number, &shown.RecordedAt, &shown.VersionLabel,
+		&shown.Summary, &shown.Notes)
+	if err != nil {
+		return Version{}, fmt.Errorf("update the published page: %w", err)
+	}
+	return shown, s.writeSummary(ctx, tx, workID)
+}
+
 func (s *Service) record(
 	ctx context.Context,
 	tx pgx.Tx,
 	in PublishRequest,
-	contentChanged bool,
 ) (Version, error) {
 	if _, err := tx.Exec(ctx, `update works set updated_at = now() where id = $1`, in.WorkID); err != nil {
 		return Version{}, fmt.Errorf("mark the work as changed: %w", err)
@@ -144,7 +158,7 @@ func (s *Service) record(
 		return Version{}, work.ErrNotFound
 	}
 	recorded := Version{
-		ID: versionID.Bytes, WorkID: in.WorkID, ContentChanged: contentChanged,
+		ID: versionID.Bytes, WorkID: in.WorkID, ContentChanged: true,
 	}
 	err = tx.QueryRow(ctx, `
 		select number, recorded_at, version_label, summary, notes

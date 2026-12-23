@@ -54,8 +54,7 @@ export type Pane =
   | { kind: "private-prompts" }
   | { kind: "staff" }
   | { kind: "shelf" }
-  | { kind: "publication" }
-  | { kind: "replacement" }
+  | { kind: "preserved" }
   | { kind: "conflict" }
   | { kind: "add-block" }
   | { kind: "remove"; blockId: string }
@@ -166,7 +165,7 @@ export function WorkspaceProvider({
   const candidate = useDraftedChanges();
   const searchParams = useSearchParams();
   const [editing, setEditing] = useState(
-    isOwner && searchParams.get("edit") === "true",
+    isOwner && searchParams.get("edit") !== null,
   );
   const [altitude, setAltitude] = useState<Altitude>("write");
   const [sweep, setSweep] = useState(0);
@@ -201,9 +200,7 @@ export function WorkspaceProvider({
   useEffect(() => {
     const stale = () => {
       setConflicted(true);
-      setPane((open) =>
-        open?.kind === "publication" ? open : { kind: "conflict" },
-      );
+      setPane({ kind: "conflict" });
     };
     window.addEventListener(DRAFTED_CHANGES_STALE, stale);
     return () => window.removeEventListener(DRAFTED_CHANGES_STALE, stale);

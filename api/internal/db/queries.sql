@@ -257,7 +257,7 @@ union all
 
 -- name: WorkPage :one
 select a.id, a.type, a.name, a.blurb, a.tags, a.is_nsfw, a.visibility,
-       a.lifecycle, a.created_at,
+       a.lifecycle, a.created_at, a.look,
        original.format as original_format, original.media_type as original_media_type,
        original.created_at as original_arrived_at,
        coalesce(original.identifier, '')::text as identifier,

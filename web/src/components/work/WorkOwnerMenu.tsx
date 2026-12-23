@@ -2,6 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import type { ReactNode } from "react";
 import { OwnerMenu } from "@/components/ui/owner-menu";
 import {
   type BrowseWork,
@@ -14,12 +15,13 @@ import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
 import { VisibilityItems } from "./VisibilityItems";
 
+// with its own items the menu sits on the work's page, where editing already has a button
 export function WorkOwnerMenu({
+  children,
   work,
-  onEdit,
 }: {
+  children?: ReactNode;
   work: BrowseWork | WorkDetail;
-  onEdit?: () => void;
 }) {
   const router = useRouter();
   const query = useQueryClient();
@@ -41,7 +43,7 @@ export function WorkOwnerMenu({
       noun={noun}
       href={draft ? null : href}
       frozen={Boolean(work.takedown)}
-      onEdit={onEdit ?? (() => router.push(`${href}?edit=true`))}
+      onEdit={children ? undefined : () => router.push(`${href}?edit=true`)}
       onDelete={async () => {
         await deleteWork(work.id);
         await query.invalidateQueries({ queryKey: workKeys.all });
@@ -57,6 +59,8 @@ export function WorkOwnerMenu({
           typeName={noun}
         />
       }
-    />
+    >
+      {children}
+    </OwnerMenu>
   );
 }
