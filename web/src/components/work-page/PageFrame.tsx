@@ -45,10 +45,10 @@ import { type Fact, Top } from "./Top";
 const SAME_CHANGE = 900;
 const COOKIE_ROOM = 2400;
 
-// the entry named in the address, or an empty one when the lorebook is open at its start
+// the entry named in the address, or an empty one when the reader is open at its start
 function placed(): string | undefined {
   const [tab, item] = location.hash.slice(1).split("/");
-  return tab === "lorebook" && item !== undefined
+  return /^(lorebook|prompts)$/.test(tab) && item !== undefined
     ? decodeURIComponent(item)
     : undefined;
 }
@@ -72,11 +72,18 @@ export function PageFrame({
   end,
   facts,
   inBar,
+  Lead,
+  LeadOptions,
   more,
   parts,
+  Reading,
   start,
   view,
-}: FrameParts & { built: Built[]; content: PageView; parts: Parts }) {
+}: FrameParts & {
+  built: Built[];
+  content: PageView;
+  parts: Parts;
+} & Pick<Page, "Lead" | "LeadOptions" | "Reading">) {
   const [theme, setTheme] = useState<PageTheme>(start);
   const [past, setPast] = useState<PageTheme[]>([]);
   const [editing, setEditing] = useState(false);
@@ -109,17 +116,21 @@ export function PageFrame({
       );
   }, [view.adult, view.id]);
 
-  const go = useCallback((next?: string) => {
-    const inside = placed() !== undefined;
-    setEntry(next);
-    const { pathname, search } = location;
-    if (next === undefined) history.replaceState(null, "", pathname + search);
-    else {
-      const hash = `#lorebook/${encodeURIComponent(next)}`;
-      if (inside) history.replaceState(null, "", hash);
-      else history.pushState(null, "", hash);
-    }
-  }, []);
+  const shelf = view.type === "preset" ? "prompts" : "lorebook";
+  const go = useCallback(
+    (next?: string) => {
+      const inside = placed() !== undefined;
+      setEntry(next);
+      const { pathname, search } = location;
+      if (next === undefined) history.replaceState(null, "", pathname + search);
+      else {
+        const hash = `#${shelf}/${encodeURIComponent(next)}`;
+        if (inside) history.replaceState(null, "", hash);
+        else history.pushState(null, "", hash);
+      }
+    },
+    [shelf],
+  );
   const open = useCallback(
     (next: string) => {
       const card =
@@ -229,7 +240,10 @@ export function PageFrame({
     );
   }
 
-  const lore = useMemo(() => loreIndex(content.lore, content.short), [content]);
+  const lore = useMemo(
+    () => loreIndex(Reading ? [] : content.lore, content.short),
+    [content, Reading],
+  );
   const clear = !view.adult || view.preference === "shown" || revealed;
   const page: Page = {
     add,
@@ -243,12 +257,15 @@ export function PageFrame({
     drop,
     editing,
     entry,
+    Lead,
+    LeadOptions,
     lore,
     move,
     open,
     parts,
     pick: setPicked,
     picked,
+    Reading,
     picture: (id) => view.pictures.find((one) => one.id === id),
     sections,
     setArt,

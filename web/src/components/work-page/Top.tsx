@@ -66,7 +66,7 @@ export function Top({ actions, children, creator, facts, info }: TopParts) {
 }
 
 function TopWords({ creator }: { creator: ReactNode }) {
-  const { editing } = usePage();
+  const { editing, Lead } = usePage();
   return (
     <div
       className="top-words glides box"
@@ -79,6 +79,11 @@ function TopWords({ creator }: { creator: ReactNode }) {
         <Name />
         <Summary />
         <Tags />
+        {Lead ? (
+          <div className="follow-in top-line" style={at(3)}>
+            <Lead />
+          </div>
+        ) : null}
       </div>
       {editing ? <EditName /> : null}
     </div>

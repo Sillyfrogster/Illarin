@@ -45,6 +45,9 @@ export type Page = {
   entry?: string;
   open: (entry: string) => void;
   close: () => void;
+  Reading?: ComponentType<{ entry: LoreEntry }>;
+  Lead?: ComponentType;
+  LeadOptions?: ComponentType;
   dressed: CSSProperties;
   art?: string;
   setArt: (id?: string) => void;

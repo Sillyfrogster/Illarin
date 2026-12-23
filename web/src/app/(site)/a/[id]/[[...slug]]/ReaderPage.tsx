@@ -6,8 +6,6 @@ import { CARDS } from "@/components/browse/cards";
 import { DressRoom } from "@/components/dress/DressRoom";
 import { Shell } from "@/components/layout/Shell";
 import { Clamp } from "@/components/reading/Clamp";
-import { Contents } from "@/components/reading/Contents";
-import { Regex } from "@/components/reading/Regex";
 import { RichText } from "@/components/ui/RichText";
 import type {
   BrowseWork,
@@ -19,15 +17,7 @@ import { coverTones } from "@/lib/cover-tones";
 import { DEFAULT_DRESS, plainLook } from "@/lib/dress";
 import { canSendWork } from "@/lib/work-send";
 import { TYPE_LABELS } from "@/lib/work-types";
-import {
-  fill,
-  fragments,
-  groups,
-  prose,
-  scripts,
-  shortName,
-  stageView,
-} from "@/lib/work-view";
+import { fill, prose, shortName, stageView } from "@/lib/work-view";
 import { CreatorLine } from "./card/CreatorLine";
 import { CardStage } from "./card/stage";
 import { VersionTimeline } from "./card/VersionTimeline";
@@ -44,33 +34,25 @@ const TOLD = new Set([
   "personality",
   "scenario",
   "creator_notes",
-  "prompt_fragments",
-  "regex_scripts",
   "gallery",
   "expressions",
   "system_prompt",
   "post_history_instructions",
   "group_greetings",
-  "prompt_nudges",
 ]);
 
 function Section({
   children,
   id,
-  note,
   title,
 }: {
   children: ReactNode;
   id?: string;
-  note?: string;
   title: string;
 }) {
   return (
     <Shell as="section" className="scroll-mt-20 pt-16 lg:pt-20" id={id}>
       <h2 className="dress-name text-title text-ink">{title}</h2>
-      {note ? (
-        <p className="mt-1 max-w-[42rem] text-prose text-mute">{note}</p>
-      ) : null}
       <div className="mt-6">{children}</div>
     </Shell>
   );
@@ -108,18 +90,7 @@ export async function ReaderPage({
       work={work}
     />
   );
-  const all = fragments(work);
-  const readme = all
-    .find((one) => /read ?me/i.test(one.name ?? ""))
-    ?.text.replace(/\{\{\/\/|\}\}\s*$/g, "")
-    .trim();
-  const prompts = groups(
-    all.filter((one) => !/read ?me/i.test(one.name ?? "")),
-    "Prompts",
-  );
-  const regex = scripts(work);
   const notes = prose(work, "creator_notes");
-  const how = notes || readme || "";
   const pictures = view.pictures.filter((one) => !one.expression);
   const faces = view.pictures.filter((one) => one.expression);
   const rest = work.blocks
@@ -130,14 +101,11 @@ export async function ReaderPage({
         .map((one) => ({ block, one })),
     );
   const creatorName = creator?.displayName || work.creator;
-  const notesPart = how ? (
-    <Section
-      key="notes"
-      title={work.type === "preset" ? "How to use it" : `From ${creatorName}`}
-    >
+  const notesPart = notes ? (
+    <Section title={`From ${creatorName}`}>
       <div className="max-w-[48rem] text-article text-ink/85">
         <Clamp height={380}>
-          <RichText text={fill(how, name)} />
+          <RichText text={fill(notes, name)} />
         </Clamp>
       </div>
     </Section>
@@ -167,7 +135,6 @@ export async function ReaderPage({
           view={view}
         >
           <div className="pb-chapter">
-            {work.type === "preset" ? notesPart : null}
             {pictures.length > 1 && clear ? (
               <Section id="pictures" title="Pictures">
                 <ul className="m-0 flex list-none flex-wrap gap-3 p-0 after:grow-[99]">
@@ -215,29 +182,9 @@ export async function ReaderPage({
                 </ul>
               </Section>
             ) : null}
-            {prompts.length ? (
-              <Section id="prompts" title="Prompts">
-                <Contents groups={prompts} />
-              </Section>
-            ) : null}
-            {regex.length ? (
-              <Section
-                id="regex"
-                note="These restyle or clean up replies as they arrive."
-                title="What the regex does"
-              >
-                <Regex scripts={regex} />
-              </Section>
-            ) : null}
-            {work.type === "preset" ? null : notesPart}
+            {notesPart}
             {rest.length ? (
-              <Shell
-                className={
-                  work.type === "preset"
-                    ? "grid items-start gap-x-8 gap-y-14 pt-20 lg:grid-cols-2"
-                    : "grid gap-14 pt-20"
-                }
-              >
+              <Shell className="grid gap-14 pt-20">
                 {rest.map(({ block, one }) => (
                   <ElementBody
                     blockElements={block.elements.length}

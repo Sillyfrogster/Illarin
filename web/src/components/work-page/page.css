@@ -1085,6 +1085,12 @@ html[data-glide] main {
   }
 }
 
+.runs.options dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.75rem;
+}
+
 @container stage (min-width: 60rem) {
   .book[data-divided="false"] .hand {
     --across: 3;

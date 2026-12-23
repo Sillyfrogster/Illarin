@@ -1,5 +1,5 @@
 import type { WorkDetail } from "@/lib/api/query";
-import { entries, fill, groups, prose } from "./work-view";
+import { entries, fill, groups, prose, type Script } from "./work-view";
 
 export type LoreEntry = {
   id: string;
@@ -10,10 +10,18 @@ export type LoreEntry = {
   always: boolean;
   tokens: number;
   text: string;
+  gist?: string;
+  hidden?: boolean;
+  note?: string;
+  script?: Script;
 };
+export type LoreChapter = { name: string; entries: LoreEntry[] };
+
+export const ENTRIES = { one: "entry", many: "entries" };
 
 export type PageView = {
   short: string;
+  called: { one: string; many: string };
   premise: string;
   lines: string[];
   lore: LoreEntry[];

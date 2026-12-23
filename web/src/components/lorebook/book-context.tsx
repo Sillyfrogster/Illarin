@@ -2,7 +2,8 @@
 
 import { createContext, useContext } from "react";
 import { usePage } from "@/components/work-page/page-context";
-import { type LorebookView, type LoreChapter, lead } from "@/lib/lorebook-view";
+import { type LorebookView, lead } from "@/lib/lorebook-view";
+import type { LoreChapter } from "@/lib/page-view";
 
 export type Book = LorebookView & {
   chapters: LoreChapter[];

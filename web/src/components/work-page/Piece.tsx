@@ -31,7 +31,8 @@ export function useKinds() {
   const { content, view } = usePage();
   return KINDS.filter(
     ({ kind }) =>
-      (kind !== "cast" || content.lore.length > 0) &&
+      (kind !== "cast" ||
+        (content.lore.length > 0 && view.type !== "preset")) &&
       (kind !== "picture" || view.pictures.length > 0),
   );
 }

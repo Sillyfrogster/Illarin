@@ -1,5 +1,6 @@
 "use client";
 
+import { Lock } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { cn, focusRing } from "@/lib/cn";
 import { gist, type LoreEntry } from "@/lib/page-view";
@@ -31,15 +32,29 @@ export function EntryPreview({
       >
         <span className="line-clamp-2 text-[1.125rem] leading-snug font-semibold text-balance text-ink group-hover/entry:text-accent">
           <Marked query={query} text={entry.name} />
+          {entry.hidden ? (
+            <Lock
+              aria-label="Private"
+              className="mb-0.5 ml-2 inline size-3.5 text-mute"
+            />
+          ) : null}
         </span>
         {note ? (
           <span className="block truncate text-ui text-mute">{note}</span>
         ) : null}
         <span className="mt-1.5 line-clamp-3 leading-relaxed text-ink/70">
-          <Marked
-            query={query}
-            text={query ? snippet(entry.text, query) : gist(entry.text)}
-          />
+          {entry.hidden ? (
+            "Hidden by the creator."
+          ) : (
+            <Marked
+              query={query}
+              text={
+                query && !entry.script
+                  ? snippet(entry.text, query)
+                  : (entry.gist ?? gist(entry.text))
+              }
+            />
+          )}
         </span>
       </button>
     </li>

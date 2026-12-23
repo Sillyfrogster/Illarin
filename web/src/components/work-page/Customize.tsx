@@ -59,7 +59,7 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["value"];
 
-const FIELD =
+export const FIELD =
   "w-full rounded-(--radius-control) bg-fill px-3.5 py-2.5 text-ui text-ink outline-none placeholder:text-mute focus:ring-2 focus:ring-accent";
 const CHOICE =
   "cursor-pointer rounded-(--radius-control) bg-fill text-ui font-medium text-ink/85 hover:bg-fill-hover hover:text-ink aria-pressed:ring-2 aria-pressed:ring-accent";
@@ -538,7 +538,17 @@ function Letters({
 }
 
 function Sections() {
-  const { add, change, drop, parts, pick, picked, sections, theme } = usePage();
+  const {
+    add,
+    change,
+    drop,
+    LeadOptions,
+    parts,
+    pick,
+    picked,
+    sections,
+    theme,
+  } = usePage();
   const kinds = useKinds();
   const name = useLabel();
   if (picked && sections.includes(picked)) return <Chosen id={picked} />;
@@ -608,6 +618,7 @@ function Sections() {
           </ul>
         </Sortable>
       </Group>
+      {LeadOptions ? <LeadOptions /> : null}
       <Group name="Add">
         <div className="grid grid-cols-2 gap-2">
           {kinds.map(({ Icon, kind, label }) => (
@@ -898,7 +909,13 @@ export function EntryFinder({
   );
 }
 
-function Group({ children, name }: { children: ReactNode; name: string }) {
+export function Group({
+  children,
+  name,
+}: {
+  children: ReactNode;
+  name: string;
+}) {
   return (
     <section className="grid grid-cols-1 gap-3">
       <h3 className="text-ui font-semibold text-ink">{name}</h3>

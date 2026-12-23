@@ -24,7 +24,10 @@ export type Script = {
   name?: string;
   enabled: boolean;
   find: string;
+  flags?: string;
   replace: string;
+  targets?: string[];
+  affects?: string[];
 };
 
 export function element(
@@ -313,7 +316,10 @@ export function stageView(work: WorkDetail, tones: Tone[]): StageView {
     pictures,
     lines: spokenLines(work),
     parts,
-    tags: work.tags.slice(0, 8),
+    tags: [...new Map(work.tags.map((one) => [one.value, one])).values()].slice(
+      0,
+      8,
+    ),
     downloads: work.downloadCount + work.sendCount,
     tones,
   };

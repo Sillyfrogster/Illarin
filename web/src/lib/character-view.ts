@@ -1,6 +1,7 @@
 import type { WorkDetail } from "@/lib/api/query";
 import {
   captionsOf,
+  ENTRIES,
   loreOf,
   notesOf,
   type PageView,
@@ -132,6 +133,7 @@ export function characterView(work: WorkDetail): CharacterView {
   const name = shortName(work.name);
   return {
     short: name,
+    called: ENTRIES,
     premise: premiseOf(work, name),
     openings: openings(work).flatMap((raw) => {
       const text = readable(raw);

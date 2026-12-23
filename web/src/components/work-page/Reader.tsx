@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { ArrowLeft, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Lock, X } from "lucide-react";
 import {
   Fragment,
   type ReactNode,
@@ -51,7 +51,7 @@ export function Reader() {
 
 // a phone shows the list or the entry, so the list only follows along when both are on screen
 function Inside({ wantedEntry }: { wantedEntry: string }) {
-  const { content, open, source, view } = usePage();
+  const { content, open, Reading, source, view } = usePage();
   const { lore } = content;
   const [cover] = view.pictures;
   const [wanted, setWanted] = useState("");
@@ -66,7 +66,7 @@ function Inside({ wantedEntry }: { wantedEntry: string }) {
   );
   const entry =
     lore.find((one) => one.id === wantedEntry) ??
-    lore.find(readsWell) ??
+    (Reading ? undefined : lore.find(readsWell)) ??
     lore[0];
   const id = entry?.id;
   const at = shown.findIndex((one) => one.id === id);
@@ -112,7 +112,7 @@ function Inside({ wantedEntry }: { wantedEntry: string }) {
           />
         ) : null}
         <Dialog.Title className="min-w-0 truncate text-article leading-normal font-semibold text-ink">
-          {view.type === "lorebook" ? (
+          {view.type !== "character" ? (
             workDisplayName(view.name)
           ) : (
             <>
@@ -194,7 +194,7 @@ function Inside({ wantedEntry }: { wantedEntry: string }) {
               type="button"
             >
               <ArrowLeft aria-hidden="true" className="size-4" />
-              All entries
+              All {content.called.many}
             </button>
             {before ? (
               <button
@@ -213,7 +213,14 @@ function Inside({ wantedEntry }: { wantedEntry: string }) {
               </button>
             ) : null}
             <div className="opened swap flex-1" key={id}>
-              {entry ? <Entry entry={entry} onFollow={follow} /> : null}
+              {!entry ? null : Reading ? (
+                <>
+                  <Title>{entry.name}</Title>
+                  <Reading entry={entry} />
+                </>
+              ) : (
+                <Entry entry={entry} onFollow={follow} />
+              )}
             </div>
             <nav
               aria-label="Next and previous"
@@ -255,8 +262,20 @@ function Row({
         onClick={() => onOpen(entry.id)}
         type="button"
       >
-        <span className="block truncate text-ui">
-          <Marked query={query} text={entry.name} />
+        <span className="flex items-baseline justify-between gap-3 text-ui">
+          <span className="truncate">
+            <Marked query={query} text={entry.name} />
+          </span>
+          {entry.hidden ? (
+            <Lock
+              aria-label="Private"
+              className="size-3.5 shrink-0 self-center text-mute"
+            />
+          ) : entry.on ? null : (
+            <span className="shrink-0 text-meta font-normal text-mute">
+              Off
+            </span>
+          )}
         </span>
         {query && !entry.name.toLowerCase().includes(query) ? (
           <span className="mt-0.5 line-clamp-2 text-meta font-normal text-mute">

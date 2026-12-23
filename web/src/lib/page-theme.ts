@@ -103,6 +103,9 @@ export type PageTheme = {
   greetings: Record<number, string>;
   chapters: Record<string, string>;
   passage?: string;
+  models?: string;
+  reply?: string;
+  twin?: string;
 };
 
 export const PLAIN: Style = {
@@ -291,12 +294,15 @@ export function readKept(text?: string | null): PageTheme {
   try {
     const kept = JSON.parse(text || "null") as PageTheme | null;
     if (!kept || Array.isArray(kept)) return FIRST;
-    const { at, passage, style, top } = kept;
+    const { at, models, passage, reply, style, top, twin } = kept;
     return {
       ...fit(FIRST, kept),
       at,
+      models,
       passage,
+      reply,
       top,
+      twin,
       display: fit(FIRST.display, kept.display),
       style: {
         ...fit(PLAIN, style),

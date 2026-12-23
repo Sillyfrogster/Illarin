@@ -2,6 +2,7 @@
 
 import { Search } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { usePage } from "./page-context";
 
 export function SearchBox({
   className,
@@ -16,6 +17,7 @@ export function SearchBox({
   total: number;
   value: string;
 }) {
+  const { many } = usePage().content.called;
   return (
     <label
       className={cn(
@@ -28,7 +30,7 @@ export function SearchBox({
         aria-label={label}
         className="min-w-0 flex-1 bg-transparent text-ui text-ink outline-none! placeholder:text-mute"
         onChange={(event) => onChange(event.target.value)}
-        placeholder={`Search ${total.toLocaleString("en-US")} entries`}
+        placeholder={`Search ${total.toLocaleString("en-US")} ${many}`}
         type="search"
         value={value}
       />

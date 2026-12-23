@@ -1,6 +1,8 @@
 import type { WorkDetail } from "@/lib/api/query";
 import {
   captionsOf,
+  ENTRIES,
+  type LoreChapter,
   type LoreEntry,
   loreOf,
   notesOf,
@@ -9,8 +11,6 @@ import {
   premiseOf,
 } from "./page-view";
 import { entries, fill, shortName } from "./work-view";
-
-export type LoreChapter = { name: string; entries: LoreEntry[] };
 
 export type LorebookView = PageView & {
   opening?: string;
@@ -116,6 +116,7 @@ export function lorebookView(work: WorkDetail): LorebookView {
     : undefined;
   return {
     short: name,
+    called: ENTRIES,
     premise: blurb || spent,
     lines: source
       .flatMap((one) => one.split(SENTENCE))
