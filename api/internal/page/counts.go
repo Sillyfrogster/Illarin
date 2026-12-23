@@ -42,7 +42,7 @@ func lifetimeCounts(ctx context.Context, tx pgx.Tx, id uuid.UUID) (views, downlo
 		select coalesce(sum(count) filter (where kind = 'view'), 0),
 		       coalesce(sum(count) filter (where kind in ('download', 'send')), 0),
 		       coalesce(sum(count) filter (where kind = 'send'), 0),
-		       (select count(*) from public.work_followers where work_id = $1)
+		       (select count(*) from public.work_follows where work_id = $1 and state = 'following')
 		  from public.work_day_counts where work_id = $1
 	`, id).Scan(&views, &downloads, &sends, &followers)
 	if err != nil {

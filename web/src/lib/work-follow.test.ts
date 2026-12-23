@@ -10,7 +10,7 @@ import {
 const WORK_ID = "0f6b7a4c-3d21-4a5e-9c8b-1f2e3d4c5b6a";
 
 function follow(overrides: Partial<WorkFollow> = {}): WorkFollow {
-  return { state: "none", installedOn: [], ...overrides };
+  return { state: "none", ...overrides };
 }
 
 function memoryStorage(): Pick<Storage, "getItem" | "setItem"> {
@@ -50,62 +50,10 @@ test("a followed work says the reader hears when it updates", () => {
   });
 });
 
-test("an installed work names the instance that is the reason", () => {
-  expect(
-    followWords(
-      follow({ state: "installed", installedOn: ["Reading desk"] }),
-      "theme",
-    ),
-  ).toEqual({
-    following: true,
-    name: "Following, installed on Reading desk",
-    detail:
-      "It is installed on Reading desk, so you get a notification when it updates.",
-    action: "Unfollow",
-  });
-});
-
-test("a work installed on several instances names each of them", () => {
-  const words = followWords(
-    follow({
-      state: "installed",
-      installedOn: ["Reading desk", "Studio", "Travel laptop"],
-    }),
-    "preset",
-  );
-  expect(words.name).toBe(
-    "Following, installed on Reading desk, Studio and Travel laptop",
-  );
-});
-
-test("an unfollow says an install does not start following again", () => {
-  expect(
-    followWords(
-      follow({ state: "stopped", installedOn: ["Reading desk"] }),
-      "character",
-    ),
-  ).toEqual({
-    following: false,
-    name: "Not following",
-    detail:
-      "You unfollowed this character. Its install on Reading desk does not change that.",
-    action: "Follow",
-  });
-  expect(followWords(follow({ state: "stopped" }), "character").detail).toBe(
-    "You unfollowed this character.",
-  );
-});
-
 test("the offer appears only to a reader who has not followed, unfollowed or said not now", () => {
   expect(offersFollow(follow(), false)).toBe(true);
   expect(offersFollow(follow(), true)).toBe(false);
   expect(offersFollow(follow({ state: "following" }), false)).toBe(false);
-  expect(
-    offersFollow(
-      follow({ state: "installed", installedOn: ["Reading desk"] }),
-      false,
-    ),
-  ).toBe(false);
   expect(offersFollow(follow({ state: "stopped" }), false)).toBe(false);
   expect(offersFollow(undefined, false)).toBe(false);
 });

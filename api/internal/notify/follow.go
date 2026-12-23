@@ -9,14 +9,12 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// FollowState says whether an account hears about a work's updates, and why.
 type FollowState string
 
 const (
-	NotFollowing       FollowState = "none"
-	Following          FollowState = "following"
-	FollowingInstalled FollowState = "installed"
-	StoppedFollowing   FollowState = "stopped"
+	NotFollowing     FollowState = "none"
+	Following        FollowState = "following"
+	StoppedFollowing FollowState = "stopped"
 )
 
 var (
@@ -24,23 +22,17 @@ var (
 	ErrOwnWork         = errors.New("a work's owner cannot follow it")
 )
 
-// Follow is an account's follow on one work and the connected apps that report having it installed.
-type Follow struct {
-	State       FollowState
-	InstalledOn []string
-}
-
 // StartFollowing follows a published work the account does not own.
-func (s *Service) StartFollowing(ctx context.Context, account, work uuid.UUID) (Follow, error) {
+func (s *Service) StartFollowing(ctx context.Context, account, work uuid.UUID) (FollowState, error) {
 	return s.setFollow(ctx, account, work, Following)
 }
 
-// StopFollowing stops a follow and keeps it stopped through later installs until the account follows again.
-func (s *Service) StopFollowing(ctx context.Context, account, work uuid.UUID) (Follow, error) {
+// a stopped follow is remembered, so the account is not offered it again
+func (s *Service) StopFollowing(ctx context.Context, account, work uuid.UUID) (FollowState, error) {
 	return s.setFollow(ctx, account, work, StoppedFollowing)
 }
 
-func (s *Service) setFollow(ctx context.Context, account, work uuid.UUID, state FollowState) (Follow, error) {
+func (s *Service) setFollow(ctx context.Context, account, work uuid.UUID, state FollowState) (FollowState, error) {
 	var isOwner bool
 	err := s.pool.QueryRow(ctx, `
 		with target as (
@@ -55,36 +47,25 @@ func (s *Service) setFollow(ctx context.Context, account, work uuid.UUID, state 
 		select is_owner from target
 	`, account, work, state, s.now()).Scan(&isOwner)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Follow{}, ErrNothingToFollow
+		return "", ErrNothingToFollow
 	}
 	if err != nil {
-		return Follow{}, fmt.Errorf("set a follow: %w", err)
+		return "", fmt.Errorf("set a follow: %w", err)
 	}
 	if isOwner {
-		return Follow{}, ErrOwnWork
+		return "", ErrOwnWork
 	}
-	return s.FollowOf(ctx, account, work)
+	return state, nil
 }
 
-// FollowOf reads an account's follow on a work, where an install on one of its connected apps counts as following.
-func (s *Service) FollowOf(ctx context.Context, account, work uuid.UUID) (Follow, error) {
-	var chosen *FollowState
-	follow := Follow{State: NotFollowing}
-	if err := s.pool.QueryRow(ctx, `
-		select (select state from work_follows where account_id = $1 and work_id = $2),
-		       array(select app.name
-		               from app_library_entries entry
-		               join connected_apps app on app.id = entry.connected_app_id
-		              where entry.work_id = $2 and app.user_id = $1 and app.revoked_at is null
-		              order by app.name, app.id)
-	`, account, work).Scan(&chosen, &follow.InstalledOn); err != nil {
-		return Follow{}, fmt.Errorf("read a follow: %w", err)
+func (s *Service) FollowOf(ctx context.Context, account, work uuid.UUID) (FollowState, error) {
+	var state FollowState
+	err := s.pool.QueryRow(ctx, `select state from work_follows where account_id = $1 and work_id = $2`, account, work).Scan(&state)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return NotFollowing, nil
 	}
-	switch {
-	case chosen != nil:
-		follow.State = *chosen
-	case len(follow.InstalledOn) > 0:
-		follow.State = FollowingInstalled
+	if err != nil {
+		return "", fmt.Errorf("read a follow: %w", err)
 	}
-	return follow, nil
+	return state, nil
 }

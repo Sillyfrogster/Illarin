@@ -278,33 +278,21 @@ func TestTheCreatorSeesEachFollowerOnceAndRealChangesAreCountedWithoutWhoMadeThe
 		return apitest.DecodeResponse[apitest.WorkPageResponse](t, apitest.Send(t, router, apitest.Authorized(
 			httptest.NewRequest(http.MethodGet, "/v1/works/"+workID, nil), creator))).FollowerCount
 	}
-	library := []string{apitest.ReceivePermission, apitest.LibrarySyncPermission}
 
 	follow(reader, http.MethodPut)
 	follow(reader, http.MethodPut)
-	desk := apitest.ConnectApp(t, router, reader, "Lumiverse", "Reading desk", library)
-	apitest.ReportLibrary(t, router, desk.AccessToken, "", workID)
-	studio := apitest.ConnectApp(t, router, creator, "Lumiverse", "Studio", library)
-	apitest.ReportLibrary(t, router, studio.AccessToken, "", workID)
+	shelf := apitest.ConnectApp(t, router, other, "Lumiverse", "Shelf", []string{apitest.ReceivePermission, apitest.LibrarySyncPermission})
+	apitest.ReportLibrary(t, router, shelf.AccessToken, "", workID)
 	if count := followers(); count == nil || *count != 1 {
-		t.Fatalf("followers = %v, want the reader once", count)
+		t.Fatalf("followers = %v, want the reader once and nobody for the install", count)
 	}
 
 	follow(reader, http.MethodDelete)
 	follow(reader, http.MethodPut)
-	shelf := apitest.ConnectApp(t, router, other, "Lumiverse", "Shelf", library)
-	apitest.ReportLibrary(t, router, shelf.AccessToken, "", workID)
-	apitest.ReportLibrary(t, router, shelf.AccessToken, "", workID)
-	if count := followers(); count == nil || *count != 2 {
-		t.Fatalf("followers = %v, want the reader and the app-library follower", count)
-	}
-	removed := apitest.Send(t, router, apitest.AsApp(t, http.MethodPost, "/v1/library/sync", shelf.AccessToken,
-		map[string]any{"snapshot": false, "entries": []any{}, "removed": []string{workID}}))
-	if removed.Code != http.StatusOK {
-		t.Fatalf("library removal status = %d, want 200: %s", removed.Code, removed.Body.String())
-	}
+	follow(other, http.MethodPut)
+	follow(other, http.MethodDelete)
 	if count := followers(); count == nil || *count != 1 {
-		t.Fatalf("followers after the library removal = %v, want 1", count)
+		t.Fatalf("followers = %v, want only the reader", count)
 	}
 	if page := apitest.FetchWorkPage(t, router, "/v1/works/"+workID); page.FollowerCount != nil {
 		t.Fatalf("reader sees follower count %d, want none", *page.FollowerCount)

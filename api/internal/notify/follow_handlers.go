@@ -34,7 +34,7 @@ func (h *Handlers) StopFollowingWork(c *gin.Context) {
 	answerFollow(c, follow, err)
 }
 
-func answerFollow(c *gin.Context, follow Follow, err error) {
+func answerFollow(c *gin.Context, follow FollowState, err error) {
 	switch {
 	case errors.Is(err, ErrNothingToFollow):
 		api.Refuse(c, http.StatusNotFound, "no such work")
@@ -48,10 +48,6 @@ func answerFollow(c *gin.Context, follow Follow, err error) {
 }
 
 // ToAPIFollow writes a follow as the site reads it
-func ToAPIFollow(follow Follow) WorkFollow {
-	installedOn := follow.InstalledOn
-	if installedOn == nil {
-		installedOn = []string{}
-	}
-	return WorkFollow{State: WorkFollowState(follow.State), InstalledOn: installedOn}
+func ToAPIFollow(state FollowState) WorkFollow {
+	return WorkFollow{State: WorkFollowState(state)}
 }

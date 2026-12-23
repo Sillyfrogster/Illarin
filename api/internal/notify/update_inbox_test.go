@@ -13,7 +13,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
 )
 
-func TestFollowersAndInstallersHearAboutAnUpdateAndTheOwnerDoesNot(t *testing.T) {
+func TestOnlyFollowersHearAboutAnUpdate(t *testing.T) {
 	t.Parallel()
 	s := newUpdateInboxStack(t)
 	follower := s.reader(t, "follower@example.com", "moon.follower")
@@ -21,7 +21,7 @@ func TestFollowersAndInstallersHearAboutAnUpdateAndTheOwnerDoesNot(t *testing.T)
 	installer := s.reader(t, "installer@example.com", "moon.installer")
 	s.install(t, installer, "Reading desk")
 	stopped := s.reader(t, "stopped@example.com", "moon.stopped")
-	s.install(t, stopped, "Travel laptop")
+	s.follow(t, stopped)
 	s.stopFollowing(t, stopped)
 	bystander := s.reader(t, "bystander@example.com", "moon.bystander")
 
@@ -29,29 +29,24 @@ func TestFollowersAndInstallersHearAboutAnUpdateAndTheOwnerDoesNot(t *testing.T)
 	s.publishUpdate(t, `{"summary":"Rewrote her opening","versionLabel":"v2"}`)
 	s.fanOut(t, time.Now())
 
-	for _, hearer := range []struct {
-		name    string
-		session *http.Cookie
-	}{{"follower", follower}, {"installer", installer}} {
-		page := s.inbox(t, hearer.session, "")
-		if len(page.Items) != 1 {
-			t.Fatalf("the %s has %d entries, want 1: %+v", hearer.name, len(page.Items), page.Items)
-		}
-		entry := page.Items[0]
-		if entry.Type != "work_updated" || entry.Work == nil || entry.Work.ID != s.workID ||
-			entry.Work.Name != "Ilse of the west shelf" || entry.Update == nil ||
-			entry.Update.Number != 2 || entry.Update.VersionLabel != "v2" ||
-			entry.Update.Summary != "Rewrote her opening" || entry.ReadAt != nil || entry.Reason != "" {
-			t.Fatalf("the %s's entry = %+v", hearer.name, entry)
-		}
-		if got := s.unread(t, hearer.session); got != 1 {
-			t.Fatalf("the %s has %d unread, want 1", hearer.name, got)
-		}
+	page := s.inbox(t, follower, "")
+	if len(page.Items) != 1 {
+		t.Fatalf("the follower has %d entries, want 1: %+v", len(page.Items), page.Items)
+	}
+	entry := page.Items[0]
+	if entry.Type != "work_updated" || entry.Work == nil || entry.Work.ID != s.workID ||
+		entry.Work.Name != "Ilse of the west shelf" || entry.Update == nil ||
+		entry.Update.Number != 2 || entry.Update.VersionLabel != "v2" ||
+		entry.Update.Summary != "Rewrote her opening" || entry.ReadAt != nil || entry.Reason != "" {
+		t.Fatalf("the follower's entry = %+v", entry)
+	}
+	if got := s.unread(t, follower); got != 1 {
+		t.Fatalf("the follower has %d unread, want 1", got)
 	}
 	for _, silent := range []struct {
 		name    string
 		session *http.Cookie
-	}{{"owner", s.creator}, {"stopped follower", stopped}, {"bystander", bystander}} {
+	}{{"owner", s.creator}, {"installer", installer}, {"stopped follower", stopped}, {"bystander", bystander}} {
 		if page := s.inbox(t, silent.session, ""); len(page.Items) != 0 {
 			t.Errorf("the %s has %d entries, want none: %+v", silent.name, len(page.Items), page.Items)
 		}
@@ -263,6 +258,7 @@ func TestAnUpdateEntryOffersASendToEachConnectedAppHoldingAnOlderCopy(t *testing
 	t.Parallel()
 	s := newUpdateInboxStack(t)
 	reader := s.reader(t, "reader@example.com", "moon.reader")
+	s.follow(t, reader)
 	desk := s.install(t, reader, "Reading desk")
 	laptop := s.install(t, reader, "Travel laptop")
 	tablet := apitest.ConnectApp(t, s.router, reader, "Lumiverse", "Old tablet", []string{apitest.LibrarySyncPermission})

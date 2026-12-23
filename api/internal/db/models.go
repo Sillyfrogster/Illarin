@@ -166,11 +166,6 @@ type ConnectionRequest struct {
 	GrantedPermissions  []string
 }
 
-type CountedFollow struct {
-	AccountID pgtype.UUID
-	WorkID    pgtype.UUID
-}
-
 type CountedSend struct {
 	Day            pgtype.Date
 	ConnectedAppID pgtype.UUID
@@ -490,6 +485,7 @@ type ProfileRecommendation struct {
 	UserID    pgtype.UUID
 	WorkID    pgtype.UUID
 	CreatedAt pgtype.Timestamptz
+	Review    string
 }
 
 type PublicProfile struct {
@@ -502,6 +498,7 @@ type PublicProfile struct {
 	UpdatedAt     pgtype.Timestamptz
 	BannerMediaID pgtype.UUID
 	BannerTint    pgtype.Text
+	Status        string
 }
 
 type PublicProfileLink struct {
@@ -520,6 +517,15 @@ type ReaderKey struct {
 type ReaderSecret struct {
 	Day    pgtype.Date
 	Secret []byte
+}
+
+type Report struct {
+	ID         pgtype.UUID
+	ProfileID  pgtype.UUID
+	ReporterID pgtype.UUID
+	Reason     string
+	Note       string
+	CreatedAt  pgtype.Timestamptz
 }
 
 type RestrictedProfile struct {
@@ -662,11 +668,6 @@ type WorkFollow struct {
 	WorkID    pgtype.UUID
 	State     string
 	SetAt     pgtype.Timestamptz
-}
-
-type WorkFollower struct {
-	AccountID pgtype.UUID
-	WorkID    pgtype.UUID
 }
 
 type WorkLegacyPath struct {
