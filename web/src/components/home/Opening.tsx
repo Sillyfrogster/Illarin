@@ -48,7 +48,7 @@ export function Opening({ works }: { works: HomeWork[] }) {
           <li key={work.cell} style={place(work.cell)}>
             <Link className="opening-work" href={work.href} prefetch={false}>
               {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
-              <img alt="" src={work.cover} />
+              <img alt="" loading="lazy" src={work.cover} />
               <span className="opening-name">
                 <span className="font-semibold text-on-media">{work.name}</span>
                 <span className="block text-on-media/80">
@@ -71,6 +71,7 @@ export function Opening({ works }: { works: HomeWork[] }) {
                 // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.
                 <img
                   alt=""
+                  loading="lazy"
                   key={work.cell}
                   src={work.cover}
                   style={place(work.cell)}

@@ -39,6 +39,14 @@
   object-position: top;
 }
 
+/* a phone sees only the middle three columns, and a cover that is not displayed is never fetched */
+@media (max-width: 27.5rem) {
+  .opening-wall
+    > :not(:nth-child(9n + 4), :nth-child(9n + 5), :nth-child(9n + 6)) {
+    display: none;
+  }
+}
+
 .opening-work {
   position: absolute;
   inset: 0;
