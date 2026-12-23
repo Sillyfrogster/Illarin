@@ -62,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         displayName: state.displayName,
         avatarUrl: state.avatarUrl,
       });
+      if (!state.user) return;
       setArtworkState(state.artwork);
       applyArtwork(state.artwork);
     } catch {
