@@ -90,7 +90,7 @@ func TestBrowseReturnsOnlyCardContentAndTheReadersEffectiveCount(t *testing.T) {
 			body.Total, body.Suppressed, len(body.Items))
 	}
 	wantKeys := map[string]bool{
-		"id": true, "name": true, "creator": true, "type": true,
+		"id": true, "name": true, "blurb": true, "creator": true, "type": true,
 		"isNsfw": true, "cover": true, "kind": true, "apps": true,
 		"viewCount": true, "downloadCount": true, "tags": true,
 	}
