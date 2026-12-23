@@ -74,3 +74,27 @@ type CreatorFollow struct {
 	Followers int  `json:"followers"`
 	Following bool `json:"following"`
 }
+
+// only the days on which something happened are listed
+type CreatorStats struct {
+	Days     []StatDay     `json:"days"`
+	Since    string        `json:"since"`
+	Until    string        `json:"until"`
+	Versions []StatVersion `json:"versions"`
+}
+
+// WorkId is null when the creator themselves was followed
+type StatDay struct {
+	Day       string     `json:"day"`
+	Downloads int        `json:"downloads"`
+	Follows   int        `json:"follows"`
+	WorkId    *uuid.UUID `json:"workId" tstype:"string | null,required"`
+}
+
+type StatVersion struct {
+	Day     string    `json:"day"`
+	Initial bool      `json:"initial"`
+	Name    string    `json:"name"`
+	Number  int       `json:"number"`
+	WorkId  uuid.UUID `json:"workId"`
+}
