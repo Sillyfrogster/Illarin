@@ -76,7 +76,7 @@ export function VersionTimeline({
 
       <div className="mt-3 flex items-center gap-3">
         {earlier > 0 ? (
-          <span className="shrink-0 text-meta text-mute">
+          <span className="shrink-0 text-meta text-mute max-sm:hidden">
             {earlier} earlier
           </span>
         ) : null}
@@ -94,7 +94,10 @@ export function VersionTimeline({
                 />
               ))
             : waiting.map((number) => (
-                <li className="grid size-8 place-items-center" key={number}>
+                <li
+                  className="grid h-8 w-8 min-w-0 shrink place-items-center"
+                  key={number}
+                >
                   <span
                     className={cn(
                       "block rounded-full",
@@ -148,12 +151,12 @@ function Point({
   const point = (show: boolean) =>
     stage.setPeek(show && !here ? version : null);
   return (
-    <li className="relative">
+    <li className="relative min-w-0">
       <button
         aria-current={here || undefined}
         aria-label={`${versionName(version)}, ${versionDate(version)}${version.summary ? `: ${version.summary}` : ""}`}
         className={cn(
-          "group/point grid size-8 cursor-pointer place-items-center rounded-full",
+          "group/point grid h-8 w-8 max-w-full cursor-pointer place-items-center rounded-full",
           focusRing,
         )}
         onBlur={() => point(false)}
