@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { type ComponentType, useRef, useState } from "react";
 import { CropPicture, cropsCleanly } from "@/components/media/CropPicture";
+import { FollowButton } from "@/components/profile/FollowButton";
 import { Alert } from "@/components/ui/alert";
 import {
   AvatarFallback,
@@ -56,7 +57,6 @@ import {
 } from "@/lib/profile-draft";
 import { type LinkBrand, linkBrand, linkText } from "@/lib/profile-links";
 import { countWords } from "@/lib/profile-portfolio";
-import { FollowButton } from "./FollowButton";
 
 const BRAND_MARKS: Record<LinkBrand, ComponentType<{ className?: string }>> = {
   bluesky: SiBluesky,

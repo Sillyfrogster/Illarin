@@ -1,9 +1,9 @@
 "use client";
 
+import { FollowButton } from "@/components/profile/FollowButton";
 import { CopyButton } from "@/components/ui/copy-button";
 import type { BrowseWork, Profile } from "@/lib/api/query";
 import { portraitGround } from "@/lib/portrait-tone";
-import { FollowButton } from "./FollowButton";
 import { LinkRows } from "./IdentityCard";
 
 const number = new Intl.NumberFormat("en-US");

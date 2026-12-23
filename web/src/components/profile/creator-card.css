@@ -1,0 +1,22 @@
+@media (prefers-reduced-motion: no-preference) {
+  .creator-banner {
+    animation: creator-banner 1.1s var(--ease-wipe) backwards;
+  }
+  .creator-work {
+    animation: creator-work 0.5s var(--ease-wipe) backwards;
+    animation-delay: calc(90ms + var(--n) * 55ms);
+  }
+}
+
+@keyframes creator-banner {
+  from {
+    scale: 1.14;
+  }
+}
+
+@keyframes creator-work {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
