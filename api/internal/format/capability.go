@@ -36,6 +36,13 @@ func Apps() []App {
 	}
 }
 
+// NamedApps lists the apps with a file type of their own, the only ones the site offers as a choice
+func NamedApps() []App {
+	return slices.DeleteFunc(Apps(), func(app App) bool {
+		return !slices.ContainsFunc(app.Reads, func(id string) bool { return reach(id) == 1 })
+	})
+}
+
 // AppLabel names the app with the given id, or gives the id back for an app Illarin no longer knows
 func AppLabel(id string) string {
 	for _, app := range Apps() {
@@ -46,9 +53,8 @@ func AppLabel(id string) string {
 	return id
 }
 
-// KnownApp says whether the registry holds an app with this id
 func KnownApp(id string) bool {
-	return slices.ContainsFunc(Apps(), func(app App) bool { return app.ID == id })
+	return slices.ContainsFunc(NamedApps(), func(app App) bool { return app.ID == id })
 }
 
 // AppsReading lists the ids of the apps that read at least one of these formats
@@ -68,24 +74,6 @@ func (r *Registry) TypesRead(app App) []string {
 	for _, id := range app.Reads {
 		if declaration, ok := r.Declaration(id); ok && !slices.Contains(types, declaration.Type) {
 			types = append(types, declaration.Type)
-		}
-	}
-	slices.Sort(types)
-	return types
-}
-
-// OneAppTypes lists the types only one app reads, which browse holds back until a reader picks that app
-func (r *Registry) OneAppTypes() []string {
-	readers := map[string]int{}
-	for _, app := range Apps() {
-		for _, workType := range r.TypesRead(app) {
-			readers[workType]++
-		}
-	}
-	types := []string{}
-	for workType, count := range readers {
-		if count == 1 {
-			types = append(types, workType)
 		}
 	}
 	slices.Sort(types)

@@ -169,11 +169,11 @@ type BrowseTypeCount struct {
 type WorkList struct {
 	App            *string                `json:"app" tstype:"string | null,required"`
 	EmptyState     *WorkListEmptyState    `json:"emptyState" tstype:"WorkListEmptyState | null,required"`
-	Facets         []BrowseFacet          `json:"facets"`
 	Items          []BrowseWork           `json:"items"`
 	NextCursor     *BrowseCursor          `json:"nextCursor,omitempty"`
-	Apps           []BrowseOption         `json:"apps"`
+	Apps           []AppName              `json:"apps"`
 	Types          []BrowseTypeCount      `json:"types"`
+	Tags           []WorkTagCount         `json:"tags"`
 	AllTypes       int                    `json:"allTypes"`
 	Suppressed     int                    `json:"suppressed"`
 	Total          int                    `json:"total"`
@@ -202,13 +202,22 @@ type WorkTag struct {
 	Value string `json:"value"`
 }
 
-type WorkTagSuggestion struct {
+type WorkTagCount struct {
 	Value string `json:"value"`
 	Count int    `json:"count"`
 }
 
-type WorkTagSuggestionList struct {
-	Tags []WorkTagSuggestion `json:"tags"`
+type SuggestedCreator struct {
+	Handle      string `json:"handle"`
+	DisplayName string `json:"displayName"`
+	AvatarUrl   string `json:"avatarUrl,omitempty"`
+	Works       int    `json:"works"`
+}
+
+type SearchSuggestions struct {
+	Works    []BrowseWork       `json:"works"`
+	Creators []SuggestedCreator `json:"creators"`
+	Tags     []WorkTagCount     `json:"tags"`
 }
 
 type WorkTakedown struct {
@@ -262,19 +271,6 @@ type BrowseCursor struct {
 	BeforeId    uuid.UUID `json:"beforeId"`
 	BeforeCount int       `json:"beforeCount"`
 	RankedOn    *string   `json:"rankedOn,omitempty"`
-}
-
-type BrowseFacet struct {
-	Key     string         `json:"key"`
-	Label   string         `json:"label"`
-	Options []BrowseOption `json:"options"`
-}
-
-type BrowseOption struct {
-	Count    int    `json:"count"`
-	Label    string `json:"label"`
-	Selected bool   `json:"selected"`
-	Value    string `json:"value"`
 }
 
 type AppList struct {
@@ -357,7 +353,7 @@ type ListWorksParams struct {
 	App         *string              `json:"app,omitempty"`
 	Creator     *string              `json:"creator,omitempty"`
 	Q           *string              `json:"q,omitempty"`
-	Facet       *[]string            `json:"facet,omitempty"`
+	Tag         *[]string            `json:"tag,omitempty"`
 	Nsfw        *ListWorksParamsNsfw `json:"nsfw,omitempty"`
 	Sort        *ListWorksParamsSort `json:"sort,omitempty"`
 	Limit       *int                 `json:"limit,omitempty"`
@@ -367,17 +363,17 @@ type ListWorksParams struct {
 	RankedOn    *time.Time           `json:"rankedOn,omitempty"`
 }
 
-type SuggestTagsParams struct {
-	Q    *string                `json:"q,omitempty"`
-	Nsfw *SuggestTagsParamsNsfw `json:"nsfw,omitempty"`
+type SuggestParams struct {
+	Q    *string            `json:"q,omitempty"`
+	Nsfw *SuggestParamsNsfw `json:"nsfw,omitempty"`
 }
 
-type SuggestTagsParamsNsfw string
+type SuggestParamsNsfw string
 
 const (
-	SuggestTagsParamsNsfwBlurred SuggestTagsParamsNsfw = "blurred"
-	SuggestTagsParamsNsfwHidden  SuggestTagsParamsNsfw = "hidden"
-	SuggestTagsParamsNsfwShown   SuggestTagsParamsNsfw = "shown"
+	SuggestParamsNsfwBlurred SuggestParamsNsfw = "blurred"
+	SuggestParamsNsfwHidden  SuggestParamsNsfw = "hidden"
+	SuggestParamsNsfwShown   SuggestParamsNsfw = "shown"
 )
 
 type GetWorkParams struct {
@@ -401,7 +397,8 @@ type ListWorksParamsSort string
 const (
 	ListWorksParamsSortRecent    ListWorksParamsSort = "recent"
 	ListWorksParamsSortDownloads ListWorksParamsSort = "downloads"
-	ListWorksParamsSortViews     ListWorksParamsSort = "views"
+	ListWorksParamsSortToday     ListWorksParamsSort = "today"
+	ListWorksParamsSortMatch     ListWorksParamsSort = "match"
 )
 
 type ListWorksParamsNsfw string

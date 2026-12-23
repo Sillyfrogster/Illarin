@@ -212,9 +212,123 @@ func (q *Queries) BlobLocation(ctx context.Context, id pgtype.UUID) (BlobLocatio
 	return i, err
 }
 
+const browseCounts = `-- name: BrowseCounts :many
+with matched as (
+    select a.id, a.owner_id, a.type, a.tags,
+           ($1::text = '' or a.type = $1::text) as of_type,
+           ($2::boolean
+            or $3::text <> 'hidden' or a.is_nsfw is false) as shown,
+           coalesce(a.is_nsfw, false) as adult,
+           array(select offered.format ->> 'format'
+                   from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format))::text[] as formats
+      from works a
+      left join work_summaries summary on summary.work_id = a.id
+      left join users owner on owner.id = a.owner_id
+      left join public_profiles profile on profile.user_id = a.owner_id
+     where (a.lifecycle = 'published'
+            or ($2::boolean
+                and a.owner_id = $4::uuid))
+       and a.deleted_at is null
+       and (
+           ($4::uuid is null
+            and a.visibility = 'listed' and a.taken_down_at is null)
+           or
+           (a.owner_id = $4::uuid
+            and ($2::boolean
+                 or (a.visibility = 'listed' and a.taken_down_at is null)))
+       )
+       and not exists (
+            select 1 from unnest($5::text[]) wanted(word)
+             where position(wanted.word in lower(concat_ws(' ', a.name, a.blurb, array_to_string(a.tags, ' '),
+                                                           owner.username, profile.display_name))) = 0
+       )
+       and ($6::text = '' or lower(coalesce(owner.username, '')) = $6::text)
+       and (cardinality($7::text[]) = 0 or not exists (
+            select 1 from unnest($7::text[]) wanted(tag)
+             where not exists (
+                 select 1 from unnest(a.tags) stored(tag)
+                  where lower(btrim(stored.tag)) = wanted.tag
+             )
+       ))
+), opened as (
+    select matched.id, matched.owner_id, matched.type, matched.tags, matched.of_type, matched.shown, matched.adult, matched.formats, ($8::text = '' or matched.formats && $9::text[]) as opens
+      from matched
+)
+select 'type'::text as counted, opened.type::text as value, count(*)::int as works
+  from opened
+ where opened.opens and opened.shown
+ group by opened.type
+union all
+select 'suppressed'::text, ''::text, count(*)::int
+  from opened
+ where opened.opens and opened.of_type and opened.adult and not opened.shown
+union all
+(select 'tag'::text, lower(btrim(stored.tag))::text, count(distinct opened.id)::int
+   from opened
+  cross join lateral unnest(opened.tags) stored(tag)
+  where opened.opens and opened.of_type and opened.shown and btrim(stored.tag) <> ''
+    and lower(btrim(stored.tag)) <> all($10::text[])
+  group by 2
+ having count(distinct opened.owner_id) > 1
+  order by count(distinct opened.owner_id) desc, 3 desc, 2
+  limit $11)
+`
+
+type BrowseCountsParams struct {
+	Type           string
+	OwnProfile     bool
+	NsfwPreference string
+	CreatorID      pgtype.UUID
+	SearchWords    []string
+	Author         string
+	Tags           []string
+	App            string
+	Formats        []string
+	SaidElsewhere  []string
+	TagLimit       int32
+}
+
+type BrowseCountsRow struct {
+	Counted string
+	Value   string
+	Works   int32
+}
+
+func (q *Queries) BrowseCounts(ctx context.Context, arg BrowseCountsParams) ([]BrowseCountsRow, error) {
+	rows, err := q.db.Query(ctx, browseCounts,
+		arg.Type,
+		arg.OwnProfile,
+		arg.NsfwPreference,
+		arg.CreatorID,
+		arg.SearchWords,
+		arg.Author,
+		arg.Tags,
+		arg.App,
+		arg.Formats,
+		arg.SaidElsewhere,
+		arg.TagLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BrowseCountsRow
+	for rows.Next() {
+		var i BrowseCountsRow
+		if err := rows.Scan(&i.Counted, &i.Value, &i.Works); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const browseWorks = `-- name: BrowseWorks :many
 with ranking as (
-    select coalesce((select day from work_rankings where day = $19::date limit 1),
+    select coalesce((select day from work_rankings where day = $16::date limit 1),
                     (select max(day) from work_rankings)) as day
 )
 select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
@@ -232,6 +346,7 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
   left join work_rankings ranked_work on ranked_work.day = ranking.day and ranked_work.work_id = a.id
   left join work_summaries summary on summary.work_id = a.id
   left join users owner on owner.id = a.owner_id
+  left join public_profiles profile on profile.user_id = a.owner_id
   left join work_media cover
     on cover.id = a.cover_media_id and cover.work_id = a.id
    and cover.is_current
@@ -242,76 +357,69 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        select (case when first.initial_recorded is false then first.recorded_at else a.created_at end)::timestamptz
                   as published_at,
               (case $1::text
-                   when 'views' then coalesce(ranked_work.views, 0)
                    when 'downloads' then coalesce(ranked_work.downloads, 0)
+                   when 'today' then hashtext(a.id::text || coalesce(ranking.day, current_date)::text) & 2147483647
+                   when 'match' then case
+                        when lower(a.name) = $2::text then 5
+                        when starts_with(lower(a.name), $2::text) then 4
+                        when position($2::text in lower(a.name)) > 0 then 3
+                        when exists (select 1 from unnest(a.tags) stored(tag)
+                                      where lower(btrim(stored.tag)) = $2::text) then 2
+                        else 1 end
                    else 0 end)::int as activity
  ) ranked
  where (a.lifecycle = 'published'
-        or ($2::boolean
-            and a.owner_id = $3::uuid))
+        or ($3::boolean
+            and a.owner_id = $4::uuid))
    and a.deleted_at is null
    and (
-       ($3::uuid is null
+       ($4::uuid is null
         and a.visibility = 'listed' and a.taken_down_at is null)
        or
-       (a.owner_id = $3::uuid
-        and ($2::boolean
+       (a.owner_id = $4::uuid
+        and ($3::boolean
              or (a.visibility = 'listed' and a.taken_down_at is null)))
    )
-   and ($4::text = '' or a.type = $4::text)
-   and a.type <> all(coalesce($5::text[], '{}'))
-   and ($2::boolean
+   and ($5::text = '' or a.type = $5::text)
+   and ($3::boolean
         or $6::text <> 'hidden' or not a.is_nsfw)
    and ($7::text = '' or exists (
         select 1
           from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format)
          where offered.format ->> 'format' = any($8::text[])
    ))
-   and (cardinality($9::text[]) = 0 or not exists (
-        select 1
-          from unnest($9::text[]) with ordinality as chosen(key, at)
-          join unnest($10::int[]) with ordinality as lows(low, at)
-            on lows.at = chosen.at
-          join unnest($11::int[]) with ordinality as highs(high, at)
-            on highs.at = chosen.at
-         group by chosen.key
-        having not bool_or(
-                 coalesce((summary.facets ->> chosen.key)::int, 0) >= lows.low
-                 and (highs.high < 0
-                      or coalesce((summary.facets ->> chosen.key)::int, 0) <= highs.high))
-   ))
-   and ($12::text = ''
-        or position($12::text in lower(a.name)) > 0
-        or position($12::text in lower(a.blurb)) > 0
-        or position($12::text in lower(coalesce(owner.username, ''))) > 0)
-   and ($13::text = '' or lower(coalesce(owner.username, '')) = $13::text)
-   and (cardinality($14::text[]) = 0 or not exists (
-        select 1 from unnest($14::text[]) wanted(tag)
+   and not exists (
+        select 1 from unnest($9::text[]) wanted(word)
+         where position(wanted.word in lower(concat_ws(' ', a.name, a.blurb, array_to_string(a.tags, ' '),
+                                                       owner.username, profile.display_name))) = 0
+   )
+   and ($10::text = '' or lower(coalesce(owner.username, '')) = $10::text)
+   and (cardinality($11::text[]) = 0 or not exists (
+        select 1 from unnest($11::text[]) wanted(tag)
          where not exists (
              select 1 from unnest(a.tags) stored(tag)
               where lower(btrim(stored.tag)) = wanted.tag
          )
    ))
-   and ($15::timestamptz is null
+   and ($1::text <> 'today'
+        or (a.cover_media_id is not null and length(btrim(a.blurb)) > 20 and not a.is_nsfw))
+   and ($12::timestamptz is null
         or (ranked.activity, ranked.published_at, a.id)
-           < ($16::int, $15::timestamptz, $17::uuid))
+           < ($13::int, $12::timestamptz, $14::uuid))
  order by ranked.activity desc, ranked.published_at desc, a.id desc
- limit $18
+ limit $15
 `
 
 type BrowseWorksParams struct {
 	Sort           string
+	SearchText     string
 	OwnProfile     bool
 	CreatorID      pgtype.UUID
 	Type           string
-	HiddenTypes    []string
 	NsfwPreference string
 	App            string
 	Formats        []string
-	FacetKeys      []string
-	FacetLows      []int32
-	FacetHighs     []int32
-	SearchText     string
+	SearchWords    []string
 	Author         string
 	Tags           []string
 	Before         pgtype.Timestamptz
@@ -347,17 +455,14 @@ type BrowseWorksRow struct {
 func (q *Queries) BrowseWorks(ctx context.Context, arg BrowseWorksParams) ([]BrowseWorksRow, error) {
 	rows, err := q.db.Query(ctx, browseWorks,
 		arg.Sort,
+		arg.SearchText,
 		arg.OwnProfile,
 		arg.CreatorID,
 		arg.Type,
-		arg.HiddenTypes,
 		arg.NsfwPreference,
 		arg.App,
 		arg.Formats,
-		arg.FacetKeys,
-		arg.FacetLows,
-		arg.FacetHighs,
-		arg.SearchText,
+		arg.SearchWords,
 		arg.Author,
 		arg.Tags,
 		arg.Before,
@@ -512,96 +617,6 @@ func (q *Queries) ConnectedAppForUsedRefreshToken(ctx context.Context, refreshTo
 	return i, err
 }
 
-const countBrowseWorks = `-- name: CountBrowseWorks :one
-select count(*)
-  from works a
-  left join work_summaries summary on summary.work_id = a.id
-  left join users owner on owner.id = a.owner_id
- where (a.lifecycle = 'published'
-        or ($1::boolean
-            and a.owner_id = $2::uuid))
-   and a.deleted_at is null
-   and (
-       ($2::uuid is null
-        and a.visibility = 'listed' and a.taken_down_at is null)
-       or
-       (a.owner_id = $2::uuid
-        and ($1::boolean
-             or (a.visibility = 'listed' and a.taken_down_at is null)))
-   )
-   and ($3::text = '' or a.type = $3::text)
-   and a.type <> all(coalesce($4::text[], '{}'))
-   and ($1::boolean
-        or $5::text <> 'hidden' or not a.is_nsfw)
-   and ($6::text = '' or exists (
-        select 1
-          from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format)
-         where offered.format ->> 'format' = any($7::text[])
-   ))
-   and (cardinality($8::text[]) = 0 or not exists (
-        select 1
-          from unnest($8::text[]) with ordinality as chosen(key, at)
-          join unnest($9::int[]) with ordinality as lows(low, at)
-            on lows.at = chosen.at
-          join unnest($10::int[]) with ordinality as highs(high, at)
-            on highs.at = chosen.at
-         group by chosen.key
-        having not bool_or(
-                 coalesce((summary.facets ->> chosen.key)::int, 0) >= lows.low
-                 and (highs.high < 0
-                      or coalesce((summary.facets ->> chosen.key)::int, 0) <= highs.high))
-   ))
-   and ($11::text = ''
-        or position($11::text in lower(a.name)) > 0
-        or position($11::text in lower(a.blurb)) > 0
-        or position($11::text in lower(coalesce(owner.username, ''))) > 0)
-   and ($12::text = '' or lower(coalesce(owner.username, '')) = $12::text)
-   and (cardinality($13::text[]) = 0 or not exists (
-        select 1 from unnest($13::text[]) wanted(tag)
-         where not exists (
-             select 1 from unnest(a.tags) stored(tag)
-              where lower(btrim(stored.tag)) = wanted.tag
-         )
-   ))
-`
-
-type CountBrowseWorksParams struct {
-	OwnProfile     bool
-	CreatorID      pgtype.UUID
-	Type           string
-	HiddenTypes    []string
-	NsfwPreference string
-	App            string
-	Formats        []string
-	FacetKeys      []string
-	FacetLows      []int32
-	FacetHighs     []int32
-	SearchText     string
-	Author         string
-	Tags           []string
-}
-
-func (q *Queries) CountBrowseWorks(ctx context.Context, arg CountBrowseWorksParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countBrowseWorks,
-		arg.OwnProfile,
-		arg.CreatorID,
-		arg.Type,
-		arg.HiddenTypes,
-		arg.NsfwPreference,
-		arg.App,
-		arg.Formats,
-		arg.FacetKeys,
-		arg.FacetLows,
-		arg.FacetHighs,
-		arg.SearchText,
-		arg.Author,
-		arg.Tags,
-	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countLiveSends = `-- name: CountLiveSends :one
 select count(*)::bigint
   from sends
@@ -613,84 +628,6 @@ func (q *Queries) CountLiveSends(ctx context.Context, connectedAppID pgtype.UUID
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
-}
-
-const countSuppressedBrowseWorks = `-- name: CountSuppressedBrowseWorks :one
-select count(*)
-  from works a
-  left join work_summaries summary on summary.work_id = a.id
-  left join users owner on owner.id = a.owner_id
- where a.lifecycle = 'published'
-   and a.visibility = 'listed'
-   and a.taken_down_at is null
-   and a.deleted_at is null
-   and ($1::uuid is null or a.owner_id = $1::uuid)
-   and ($2::text = '' or a.type = $2::text)
-   and a.type <> all(coalesce($3::text[], '{}'))
-   and ($4::text = '' or exists (
-        select 1
-          from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format)
-         where offered.format ->> 'format' = any($5::text[])
-   ))
-   and (cardinality($6::text[]) = 0 or not exists (
-        select 1
-          from unnest($6::text[]) with ordinality as chosen(key, at)
-          join unnest($7::int[]) with ordinality as lows(low, at)
-            on lows.at = chosen.at
-          join unnest($8::int[]) with ordinality as highs(high, at)
-            on highs.at = chosen.at
-         group by chosen.key
-        having not bool_or(
-                 coalesce((summary.facets ->> chosen.key)::int, 0) >= lows.low
-                 and (highs.high < 0
-                      or coalesce((summary.facets ->> chosen.key)::int, 0) <= highs.high))
-   ))
-   and ($9::text = ''
-        or position($9::text in lower(a.name)) > 0
-        or position($9::text in lower(a.blurb)) > 0
-        or position($9::text in lower(coalesce(owner.username, ''))) > 0)
-   and ($10::text = '' or lower(coalesce(owner.username, '')) = $10::text)
-   and (cardinality($11::text[]) = 0 or not exists (
-        select 1 from unnest($11::text[]) wanted(tag)
-         where not exists (
-             select 1 from unnest(a.tags) stored(tag)
-              where lower(btrim(stored.tag)) = wanted.tag
-         )
-   ))
-   and a.is_nsfw
-`
-
-type CountSuppressedBrowseWorksParams struct {
-	CreatorID   pgtype.UUID
-	Type        string
-	HiddenTypes []string
-	App         string
-	Formats     []string
-	FacetKeys   []string
-	FacetLows   []int32
-	FacetHighs  []int32
-	SearchText  string
-	Author      string
-	Tags        []string
-}
-
-func (q *Queries) CountSuppressedBrowseWorks(ctx context.Context, arg CountSuppressedBrowseWorksParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countSuppressedBrowseWorks,
-		arg.CreatorID,
-		arg.Type,
-		arg.HiddenTypes,
-		arg.App,
-		arg.Formats,
-		arg.FacetKeys,
-		arg.FacetLows,
-		arg.FacetHighs,
-		arg.SearchText,
-		arg.Author,
-		arg.Tags,
-	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
 }
 
 const deleteExpiredAppAccessTokens = `-- name: DeleteExpiredAppAccessTokens :execrows
@@ -2240,7 +2177,7 @@ func (q *Queries) OriginalFileLocation(ctx context.Context, arg OriginalFileLoca
 }
 
 const preferencesBySessionHash = `-- name: PreferencesBySessionHash :one
-select u.app_preference, u.nsfw_preference, u.artwork
+select u.app_preference, u.nsfw_preference
   from sessions session
   join users u on u.id = session.user_id
  where session.token_hash = $1 and session.expires_at > now()
@@ -2249,13 +2186,12 @@ select u.app_preference, u.nsfw_preference, u.artwork
 type PreferencesBySessionHashRow struct {
 	AppPreference  pgtype.Text
 	NsfwPreference string
-	Artwork        bool
 }
 
 func (q *Queries) PreferencesBySessionHash(ctx context.Context, tokenHash []byte) (PreferencesBySessionHashRow, error) {
 	row := q.db.QueryRow(ctx, preferencesBySessionHash, tokenHash)
 	var i PreferencesBySessionHashRow
-	err := row.Scan(&i.AppPreference, &i.NsfwPreference, &i.Artwork)
+	err := row.Scan(&i.AppPreference, &i.NsfwPreference)
 	return i, err
 }
 
@@ -2917,27 +2853,6 @@ func (q *Queries) SetAppPreferenceBySessionHash(ctx context.Context, arg SetAppP
 	return result.RowsAffected(), nil
 }
 
-const setArtworkBySessionHash = `-- name: SetArtworkBySessionHash :execrows
-update users u
-   set artwork = $1, updated_at = now()
-  from sessions session
- where session.user_id = u.id and session.token_hash = $2
-   and session.expires_at > now()
-`
-
-type SetArtworkBySessionHashParams struct {
-	Artwork   bool
-	TokenHash []byte
-}
-
-func (q *Queries) SetArtworkBySessionHash(ctx context.Context, arg SetArtworkBySessionHashParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setArtworkBySessionHash, arg.Artwork, arg.TokenHash)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const setFirstPassword = `-- name: SetFirstPassword :one
 update users
    set password_hash = $2, updated_at = now()
@@ -3084,6 +2999,69 @@ func (q *Queries) SoftDeleteWork(ctx context.Context, arg SoftDeleteWorkParams) 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const suggestCreators = `-- name: SuggestCreators :many
+select owner.username, coalesce(profile.display_name, '')::text as display_name,
+       avatar.id as avatar_id, avatar.width as avatar_width, avatar.height as avatar_height,
+       count(*)::int as works
+  from works a
+  join users owner on owner.id = a.owner_id
+  left join public_profiles profile on profile.user_id = owner.id
+  left join profile_media avatar on avatar.id = profile.avatar_media_id and avatar.blob_id is not null
+ where a.lifecycle = 'published' and a.visibility = 'listed'
+   and a.deleted_at is null and a.taken_down_at is null
+   and ($1::text <> 'hidden' or not a.is_nsfw)
+   and not exists (select 1 from restricted_profiles restricted where restricted.user_id = owner.id)
+   and (position($2::text in lower(owner.username)) > 0
+        or position($2::text in lower(coalesce(profile.display_name, ''))) > 0)
+ group by owner.id, profile.user_id, avatar.id
+ order by (starts_with(lower(owner.username), $2::text)
+           or starts_with(lower(coalesce(profile.display_name, '')), $2::text)) desc,
+          count(*) desc, owner.username
+ limit $3
+`
+
+type SuggestCreatorsParams struct {
+	NsfwPreference string
+	Typed          string
+	PageSize       int32
+}
+
+type SuggestCreatorsRow struct {
+	Username     string
+	DisplayName  string
+	AvatarID     pgtype.UUID
+	AvatarWidth  pgtype.Int4
+	AvatarHeight pgtype.Int4
+	Works        int32
+}
+
+func (q *Queries) SuggestCreators(ctx context.Context, arg SuggestCreatorsParams) ([]SuggestCreatorsRow, error) {
+	rows, err := q.db.Query(ctx, suggestCreators, arg.NsfwPreference, arg.Typed, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SuggestCreatorsRow
+	for rows.Next() {
+		var i SuggestCreatorsRow
+		if err := rows.Scan(
+			&i.Username,
+			&i.DisplayName,
+			&i.AvatarID,
+			&i.AvatarWidth,
+			&i.AvatarHeight,
+			&i.Works,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const suggestTags = `-- name: SuggestTags :many

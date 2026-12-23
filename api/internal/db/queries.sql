@@ -46,6 +46,7 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
   left join work_rankings ranked_work on ranked_work.day = ranking.day and ranked_work.work_id = a.id
   left join work_summaries summary on summary.work_id = a.id
   left join users owner on owner.id = a.owner_id
+  left join public_profiles profile on profile.user_id = a.owner_id
   left join work_media cover
     on cover.id = a.cover_media_id and cover.work_id = a.id
    and cover.is_current
@@ -56,8 +57,15 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        select (case when first.initial_recorded is false then first.recorded_at else a.created_at end)::timestamptz
                   as published_at,
               (case sqlc.arg('sort')::text
-                   when 'views' then coalesce(ranked_work.views, 0)
                    when 'downloads' then coalesce(ranked_work.downloads, 0)
+                   when 'today' then hashtext(a.id::text || coalesce(ranking.day, current_date)::text) & 2147483647
+                   when 'match' then case
+                        when lower(a.name) = sqlc.arg('search_text')::text then 5
+                        when starts_with(lower(a.name), sqlc.arg('search_text')::text) then 4
+                        when position(sqlc.arg('search_text')::text in lower(a.name)) > 0 then 3
+                        when exists (select 1 from unnest(a.tags) stored(tag)
+                                      where lower(btrim(stored.tag)) = sqlc.arg('search_text')::text) then 2
+                        else 1 end
                    else 0 end)::int as activity
  ) ranked
  where (a.lifecycle = 'published'
@@ -73,7 +81,6 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
              or (a.visibility = 'listed' and a.taken_down_at is null)))
    )
    and (sqlc.arg('type')::text = '' or a.type = sqlc.arg('type')::text)
-   and a.type <> all(coalesce(sqlc.arg('hidden_types')::text[], '{}'))
    and (sqlc.arg('own_profile')::boolean
         or sqlc.arg('nsfw_preference')::text <> 'hidden' or not a.is_nsfw)
    and (sqlc.arg('app')::text = '' or exists (
@@ -81,23 +88,11 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
           from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format)
          where offered.format ->> 'format' = any(sqlc.arg('formats')::text[])
    ))
-   and (cardinality(sqlc.arg('facet_keys')::text[]) = 0 or not exists (
-        select 1
-          from unnest(sqlc.arg('facet_keys')::text[]) with ordinality as chosen(key, at)
-          join unnest(sqlc.arg('facet_lows')::int[]) with ordinality as lows(low, at)
-            on lows.at = chosen.at
-          join unnest(sqlc.arg('facet_highs')::int[]) with ordinality as highs(high, at)
-            on highs.at = chosen.at
-         group by chosen.key
-        having not bool_or(
-                 coalesce((summary.facets ->> chosen.key)::int, 0) >= lows.low
-                 and (highs.high < 0
-                      or coalesce((summary.facets ->> chosen.key)::int, 0) <= highs.high))
-   ))
-   and (sqlc.arg('search_text')::text = ''
-        or position(sqlc.arg('search_text')::text in lower(a.name)) > 0
-        or position(sqlc.arg('search_text')::text in lower(a.blurb)) > 0
-        or position(sqlc.arg('search_text')::text in lower(coalesce(owner.username, ''))) > 0)
+   and not exists (
+        select 1 from unnest(sqlc.arg('search_words')::text[]) wanted(word)
+         where position(wanted.word in lower(concat_ws(' ', a.name, a.blurb, array_to_string(a.tags, ' '),
+                                                       owner.username, profile.display_name))) = 0
+   )
    and (sqlc.arg('author')::text = '' or lower(coalesce(owner.username, '')) = sqlc.arg('author')::text)
    and (cardinality(sqlc.arg('tags')::text[]) = 0 or not exists (
         select 1 from unnest(sqlc.arg('tags')::text[]) wanted(tag)
@@ -106,6 +101,8 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
               where lower(btrim(stored.tag)) = wanted.tag
          )
    ))
+   and (sqlc.arg('sort')::text <> 'today'
+        or (a.cover_media_id is not null and length(btrim(a.blurb)) > 20 and not a.is_nsfw))
    and (sqlc.narg('before')::timestamptz is null
         or (ranked.activity, ranked.published_at, a.id)
            < (sqlc.arg('before_count')::int, sqlc.narg('before')::timestamptz, sqlc.narg('before_id')::uuid))
@@ -177,101 +174,86 @@ select lower(btrim(stored.tag))::text as tag, count(*)::int as works
  order by position(sqlc.arg('typed')::text in lower(btrim(stored.tag))) = 1 desc, count(*) desc, 1
  limit sqlc.arg('page_size');
 
--- name: CountBrowseWorks :one
-select count(*)
+-- name: SuggestCreators :many
+select owner.username, coalesce(profile.display_name, '')::text as display_name,
+       avatar.id as avatar_id, avatar.width as avatar_width, avatar.height as avatar_height,
+       count(*)::int as works
   from works a
-  left join work_summaries summary on summary.work_id = a.id
-  left join users owner on owner.id = a.owner_id
- where (a.lifecycle = 'published'
-        or (sqlc.arg('own_profile')::boolean
-            and a.owner_id = sqlc.narg('creator_id')::uuid))
-   and a.deleted_at is null
-   and (
-       (sqlc.narg('creator_id')::uuid is null
-        and a.visibility = 'listed' and a.taken_down_at is null)
-       or
-       (a.owner_id = sqlc.narg('creator_id')::uuid
-        and (sqlc.arg('own_profile')::boolean
-             or (a.visibility = 'listed' and a.taken_down_at is null)))
-   )
-   and (sqlc.arg('type')::text = '' or a.type = sqlc.arg('type')::text)
-   and a.type <> all(coalesce(sqlc.arg('hidden_types')::text[], '{}'))
-   and (sqlc.arg('own_profile')::boolean
-        or sqlc.arg('nsfw_preference')::text <> 'hidden' or not a.is_nsfw)
-   and (sqlc.arg('app')::text = '' or exists (
-        select 1
-          from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format)
-         where offered.format ->> 'format' = any(sqlc.arg('formats')::text[])
-   ))
-   and (cardinality(sqlc.arg('facet_keys')::text[]) = 0 or not exists (
-        select 1
-          from unnest(sqlc.arg('facet_keys')::text[]) with ordinality as chosen(key, at)
-          join unnest(sqlc.arg('facet_lows')::int[]) with ordinality as lows(low, at)
-            on lows.at = chosen.at
-          join unnest(sqlc.arg('facet_highs')::int[]) with ordinality as highs(high, at)
-            on highs.at = chosen.at
-         group by chosen.key
-        having not bool_or(
-                 coalesce((summary.facets ->> chosen.key)::int, 0) >= lows.low
-                 and (highs.high < 0
-                      or coalesce((summary.facets ->> chosen.key)::int, 0) <= highs.high))
-   ))
-   and (sqlc.arg('search_text')::text = ''
-        or position(sqlc.arg('search_text')::text in lower(a.name)) > 0
-        or position(sqlc.arg('search_text')::text in lower(a.blurb)) > 0
-        or position(sqlc.arg('search_text')::text in lower(coalesce(owner.username, ''))) > 0)
-   and (sqlc.arg('author')::text = '' or lower(coalesce(owner.username, '')) = sqlc.arg('author')::text)
-   and (cardinality(sqlc.arg('tags')::text[]) = 0 or not exists (
-        select 1 from unnest(sqlc.arg('tags')::text[]) wanted(tag)
-         where not exists (
-             select 1 from unnest(a.tags) stored(tag)
-              where lower(btrim(stored.tag)) = wanted.tag
-         )
-   ));
+  join users owner on owner.id = a.owner_id
+  left join public_profiles profile on profile.user_id = owner.id
+  left join profile_media avatar on avatar.id = profile.avatar_media_id and avatar.blob_id is not null
+ where a.lifecycle = 'published' and a.visibility = 'listed'
+   and a.deleted_at is null and a.taken_down_at is null
+   and (sqlc.arg('nsfw_preference')::text <> 'hidden' or not a.is_nsfw)
+   and not exists (select 1 from restricted_profiles restricted where restricted.user_id = owner.id)
+   and (position(sqlc.arg('typed')::text in lower(owner.username)) > 0
+        or position(sqlc.arg('typed')::text in lower(coalesce(profile.display_name, ''))) > 0)
+ group by owner.id, profile.user_id, avatar.id
+ order by (starts_with(lower(owner.username), sqlc.arg('typed')::text)
+           or starts_with(lower(coalesce(profile.display_name, '')), sqlc.arg('typed')::text)) desc,
+          count(*) desc, owner.username
+ limit sqlc.arg('page_size');
 
--- name: CountSuppressedBrowseWorks :one
-select count(*)
-  from works a
-  left join work_summaries summary on summary.work_id = a.id
-  left join users owner on owner.id = a.owner_id
- where a.lifecycle = 'published'
-   and a.visibility = 'listed'
-   and a.taken_down_at is null
-   and a.deleted_at is null
-   and (sqlc.narg('creator_id')::uuid is null or a.owner_id = sqlc.narg('creator_id')::uuid)
-   and (sqlc.arg('type')::text = '' or a.type = sqlc.arg('type')::text)
-   and a.type <> all(coalesce(sqlc.arg('hidden_types')::text[], '{}'))
-   and (sqlc.arg('app')::text = '' or exists (
-        select 1
-          from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format)
-         where offered.format ->> 'format' = any(sqlc.arg('formats')::text[])
-   ))
-   and (cardinality(sqlc.arg('facet_keys')::text[]) = 0 or not exists (
-        select 1
-          from unnest(sqlc.arg('facet_keys')::text[]) with ordinality as chosen(key, at)
-          join unnest(sqlc.arg('facet_lows')::int[]) with ordinality as lows(low, at)
-            on lows.at = chosen.at
-          join unnest(sqlc.arg('facet_highs')::int[]) with ordinality as highs(high, at)
-            on highs.at = chosen.at
-         group by chosen.key
-        having not bool_or(
-                 coalesce((summary.facets ->> chosen.key)::int, 0) >= lows.low
-                 and (highs.high < 0
-                      or coalesce((summary.facets ->> chosen.key)::int, 0) <= highs.high))
-   ))
-   and (sqlc.arg('search_text')::text = ''
-        or position(sqlc.arg('search_text')::text in lower(a.name)) > 0
-        or position(sqlc.arg('search_text')::text in lower(a.blurb)) > 0
-        or position(sqlc.arg('search_text')::text in lower(coalesce(owner.username, ''))) > 0)
-   and (sqlc.arg('author')::text = '' or lower(coalesce(owner.username, '')) = sqlc.arg('author')::text)
-   and (cardinality(sqlc.arg('tags')::text[]) = 0 or not exists (
-        select 1 from unnest(sqlc.arg('tags')::text[]) wanted(tag)
-         where not exists (
-             select 1 from unnest(a.tags) stored(tag)
-              where lower(btrim(stored.tag)) = wanted.tag
-         )
-   ))
-   and a.is_nsfw;
+-- name: BrowseCounts :many
+with matched as (
+    select a.id, a.owner_id, a.type, a.tags,
+           (sqlc.arg('type')::text = '' or a.type = sqlc.arg('type')::text) as of_type,
+           (sqlc.arg('own_profile')::boolean
+            or sqlc.arg('nsfw_preference')::text <> 'hidden' or a.is_nsfw is false) as shown,
+           coalesce(a.is_nsfw, false) as adult,
+           array(select offered.format ->> 'format'
+                   from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format))::text[] as formats
+      from works a
+      left join work_summaries summary on summary.work_id = a.id
+      left join users owner on owner.id = a.owner_id
+      left join public_profiles profile on profile.user_id = a.owner_id
+     where (a.lifecycle = 'published'
+            or (sqlc.arg('own_profile')::boolean
+                and a.owner_id = sqlc.narg('creator_id')::uuid))
+       and a.deleted_at is null
+       and (
+           (sqlc.narg('creator_id')::uuid is null
+            and a.visibility = 'listed' and a.taken_down_at is null)
+           or
+           (a.owner_id = sqlc.narg('creator_id')::uuid
+            and (sqlc.arg('own_profile')::boolean
+                 or (a.visibility = 'listed' and a.taken_down_at is null)))
+       )
+       and not exists (
+            select 1 from unnest(sqlc.arg('search_words')::text[]) wanted(word)
+             where position(wanted.word in lower(concat_ws(' ', a.name, a.blurb, array_to_string(a.tags, ' '),
+                                                           owner.username, profile.display_name))) = 0
+       )
+       and (sqlc.arg('author')::text = '' or lower(coalesce(owner.username, '')) = sqlc.arg('author')::text)
+       and (cardinality(sqlc.arg('tags')::text[]) = 0 or not exists (
+            select 1 from unnest(sqlc.arg('tags')::text[]) wanted(tag)
+             where not exists (
+                 select 1 from unnest(a.tags) stored(tag)
+                  where lower(btrim(stored.tag)) = wanted.tag
+             )
+       ))
+), opened as (
+    select matched.*, (sqlc.arg('app')::text = '' or matched.formats && sqlc.arg('formats')::text[]) as opens
+      from matched
+)
+select 'type'::text as counted, opened.type::text as value, count(*)::int as works
+  from opened
+ where opened.opens and opened.shown
+ group by opened.type
+union all
+select 'suppressed'::text, ''::text, count(*)::int
+  from opened
+ where opened.opens and opened.of_type and opened.adult and not opened.shown
+union all
+(select 'tag'::text, lower(btrim(stored.tag))::text, count(distinct opened.id)::int
+   from opened
+  cross join lateral unnest(opened.tags) stored(tag)
+  where opened.opens and opened.of_type and opened.shown and btrim(stored.tag) <> ''
+    and lower(btrim(stored.tag)) <> all(sqlc.arg('said_elsewhere')::text[])
+  group by 2
+ having count(distinct opened.owner_id) > 1
+  order by count(distinct opened.owner_id) desc, 3 desc, 2
+  limit sqlc.arg('tag_limit'));
 
 -- name: WorkPage :one
 select a.id, a.type, a.name, a.blurb, a.tags, a.is_nsfw, a.visibility,
@@ -479,7 +461,7 @@ update users u
    and session.expires_at > now();
 
 -- name: PreferencesBySessionHash :one
-select u.app_preference, u.nsfw_preference, u.artwork
+select u.app_preference, u.nsfw_preference
   from sessions session
   join users u on u.id = session.user_id
  where session.token_hash = $1 and session.expires_at > now();
@@ -487,13 +469,6 @@ select u.app_preference, u.nsfw_preference, u.artwork
 -- name: SetAppPreferenceBySessionHash :execrows
 update users u
    set app_preference = $1, updated_at = now()
-  from sessions session
- where session.user_id = u.id and session.token_hash = $2
-   and session.expires_at > now();
-
--- name: SetArtworkBySessionHash :execrows
-update users u
-   set artwork = $1, updated_at = now()
   from sessions session
  where session.user_id = u.id and session.token_hash = $2
    and session.expires_at > now();

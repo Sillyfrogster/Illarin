@@ -87,7 +87,7 @@ func TestAReaderWithAnAppSetIsToldWhichFormatToDownload(t *testing.T) {
 	apitest.PublishCharacter(t, r, session, workID)
 
 	request := httptest.NewRequest(http.MethodGet, "/v1/works/"+workID, nil)
-	request.AddCookie(&http.Cookie{Name: page.AppCookie, Value: "risu"})
+	request.AddCookie(&http.Cookie{Name: page.AppCookie, Value: "lumiverse"})
 	response := apitest.Send(t, r, request)
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", response.Code, response.Body.String())
@@ -99,17 +99,17 @@ func TestAReaderWithAnAppSetIsToldWhichFormatToDownload(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &detail); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if detail.ReaderApp == nil || *detail.ReaderApp != "risu" {
-		t.Fatalf("readerApp = %v, want risu from the browser", detail.ReaderApp)
+	if detail.ReaderApp == nil || *detail.ReaderApp != "lumiverse" {
+		t.Fatalf("readerApp = %v, want lumiverse from the browser", detail.ReaderApp)
 	}
 	chosen := ""
 	for _, app := range detail.AppFormats {
-		if app.ID == "risu" {
+		if app.ID == "lumiverse" {
 			chosen = app.Format
 		}
 	}
 	if chosen == "" {
-		t.Fatalf("no format offered for RisuAI: %+v", detail.AppFormats)
+		t.Fatalf("no format offered for Lumiverse: %+v", detail.AppFormats)
 	}
 	download := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, "/download/"+workID+"/"+chosen, nil))
 	if download.Code != http.StatusOK || download.Header().Get("X-Illarin-Format") != chosen {

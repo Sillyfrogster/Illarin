@@ -30,9 +30,8 @@ func ValidApp(app string) bool {
 
 // Preferences holds what a reader chose about browse, where a nil App means they have not said
 type Preferences struct {
-	App     *string
-	NSFW    NSFWPreference
-	Artwork bool
+	App  *string
+	NSFW NSFWPreference
 }
 
 // SignUpInput leaves App and NSFW empty when the reader skipped them

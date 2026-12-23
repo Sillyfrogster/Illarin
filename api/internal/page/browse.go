@@ -7,11 +7,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Sillyfrogster/Illarin/api/internal/account"
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/media"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -21,7 +24,6 @@ type ListFilter struct {
 	Profile *ProfileListingScope
 	App     string
 	Tags    []string
-	Facets  []FacetSelection
 	Query   string
 	Sort    string
 	Limit   int
@@ -75,35 +77,62 @@ type BrowsePage struct {
 	Suppressed int
 	Next       *Cursor
 	EmptyState string
-	Apps       []Option
-	Types      []Option
+	Types      []Count
 	AllTypes   int
-	Facets     []Filter
+	Tags       []Count
 }
 
-type Option struct {
-	Value    string
-	Label    string
-	Count    int
-	Selected bool
-}
-
-type TagSuggestion struct {
+type Count struct {
 	Value string
 	Count int
 }
 
-type Filter struct {
-	Key     string
-	Label   string
-	Options []Option
+type CreatorSuggestion struct {
+	Handle      string
+	DisplayName string
+	AvatarURL   string
+	Works       int
 }
 
-type FacetSelection struct {
-	Key   string
-	Value string
+type Suggestions struct {
+	Works    []BrowseItem
+	Creators []CreatorSuggestion
+	Tags     []Count
 }
 
+const (
+	suggestedWorks    = 5
+	suggestedCreators = 4
+	suggestedTags     = 6
+	countedTags       = 40
+)
+
+// beginSearch plans each search anew, since one plan for every mix of filters is far slower
+func (s *Service) beginSearch(ctx context.Context) (pgx.Tx, error) {
+	tx, err := s.works.BeginReadSnapshot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `set local plan_cache_mode = force_custom_plan`); err != nil {
+		tx.Rollback(ctx)
+		return nil, fmt.Errorf("plan each search on its own: %w", err)
+	}
+	return tx, nil
+}
+
+// saidElsewhere lists tags that repeat a choice Browse already has: a kind, an app or adult work
+func saidElsewhere() []string {
+	words := []string{"nsfw", "sfw", "adult"}
+	for _, workType := range block.Types() {
+		words = append(words, workType, workType+"s")
+	}
+	for _, app := range format.NamedApps() {
+		words = append(words, app.ID)
+	}
+	return words
+}
+
+// Browse lists one page of works, and counts what matches only for the first
 func (s *Service) Browse(
 	ctx context.Context,
 	f ListFilter,
@@ -115,30 +144,29 @@ func (s *Service) Browse(
 	if preference != work.NSFWHidden && preference != work.NSFWShown {
 		preference = work.NSFWBlurred
 	}
-	tx, err := s.works.BeginReadSnapshot(ctx)
+	tx, err := s.beginSearch(ctx)
 	if err != nil {
 		return BrowsePage{}, err
 	}
 	defer tx.Rollback(ctx)
 	queries := db.New(tx)
 	search := parseBrowseQuery(f.Query)
-	facetDefinitions := block.Facets(f.Type)
-	chosen := declaredFacetSelections(f.Type, f.Facets)
-	app := f.App
-	formats := formatsForApp(app)
-	hidden := []string{}
-	if app == "" && f.Profile == nil && f.Type == "" {
-		hidden = s.reg.OneAppTypes()
+	for _, tag := range f.Tags {
+		if tag = normalizeBrowseText(tag); tag != "" {
+			search.Tags = append(search.Tags, tag)
+		}
 	}
-	facetKeys, facetLows, facetHighs := facetRanges(chosen)
+	if f.Sort == "" && len(search.Words) > 0 {
+		f.Sort = "match"
+	}
 	creatorID, ownProfile := profileListingValues(f.Profile)
 	params := db.BrowseWorksParams{
 		Type: f.Type, NsfwPreference: string(preference),
 		CreatorID:  uuidToNullable(creatorID),
 		OwnProfile: ownProfile,
-		SearchText: search.Text, Author: search.Author, Tags: search.Tags,
-		App: app, Formats: formats, HiddenTypes: hidden,
-		FacetKeys: facetKeys, FacetLows: facetLows, FacetHighs: facetHighs,
+		SearchText: strings.Join(search.Words, " "), SearchWords: search.Words,
+		Author: search.Author, Tags: search.Tags,
+		App: f.App, Formats: formatsForApp(f.App),
 		Sort: f.Sort, PageSize: int32(f.Limit + 1),
 	}
 	if f.Before != nil {
@@ -163,76 +191,97 @@ func (s *Service) Browse(
 			ID: uuidFromPgtype(last.ID), RankedOn: last.RankedOn.Time,
 		}
 	}
-
-	countParams := db.CountBrowseWorksParams{
-		Type: f.Type, NsfwPreference: string(preference),
-		CreatorID:  uuidToNullable(creatorID),
-		OwnProfile: ownProfile,
-		SearchText: search.Text, Author: search.Author, Tags: search.Tags,
-		App: app, Formats: formats, HiddenTypes: hidden,
-		FacetKeys: facetKeys, FacetLows: facetLows, FacetHighs: facetHighs,
+	if f.Before != nil {
+		return page, nil
 	}
-	count, err := queries.CountBrowseWorks(ctx, countParams)
+
+	counts, err := queries.BrowseCounts(ctx, db.BrowseCountsParams{
+		Type: params.Type, NsfwPreference: params.NsfwPreference,
+		CreatorID: params.CreatorID, OwnProfile: params.OwnProfile,
+		SearchWords: params.SearchWords, Author: params.Author, Tags: params.Tags,
+		App: params.App, Formats: params.Formats, TagLimit: countedTags,
+		SaidElsewhere: saidElsewhere(),
+	})
 	if err != nil {
 		return BrowsePage{}, fmt.Errorf("count browse works: %w", err)
 	}
-	page.Total = int(count)
-	if preference == work.NSFWHidden && !ownProfile {
-		suppressed, err := queries.CountSuppressedBrowseWorks(
-			ctx, db.CountSuppressedBrowseWorksParams{
-				Type: f.Type, SearchText: search.Text, Author: search.Author, Tags: search.Tags,
-				CreatorID: uuidToNullable(creatorID),
-				App:       app, Formats: formats, HiddenTypes: hidden,
-				FacetKeys: facetKeys, FacetLows: facetLows, FacetHighs: facetHighs,
-			},
-		)
-		if err != nil {
-			return BrowsePage{}, fmt.Errorf("count suppressed browse works: %w", err)
+	byType := map[string]int{}
+	for _, row := range counts {
+		switch row.Counted {
+		case "type":
+			byType[row.Value] = int(row.Works)
+			page.AllTypes += int(row.Works)
+		case "suppressed":
+			page.Suppressed = int(row.Works)
+		case "tag":
+			page.Tags = append(page.Tags, Count{Value: row.Value, Count: int(row.Works)})
 		}
-		page.Suppressed = int(suppressed)
 	}
-	page.Apps, err = countedApps(ctx, queries, countParams, app)
-	if err != nil {
-		return BrowsePage{}, err
+	page.Total = page.AllTypes
+	if f.Type != "" {
+		page.Total = byType[f.Type]
 	}
-	page.Types, page.AllTypes, err = s.countedTypes(ctx, queries, countParams, f.Type, f.Profile != nil)
-	if err != nil {
-		return BrowsePage{}, err
-	}
-	page.Facets, err = countedFacets(ctx, queries, countParams, chosen, facetDefinitions)
-	if err != nil {
-		return BrowsePage{}, err
+	for _, workType := range s.typesInView(f.App) {
+		page.Types = append(page.Types, Count{Value: workType, Count: byType[workType]})
 	}
 	if page.Total == 0 {
-		if page.Suppressed > 0 {
+		switch {
+		case page.Suppressed > 0:
 			page.EmptyState = "suppressed"
-		} else if f.Type == "" && search.Text == "" && search.Author == "" &&
-			len(search.Tags) == 0 && app == "" && len(chosen) == 0 {
+		case f.Type == "" && f.App == "" && len(search.Words) == 0 && search.Author == "" && len(search.Tags) == 0:
 			page.EmptyState = "nothing_published"
-		} else {
+		default:
 			page.EmptyState = "no_matches"
 		}
 	}
 	return page, nil
 }
 
-// SuggestTags lists the tags on listed works that contain what the reader typed, those starting with it first, then the most used
-func (s *Service) SuggestTags(ctx context.Context, typed string, preference work.NSFWPreference, limit int) ([]TagSuggestion, error) {
+func (s *Service) Suggest(ctx context.Context, typed string, preference work.NSFWPreference) (Suggestions, error) {
+	found := Suggestions{}
 	typed = normalizeBrowseText(typed)
 	if typed == "" {
-		return []TagSuggestion{}, nil
+		return found, nil
 	}
-	rows, err := db.New(s.pool).SuggestTags(ctx, db.SuggestTagsParams{
-		NsfwPreference: string(preference), Typed: typed, PageSize: int32(limit),
+	tx, err := s.beginSearch(ctx)
+	if err != nil {
+		return found, err
+	}
+	defer tx.Rollback(ctx)
+	queries := db.New(tx)
+	works, err := queries.BrowseWorks(ctx, db.BrowseWorksParams{
+		NsfwPreference: string(preference), Sort: "match", PageSize: suggestedWorks,
+		SearchText: typed, SearchWords: strings.Fields(typed),
 	})
 	if err != nil {
-		return nil, fmt.Errorf("suggest tags: %w", err)
+		return found, fmt.Errorf("suggest works: %w", err)
 	}
-	suggestions := make([]TagSuggestion, 0, len(rows))
-	for _, row := range rows {
-		suggestions = append(suggestions, TagSuggestion{Value: row.Tag, Count: int(row.Works)})
+	for _, row := range works {
+		found.Works = append(found.Works, s.browseItem(row, false, preference))
 	}
-	return suggestions, nil
+	creators, err := queries.SuggestCreators(ctx, db.SuggestCreatorsParams{
+		NsfwPreference: string(preference), Typed: typed, PageSize: suggestedCreators,
+	})
+	if err != nil {
+		return found, fmt.Errorf("suggest creators: %w", err)
+	}
+	for _, row := range creators {
+		creator := CreatorSuggestion{Handle: row.Username, DisplayName: row.DisplayName, Works: int(row.Works)}
+		if row.AvatarID.Valid {
+			creator.AvatarURL = account.PictureURL(account.Avatar, uuidFromPgtype(row.AvatarID), media.ImageSizeVersion)
+		}
+		found.Creators = append(found.Creators, creator)
+	}
+	tags, err := queries.SuggestTags(ctx, db.SuggestTagsParams{
+		NsfwPreference: string(preference), Typed: typed, PageSize: suggestedTags,
+	})
+	if err != nil {
+		return found, fmt.Errorf("suggest tags: %w", err)
+	}
+	for _, row := range tags {
+		found.Tags = append(found.Tags, Count{Value: row.Tag, Count: int(row.Works)})
+	}
+	return found, nil
 }
 
 // Featured lists the works a creator chose to show first, in their order, under the reader's adult content setting
@@ -271,7 +320,7 @@ func (s *Service) browseItem(row db.BrowseWorksRow, ownProfile bool, preference 
 		ID: uuidFromPgtype(row.ID), Name: row.Name, Blurb: row.Blurb, Creator: row.Creator,
 		Type: row.Type, IsNSFW: boolFromPgtype(row.IsNsfw),
 		Tags:  detailTags(row.Tags),
-		Apps:  format.AppsReading(row.Formats),
+		Apps:  slices.DeleteFunc(format.AppsReading(row.Formats), func(id string) bool { return !format.KnownApp(id) }),
 		Views: int(row.ViewCount), Downloads: int(row.DownloadCount),
 	}
 	if ownProfile {
@@ -301,57 +350,13 @@ func (s *Service) browseItem(row db.BrowseWorksRow, ownProfile bool, preference 
 	return item
 }
 
-// countedTypes counts every type in view, and all of them together, under the search and app but without facets
-func (s *Service) countedTypes(
-	ctx context.Context,
-	queries *db.Queries,
-	base db.CountBrowseWorksParams,
-	asked string,
-	profile bool,
-) ([]Option, int, error) {
-	base.FacetKeys, base.FacetLows, base.FacetHighs = nil, nil, nil
-	all := base
-	all.Type = ""
-	if base.App == "" && !profile {
-		all.HiddenTypes = s.reg.OneAppTypes()
-	}
-	total, err := queries.CountBrowseWorks(ctx, all)
-	if err != nil {
-		return nil, 0, fmt.Errorf("count every type: %w", err)
-	}
-	types := s.typesInView(base.App, profile)
-	if asked != "" && !slices.Contains(types, asked) && slices.Contains(block.Types(), asked) {
-		types = append(types, asked)
-		slices.Sort(types)
-	}
-	result := make([]Option, 0, len(types))
-	for _, workType := range types {
-		params := base
-		params.Type = workType
-		params.HiddenTypes = nil
-		count, err := queries.CountBrowseWorks(ctx, params)
-		if err != nil {
-			return nil, 0, fmt.Errorf("count type %s: %w", workType, err)
-		}
-		result = append(result, Option{Value: workType, Count: int(count), Selected: workType == asked})
-	}
-	return result, int(total), nil
-}
-
-// typesInView lists the types the reader can narrow to: what their app reads, or every type but those only one app reads
-func (s *Service) typesInView(app string, profile bool) []string {
-	for _, known := range format.Apps() {
+func (s *Service) typesInView(app string) []string {
+	for _, known := range format.NamedApps() {
 		if known.ID == app {
 			return s.reg.TypesRead(known)
 		}
 	}
-	types := slices.Sorted(slices.Values(block.Types()))
-	if profile {
-		return types
-	}
-	return slices.DeleteFunc(types, func(workType string) bool {
-		return slices.Contains(s.reg.OneAppTypes(), workType)
-	})
+	return slices.Sorted(slices.Values(block.Types()))
 }
 
 func profileListingValues(scope *ProfileListingScope) (*uuid.UUID, bool) {
@@ -363,7 +368,7 @@ func profileListingValues(scope *ProfileListingScope) (*uuid.UUID, bool) {
 }
 
 func formatsForApp(chosen string) []string {
-	for _, app := range format.Apps() {
+	for _, app := range format.NamedApps() {
 		if app.ID == chosen {
 			return app.Reads
 		}
@@ -371,117 +376,14 @@ func formatsForApp(chosen string) []string {
 	return nil
 }
 
-type chosenFacet struct {
-	FacetSelection
-	bucket block.Bucket
-}
-
-func declaredFacetSelections(workType string, requested []FacetSelection) []chosenFacet {
-	chosen := make([]chosenFacet, 0, len(requested))
-	for _, request := range requested {
-		facet, known := block.FacetByKey(workType, request.Key)
-		if !known {
-			continue
-		}
-		bucket, offered := facet.Bucket(request.Value)
-		if !offered {
-			continue
-		}
-		if slices.ContainsFunc(chosen, func(already chosenFacet) bool {
-			return already.FacetSelection == request
-		}) {
-			continue
-		}
-		chosen = append(chosen, chosenFacet{FacetSelection: request, bucket: bucket})
-	}
-	return chosen
-}
-
-func facetRanges(chosen []chosenFacet) (keys []string, lows, highs []int32) {
-	keys = make([]string, 0, len(chosen))
-	lows = make([]int32, 0, len(chosen))
-	highs = make([]int32, 0, len(chosen))
-	for _, one := range chosen {
-		keys = append(keys, one.Key)
-		lows = append(lows, int32(one.bucket.Min))
-		highs = append(highs, int32(one.bucket.Max))
-	}
-	return keys, lows, highs
-}
-
-func countedApps(
-	ctx context.Context,
-	queries *db.Queries,
-	base db.CountBrowseWorksParams,
-	selected string,
-) ([]Option, error) {
-	apps := format.Apps()
-	result := make([]Option, 0, len(apps))
-	for _, app := range apps {
-		params := base
-		params.App = app.ID
-		params.Formats = app.Reads
-		params.HiddenTypes = nil
-		count, err := queries.CountBrowseWorks(ctx, params)
-		if err != nil {
-			return nil, fmt.Errorf("count app %s: %w", app.ID, err)
-		}
-		result = append(result, Option{
-			Value: app.ID, Label: app.Label, Count: int(count),
-			Selected: app.ID == selected,
-		})
-	}
-	return result, nil
-}
-
-func countedFacets(
-	ctx context.Context,
-	queries *db.Queries,
-	base db.CountBrowseWorksParams,
-	chosen []chosenFacet,
-	definitions []block.Facet,
-) ([]Filter, error) {
-	result := make([]Filter, 0, len(definitions))
-	for _, definition := range definitions {
-		group := Filter{Key: string(definition.Key), Label: definition.Label}
-		for _, bucket := range definition.Buckets {
-			choice := chosenFacet{
-				FacetSelection: FacetSelection{
-					Key: string(definition.Key), Value: bucket.Value,
-				},
-				bucket: bucket,
-			}
-			picked := slices.Contains(chosen, choice)
-			candidate := slices.Clone(chosen)
-			if !picked {
-				candidate = append(candidate, choice)
-			}
-			keys, lows, highs := facetRanges(candidate)
-			params := base
-			params.FacetKeys, params.FacetLows, params.FacetHighs = keys, lows, highs
-			count, err := queries.CountBrowseWorks(ctx, params)
-			if err != nil {
-				return nil, fmt.Errorf("count facet %s=%s: %w", definition.Key, bucket.Value, err)
-			}
-			group.Options = append(group.Options, Option{
-				Value: bucket.Value, Label: bucket.Label, Count: int(count),
-				Selected: picked,
-			})
-		}
-		result = append(result, group)
-	}
-	return result, nil
-}
-
 type browseQuery struct {
-	Text   string
+	Words  []string
 	Author string
 	Tags   []string
 }
 
 func parseBrowseQuery(raw string) browseQuery {
-	var parsed browseQuery
-	var text []string
+	parsed := browseQuery{Words: []string{}, Tags: []string{}}
 	for _, token := range browseTokens(raw) {
 		lower := normalizeBrowseText(token)
 		switch {
@@ -492,10 +394,9 @@ func parseBrowseQuery(raw string) browseQuery {
 				parsed.Author = normalizeBrowseText(token[len("author:"):])
 			}
 		default:
-			text = append(text, lower)
+			parsed.Words = append(parsed.Words, lower)
 		}
 	}
-	parsed.Text = strings.Join(text, " ")
 	return parsed
 }
 

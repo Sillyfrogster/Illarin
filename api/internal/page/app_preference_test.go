@@ -28,7 +28,6 @@ type appReading struct {
 		Name string   `json:"name"`
 		Apps []string `json:"apps"`
 	} `json:"items"`
-	Apps []browseOption `json:"apps"`
 }
 
 func (r appReading) names() []string {
@@ -114,37 +113,24 @@ func oneAppThemeRouter(t *testing.T) (http.Handler, *http.Cookie) {
 	return router, session
 }
 
-func TestWithNoAppChosenBrowseMarksEveryWorkAndHoldsBackOneAppTypes(t *testing.T) {
+func TestWithNoAppChosenBrowseListsEveryKindAndMarksTheAppsThatOpenIt(t *testing.T) {
 	t.Parallel()
 	router, _ := oneAppThemeRouter(t)
 
-	unset := readApp(t, router, browseRequest("/v1/works"))
-	if unset.app() != "unset" || !slices.Equal(unset.names(), []string{"Ana"}) {
-		t.Fatalf("a reader with no app saw %v under app %s, want Ana alone", unset.names(), unset.app())
-	}
-	if !slices.Equal(unset.Items[0].Apps, []string{"sillytavern", "risu", "lumiverse"}) {
-		t.Errorf("Ana is marked with %v, want every app that reads a card", unset.Items[0].Apps)
-	}
-	if !slices.Contains(unset.types(), "character:1") || slices.Contains(unset.types(), "theme:1") || unset.AllTypes != 1 {
-		t.Errorf("types in view = %v of %d, want one character and no themes", unset.types(), unset.AllTypes)
-	}
-	for _, option := range unset.Apps {
-		if option.Value == "sillytavern" && option.Count != 2 {
-			t.Errorf("SillyTavern counts %d, want the theme it would show as well", option.Count)
+	for path, app := range map[string]string{
+		"/v1/works": "unset", "/v1/works?app=any": "any",
+		"/v1/works?app=notepad": "unset", "/v1/works?app=risu": "unset",
+	} {
+		all := readApp(t, router, browseRequest(path))
+		if all.app() != app || !slices.Equal(all.names(), []string{"Midnight violet", "Ana"}) {
+			t.Fatalf("%s showed %v under app %s, want both works under %s", path, all.names(), all.app(), app)
 		}
-	}
-
-	asked := readApp(t, router, browseRequest("/v1/works?type=theme"))
-	if !slices.Equal(asked.names(), []string{"Midnight violet"}) {
-		t.Errorf("asking for themes returned %v, want the theme", asked.names())
-	}
-	if !slices.Contains(asked.types(), "character:1") || !slices.Contains(asked.types(), "theme:1") || asked.AllTypes != 1 {
-		t.Errorf("asking for themes offered %v of %d, want the theme beside the card", asked.types(), asked.AllTypes)
-	}
-
-	unknown := readApp(t, router, browseRequest("/v1/works?app=notepad"))
-	if unknown.app() != "unset" || !slices.Equal(unknown.names(), []string{"Ana"}) {
-		t.Errorf("an app Illarin does not know gave %v under %s, want it ignored", unknown.names(), unknown.app())
+		if !slices.Contains(all.types(), "character:1") || !slices.Contains(all.types(), "theme:1") || all.AllTypes != 2 {
+			t.Errorf("%s types = %v of %d, want one character and one theme", path, all.types(), all.AllTypes)
+		}
+		if theme := all.Items[0]; !slices.Equal(theme.Apps, []string{"sillytavern"}) {
+			t.Errorf("the theme is marked with %v, want the one app that reads it", theme.Apps)
+		}
 	}
 }
 
@@ -160,9 +146,9 @@ func TestAChosenAppNarrowsTheFeedAndTheTypesToWhatItReads(t *testing.T) {
 		t.Errorf("SillyTavern types = %v of %d, want a character and a theme", tavern.types(), tavern.AllTypes)
 	}
 
-	risu := readApp(t, router, browseRequest("/v1/works?app=risu"))
-	if !slices.Equal(risu.names(), []string{"Ana"}) || !slices.Equal(risu.types(), []string{"character:1"}) {
-		t.Errorf("RisuAI saw %v with types %v, want Ana and characters only", risu.names(), risu.types())
+	lumiverse := readApp(t, router, browseRequest("/v1/works?app=lumiverse"))
+	if !slices.Equal(lumiverse.names(), []string{"Ana"}) || !slices.Equal(lumiverse.types(), []string{"character:1"}) {
+		t.Errorf("Lumiverse saw %v with types %v, want Ana and characters only", lumiverse.names(), lumiverse.types())
 	}
 
 	remembered := &http.Cookie{Name: page.AppCookie, Value: "sillytavern"}
@@ -171,8 +157,8 @@ func TestAChosenAppNarrowsTheFeedAndTheTypesToWhatItReads(t *testing.T) {
 		t.Errorf("the browser's app gave %v under %s, want SillyTavern's feed", signedOut.names(), signedOut.app())
 	}
 	everything := readApp(t, router, browseRequest("/v1/works?app=any", remembered))
-	if everything.app() != "any" || !slices.Equal(everything.names(), []string{"Ana"}) {
-		t.Errorf("any app gave %v under %s, want the shared feed", everything.names(), everything.app())
+	if everything.app() != "any" || len(everything.names()) != 2 {
+		t.Errorf("any app gave %v under %s, want both works", everything.names(), everything.app())
 	}
 }
 
@@ -187,7 +173,7 @@ func TestASignedInReadersAppIsKeptOnTheAccount(t *testing.T) {
 		t.Errorf("an unknown app saved with %d, want 400", refused.Code)
 	}
 	saved := apitest.Send(t, router, apitest.AuthorizedJSONRequest(
-		t, http.MethodPut, "/v1/account/app-preference", `{"app":"risu"}`, session,
+		t, http.MethodPut, "/v1/account/app-preference", `{"app":"lumiverse"}`, session,
 	))
 	if saved.Code != http.StatusNoContent {
 		t.Fatalf("save app status = %d, want 204: %s", saved.Code, saved.Body.String())
@@ -195,8 +181,8 @@ func TestASignedInReadersAppIsKeptOnTheAccount(t *testing.T) {
 
 	remembered := &http.Cookie{Name: page.AppCookie, Value: "sillytavern"}
 	reading := readApp(t, router, browseRequest("/v1/works", session, remembered))
-	if reading.app() != "risu" || !slices.Equal(reading.names(), []string{"Ana"}) {
-		t.Errorf("signed in, browse used %s and showed %v, want the account's RisuAI", reading.app(), reading.names())
+	if reading.app() != "lumiverse" || !slices.Equal(reading.names(), []string{"Ana"}) {
+		t.Errorf("signed in, browse used %s and showed %v, want the account's Lumiverse", reading.app(), reading.names())
 	}
 
 	answer := apitest.Send(t, router, browseRequest("/v1/account/preferences", session))
@@ -207,35 +193,7 @@ func TestASignedInReadersAppIsKeptOnTheAccount(t *testing.T) {
 	if err := json.Unmarshal(answer.Body.Bytes(), &preferences); err != nil {
 		t.Fatalf("decode preferences: %v", err)
 	}
-	if preferences.App == nil || *preferences.App != "risu" || preferences.NsfwPreference != "blurred" {
-		t.Errorf("preferences = %+v, want RisuAI and blurred", preferences)
-	}
-}
-
-func TestTheArtworkSettingFollowsTheAccount(t *testing.T) {
-	t.Parallel()
-	router, session := oneAppThemeRouter(t)
-
-	read := func() bool {
-		answer := apitest.Send(t, router, browseRequest("/v1/auth/session", session))
-		var state struct {
-			Artwork bool `json:"artwork"`
-		}
-		if err := json.Unmarshal(answer.Body.Bytes(), &state); err != nil {
-			t.Fatalf("decode session: %v", err)
-		}
-		return state.Artwork
-	}
-	if !read() {
-		t.Fatal("a new account has artwork off, want on")
-	}
-	saved := apitest.Send(t, router, apitest.AuthorizedJSONRequest(
-		t, http.MethodPut, "/v1/account/artwork", `{"on":false}`, session,
-	))
-	if saved.Code != http.StatusNoContent {
-		t.Fatalf("save artwork status = %d, want 204: %s", saved.Code, saved.Body.String())
-	}
-	if read() {
-		t.Error("after switching artwork off the session still says on")
+	if preferences.App == nil || *preferences.App != "lumiverse" || preferences.NsfwPreference != "blurred" {
+		t.Errorf("preferences = %+v, want Lumiverse and blurred", preferences)
 	}
 }

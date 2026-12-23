@@ -38,7 +38,7 @@ func TestRecentOrdersWorksByFirstPublication(t *testing.T) {
 	assertOrder(t, apitest.ListItems(t, router, "/v1/works?sort=recent"), drafted.ID, older)
 }
 
-func TestActivitySortsRankTheLast30DaysOfPublicWorksAndPageFromOneRanking(t *testing.T) {
+func TestMostDownloadedRanksTheLast30DaysOfPublicWorksAndPagesFromOneRanking(t *testing.T) {
 	t.Parallel()
 	router, session, pool := harness.NewConnectRouter(t)
 	first := apitest.PublishedCharacter(t, router, session)
@@ -51,10 +51,6 @@ func TestActivitySortsRankTheLast30DaysOfPublicWorksAndPageFromOneRanking(t *tes
 		t.Fatalf("unlist status = %d, want 204: %s", got.Code, got.Body.String())
 	}
 
-	readerAgent := func(reader int) string { return browserAgent + " reader/" + strconv.Itoa(reader) }
-	for reader, workID := range []string{first, first, second, third, unlisted, unlisted, unlisted} {
-		viewWork(t, router, workID, readerAgent(reader), nil)
-	}
 	downloads := 0
 	download := func(workID string, session *http.Cookie) {
 		t.Helper()
@@ -68,17 +64,13 @@ func TestActivitySortsRankTheLast30DaysOfPublicWorksAndPageFromOneRanking(t *tes
 			t.Fatalf("download status = %d, want 200: %s", got.Code, got.Body.String())
 		}
 	}
-	download(fourth, nil)
-	download(fourth, nil)
-	download(second, nil)
-	download(first, session)
-	download(unlisted, nil)
-	download(unlisted, nil)
-	download(unlisted, nil)
+	for _, workID := range []string{first, first, second, third, unlisted, unlisted, unlisted} {
+		download(workID, nil)
+	}
+	download(fourth, session)
 	if _, err := pool.Exec(t.Context(), `
 		insert into daily_totals (day, kind, work_id, count)
-		values ((now() at time zone 'utc')::date - 40, 'view', $1, 5),
-		       ((now() at time zone 'utc')::date - 40, 'download', $1, 3)
+		values ((now() at time zone 'utc')::date - 40, 'download', $1, 3)
 	`, second); err != nil {
 		t.Fatalf("insert activity from 40 days ago: %v", err)
 	}
@@ -91,30 +83,27 @@ func TestActivitySortsRankTheLast30DaysOfPublicWorksAndPageFromOneRanking(t *tes
 	}
 	rollUp(1)
 
-	viewed := apitest.ListPage(t, router, "/v1/works?sort=views&limit=2")
-	assertOrder(t, viewed.Items, first, third)
-	if viewed.NextCursor == nil || viewed.NextCursor.RankedOn == "" {
-		t.Fatalf("first page by views cursor = %+v, want one naming its ranking day", viewed.NextCursor)
+	ranked := apitest.ListPage(t, router, "/v1/works?sort=downloads&limit=2")
+	assertOrder(t, ranked.Items, first, third)
+	if ranked.NextCursor == nil || ranked.NextCursor.RankedOn == "" {
+		t.Fatalf("first page cursor = %+v, want one naming its ranking day", ranked.NextCursor)
 	}
-	for reader := range 5 {
-		viewWork(t, router, fourth, readerAgent(reader), nil)
+	for range 5 {
+		download(fourth, nil)
 	}
 	rollUp(2)
 
-	rest := apitest.ListItems(t, router, "/v1/works?sort=views&limit=2&before="+
-		url.QueryEscape(viewed.NextCursor.Before.Format(time.RFC3339Nano))+
-		"&beforeId="+viewed.NextCursor.BeforeID+"&beforeCount="+strconv.Itoa(viewed.NextCursor.BeforeCount)+
-		"&rankedOn="+viewed.NextCursor.RankedOn)
+	rest := apitest.ListItems(t, router, "/v1/works?sort=downloads&limit=2&before="+
+		url.QueryEscape(ranked.NextCursor.Before.Format(time.RFC3339Nano))+
+		"&beforeId="+ranked.NextCursor.BeforeID+"&beforeCount="+strconv.Itoa(ranked.NextCursor.BeforeCount)+
+		"&rankedOn="+ranked.NextCursor.RankedOn)
 	assertOrder(t, rest, second, fourth)
-	if card := rest[0]; card.ViewCount != 6 || card.DownloadCount != 4 {
-		t.Errorf("card counts = %d views and %d downloads, want the lifetime 6 and 4", card.ViewCount, card.DownloadCount)
-	}
-	if card := rest[1]; card.ViewCount != 5 || card.DownloadCount != 2 {
-		t.Errorf("card counts = %d views and %d downloads, want the current 5 and 2", card.ViewCount, card.DownloadCount)
+	if rest[0].DownloadCount != 4 || rest[1].DownloadCount != 5 {
+		t.Errorf("card counts = %d and %d downloads, want the lifetime 4 and the current 5",
+			rest[0].DownloadCount, rest[1].DownloadCount)
 	}
 
-	assertOrder(t, apitest.ListItems(t, router, "/v1/works?sort=views"), fourth, first, third, second)
-	assertOrder(t, apitest.ListItems(t, router, "/v1/works?sort=downloads"), fourth, second, third, first)
+	assertOrder(t, apitest.ListItems(t, router, "/v1/works?sort=downloads"), fourth, first, third, second)
 }
 
 func assertOrder(t *testing.T, items []apitest.ListedWork, want ...string) {

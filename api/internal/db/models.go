@@ -727,8 +727,8 @@ type WorkPublicWork struct {
 	Name               interface{}
 	Blurb              interface{}
 	Tags               []string
-	CoverMediaID       pgtype.UUID
-	IsNsfw             bool
+	CoverMediaID       interface{}
+	IsNsfw             interface{}
 	Visibility         string
 	CreatedAt          pgtype.Timestamptz
 	UpdatedAt          pgtype.Timestamptz
@@ -849,6 +849,10 @@ type WorkVersion struct {
 	NotesEditedAt         pgtype.Timestamptz
 	WithdrawnAt           pgtype.Timestamptz
 	WithdrawalExplanation pgtype.Text
+	Name                  pgtype.Text
+	Blurb                 pgtype.Text
+	CoverMediaID          pgtype.UUID
+	IsNsfw                pgtype.Bool
 }
 
 type WorkVersionMedium struct {

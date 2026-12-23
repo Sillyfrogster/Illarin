@@ -13,8 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const tagSuggestionLimit = 8
-
 func (h *Handlers) ListWorks(c *gin.Context) {
 	q := api.ReadQuery(c)
 	aliasBrowseQuery(q)
@@ -23,7 +21,7 @@ func (h *Handlers) ListWorks(c *gin.Context) {
 		App:         api.QueryText[string](q, "app"),
 		Creator:     api.QueryText[string](q, "creator"),
 		Q:           api.QueryText[string](q, "q"),
-		Facet:       api.QueryList(q, "facet"),
+		Tag:         api.QueryList(q, "tag"),
 		Nsfw:        api.QueryText[ListWorksParamsNsfw](q, "nsfw"),
 		Sort:        api.QueryText[ListWorksParamsSort](q, "sort"),
 		Limit:       api.QueryNumber(q, "limit"),
@@ -64,8 +62,8 @@ func (h *Handlers) ListWorks(c *gin.Context) {
 	if params.Q != nil {
 		f.Query = *params.Q
 	}
-	if params.Facet != nil {
-		f.Facets = parseFacets(*params.Facet)
+	if params.Tag != nil {
+		f.Tags = *params.Tag
 	}
 	if params.Sort != nil {
 		f.Sort = string(*params.Sort)
@@ -121,32 +119,16 @@ func (h *Handlers) ListWorks(c *gin.Context) {
 		value := WorkListEmptyState(found.EmptyState)
 		empty = &value
 	}
-	apps := make([]BrowseOption, 0, len(found.Apps))
-	for _, option := range found.Apps {
-		apps = append(apps, BrowseOption{
-			Value: option.Value, Label: option.Label, Count: option.Count, Selected: option.Selected,
-		})
-	}
 	types := make([]BrowseTypeCount, 0, len(found.Types))
-	for _, option := range found.Types {
-		types = append(types, BrowseTypeCount{Value: option.Value, Count: option.Count})
-	}
-	facets := make([]BrowseFacet, 0, len(found.Facets))
-	for _, group := range found.Facets {
-		options := make([]BrowseOption, 0, len(group.Options))
-		for _, option := range group.Options {
-			options = append(options, BrowseOption{
-				Value: option.Value, Label: option.Label, Count: option.Count, Selected: option.Selected,
-			})
-		}
-		facets = append(facets, BrowseFacet{Key: group.Key, Label: group.Label, Options: options})
+	for _, one := range found.Types {
+		types = append(types, BrowseTypeCount{Value: one.Value, Count: one.Count})
 	}
 	c.JSON(http.StatusOK, WorkList{
-		App:   app,
-		Types: types, AllTypes: found.AllTypes,
+		App: app, Apps: AppNames(appIDs()),
+		Types: types, AllTypes: found.AllTypes, Tags: toAPITagCounts(found.Tags),
 		Items: items, Total: found.Total, Suppressed: found.Suppressed,
 		NSFWPreference: WorkListNSFWPreference(preference),
-		NextCursor:     next, Apps: apps, Facets: facets, EmptyState: empty,
+		NextCursor:     next, EmptyState: empty,
 	})
 }
 
@@ -167,24 +149,11 @@ func cursorFrom(params ListWorksParams) (*Cursor, bool) {
 	return cursor, true
 }
 
-func parseFacets(raw []string) []FacetSelection {
-	out := make([]FacetSelection, 0, len(raw))
-	for _, pair := range raw {
-		key, value, split := strings.Cut(pair, "=")
-		if !split {
-			continue
-		}
-		out = append(out, FacetSelection{Key: key, Value: value})
-	}
-	return out
-}
-
-// SuggestTags answers the search field's tag suggestions under the reader's adult content setting
-func (h *Handlers) SuggestTags(c *gin.Context) {
+func (h *Handlers) Suggest(c *gin.Context) {
 	q := api.ReadQuery(c)
-	params := SuggestTagsParams{
+	params := SuggestParams{
 		Q:    api.QueryText[string](q, "q"),
-		Nsfw: api.QueryText[SuggestTagsParamsNsfw](q, "nsfw"),
+		Nsfw: api.QueryText[SuggestParamsNsfw](q, "nsfw"),
 	}
 	if q.Refused(c) {
 		return
@@ -202,16 +171,29 @@ func (h *Handlers) SuggestTags(c *gin.Context) {
 	if params.Q != nil {
 		typed = *params.Q
 	}
-	found, err := h.works.SuggestTags(c.Request.Context(), typed, preference, tagSuggestionLimit)
+	found, err := h.works.Suggest(c.Request.Context(), typed, preference)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "could not suggest tags")
+		api.Refuse(c, http.StatusInternalServerError, "could not search")
 		return
 	}
-	tags := make([]WorkTagSuggestion, 0, len(found))
-	for _, tag := range found {
-		tags = append(tags, WorkTagSuggestion{Value: tag.Value, Count: tag.Count})
+	creators := make([]SuggestedCreator, 0, len(found.Creators))
+	for _, creator := range found.Creators {
+		creators = append(creators, SuggestedCreator{
+			Handle: creator.Handle, DisplayName: creator.DisplayName,
+			AvatarUrl: creator.AvatarURL, Works: creator.Works,
+		})
 	}
-	c.JSON(http.StatusOK, WorkTagSuggestionList{Tags: tags})
+	c.JSON(http.StatusOK, SearchSuggestions{
+		Works: ToAPIBrowseWorks(found.Works), Creators: creators, Tags: toAPITagCounts(found.Tags),
+	})
+}
+
+func toAPITagCounts(found []Count) []WorkTagCount {
+	tags := make([]WorkTagCount, 0, len(found))
+	for _, tag := range found {
+		tags = append(tags, WorkTagCount{Value: tag.Value, Count: tag.Count})
+	}
+	return tags
 }
 
 func toAPITags(found []DetailTag) []WorkTag {
@@ -224,11 +206,15 @@ func toAPITags(found []DetailTag) []WorkTag {
 
 // ListApps lists the apps a reader can pick as theirs
 func (h *Handlers) ListApps(c *gin.Context) {
-	ids := make([]string, 0, len(format.Apps()))
-	for _, app := range format.Apps() {
+	c.JSON(http.StatusOK, AppList{Apps: AppNames(appIDs())})
+}
+
+func appIDs() []string {
+	ids := []string{}
+	for _, app := range format.NamedApps() {
 		ids = append(ids, app.ID)
 	}
-	c.JSON(http.StatusOK, AppList{Apps: AppNames(ids)})
+	return ids
 }
 
 // ToAPIBrowseWorks writes browse items as the site reads them on a card

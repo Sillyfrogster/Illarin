@@ -780,19 +780,19 @@ func TestSignUpKeepsTheAppAndAdultContentPickedOnTheSignUpPage(t *testing.T) {
 		t.Errorf("email sign-up saved %s, want lumiverse hidden", got)
 	}
 
-	begin := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, "/v1/auth/discord?app=risu&nsfw=shown", nil))
+	begin := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, "/v1/auth/discord?app=lumiverse&nsfw=shown", nil))
 	if begin.Code != http.StatusSeeOther {
 		t.Fatalf("begin status = %d, want 303: %s", begin.Code, begin.Body.String())
 	}
 	created := apitest.Send(t, r, oauthCallbackRequest(t, begin, "accepted"))
 	session := responseCookie(t, created, api.SessionCookie)
-	if got := readPreferences(t, r, session); got != "risu shown" {
-		t.Errorf("Discord sign-up saved %s, want risu shown", got)
+	if got := readPreferences(t, r, session); got != "lumiverse shown" {
+		t.Errorf("Discord sign-up saved %s, want lumiverse shown", got)
 	}
 
 	again := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, "/v1/auth/discord?app=sillytavern&nsfw=hidden", nil))
 	returning := apitest.Send(t, r, oauthCallbackRequest(t, again, "accepted"))
-	if got := readPreferences(t, r, responseCookie(t, returning, api.SessionCookie)); got != "risu shown" {
+	if got := readPreferences(t, r, responseCookie(t, returning, api.SessionCookie)); got != "lumiverse shown" {
 		t.Errorf("signing in again changed the preferences to %s", got)
 	}
 }

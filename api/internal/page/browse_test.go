@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
@@ -18,7 +17,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/character"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type browseModule struct{}
@@ -113,7 +111,7 @@ func TestBrowseReturnsOnlyCardContentAndTheReadersEffectiveCount(t *testing.T) {
 	}
 }
 
-func TestTagSuggestionsMatchWhatTheReaderTypedAndHideAdultWorksWhenHidden(t *testing.T) {
+func TestSuggestionsMatchWhatTheReaderTypedAndHideAdultWorksWhenHidden(t *testing.T) {
 	t.Parallel()
 	router, session, works := harness.NewVerifiedUploadRouter(t, format.NewRegistry())
 	entries := []struct {
@@ -134,48 +132,61 @@ func TestTagSuggestionsMatchWhatTheReaderTypedAndHideAdultWorksWhenHidden(t *tes
 	}
 
 	cases := []struct {
-		query string
-		nsfw  string
-		want  []string
+		query    string
+		nsfw     string
+		tags     []string
+		works    []string
+		creators []string
 	}{
-		{query: "fan", nsfw: "blurred", want: []string{"fantasy", "fan fiction"}},
-		{query: "FAN", nsfw: "hidden", want: []string{"fantasy"}},
-		{query: "burn", nsfw: "blurred", want: []string{"slow burn"}},
-		{query: "  ", nsfw: "blurred", want: nil},
-		{query: "zzz", nsfw: "blurred", want: nil},
+		{query: "fan", nsfw: "blurred", tags: []string{"fantasy", "fan fiction"},
+			works: []string{"Night Court", "Quiet Harbor", "Moon Garden"}},
+		{query: "FAN", nsfw: "hidden", tags: []string{"fantasy"}, works: []string{"Quiet Harbor", "Moon Garden"}},
+		{query: "court", nsfw: "hidden"},
+		{query: "verified", nsfw: "hidden", works: []string{"Quiet Harbor", "Moon Garden"},
+			creators: []string{"verified.creator"}},
+		{query: "  ", nsfw: "blurred"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.query+" "+tc.nsfw, func(t *testing.T) {
 			response := apitest.Send(t, router, httptest.NewRequest(
-				http.MethodGet, "/v1/tags?nsfw="+tc.nsfw+"&q="+url.QueryEscape(tc.query), nil,
+				http.MethodGet, "/v1/suggestions?nsfw="+tc.nsfw+"&q="+url.QueryEscape(tc.query), nil,
 			))
 			if response.Code != http.StatusOK {
 				t.Fatalf("suggest status = %d, want 200: %s", response.Code, response.Body.String())
 			}
 			var body struct {
+				Works []struct {
+					Name string `json:"name"`
+				} `json:"works"`
+				Creators []struct {
+					Handle string `json:"handle"`
+				} `json:"creators"`
 				Tags []struct {
 					Value string `json:"value"`
-					Count int    `json:"count"`
 				} `json:"tags"`
 			}
 			if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 				t.Fatalf("decode suggestions: %v", err)
 			}
-			got := make([]string, len(body.Tags))
-			for i, tag := range body.Tags {
-				got[i] = tag.Value
+			var tags, works, creators []string
+			for _, tag := range body.Tags {
+				tags = append(tags, tag.Value)
 			}
-			if !slices.Equal(got, tc.want) {
-				t.Errorf("suggestions for %q = %v, want %v", tc.query, got, tc.want)
+			for _, work := range body.Works {
+				works = append(works, work.Name)
 			}
-			if tc.query == "fan" && body.Tags[0].Count != 2 {
-				t.Errorf("fantasy count = %d, want 2 works", body.Tags[0].Count)
+			for _, creator := range body.Creators {
+				creators = append(creators, creator.Handle)
+			}
+			if !slices.Equal(tags, tc.tags) || !slices.Equal(works, tc.works) || !slices.Equal(creators, tc.creators) {
+				t.Errorf("suggestions for %q = works %v, creators %v, tags %v; want %v, %v, %v",
+					tc.query, works, creators, tags, tc.works, tc.creators, tc.tags)
 			}
 		})
 	}
 }
 
-func TestBrowseSearchUsesCatalogWordsAndItsTwoQualifiers(t *testing.T) {
+func TestSearchFindsEveryWordInNamesBlurbsTagsAndCreators(t *testing.T) {
 	t.Parallel()
 	router, session, works := harness.NewVerifiedUploadRouter(t, format.NewRegistry())
 	entries := []struct {
@@ -209,9 +220,10 @@ func TestBrowseSearchUsesCatalogWordsAndItsTwoQualifiers(t *testing.T) {
 		query string
 		want  []string
 	}{
-		{query: "MOON", want: []string{"Quiet Harbor", "Moon Garden"}},
+		{query: "MOON", want: []string{"Moon Garden", "Quiet Harbor"}},
+		{query: "patient moon", want: []string{"Moon Garden"}},
 		{query: "verified.creator", want: []string{"Mood:gentle", "Quiet Harbor", "Moon Garden"}},
-		{query: "botanical", want: nil},
+		{query: "botanical", want: []string{"Quiet Harbor", "Moon Garden"}},
 		{query: "tag:botanical", want: []string{"Quiet Harbor", "Moon Garden"}},
 		{query: `tag:"slow burn"`, want: []string{"Quiet Harbor"}},
 		{query: `tag:botanical tag:"slow burn"`, want: []string{"Quiet Harbor"}},
@@ -247,23 +259,14 @@ func TestBrowseSearchUsesCatalogWordsAndItsTwoQualifiers(t *testing.T) {
 	}
 }
 
-type browseOption struct {
-	Value    string `json:"value"`
-	Label    string `json:"label"`
-	Count    int    `json:"count"`
-	Selected bool   `json:"selected"`
-}
-
-type browseFacetGroup struct {
-	Key     string         `json:"key"`
-	Label   string         `json:"label"`
-	Options []browseOption `json:"options"`
+type browseApp struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
 }
 
 type browseReading struct {
-	Names  []string
-	Apps   []browseOption
-	Facets []browseFacetGroup
+	Names []string
+	Apps  []browseApp
 }
 
 func readBrowse(t *testing.T, router http.Handler, path string) browseReading {
@@ -276,168 +279,16 @@ func readBrowse(t *testing.T, router http.Handler, path string) browseReading {
 		Items []struct {
 			Name string `json:"name"`
 		} `json:"items"`
-		Apps   []browseOption     `json:"apps"`
-		Facets []browseFacetGroup `json:"facets"`
+		Apps []browseApp `json:"apps"`
 	}
 	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode browse response: %v", err)
 	}
-	reading := browseReading{Apps: body.Apps, Facets: body.Facets}
+	reading := browseReading{Apps: body.Apps}
 	for _, item := range body.Items {
 		reading.Names = append(reading.Names, item.Name)
 	}
 	return reading
-}
-
-func facetGroup(t *testing.T, groups []browseFacetGroup, key string) browseFacetGroup {
-	t.Helper()
-	for _, group := range groups {
-		if group.Key == key {
-			return group
-		}
-	}
-	t.Fatalf("no %s facet among %+v", key, groups)
-	return browseFacetGroup{}
-}
-
-func TestFacetsAreTypeScopedAndFilterOnElementContent(t *testing.T) {
-	t.Parallel()
-	registry := format.NewRegistry()
-	if err := registry.Register(browseModule{}); err != nil {
-		t.Fatalf("register browse module: %v", err)
-	}
-	router, session, works := harness.NewVerifiedUploadRouter(t, registry)
-	metadata := apitest.ExampleMetadata("Aster")
-	metadata["filename"] = "aster.json"
-	apitest.UploadAndFinish(t, router, session, works, metadata, []byte(`{"card":true,"lorebook":"Ash"}`))
-	metadata = apitest.ExampleMetadata("Storm")
-	metadata["filename"] = "storm.json"
-	apitest.UploadAndFinish(t, router, session, works, metadata, []byte(`{"card":true}`))
-
-	mixed := readBrowse(t, router, "/v1/works")
-	if len(mixed.Facets) != 0 {
-		t.Fatalf("the mixed catalog offered %+v, want no facets", mixed.Facets)
-	}
-
-	scoped := readBrowse(t, router, "/v1/works?kind=character")
-	keys := make([]string, 0, len(scoped.Facets))
-	for _, group := range scoped.Facets {
-		keys = append(keys, group.Key)
-	}
-	want := []string{"lorebook", "alternate_greetings", "expressions", "gallery"}
-	if !slices.Equal(keys, want) {
-		t.Fatalf("character facets = %v, want %v", keys, want)
-	}
-	lorebook := facetGroup(t, scoped.Facets, "lorebook")
-	if lorebook.Options[0].Count != 1 || lorebook.Options[1].Count != 1 {
-		t.Errorf("lorebook counts = %+v, want one carrying and one not", lorebook.Options)
-	}
-
-	carried := readBrowse(t, router, "/v1/works?kind=character&facet=lorebook%3Dtrue")
-	if !slices.Equal(carried.Names, []string{"Aster"}) {
-		t.Fatalf("works with a lorebook = %v, want Aster", carried.Names)
-	}
-	none := readBrowse(t, router, "/v1/works?kind=character&facet=lorebook%3Dfalse")
-	if !slices.Equal(none.Names, []string{"Storm"}) {
-		t.Fatalf("works with no lorebook = %v, want Storm", none.Names)
-	}
-}
-
-func TestArrangingThePageChangesNoFilterResult(t *testing.T) {
-	t.Parallel()
-	r, session, works, _ := harness.NewCharacterUploadRouterWithPool(t)
-	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.PlainCard)
-	apitest.GivePictures(t, r, session, workID, "gallery", "gallery")
-	apitest.PublishCharacter(t, r, session, workID)
-
-	before := readBrowse(t, r, "/v1/works?kind=character&facet=gallery%3Dtrue")
-	if !slices.Equal(before.Names, []string{"Ana"}) {
-		t.Fatalf("a gallery answered %v, want Ana", before.Names)
-	}
-
-	page := apitest.FetchStartedWork(t, r, session, workID)
-	gallery := apitest.BlockNamed(t, page.Blocks, "gallery")
-	messagesBlock := apitest.BlockNamed(t, page.Blocks, "messages")
-
-	renamed := apitest.EditableBlock(gallery)
-	title := "Concept art"
-	renamed.Title = &title
-	if response := apitest.SaveBlock(t, r, session, workID, gallery.ID, renamed); response.Code != http.StatusOK {
-		t.Fatalf("rename the gallery: %d %s", response.Code, response.Body.String())
-	}
-	reordered := apitest.ArrangeBlocks(t, r, session, workID, []apitest.ArrangedBlock{
-		{ID: gallery.ID, Width: gallery.Width},
-		{ID: messagesBlock.ID, Width: messagesBlock.Width},
-		{ID: apitest.BlockNamed(t, page.Blocks, "character_core").ID, Width: "full"},
-	})
-	if reordered.Code != http.StatusOK {
-		t.Fatalf("reorder the page: %d %s", reordered.Code, reordered.Body.String())
-	}
-
-	messages := apitest.EditableBlock(messagesBlock)
-	messages.Layout = "stack-3"
-	messages.Elements[0].Slot = "top"
-	messages.Elements[1].Slot = "middle"
-	if response := apitest.SaveBlock(t, r, session, workID, messagesBlock.ID, messages); response.Code != http.StatusOK {
-		t.Fatalf("make room in Messages: %d %s", response.Code, response.Body.String())
-	}
-	move := httptest.NewRequest(
-		http.MethodPost,
-		"/v1/works/"+workID+"/blocks/"+gallery.ID+"/move-and-remove",
-		strings.NewReader(`{"destinationBlockId":"`+messagesBlock.ID+`"}`),
-	)
-	move.Header.Set("Content-Type", "application/json")
-	if moved := apitest.Send(t, r, apitest.Authorized(move, session)); moved.Code != http.StatusOK {
-		t.Fatalf("move the gallery into Messages: %d %s", moved.Code, moved.Body.String())
-	}
-
-	after := readBrowse(t, r, "/v1/works?kind=character&facet=gallery%3Dtrue")
-	if !slices.Equal(after.Names, before.Names) {
-		t.Fatalf("arranging the page changed the filter result to %v, want %v", after.Names, before.Names)
-	}
-}
-
-func TestContentInsideACustomBlockAnswersNoFacet(t *testing.T) {
-	t.Parallel()
-	router, session := harness.NewVerifiedRouter(t)
-	started := apitest.StartCharacter(t, router, session)
-	apitest.WriteCharacterFloor(t, router, session, started)
-	custom := apitest.AddedBlock(t, apitest.AddBlock(t, router, session, started.ID, "custom_block", "text_set"))
-	if response := apitest.PublishWork(t, router, session, started.ID); response.Code != http.StatusOK {
-		t.Fatalf("publish status = %d: %s", response.Code, response.Body.String())
-	}
-
-	body := apitest.EditableBlock(custom)
-	body.Elements[0].Content = json.RawMessage(
-		`{"texts":[{"text":"One"},{"text":"Two"},{"text":"Three"}]}`,
-	)
-	if response := apitest.SaveBlock(t, router, session, started.ID, custom.ID, body); response.Code != http.StatusOK {
-		t.Fatalf("save the custom block status = %d: %s", response.Code, response.Body.String())
-	}
-
-	for _, bucket := range []string{"1", "2-4", "5-up"} {
-		found := readBrowse(t, router, "/v1/works?kind=character&facet=alternate_greetings%3D"+bucket)
-		if len(found.Names) != 0 {
-			t.Fatalf("a heading the creator invented answered bucket %q: %v", bucket, found.Names)
-		}
-	}
-}
-
-func TestAnEmptyBlockNeverAnswersAsCarried(t *testing.T) {
-	t.Parallel()
-	r, session, works, _ := harness.NewCharacterUploadRouterWithPool(t)
-	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.PlainCard)
-	apitest.AddedBlock(t, apitest.AddBlock(t, r, session, workID, "expressions", "image_set"))
-	apitest.PublishCharacter(t, r, session, workID)
-
-	carried := readBrowse(t, r, "/v1/works?kind=character&facet=expressions%3Dtrue")
-	if len(carried.Names) != 0 {
-		t.Fatalf("an empty expression set answered as carried: %v", carried.Names)
-	}
-	none := readBrowse(t, r, "/v1/works?kind=character&facet=expressions%3Dfalse")
-	if !slices.Equal(none.Names, []string{"Ana"}) {
-		t.Fatalf("an empty expression set answered %v, want the none bucket", none.Names)
-	}
 }
 
 func TestTheAppControlNamesAppsAndMatchesThroughOfferedFormats(t *testing.T) {
@@ -461,13 +312,8 @@ func TestTheAppControlNamesAppsAndMatchesThroughOfferedFormats(t *testing.T) {
 	for _, option := range all.Apps {
 		labels = append(labels, option.Label)
 	}
-	if !slices.Equal(labels, []string{"SillyTavern", "RisuAI", "Lumiverse"}) {
+	if !slices.Equal(labels, []string{"SillyTavern", "Lumiverse"}) {
 		t.Fatalf("the app control offered %v, want the apps Illarin names", labels)
-	}
-	for _, option := range all.Apps {
-		if option.Count != 1 {
-			t.Errorf("%s count = %d, want the card every named app can open", option.Label, option.Count)
-		}
 	}
 
 	named := readBrowse(t, router, "/v1/works?app=sillytavern")
@@ -480,31 +326,14 @@ func TestTheAppControlNamesAppsAndMatchesThroughOfferedFormats(t *testing.T) {
 	}
 }
 
-func facetComputedAt(t *testing.T, pool *pgxpool.Pool, workID string) time.Time {
-	t.Helper()
-	var computedAt time.Time
-	if err := pool.QueryRow(context.Background(), `
-		select facet_computed_at from work_summaries where work_id = $1
-	`, workID).Scan(&computedAt); err != nil {
-		t.Fatalf("read the facet summary: %v", err)
-	}
-	return computedAt
-}
-
-func TestLiveArrangementUpdatesPublishedFiltersAndKeepsExports(t *testing.T) {
+func TestHidingABlockLeavesThePublishedDownloadAlone(t *testing.T) {
 	t.Parallel()
 	r, session, works, pool := harness.NewCharacterUploadRouterWithPool(t)
 	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.PlainCard)
 	apitest.GiveExpressions(t, r, session, workID)
 	apitest.PublishCharacter(t, r, session, workID)
 
-	shown := readBrowse(t, r, "/v1/works?kind=character&facet=expressions%3Dtrue")
-	if !slices.Equal(shown.Names, []string{"Ana"}) {
-		t.Fatalf("a shown expression set answered %v, want Ana", shown.Names)
-	}
-
 	exportedAt := apitest.SummaryComputedAt(t, pool, workID)
-	measuredAt := facetComputedAt(t, pool, workID)
 	number := apitest.VersionNumber(t, pool, workID)
 
 	page := apitest.FetchStartedWork(t, r, session, workID)
@@ -521,20 +350,8 @@ func TestLiveArrangementUpdatesPublishedFiltersAndKeepsExports(t *testing.T) {
 	if after := apitest.SummaryComputedAt(t, pool, workID); !after.Equal(exportedAt) {
 		t.Error("hiding a block moved the export half of the summary")
 	}
-	if after := facetComputedAt(t, pool, workID); !after.After(measuredAt) {
-		t.Error("hiding a block left the facet half of the summary alone")
-	}
 	if after := apitest.VersionNumber(t, pool, workID); after != number {
 		t.Errorf("version number = %d, want %d after a hide", after, number)
-	}
-
-	carried := readBrowse(t, r, "/v1/works?kind=character&facet=expressions%3Dtrue")
-	if len(carried.Names) != 0 {
-		t.Fatalf("hidden expressions still matched the published filter: %v", carried.Names)
-	}
-	none := readBrowse(t, r, "/v1/works?kind=character&facet=expressions%3Dfalse")
-	if !slices.Equal(none.Names, []string{"Ana"}) {
-		t.Fatalf("a hidden expression set answered %v, want the none bucket", none.Names)
 	}
 
 	export, err := download.NewService(works.Pool(), works).OpenExport(
