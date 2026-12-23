@@ -1,12 +1,13 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import type { Twin } from "@/components/work-page/Twin";
 import type { LoreChapter } from "@/lib/page-view";
 import type { PresetView } from "@/lib/preset-view";
 
 export type Preset = Omit<PresetView, "steady"> & {
   steady: LoreChapter[];
-  twins: { app: string; id: string; name: string }[];
+  twins: Twin[];
 };
 
 const PresetContext = createContext<Preset | null>(null);

@@ -1,5 +1,5 @@
 import type { WorkDetail } from "@/lib/api/query";
-import { entries, fill, groups, prose, type Script } from "./work-view";
+import { entries, fill, groups, prose, type Script, tidy } from "./work-view";
 
 export type LoreEntry = {
   id: string;
@@ -16,6 +16,8 @@ export type LoreEntry = {
   script?: Script;
 };
 export type LoreChapter = { name: string; entries: LoreEntry[] };
+
+export type Topic = { title: string; text: string; links?: boolean };
 
 export const ENTRIES = { one: "entry", many: "entries" };
 
@@ -161,5 +163,38 @@ export function loreOf(work: WorkDetail, name: string): LoreEntry[] {
         },
       ];
     }),
+  );
+}
+
+const titled = (one: { name?: string; text: string }) =>
+  one.name ? `### ${one.name}\n${one.text}` : one.text;
+
+// elements without a role are the ones a creator added to the page themselves
+export function addedTopics(work: WorkDetail, name: string): Topic[] {
+  return work.blocks.flatMap((block) =>
+    block.hidden
+      ? []
+      : block.elements.flatMap((one) => {
+          if (one.role || one.isEmpty) return [];
+          const {
+            links = [],
+            text = "",
+            texts = [],
+          } = one.content as {
+            links?: { label: string; note?: string; url: string }[];
+            text?: string;
+            texts?: { name?: string; text: string }[];
+          };
+          const title = tidy(block.title);
+          const written = [text, ...texts.map(titled)].filter(Boolean);
+          if (written.length)
+            return [{ title, text: fill(written.join("\n\n"), name) }];
+          const listed = links.map(({ label, note, url }) =>
+            [`- [${label || url}](${url})`, note].filter(Boolean).join("  \n"),
+          );
+          return listed.length
+            ? [{ title, text: listed.join("\n"), links: true }]
+            : [];
+        }),
   );
 }

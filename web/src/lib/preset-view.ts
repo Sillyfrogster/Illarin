@@ -4,6 +4,7 @@ import type {
   WorkDetail,
 } from "@/lib/api/query";
 import {
+  addedTopics,
   captionsOf,
   type LoreEntry,
   notesOf,
@@ -11,6 +12,7 @@ import {
   plain,
   premiseOf,
   readable,
+  type Topic,
   tokenCount,
 } from "./page-view";
 import { nameSlot } from "./preset-slots";
@@ -38,9 +40,8 @@ export type Choice = {
   about: string;
   options: Option[];
 };
-export type Guide = { title: string; text: string; links?: boolean };
 export type PresetView = PageView & {
-  guide: Guide[];
+  guide: Topic[];
   choices: Choice[];
   steady: { name: string; ids: string[] }[];
   settings: { name: string; value: string }[];
@@ -433,7 +434,7 @@ const manual = (text: string) =>
     .trim();
 
 // an option that only sets a variable says nothing itself, but the instructions often do
-function explain(choices: Choice[], guide: Guide[]) {
+function explain(choices: Choice[], guide: Topic[]) {
   const lines = guide.flatMap((one) => one.text.split("\n"));
   for (const choice of choices)
     for (const option of choice.options) {
@@ -453,29 +454,6 @@ function explain(choices: Choice[], guide: Guide[]) {
     }
 }
 
-// elements without a role are the ones a creator added to the page themselves
-function addedTo(work: WorkDetail, name: string): Guide[] {
-  return work.blocks.flatMap((block) =>
-    block.hidden
-      ? []
-      : block.elements.flatMap((one) => {
-          if (one.role || one.isEmpty) return [];
-          const { links = [], text = "" } = one.content as {
-            links?: { label: string; note?: string; url: string }[];
-            text?: string;
-          };
-          const title = tidy(block.title);
-          if (text.trim()) return [{ title, text: fill(text, name) }];
-          const listed = links.map(({ label, note, url }) =>
-            [`- [${label || url}](${url})`, note].filter(Boolean).join("  \n"),
-          );
-          return listed.length
-            ? [{ title, text: listed.join("\n"), links: true }]
-            : [];
-        }),
-  );
-}
-
 export function presetView(work: WorkDetail): PresetView {
   const name = shortName(work.name);
   const shelves = shelvesOf(work);
@@ -484,7 +462,7 @@ export function presetView(work: WorkDetail): PresetView {
   const choices: Choice[] = [];
   const steady: PresetView["steady"] = [];
   const loose: Option[] = [];
-  const guide: Guide[] =
+  const guide: Topic[] =
     written.length > 20 ? [{ title: "", text: written }] : [];
   for (const shelf of shelves) {
     for (const one of shelf.items) {
@@ -512,7 +490,7 @@ export function presetView(work: WorkDetail): PresetView {
     if (same) same.ids.push(...ids);
     else steady.push({ name: chapter, ids });
   }
-  guide.push(...addedTo(work, name));
+  guide.push(...addedTopics(work, name));
   explain(choices, guide);
   if (loose.length)
     choices.push({

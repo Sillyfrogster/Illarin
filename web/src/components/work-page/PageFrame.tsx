@@ -44,11 +44,12 @@ import { type Fact, Top } from "./Top";
 
 const SAME_CHANGE = 900;
 const COOKIE_ROOM = 2400;
+const SHELVES: Record<string, string> = { preset: "prompts", theme: "code" };
 
 // the entry named in the address, or an empty one when the reader is open at its start
 function placed(): string | undefined {
   const [tab, item] = location.hash.slice(1).split("/");
-  return /^(lorebook|prompts)$/.test(tab) && item !== undefined
+  return /^(lorebook|prompts|code)$/.test(tab) && item !== undefined
     ? decodeURIComponent(item)
     : undefined;
 }
@@ -116,7 +117,7 @@ export function PageFrame({
       );
   }, [view.adult, view.id]);
 
-  const shelf = view.type === "preset" ? "prompts" : "lorebook";
+  const shelf = SHELVES[view.type] ?? "lorebook";
   const go = useCallback(
     (next?: string) => {
       const inside = placed() !== undefined;

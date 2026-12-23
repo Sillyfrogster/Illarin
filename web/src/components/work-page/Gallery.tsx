@@ -9,8 +9,7 @@ import type { Picture } from "@/lib/work-view";
 import { usePage } from "./page-context";
 import { Section } from "./Section";
 
-const ZOOM =
-  "overflow-hidden rounded-(--corner) bg-media [&_[data-rmiz-btn-zoom]]:hidden";
+const ZOOM = "overflow-hidden rounded-(--corner) bg-media";
 
 export function Gallery() {
   const { theme, view } = usePage();
@@ -156,6 +155,7 @@ function Shot({
         alt={caption ?? ""}
         className={ZOOM}
         detailSrc={source(picture.url)}
+        plain
       >
         {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
         <img
@@ -205,6 +205,7 @@ function Slides({ pictures }: { pictures: Picture[] }) {
           alt={caption ?? ""}
           className={ZOOM}
           detailSrc={source(now.url)}
+          plain
         >
           {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
           <img

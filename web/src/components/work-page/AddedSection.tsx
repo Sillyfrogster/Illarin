@@ -26,8 +26,9 @@ export function AddedSection({ section }: { section: Added }) {
         <figure className="m-0">
           <ImageZoom
             alt={section.caption}
-            className="overflow-hidden rounded-(--corner) bg-media [&_[data-rmiz-btn-zoom]]:hidden"
+            className="overflow-hidden rounded-(--corner) bg-media"
             detailSrc={source(shown.url)}
+            plain
           >
             {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
             <img

@@ -4,9 +4,10 @@ import { useMemo } from "react";
 import { Gallery } from "@/components/work-page/Gallery";
 import { type FrameParts, PageFrame } from "@/components/work-page/PageFrame";
 import type { Built, Parts } from "@/components/work-page/page-context";
+import { topicsName } from "@/components/work-page/Topics";
 import type { PresetView } from "@/lib/preset-view";
 import { Choices } from "./Choices";
-import { Guide, guideName } from "./Guide";
+import { GUIDE, Guide } from "./Guide";
 import { Lead, LeadOptions, SampleReply } from "./Lead";
 import { Prompts } from "./Prompts";
 import { type Preset, PresetProvider } from "./preset-context";
@@ -46,7 +47,7 @@ export function PresetFrame({
     if (preset.guide.length)
       sections.push({
         id: "guide",
-        label: guideName(preset.guide),
+        label: topicsName(preset.guide, GUIDE),
         Draw: Guide,
         last: preset.guide.every((one) => one.links),
       });

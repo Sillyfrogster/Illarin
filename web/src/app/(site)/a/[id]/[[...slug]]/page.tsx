@@ -22,6 +22,7 @@ import { GitHubReleases } from "./GitHubReleases";
 import { LorebookPage } from "./LorebookPage";
 import { PresetPage } from "./PresetPage";
 import { ReaderPage } from "./ReaderPage";
+import { ThemePage } from "./ThemePage";
 import { WorkBlocks } from "./WorkBlocks";
 import { WorkHeader } from "./WorkHeader";
 import { EditCanvas } from "./workspace/Altitudes";
@@ -73,6 +74,7 @@ export default async function WorkPage({
       character: CharacterPage,
       lorebook: LorebookPage,
       preset: PresetPage,
+      theme: ThemePage,
     }[work.type as string];
     if (!Page) return <ReaderPage {...parts} />;
     const kept = (await cookies()).get(`illarin-page-${work.id}`)?.value;

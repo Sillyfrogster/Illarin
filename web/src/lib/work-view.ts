@@ -278,11 +278,21 @@ function size(list: Group[]): number {
 const count = (total: number, one: string, many = `${one}s`) =>
   `${total.toLocaleString("en-US")} ${total === 1 ? one : many}`;
 
-export function stageView(work: WorkDetail, tones: Tone[]): StageView {
-  const media = [...work.media].sort(
+// a cover is often in the gallery too, so files of the same weight and size count as one picture
+function picturesOf(work: WorkDetail): WorkDetail["media"] {
+  const coverLast = [...work.media].sort(
+    (a, b) => Number(a.isCover) - Number(b.isCover),
+  );
+  const kept = new Map(
+    coverLast.map((one) => [`${one.bytes} ${one.width} ${one.height}`, one]),
+  );
+  return [...kept.values()].sort(
     (a, b) => Number(b.isCover) - Number(a.isCover),
   );
-  const pictures = media.map((one) => ({
+}
+
+export function stageView(work: WorkDetail, tones: Tone[]): StageView {
+  const pictures = picturesOf(work).map((one) => ({
     id: one.id,
     url: one.detailUrl,
     thumb: one.thumbUrl,
