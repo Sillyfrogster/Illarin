@@ -23,7 +23,6 @@ type SelectProps<T extends string> = {
   "aria-describedby"?: string;
 };
 
-/** Select is a filled field that opens a list under it, the chosen row violet with a check. */
 export function Select<T extends string>({
   options,
   value,
@@ -69,10 +68,10 @@ export function Select<T extends string>({
           position="popper"
           sideOffset={6}
         >
-          <SelectPrimitive.Viewport className="max-h-80 p-1">
+          <SelectPrimitive.Viewport className="popup-list max-h-80 p-1.5">
             {options.map((option) => (
               <SelectPrimitive.Item
-                className={cn(popupRow, "data-[state=checked]:text-accent")}
+                className={cn(popupRow, "data-[state=checked]:font-medium")}
                 key={option.value}
                 value={option.value === "" ? EMPTY : option.value}
               >
@@ -81,7 +80,7 @@ export function Select<T extends string>({
                     {option.label}
                   </SelectPrimitive.ItemText>
                 </span>
-                <SelectPrimitive.ItemIndicator>
+                <SelectPrimitive.ItemIndicator className="text-accent">
                   <Check aria-hidden="true" />
                 </SelectPrimitive.ItemIndicator>
               </SelectPrimitive.Item>

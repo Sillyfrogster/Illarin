@@ -1,13 +1,11 @@
 import {
   Library,
-  LogIn,
   type LucideIcon,
   Mail,
   NotebookPen,
   Settings,
   ShieldCheck,
   Signature,
-  UserPlus,
 } from "lucide-react";
 import type { AccountDestination } from "./destinations";
 
@@ -18,8 +16,6 @@ const icons: Record<AccountDestination["id"], LucideIcon> = {
   "blog-admin": Signature,
   staff: ShieldCheck,
   verify: Mail,
-  "sign-in": LogIn,
-  "sign-up": UserPlus,
 };
 
 export function DestinationIcon({ id }: { id: AccountDestination["id"] }) {

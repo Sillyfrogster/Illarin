@@ -10,30 +10,13 @@ export const BROWSE: Destination = { label: "Browse", href: "/browse" };
 export const PUBLISH: Destination = { label: "Publish", href: "/upload" };
 
 export type AccountDestination = Destination & {
-  id:
-    | "work"
-    | "settings"
-    | "posts"
-    | "blog-admin"
-    | "staff"
-    | "verify"
-    | "sign-in"
-    | "sign-up";
+  id: "work" | "settings" | "posts" | "blog-admin" | "staff" | "verify";
 };
 
-/** accountDestinations groups the account menu's pages: your things, your account, then staff tools. */
 export function accountDestinations(
-  account: SignedInAccount | null | undefined,
+  account: SignedInAccount,
   writer: boolean,
 ): AccountDestination[][] {
-  if (!account)
-    return [
-      [
-        { id: "sign-in", label: "Sign in", href: "/sign-in" },
-        { id: "sign-up", label: "Create account", href: "/sign-up" },
-      ],
-    ];
-
   const staff = account.role === "admin" || account.role === "moderator";
   const groups: AccountDestination[][] = [
     [
@@ -41,8 +24,6 @@ export function accountDestinations(
       ...(writer
         ? [{ id: "posts" as const, label: "Your posts", href: "/posts" }]
         : []),
-    ],
-    [
       { id: "settings", label: "Settings", href: "/settings" },
       ...(account.emailVerified
         ? []

@@ -1,8 +1,9 @@
 "use client";
 
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
+import { motion, useReducedMotion } from "framer-motion";
 import { Monitor, Moon, Sun } from "lucide-react";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { cn, focusRing } from "@/lib/cn";
 import {
   applyThemePreference,
@@ -20,38 +21,45 @@ const CHOICES = [
 export function AppearanceChoices() {
   const [preference, setPreference] =
     useState<ThemePreference>(readThemePreference);
-  const labelId = useId();
+  const still = useReducedMotion();
 
   return (
-    <div className="flex min-h-control items-center gap-3 pr-1 pl-2">
-      <span className="flex-1 text-ui" id={labelId}>
-        Appearance
-      </span>
-      <DropdownMenuPrimitive.RadioGroup
-        aria-labelledby={labelId}
-        className="flex gap-0.5 rounded-control bg-fill p-0.5"
-        onValueChange={(value) => {
-          const next = value as ThemePreference;
-          setPreference(next);
-          applyThemePreference(next);
-        }}
-        value={preference}
-      >
-        {CHOICES.map(({ value, label, Icon }) => (
-          <DropdownMenuPrimitive.RadioItem
-            aria-label={label}
-            className={cn(
-              "grid h-segment-compact w-9 cursor-pointer place-items-center rounded-chip text-mute transition-colors duration-80 outline-none data-highlighted:text-ink data-[state=checked]:bg-action data-[state=checked]:text-on-accent [&_svg]:size-4",
-              focusRing,
-            )}
-            key={value}
-            onSelect={(event) => event.preventDefault()}
-            value={value}
-          >
-            <Icon aria-hidden="true" />
-          </DropdownMenuPrimitive.RadioItem>
-        ))}
-      </DropdownMenuPrimitive.RadioGroup>
-    </div>
+    <DropdownMenuPrimitive.RadioGroup
+      aria-label="Appearance"
+      className="grid grid-cols-3 gap-0.5 rounded-control bg-inset p-0.5"
+      onValueChange={(value) => {
+        const next = value as ThemePreference;
+        setPreference(next);
+        applyThemePreference(next);
+      }}
+      value={preference}
+    >
+      {CHOICES.map(({ value, label, Icon }) => (
+        <DropdownMenuPrimitive.RadioItem
+          className={cn(
+            "relative isolate flex h-segment cursor-pointer items-center justify-center gap-1.5 rounded-chip text-ui text-mute transition-colors duration-80 outline-none select-none data-highlighted:text-ink data-[state=checked]:font-medium data-[state=checked]:text-ink [&_svg]:size-4",
+            focusRing,
+          )}
+          key={value}
+          onSelect={(event) => event.preventDefault()}
+          value={value}
+        >
+          {preference === value ? (
+            <motion.span
+              aria-hidden="true"
+              className="absolute inset-0 -z-1 rounded-chip bg-fill-hover"
+              layoutId="appearance-here"
+              transition={
+                still
+                  ? { duration: 0 }
+                  : { type: "spring", duration: 0.36, bounce: 0.16 }
+              }
+            />
+          ) : null}
+          <Icon aria-hidden="true" />
+          {label}
+        </DropdownMenuPrimitive.RadioItem>
+      ))}
+    </DropdownMenuPrimitive.RadioGroup>
   );
 }

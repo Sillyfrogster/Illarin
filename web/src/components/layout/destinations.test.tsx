@@ -21,18 +21,13 @@ test("account navigation groups the destinations allowed by each role", () => {
     accountDestinations({ ...account, role, emailVerified }, writer).map(
       (group) => group.map(({ id }) => id),
     );
-  expect(groups("user")).toEqual([["work"], ["settings"]]);
+  expect(groups("user")).toEqual([["work", "settings"]]);
   expect(groups("user", true, false)).toEqual([
-    ["work", "posts"],
-    ["settings", "verify"],
+    ["work", "posts", "settings", "verify"],
   ]);
-  expect(groups("moderator")).toEqual([["work"], ["settings"], ["staff"]]);
+  expect(groups("moderator")).toEqual([["work", "settings"], ["staff"]]);
   expect(groups("admin", true)).toEqual([
-    ["work", "posts"],
-    ["settings"],
+    ["work", "posts", "settings"],
     ["blog-admin", "staff"],
   ]);
-  expect(
-    accountDestinations(null, false).map((group) => group.map(({ id }) => id)),
-  ).toEqual([["sign-in", "sign-up"]]);
 });

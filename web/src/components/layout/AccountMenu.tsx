@@ -1,5 +1,6 @@
 "use client";
 
+import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { CircleUserRound, LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -11,7 +12,6 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -31,7 +31,7 @@ export function AccountMenu() {
   const { signingOut, failed, signOut } = useSignOut(() => setOpen(false));
 
   if (account === undefined) return <span className="block size-control" />;
-  const groups = accountDestinations(account, writer);
+  const groups = account ? accountDestinations(account, writer) : [];
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
@@ -72,12 +72,17 @@ export function AccountMenu() {
             </Link>
           </DropdownMenuItem>
         ) : (
-          <DropdownMenuLabel>Not signed in</DropdownMenuLabel>
+          <div className="grid grid-cols-2 gap-1.5">
+            <Way href="/sign-in" variant="primary">
+              Sign in
+            </Way>
+            <Way href="/sign-up">Create account</Way>
+          </div>
         )}
 
-        {groups.map((group, index) => (
+        {groups.map((group) => (
           <DropdownMenuGroup key={group[0].id}>
-            {account || index > 0 ? <DropdownMenuSeparator /> : null}
+            <DropdownMenuSeparator />
             {group.map((destination) => {
               const current = isCurrentPage(pathname, destination.href);
               return (
@@ -116,7 +121,7 @@ export function AccountMenu() {
               {signingOut ? "Signing out…" : "Sign out"}
             </DropdownMenuItem>
             {failed ? (
-              <p role="alert" className="px-2 pt-1 pb-2 text-meta text-stop">
+              <p role="alert" className="px-2.5 pt-1 pb-2 text-meta text-stop">
                 {SIGN_OUT_FAILURE}
               </p>
             ) : null}
@@ -124,6 +129,24 @@ export function AccountMenu() {
         ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function Way({
+  children,
+  href,
+  variant,
+}: {
+  children: string;
+  href: string;
+  variant?: "primary";
+}) {
+  return (
+    <DropdownMenuPrimitive.Item asChild>
+      <Button asChild className="px-2 outline-none" variant={variant}>
+        <Link href={href}>{children}</Link>
+      </Button>
+    </DropdownMenuPrimitive.Item>
   );
 }
 
