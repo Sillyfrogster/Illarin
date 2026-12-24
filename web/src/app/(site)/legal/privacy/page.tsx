@@ -290,7 +290,9 @@ const CLAUSES: LegalClause[] = [
           Account data lasts as long as your account. Work you publish lasts
           until you delete it or it is removed. Deleted work sits in a 30 day
           recovery window while you can still restore it, and is destroyed after
-          that. Sign-in sessions, email verification links, password reset
+          that. If staff close an account, we keep a one-way code made from its
+          email address and its Discord account, which stops them from signing
+          up again. Sign-in sessions, email verification links, password reset
           links, and app connection codes all expire on their own. Page view
           records and the counts described in 1.7 are deleted after 30 days, and
           the daily totals made from them are kept. The codes that keep a view

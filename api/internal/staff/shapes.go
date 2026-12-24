@@ -21,6 +21,10 @@ const (
 	ActionUnmarkAdult     Action = "unmark_adult"
 	ActionClear           Action = "clear"
 	ActionPassOn          Action = "pass_on"
+	ActionSuspend         Action = "suspend"
+	ActionEndSuspension   Action = "end_suspension"
+	ActionCloseAccount    Action = "close_account"
+	ActionReopenAccount   Action = "reopen_account"
 )
 
 // RecordEntry leaves By or Handle empty when that account is gone
@@ -33,6 +37,7 @@ type RecordEntry struct {
 	WorkID   *uuid.UUID `json:"workId,omitempty"`
 	WorkName string     `json:"workName"`
 	Reason   string     `json:"reason"`
+	Until    *time.Time `json:"until,omitempty"`
 }
 
 type RecordActor struct {
@@ -56,6 +61,8 @@ type Person struct {
 	TwoStep     bool               `json:"twoStep"`
 	Email       string             `json:"email,omitempty"`
 	Closing     bool               `json:"closing"`
+	Suspended   *LockDetails       `json:"suspended,omitempty"`
+	Closed      *LockDetails       `json:"closed,omitempty"`
 	Restricted  *RestrictedProfile `json:"restricted,omitempty"`
 	Works       int                `json:"works"`
 	Reports     int                `json:"reports"`
@@ -66,12 +73,32 @@ type People struct {
 	Everyone   int      `json:"everyone"`
 	Restricted int      `json:"restricted"`
 	Closing    int      `json:"closing"`
+	Suspended  int      `json:"suspended"`
+	Closed     int      `json:"closed"`
 	More       bool     `json:"more"`
 }
 
 type PersonDetails struct {
 	Person Person        `json:"person"`
 	Record []RecordEntry `json:"record"`
+}
+
+// LockDetails ends at Until: a suspension lifts then, and a closed account is erased
+type LockDetails struct {
+	Reason string     `json:"reason"`
+	At     time.Time  `json:"at"`
+	By     string     `json:"by"`
+	Until  *time.Time `json:"until,omitempty"`
+}
+
+type SuspendRequest struct {
+	Reason string `json:"reason"`
+	Days   int    `json:"days"`
+}
+
+type CloseRequest struct {
+	Reason string `json:"reason"`
+	NoCopy bool   `json:"noCopy"`
 }
 
 type TurnOffTwoStepRequest struct {
@@ -145,6 +172,8 @@ const (
 	OutcomeRestored    Outcome = "restored"
 	OutcomeKeptDown    Outcome = "kept_down"
 	OutcomeRestricted  Outcome = "restricted"
+	OutcomeSuspended   Outcome = "suspended"
+	OutcomeClosed      Outcome = "closed"
 )
 
 type CaseWork struct {

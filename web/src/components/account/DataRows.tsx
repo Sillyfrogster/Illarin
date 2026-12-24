@@ -4,8 +4,8 @@ import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import type { Account } from "@/lib/api/shapes/account";
-import { onDay } from "./Closing";
 import { PasswordInput, Said, useWait } from "./fields";
+import { onDay } from "./on-day";
 import { ask, type Trouble } from "./request";
 import { RowAction, SettingsRow } from "./SettingsRow";
 
@@ -61,7 +61,7 @@ export function DataRows({ account }: { account: Account }) {
   );
 }
 
-function CloseForm({
+export function CloseForm({
   account,
   onCancel,
 }: {

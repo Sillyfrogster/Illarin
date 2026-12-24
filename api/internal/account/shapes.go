@@ -62,6 +62,14 @@ type BackupCodes struct {
 	Codes []string `json:"codes"`
 }
 
+// AccountLock is a suspension, or an account that staff closed, which goes at closesAt
+type AccountLock struct {
+	Closed  bool       `json:"closed"`
+	Reason  string     `json:"reason"`
+	Until   *time.Time `json:"until,omitempty"`
+	MayCopy bool       `json:"mayCopy"`
+}
+
 type CloseAccountRequest struct {
 	Password string `json:"password,omitempty"`
 }
@@ -112,12 +120,13 @@ type RenameHandleRequest struct {
 }
 
 type SessionState struct {
-	User        *Account   `json:"user" tstype:"Account | null,required"`
-	TwoStep     bool       `json:"twoStep"`
-	Writer      bool       `json:"writer"`
-	DisplayName string     `json:"displayName,omitempty"`
-	AvatarUrl   string     `json:"avatarUrl,omitempty"`
-	ClosesAt    *time.Time `json:"closesAt,omitempty"`
+	User        *Account     `json:"user" tstype:"Account | null,required"`
+	TwoStep     bool         `json:"twoStep"`
+	Writer      bool         `json:"writer"`
+	DisplayName string       `json:"displayName,omitempty"`
+	AvatarUrl   string       `json:"avatarUrl,omitempty"`
+	ClosesAt    *time.Time   `json:"closesAt,omitempty"`
+	Lock        *AccountLock `json:"lock,omitempty"`
 }
 
 type SignInRequest struct {

@@ -144,8 +144,10 @@ func (s *Service) signInDiscord(
 		current, err = syncDiscordAccount(ctx, queries, linked, profile)
 		userID = linked.ID
 	case errors.Is(findErr, pgx.ErrNoRows):
-		current, userID, err = createDiscordAccount(ctx, queries, profile)
 		commitAction = "sign-up"
+		if err = checkBarred(ctx, tx, discordHash(profile.Subject), emailHash(verifiedDiscordEmail(profile).String)); err == nil {
+			current, userID, err = createDiscordAccount(ctx, queries, profile)
+		}
 		if err == nil {
 			chosen.ID = userID
 			if err = queries.SetNewAccountPreferences(ctx, chosen); err != nil {

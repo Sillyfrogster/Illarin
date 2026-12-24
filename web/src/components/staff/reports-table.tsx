@@ -55,10 +55,12 @@ const lookOf = (one: Case): Look =>
 
 export const OUTCOMES: Record<Outcome, string> = {
   cleared: "Nothing wrong",
+  closed: "Account closed",
   kept_down: "Kept down",
   marked_adult: "Marked adult",
   restored: "Restored",
   restricted: "Restricted",
+  suspended: "Suspended",
   taken_down: "Taken down",
 };
 

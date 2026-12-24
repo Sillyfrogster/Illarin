@@ -8,6 +8,26 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AccountLock struct {
+	UserID   pgtype.UUID
+	Closed   bool
+	Reason   string
+	LockedBy pgtype.UUID
+	LockedAt pgtype.Timestamptz
+	Until    pgtype.Timestamptz
+	MayCopy  bool
+}
+
+type ActiveLock struct {
+	UserID   pgtype.UUID
+	Closed   bool
+	Reason   string
+	LockedBy pgtype.UUID
+	LockedAt pgtype.Timestamptz
+	Until    pgtype.Timestamptz
+	MayCopy  bool
+}
+
 type AppAccessToken struct {
 	TokenHash      []byte
 	ConnectedAppID pgtype.UUID
@@ -33,6 +53,11 @@ type AppRefreshHistory struct {
 type BackupCode struct {
 	UserID   pgtype.UUID
 	CodeHash []byte
+}
+
+type BarredSignUp struct {
+	Hash     []byte
+	BarredAt pgtype.Timestamptz
 }
 
 type Blob struct {
@@ -606,6 +631,7 @@ type StaffRecord struct {
 	WorkName   string
 	Reason     string
 	RecordedAt pgtype.Timestamptz
+	Until      pgtype.Timestamptz
 }
 
 type UploadOperation struct {

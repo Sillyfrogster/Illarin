@@ -201,6 +201,24 @@ func finish(ctx context.Context, tx pgx.Tx, actor uuid.UUID, account, work *uuid
 	return nil
 }
 
+// finishAll closes every open case about an account and its works
+func finishAll(ctx context.Context, tx pgx.Tx, actor, account uuid.UUID, outcome Outcome) error {
+	rows, err := tx.Query(ctx, `select work_id from cases where account_id = $1 and closed_at is null`, account)
+	if err != nil {
+		return fmt.Errorf("list the open cases of an account: %w", err)
+	}
+	works, err := pgx.CollectRows(rows, pgx.RowTo[*uuid.UUID])
+	if err != nil {
+		return fmt.Errorf("list the open cases of an account: %w", err)
+	}
+	for _, work := range works {
+		if err := finish(ctx, tx, actor, &account, work, outcome); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Service) ClearCase(ctx context.Context, actor api.Account, id uuid.UUID) error {
 	return s.settleCase(ctx, actor, id, ActionClear, "", func(tx pgx.Tx, account, work *uuid.UUID) error {
 		return finish(ctx, tx, actor.ID, account, work, OutcomeCleared)

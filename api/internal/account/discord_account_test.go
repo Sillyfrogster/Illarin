@@ -9,11 +9,13 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 	discordapi "github.com/Sillyfrogster/Illarin/api/internal/discord"
+	"github.com/google/uuid"
 )
 
 type discordStub struct {
@@ -104,6 +106,40 @@ func TestDiscordResyncRefusesAnAddressVerifiedOnAnotherAccount(t *testing.T) {
 	current := apitest.SessionState(t, r, original)
 	if current.Email == nil || *current.Email != "original@example.com" {
 		t.Errorf("refused resync changed the existing address: %+v", current)
+	}
+}
+
+func TestDiscordOfAnAccountThatStaffClosedCannotSignUpAgain(t *testing.T) {
+	t.Parallel()
+	provider := &discordStub{profile: account.DiscordProfile{
+		Subject: "discord-closed", Username: "Closed", Email: "closed@example.com", EmailVerified: true,
+	}}
+	r, outbox, pool := harness.NewDiscordStack(t, provider)
+	completeDiscordSignIn(t, r)
+	tx, err := pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(t.Context())
+	var id uuid.UUID
+	if err := tx.QueryRow(t.Context(), `select id from users`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := account.HideClosed(t.Context(), tx, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	accounts := apitest.NewAccounts(pool, outbox, nil, nil)
+	if err := accounts.RemoveClosed(t.Context(), time.Now().Add(31*24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+
+	provider.profile.Email = "another@example.com"
+	refused := completeDiscordSignIn(t, r)
+	if location := refused.Header().Get("Location"); location != "/sign-in?discord=barred" || hasResponseCookie(refused, api.SessionCookie) {
+		t.Fatalf("signing up again = %d %q", refused.Code, location)
 	}
 }
 

@@ -75,7 +75,7 @@ func (s *Service) OpenExport(
 	}
 	defer tx.Rollback(ctx)
 
-	subject, err := s.exportSubject(ctx, tx, workID, viewerID)
+	subject, err := s.exportSubject(ctx, tx, workID, viewerID, false)
 	if err != nil {
 		return Export{}, err
 	}
@@ -158,7 +158,7 @@ func (s *Service) OpenExportForSend(
 			return Export{}, fmt.Errorf("read the owner's latest edits: %w", err)
 		}
 	}
-	subject, err := s.exportSubject(ctx, tx, workID, &receiverID)
+	subject, err := s.exportSubject(ctx, tx, workID, &receiverID, false)
 	if err != nil {
 		return Export{}, err
 	}
@@ -311,11 +311,13 @@ func offersFormat(offered []format.Offered, formatID string) bool {
 	return false
 }
 
+// exportSubject finds a work hidden by its owner's closing account only when withHidden is set
 func (s *Service) exportSubject(
 	ctx context.Context,
 	q db.DBTX,
 	workID uuid.UUID,
 	viewerID *uuid.UUID,
+	withHidden bool,
 ) (exportSubject, error) {
 	var subject exportSubject
 	var originalFormat pgtype.Text
@@ -326,10 +328,11 @@ func (s *Service) exportSubject(
 		       work.owner_id, work.original_file_id, work.cover_media_id,
 		       (select number from work_versions where id = work.published_version_id)
 		  from works work
-		 where work.id = $1 and work.deleted_at is null
+		 where work.id = $1
+		   and (work.deleted_at is null or $3 and work.deleted_at = (select closing_since from users where id = $2))
 		   and (work.lifecycle = 'published' or work.owner_id = $2)
 		   and (work.taken_down_at is null or work.owner_id = $2)
-	`, workID, viewerID).Scan(
+	`, workID, viewerID, withHidden).Scan(
 		&subject.workType, &subject.name, &subject.header.Blurb, &originalFormat, &subject.lifecycle,
 		&subject.header.WorkVersion, &subject.header.CreditedAuthor,
 		&subject.header.Nickname, &ownerID, &originalFileID, &cover, &subject.versionNumber,

@@ -3,6 +3,8 @@ import { uploadCovers } from "@/lib/home";
 import { safeInternalReturnPath } from "@/lib/internal-return";
 
 const DISCORD_ERRORS: Record<string, string> = {
+  barred:
+    "Staff closed the account that used this Discord or its email. You can't make another one with it.",
   cancelled: "You left Discord before signing in.",
   "email-conflict":
     "Another account already uses your Discord email. Sign in with email, then connect Discord in Settings.",

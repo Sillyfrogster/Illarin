@@ -32,6 +32,7 @@ const (
 
 var (
 	ErrHandleUnavailable    = errors.New("handle is unavailable")
+	ErrBarred               = errors.New("staff closed the account this address or Discord belonged to")
 	ErrEmailUnavailable     = errors.New("verified email is already claimed")
 	ErrVerification         = errors.New("verification link is invalid")
 	ErrCredentials          = errors.New("credentials do not identify an account")
@@ -167,6 +168,9 @@ func (s *Service) SignUp(ctx context.Context, in SignUpInput) (api.Account, stri
 		}
 		return api.Account{}, "", time.Time{}, ErrEmailUnavailable
 	}
+	if err := checkBarred(ctx, tx, emailHash(email)); err != nil {
+		return api.Account{}, "", time.Time{}, err
+	}
 
 	userID := uuid.New()
 	row, err := queries.InsertUser(ctx, db.InsertUserParams{
@@ -229,6 +233,12 @@ func (s *Service) Current(ctx context.Context, token string) (*api.Account, erro
 	if row.ClosingSince.Valid {
 		closes := row.ClosingSince.Time.Add(closingPeriod)
 		account.ClosesAt = &closes
+	}
+	if row.LockReason.Valid {
+		account.Lock = &api.Lock{Closed: row.LockClosed.Bool, Reason: row.LockReason.String, MayCopy: row.LockMayCopy.Bool}
+		if row.LockUntil.Valid {
+			account.Lock.Until = &row.LockUntil.Time
+		}
 	}
 	return &account, nil
 }
@@ -624,6 +634,9 @@ func (s *Service) ChangeEmail(ctx context.Context, token, rawEmail, password str
 	}
 	if claimed {
 		return api.Account{}, ErrEmailUnavailable
+	}
+	if err := checkBarred(ctx, tx, emailHash(email)); err != nil {
+		return api.Account{}, err
 	}
 	held := current.Email
 	if !verified {

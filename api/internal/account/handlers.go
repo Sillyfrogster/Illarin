@@ -179,6 +179,9 @@ func (h *Handlers) BeginDiscord(c *gin.Context) {
 	}
 	intent := DiscordSignIn
 	if params.Intent != nil && *params.Intent == BeginDiscordParamsIntentAttach {
+		if locked(c) {
+			return
+		}
 		intent = DiscordAttach
 	}
 	app, nsfw := "", NSFWPreference("")
@@ -258,6 +261,8 @@ func (h *Handlers) CompleteDiscord(c *gin.Context) {
 			} else {
 				destination = discordSignInDestination("email-conflict", returnTo)
 			}
+		case errors.Is(err, ErrBarred):
+			destination = discordSignInDestination("barred", returnTo)
 		case errors.Is(err, ErrDiscordClaimed):
 			destination = "/settings?discord=claimed"
 		}
@@ -318,6 +323,9 @@ func (h *Handlers) GetSession(c *gin.Context) {
 	}
 	user := toAPIAccount(*current)
 	state := SessionState{User: &user, Writer: writer, DisplayName: own.DisplayName, ClosesAt: current.ClosesAt, TwoStep: current.TwoStep}
+	if held := current.Lock; held != nil {
+		state.Lock = &AccountLock{Closed: held.Closed, Reason: held.Reason, Until: held.Until, MayCopy: held.MayCopy}
+	}
 	if own.Avatar != nil {
 		state.AvatarUrl = PictureURL(Avatar, own.Avatar.MediaID, own.Avatar.ImageSizeVersion)
 	}
@@ -415,6 +423,9 @@ func (h *Handlers) allowAccountAttempt(
 }
 
 func (h *Handlers) RenameHandle(c *gin.Context) {
+	if locked(c) {
+		return
+	}
 	var request RenameHandleRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
 		api.Refuse(c, http.StatusBadRequest, "Send the new handle as JSON.")
@@ -442,6 +453,9 @@ func (h *Handlers) RenameHandle(c *gin.Context) {
 }
 
 func (h *Handlers) ChangeEmail(c *gin.Context) {
+	if locked(c) {
+		return
+	}
 	if !h.allowAccountAttempt(c, "account-email", accountEmailLimit, time.Hour) {
 		return
 	}
@@ -466,6 +480,8 @@ func (h *Handlers) ChangeEmail(c *gin.Context) {
 			api.Refuse(c, http.StatusUnauthorized, "Sign in before changing your email.")
 		case errors.Is(err, ErrEmailUnavailable):
 			api.RefuseField(c, http.StatusConflict, "email", "An account already uses that email.")
+		case errors.Is(err, ErrBarred):
+			api.RefuseField(c, http.StatusForbidden, "email", emailBarred)
 		case errors.Is(err, ErrEmailUnchanged):
 			api.RefuseField(c, http.StatusConflict, "email", "That's already your email.")
 		case errors.Is(err, ErrCurrentPassword):
@@ -479,6 +495,9 @@ func (h *Handlers) ChangeEmail(c *gin.Context) {
 }
 
 func (h *Handlers) SetPassword(c *gin.Context) {
+	if locked(c) {
+		return
+	}
 	var request PasswordRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
 		api.Refuse(c, http.StatusBadRequest, "Send the new password as JSON.")
@@ -569,6 +588,9 @@ func (h *Handlers) SetAppPreference(c *gin.Context) {
 }
 
 func (h *Handlers) DetachDiscord(c *gin.Context) {
+	if locked(c) {
+		return
+	}
 	token := api.SessionToken(c)
 	updated, err := h.accounts.DetachDiscord(c.Request.Context(), token)
 	if err != nil {
@@ -587,6 +609,18 @@ func (h *Handlers) DetachDiscord(c *gin.Context) {
 	c.JSON(http.StatusOK, toAPIAccount(updated))
 }
 
+const emailBarred = "That email can't be used on Illarin."
+
+// locked refuses a suspended or closed account where a handler reads the session itself
+func locked(c *gin.Context) bool {
+	current, err := api.Current(c)
+	if err != nil || current == nil || current.Lock == nil {
+		return false
+	}
+	api.RefuseLocked(c, *current.Lock)
+	return true
+}
+
 func (h *Handlers) accountError(c *gin.Context, err error) {
 	var field FieldError
 	switch {
@@ -598,6 +632,8 @@ func (h *Handlers) accountError(c *gin.Context, err error) {
 		api.RefuseField(c, http.StatusConflict, "email", "That email belongs to an account that signs in with Discord.")
 	case errors.Is(err, ErrEmailUnavailable):
 		api.RefuseField(c, http.StatusConflict, "email", "An account already uses that email.")
+	case errors.Is(err, ErrBarred):
+		api.RefuseField(c, http.StatusForbidden, "email", emailBarred)
 	default:
 		logSignUpFailure(err)
 		api.Refuse(c, http.StatusInternalServerError, "Your account wasn't created. Try again.")

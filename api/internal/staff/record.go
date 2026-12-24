@@ -24,14 +24,15 @@ type deed struct {
 	work     *uuid.UUID
 	workName string
 	reason   string
+	until    *time.Time
 }
 
 // record writes a staff decision in the transaction that makes it, so neither exists without the other
 func record(ctx context.Context, tx pgx.Tx, done deed) error {
 	if _, err := tx.Exec(ctx, `
-		insert into staff_record (actor_id, action, account_id, work_id, work_name, reason)
-		values ($1, $2, $3, $4, $5, $6)
-	`, done.actor, done.action, done.account, done.work, done.workName, done.reason); err != nil {
+		insert into staff_record (actor_id, action, account_id, work_id, work_name, reason, until)
+		values ($1, $2, $3, $4, $5, $6, $7)
+	`, done.actor, done.action, done.account, done.work, done.workName, done.reason, done.until); err != nil {
 		return fmt.Errorf("record a staff decision: %w", err)
 	}
 	return nil
@@ -58,7 +59,7 @@ func (s *Service) Record(ctx context.Context, search RecordSearch) (Record, erro
 	}
 	rows, err := s.pool.Query(ctx, `
 		select entry.id, entry.recorded_at, entry.action, coalesce(actor.username, ''),
-		       coalesce(person.username, ''), entry.work_id, entry.work_name, entry.reason
+		       coalesce(person.username, ''), entry.work_id, entry.work_name, entry.reason, entry.until
 		  from staff_record entry
 		  left join users actor on actor.id = entry.actor_id
 		  left join users person on person.id = entry.account_id
@@ -75,7 +76,7 @@ func (s *Service) Record(ctx context.Context, search RecordSearch) (Record, erro
 	page := Record{}
 	page.Entries, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (RecordEntry, error) {
 		var entry RecordEntry
-		err := row.Scan(&entry.ID, &entry.At, &entry.Action, &entry.By, &entry.Handle, &entry.WorkID, &entry.WorkName, &entry.Reason)
+		err := row.Scan(&entry.ID, &entry.At, &entry.Action, &entry.By, &entry.Handle, &entry.WorkID, &entry.WorkName, &entry.Reason, &entry.Until)
 		return entry, err
 	})
 	if err != nil {

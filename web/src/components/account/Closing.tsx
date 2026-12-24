@@ -6,17 +6,15 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { Doorway } from "./Doorway";
 import { Said, TALL } from "./fields";
+import { Locked } from "./Locked";
+import { onDay } from "./on-day";
 import { ask, type Trouble } from "./request";
 
-export const onDay = (when: string | Date) =>
-  new Date(when).toLocaleDateString("en-US", {
-    day: "numeric",
-    month: "long",
-  });
-
-// UnlessClosing replaces every page while the signed-in account waits to be deleted
+// UnlessClosing replaces every page while the account is suspended, closed or being deleted
 export function UnlessClosing({ children }: { children: ReactNode }) {
-  const { closesAt } = useAuth();
+  const { account, closesAt, lock } = useAuth();
+  if (account && lock && (lock.closed || !closesAt))
+    return <Locked account={account} erased={closesAt} lock={lock} />;
   return closesAt ? <Closing on={closesAt} /> : children;
 }
 

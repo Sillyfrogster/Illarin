@@ -110,7 +110,7 @@ func (h *Handlers) withCode(c *gin.Context, then func(current api.Account, code 
 }
 
 func (h *Handlers) CloseAccount(c *gin.Context) {
-	current, ok := api.SignedIn(c, "deleting your account")
+	current, ok := api.SignedInOrSuspended(c, "deleting your account")
 	if !ok {
 		return
 	}
@@ -142,6 +142,10 @@ func (h *Handlers) KeepAccount(c *gin.Context) {
 	}
 	if current == nil {
 		api.Refuse(c, http.StatusUnauthorized, "Sign in to keep your account.")
+		return
+	}
+	if current.Lock != nil && current.Lock.Closed {
+		api.RefuseLocked(c, *current.Lock)
 		return
 	}
 	err = h.accounts.Keep(c.Request.Context(), current.ID)

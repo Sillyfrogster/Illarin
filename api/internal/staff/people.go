@@ -35,13 +35,16 @@ const personColumns = `
 	select person.id, person.username, coalesce(profile.display_name, ''), avatar.id, person.role, person.created_at,
 	       person.two_step_since is not null, person.email, person.closing_since,
 	       restricted.reason, restricted.restricted_at, coalesce(restrictor.username, ''),
+	       held.closed, held.reason, held.locked_at, coalesce(locker.username, ''), held.until,
 	       (select count(*) from works where owner_id = person.id and lifecycle = 'published' and deleted_at is null)::int as works,
 	       (select count(*) from reports join cases on cases.id = reports.case_id where cases.account_id = person.id)::int as reports
 	  from users person
 	  left join public_profiles profile on profile.user_id = person.id
 	  left join profile_media avatar on avatar.id = profile.avatar_media_id and avatar.blob_id is not null
 	  left join restricted_profiles restricted on restricted.user_id = person.id
-	  left join users restrictor on restrictor.id = restricted.restricted_by`
+	  left join users restrictor on restrictor.id = restricted.restricted_by
+	  left join active_locks held on held.user_id = person.id
+	  left join users locker on locker.id = held.locked_by`
 
 // only admins see or search email addresses
 func scanPerson(row pgx.CollectableRow, admin bool) (Person, error) {
@@ -50,8 +53,13 @@ func scanPerson(row pgx.CollectableRow, admin bool) (Person, error) {
 	var email, reason *string
 	var closing, restrictedAt *time.Time
 	var restrictedBy string
+	var closed *bool
+	var lockReason *string
+	var lockedAt *time.Time
+	var held LockDetails
 	if err := row.Scan(&person.ID, &person.Handle, &person.DisplayName, &avatar, &person.Role, &person.JoinedAt,
-		&person.TwoStep, &email, &closing, &reason, &restrictedAt, &restrictedBy, &person.Works, &person.Reports); err != nil {
+		&person.TwoStep, &email, &closing, &reason, &restrictedAt, &restrictedBy,
+		&closed, &lockReason, &lockedAt, &held.By, &held.Until, &person.Works, &person.Reports); err != nil {
 		return Person{}, err
 	}
 	if avatar != nil {
@@ -60,7 +68,16 @@ func scanPerson(row pgx.CollectableRow, admin bool) (Person, error) {
 	if admin && email != nil {
 		person.Email = *email
 	}
-	person.Closing = closing != nil
+	if closed != nil {
+		held.Reason, held.At = *lockReason, *lockedAt
+		if *closed {
+			erased := account.ErasedAt(*closing)
+			held.Until, person.Closed = &erased, &held
+		} else {
+			person.Suspended = &held
+		}
+	}
+	person.Closing = closing != nil && person.Closed == nil
 	if reason != nil {
 		person.Restricted = &RestrictedProfile{Reason: *reason, RestrictedAt: *restrictedAt}
 		if restrictedBy != "" {
@@ -89,16 +106,21 @@ func (s *Service) People(ctx context.Context, search PeopleSearch) (People, erro
 		  or ($2 and strpos(coalesce(person.email, ''), $1) > 0))`
 	var found People
 	if err := s.pool.QueryRow(ctx, `
-		select count(*)::int, count(restricted.user_id)::int, count(person.closing_since)::int
+		select count(*)::int, count(restricted.user_id)::int,
+		       (count(person.closing_since) filter (where held.closed is not true))::int,
+		       (count(*) filter (where not held.closed))::int, (count(*) filter (where held.closed))::int
 		  from users person
 		  left join public_profiles profile on profile.user_id = person.id
 		  left join restricted_profiles restricted on restricted.user_id = person.id
-		 where `+matches, find, search.Admin).Scan(&found.Everyone, &found.Restricted, &found.Closing); err != nil {
+		  left join active_locks held on held.user_id = person.id
+		 where `+matches, find, search.Admin).Scan(&found.Everyone, &found.Restricted, &found.Closing, &found.Suspended, &found.Closed); err != nil {
 		return People{}, fmt.Errorf("count people: %w", err)
 	}
 	rows, err := s.pool.Query(ctx, personColumns+` where `+matches+`
 		   and ($3 <> 'restricted' or restricted.user_id is not null)
-		   and ($3 <> 'closing' or person.closing_since is not null)
+		   and ($3 <> 'closing' or (person.closing_since is not null and held.closed is not true))
+		   and ($3 <> 'suspended' or not held.closed)
+		   and ($3 <> 'closed' or held.closed)
 		 order by `+order+` limit $4 offset $5
 	`, find, search.Admin, search.Show, peoplePage+1, search.Skip)
 	if err != nil {

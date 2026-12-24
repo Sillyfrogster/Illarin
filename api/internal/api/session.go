@@ -62,8 +62,29 @@ func Current(c *gin.Context) (*Account, error) {
 	return held.account, held.err
 }
 
-// SignedIn answers 401 when nobody is signed in, naming the action they tried
+// SignedIn refuses with the action they tried: 401 when signed out, 403 when suspended
 func SignedIn(c *gin.Context, action string) (Account, bool) {
+	current, ok := SignedInOrSuspended(c, action)
+	if !ok {
+		return Account{}, false
+	}
+	if current.Lock != nil {
+		RefuseLocked(c, *current.Lock)
+		return Account{}, false
+	}
+	return current, true
+}
+
+func RefuseLocked(c *gin.Context, lock Lock) {
+	if lock.Closed {
+		Refuse(c, http.StatusForbidden, "Your account is closed.")
+		return
+	}
+	Refuse(c, http.StatusForbidden, "Your account is suspended.")
+}
+
+// SignedInOrSuspended guards what a suspended account may still do
+func SignedInOrSuspended(c *gin.Context, action string) (Account, bool) {
 	current, err := Current(c)
 	if err != nil {
 		Refuse(c, http.StatusInternalServerError, "Could not check the signed-in account.")
@@ -71,6 +92,10 @@ func SignedIn(c *gin.Context, action string) (Account, bool) {
 	}
 	if current == nil {
 		Refuse(c, http.StatusUnauthorized, "Sign in before "+action+".")
+		return Account{}, false
+	}
+	if current.Lock != nil && current.Lock.Closed {
+		RefuseLocked(c, *current.Lock)
 		return Account{}, false
 	}
 	if current.ClosesAt != nil {

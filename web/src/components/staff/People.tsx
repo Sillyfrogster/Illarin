@@ -5,7 +5,14 @@ import {
   useInfiniteQuery,
   useQuery,
 } from "@tanstack/react-query";
-import { ArrowUpRight, EyeOff, KeyRound, RotateCcw } from "lucide-react";
+import {
+  ArrowUpRight,
+  Ban,
+  EyeOff,
+  KeyRound,
+  LockKeyhole,
+  RotateCcw,
+} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -13,12 +20,17 @@ import {
   type Person,
   readPeople,
   readPerson,
+  sendClosing,
+  sendReopened,
   sendRestored,
   sendRestriction,
+  sendSuspension,
+  sendSuspensionEnded,
   sendTwoStepOff,
 } from "@/lib/api/staff";
 import { useAuth } from "@/lib/auth";
 import { useHeld } from "./held";
+import { Close, Suspend } from "./Lock";
 import {
   ago,
   Block,
@@ -40,8 +52,29 @@ import { Deed, Deeds, Reason } from "./Reason";
 import { useLate } from "./use-late";
 import { useOpen } from "./use-open";
 
+const DAY = 86_400_000;
+const inDays = (days: number) =>
+  new Date(Date.now() + days * DAY).toISOString();
+
+function daysLeft(until: string): string {
+  const days = Math.max(1, Math.ceil((Date.parse(until) - Date.now()) / DAY));
+  return days === 1 ? "1 day" : `${days} days`;
+}
+
 function standing(one: Person): { label: string; tone: Tone } {
+  if (one.closed?.until)
+    return {
+      label: `Closed, erased in ${daysLeft(one.closed.until)}`,
+      tone: "rose",
+    };
   if (one.closing) return { label: "Deleting account", tone: "rose" };
+  if (one.suspended)
+    return {
+      label: one.suspended.until
+        ? `Suspended, ${daysLeft(one.suspended.until)} left`
+        : "Suspended",
+      tone: "amber",
+    };
   if (one.restricted) return { label: "Restricted", tone: "amber" };
   if (one.role === "admin") return { label: "Admin", tone: "violet" };
   if (one.role === "moderator") return { label: "Moderator", tone: "violet" };
@@ -86,6 +119,12 @@ export function People() {
                 label: "Restricted",
                 value: "restricted",
               },
+              {
+                count: first?.suspended,
+                label: "Suspended",
+                value: "suspended",
+              },
+              { count: first?.closed, label: "Closed", value: "closed" },
               {
                 count: first?.closing,
                 label: "Deleting account",
@@ -211,6 +250,15 @@ function OnePerson({
     retry: false,
   });
   const person = data ? withHeld(data.person) : null;
+  const restricted = person?.restricted;
+  const why =
+    person?.closed ??
+    person?.suspended ??
+    (restricted && {
+      at: restricted.restrictedAt,
+      by: restricted.restrictedBy,
+      reason: restricted.reason,
+    });
   return (
     <Inspector
       foot={
@@ -246,16 +294,14 @@ function OnePerson({
       {person && data ? (
         <>
           <Tag tone={standing(person).tone}>{standing(person).label}</Tag>
-          {person.restricted ? (
+          {why ? (
             <Block title={`What ${handle} reads`}>
               <p className="text-ui leading-relaxed [overflow-wrap:anywhere] text-ink">
-                {person.restricted.reason}
+                {why.reason}
               </p>
               <p className="mt-1 text-meta text-mute">
-                {person.restricted.restrictedBy
-                  ? `${person.restricted.restrictedBy}, `
-                  : null}
-                {ago(person.restricted.restrictedAt)}
+                {why.by ? `${why.by}, ` : null}
+                {ago(why.at)}
               </p>
             </Block>
           ) : null}
@@ -286,9 +332,50 @@ function OnePerson({
 function Decisions({ person }: { person: Person }) {
   const { account } = useAuth();
   const { hold } = useHeld();
-  const [step, setStep] = useState<"" | "restrict" | "two-step">("");
+  const [step, setStep] = useState<
+    "" | "restrict" | "two-step" | "suspend" | "close"
+  >("");
   const { handle } = person;
 
+  const lock = (reason: string, until?: string) => ({
+    at: new Date().toISOString(),
+    by: account?.handle ?? "",
+    reason,
+    until,
+  });
+
+  if (step === "suspend")
+    return (
+      <Suspend
+        handle={handle}
+        onCancel={() => setStep("")}
+        onSuspend={(reason, days) => {
+          hold({
+            about: handle,
+            looks: { suspended: lock(reason, days ? inDays(days) : undefined) },
+            said: `${handle} is suspended.`,
+            send: () => sendSuspension(handle, reason, days),
+          });
+          setStep("");
+        }}
+      />
+    );
+  if (step === "close")
+    return (
+      <Close
+        handle={handle}
+        onCancel={() => setStep("")}
+        onClose={(reason, noCopy) => {
+          hold({
+            about: handle,
+            looks: { closed: lock(reason, inDays(30)), closing: false },
+            said: `${handle}’s account is closed.`,
+            send: () => sendClosing(handle, reason, noCopy),
+          });
+          setStep("");
+        }}
+      />
+    );
   if (step === "restrict")
     return (
       <Reason
@@ -332,8 +419,45 @@ function Decisions({ person }: { person: Person }) {
         }}
       />
     );
+  if (person.closed)
+    return (
+      <Deeds>
+        <Deed
+          icon={RotateCcw}
+          onClick={() =>
+            hold({
+              about: handle,
+              looks: { closed: undefined },
+              said: `${handle}’s account is open again.`,
+              send: () => sendReopened(handle),
+            })
+          }
+        >
+          Reopen account
+        </Deed>
+      </Deeds>
+    );
   return (
     <Deeds>
+      {person.suspended ? (
+        <Deed
+          icon={RotateCcw}
+          onClick={() =>
+            hold({
+              about: handle,
+              looks: { suspended: undefined },
+              said: `${handle} can use their account again.`,
+              send: () => sendSuspensionEnded(handle),
+            })
+          }
+        >
+          End suspension
+        </Deed>
+      ) : person.role === "user" ? (
+        <Deed icon={Ban} onClick={() => setStep("suspend")}>
+          Suspend
+        </Deed>
+      ) : null}
       {person.restricted ? (
         <Deed
           icon={RotateCcw}
@@ -353,6 +477,11 @@ function Decisions({ person }: { person: Person }) {
           Restrict profile
         </Deed>
       )}
+      {person.role === "user" ? (
+        <Deed icon={LockKeyhole} onClick={() => setStep("close")}>
+          Close account
+        </Deed>
+      ) : null}
       {person.twoStep ? (
         <Deed icon={KeyRound} onClick={() => setStep("two-step")}>
           Turn off two-step

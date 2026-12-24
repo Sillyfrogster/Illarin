@@ -2,6 +2,7 @@
 
 import {
   ArrowUpRight,
+  Ban,
   Check,
   EyeOff,
   RotateCcw,
@@ -18,11 +19,13 @@ import {
   sendPassed,
   sendRestoredWork,
   sendRestriction,
+  sendSuspension,
   sendTakedown,
 } from "@/lib/api/staff";
 import { useAuth } from "@/lib/auth";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { useHeld } from "./held";
+import { Suspend } from "./Lock";
 import { Deed, Deeds, Reason } from "./Reason";
 
 // what the creator reads first when staff act for this reason, for staff to finish
@@ -47,9 +50,9 @@ export function Decide({
 }) {
   const { account } = useAuth();
   const { hold } = useHeld();
-  const [step, setStep] = useState<"" | "down" | "keep" | "pass" | "restrict">(
-    "",
-  );
+  const [step, setStep] = useState<
+    "" | "down" | "keep" | "pass" | "restrict" | "suspend"
+  >("");
   const { again, handle, id, reason, work } = data.case;
   const isAdmin = account?.role === "admin";
   const cancel = () => setStep("");
@@ -71,6 +74,19 @@ export function Decide({
             () => sendPassed(id, note),
           )
         }
+      />
+    );
+  if (step === "suspend")
+    return (
+      <Suspend
+        handle={handle}
+        onCancel={cancel}
+        onSuspend={(why, days) =>
+          finish(`${handle} is suspended.`, () =>
+            sendSuspension(handle, why, days),
+          )
+        }
+        start={OPENERS[reason ?? "other"]}
       />
     );
   if (step === "restrict")
@@ -162,9 +178,14 @@ export function Decide({
           )}
         </>
       ) : isAdmin ? (
-        <Deed icon={EyeOff} onClick={() => setStep("restrict")}>
-          Restrict profile
-        </Deed>
+        <>
+          <Deed icon={EyeOff} onClick={() => setStep("restrict")}>
+            Restrict profile
+          </Deed>
+          <Deed icon={Ban} onClick={() => setStep("suspend")}>
+            Suspend
+          </Deed>
+        </>
       ) : null}
       <Deed
         icon={Check}

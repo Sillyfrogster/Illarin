@@ -24,6 +24,9 @@ var (
 	ErrNotClosing   = errors.New("account is not closing")
 )
 
+// ErasedAt says when an account that is closing goes
+func ErasedAt(closingSince time.Time) time.Time { return closingSince.Add(closingPeriod) }
+
 // Close hides everything at once and signs out every device; the account goes after closingPeriod
 func (s *Service) Close(ctx context.Context, current api.Account, password string) (time.Time, error) {
 	if current.Role != api.RoleUser {
@@ -39,18 +42,12 @@ func (s *Service) Close(ctx context.Context, current api.Account, password strin
 	defer tx.Rollback(ctx)
 	queries := db.New(tx)
 	id := uuidValue(current.ID)
-	since, err := queries.CloseAccount(ctx, id)
+	since, err := hideWorks(ctx, queries, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return *current.ClosesAt, nil
 	}
 	if err != nil {
-		return time.Time{}, fmt.Errorf("close account: %w", err)
-	}
-	closes := since.Time.Add(closingPeriod)
-	if err := queries.HideWorksOfClosingAccount(ctx, db.HideWorksOfClosingAccountParams{
-		OwnerID: id, DeletedAt: since, RecoverableUntil: timestamptz(closes),
-	}); err != nil {
-		return time.Time{}, fmt.Errorf("hide works: %w", err)
+		return time.Time{}, err
 	}
 	if err := queries.DeleteSessionsForUser(ctx, id); err != nil {
 		return time.Time{}, fmt.Errorf("sign out every device: %w", err)
@@ -59,7 +56,7 @@ func (s *Service) Close(ctx context.Context, current api.Account, password strin
 		return time.Time{}, fmt.Errorf("commit account closing: %w", err)
 	}
 	s.tell(ctx, current.ID, noticeClosing)
-	return closes, nil
+	return since.Add(closingPeriod), nil
 }
 
 // Keep brings back the works that closing hid, and leaves works deleted before it deleted
@@ -69,18 +66,8 @@ func (s *Service) Keep(ctx context.Context, userID uuid.UUID) error {
 		return fmt.Errorf("begin keeping account: %w", err)
 	}
 	defer tx.Rollback(ctx)
-	queries := db.New(tx)
-	since, err := queries.KeepAccount(ctx, uuidValue(userID))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotClosing
-	}
-	if err != nil {
-		return fmt.Errorf("keep account: %w", err)
-	}
-	if err := queries.RestoreWorksOfKeptAccount(ctx, db.RestoreWorksOfKeptAccountParams{
-		OwnerID: uuidValue(userID), DeletedAt: since,
-	}); err != nil {
-		return fmt.Errorf("restore works: %w", err)
+	if err := showWorks(ctx, db.New(tx), uuidValue(userID)); err != nil {
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit keeping account: %w", err)

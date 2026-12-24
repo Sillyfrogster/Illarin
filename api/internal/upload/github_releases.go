@@ -262,6 +262,7 @@ func (s *GitHubReleases) ResumeHeld(ctx context.Context) error {
 		  from extension_release_imports item join works work on work.id = item.work_id
 		 where item.status = 'held' and work.lifecycle = 'published'
 		   and work.deleted_at is null and work.taken_down_at is null
+		   and not exists (select from active_locks held where held.user_id = work.owner_id)
 	`)
 	if err != nil {
 		return err
@@ -302,6 +303,7 @@ func (s *GitHubReleases) CheckNext(ctx context.Context) (bool, error) {
 		  from extension_release_sources source join works work on work.id = source.work_id
 		 where source.verified_at is not null and source.next_check_at <= now()
 		   and work.deleted_at is null and work.taken_down_at is null
+		   and not exists (select from active_locks held where held.user_id = work.owner_id)
 		 order by source.next_check_at for update of source skip locked limit 1
 	`).Scan(&workID, &repository, &attachment, &includePrereleases, &verifiedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -364,6 +366,7 @@ func (s *GitHubReleases) ProcessNext(ctx context.Context) (bool, error) {
 		  join extension_release_sources source on source.work_id = item.work_id
 		  join works work on work.id = item.work_id
 		 where item.status = 'queued' and work.deleted_at is null and work.taken_down_at is null
+		   and not exists (select from active_locks held where held.user_id = work.owner_id)
 		   and not exists (
 		       select 1 from extension_release_imports earlier
 		        where earlier.work_id = item.work_id and earlier.status = 'held'

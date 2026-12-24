@@ -524,6 +524,10 @@ export const Block = ({
 );
 
 const SAYS: { [action in RecordEntry["action"]]: [string, string?] } = {
+  close_account: ["closed the account of"],
+  end_suspension: ["ended the suspension of"],
+  reopen_account: ["reopened the account of"],
+  suspend: ["suspended"],
   clear: ["found nothing wrong with"],
   keep_down: ["kept", "down for good"],
   mark_adult: ["marked", "as adult"],
@@ -536,10 +540,17 @@ const SAYS: { [action in RecordEntry["action"]]: [string, string?] } = {
   unmark_adult: ["removed the adult mark from"],
 };
 
+function howLong({ at, until }: RecordEntry): string {
+  if (!until) return "until an admin ends it";
+  const days = Math.round((Date.parse(until) - Date.parse(at)) / 86_400_000);
+  return days === 1 ? "for 1 day" : `for ${days} days`;
+}
+
 const WHAT = "font-medium text-ink underline-offset-4 hover:underline";
 
 export function Did({ one }: { one: RecordEntry }) {
-  const [before, after] = SAYS[one.action];
+  const [before, always] = SAYS[one.action];
+  const after = one.action === "suspend" ? howLong(one) : always;
   const work = Boolean(one.workName);
   const name = work ? one.workName : one.handle && `@${one.handle}`;
   const href = work

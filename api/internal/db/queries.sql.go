@@ -2186,6 +2186,7 @@ select id, user_id, app_name, name, app_version,
        refresh_token_prefix, permissions, connected_at, last_seen_at
   from connected_apps
  where refresh_token_hash = $1 and revoked_at is null
+   and not exists (select from active_locks held where held.user_id = connected_apps.user_id)
  for update
 `
 
@@ -3663,6 +3664,7 @@ update connected_apps as app
    and token.expires_at > now()
    and app.id = token.connected_app_id
    and app.revoked_at is null
+   and not exists (select from active_locks held where held.user_id = app.user_id)
 returning app.id, app.user_id,
           app.app_name, app.name,
           app.app_version, app.protocol_version,
@@ -4099,9 +4101,12 @@ select u.id, u.username, u.email, u.email_verified_at,
        exists (
            select 1 from oauth_identities oi
             where oi.user_id = u.id and oi.provider = 'discord'
-       ) as discord_linked
+       ) as discord_linked,
+       held.closed as lock_closed, held.reason as lock_reason,
+       held.until as lock_until, held.may_copy as lock_may_copy
   from sessions s
   join users u on u.id = s.user_id
+  left join active_locks held on held.user_id = u.id
  where s.token_hash = $1 and s.expires_at > now()
 `
 
@@ -4115,6 +4120,10 @@ type UserBySessionHashRow struct {
 	HasPassword     bool
 	TwoStep         bool
 	DiscordLinked   bool
+	LockClosed      pgtype.Bool
+	LockReason      pgtype.Text
+	LockUntil       pgtype.Timestamptz
+	LockMayCopy     pgtype.Bool
 }
 
 func (q *Queries) UserBySessionHash(ctx context.Context, tokenHash []byte) (UserBySessionHashRow, error) {
@@ -4130,6 +4139,10 @@ func (q *Queries) UserBySessionHash(ctx context.Context, tokenHash []byte) (User
 		&i.HasPassword,
 		&i.TwoStep,
 		&i.DiscordLinked,
+		&i.LockClosed,
+		&i.LockReason,
+		&i.LockUntil,
+		&i.LockMayCopy,
 	)
 	return i, err
 }

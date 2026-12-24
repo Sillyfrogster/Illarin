@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/lib/auth";
 import { cn, navLink } from "@/lib/cn";
 import { AccountMenu } from "./AccountMenu";
 import { BROWSE, UPLOAD } from "./destinations";
@@ -19,6 +20,8 @@ const ROW =
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const { closesAt, lock } = useAuth();
+  const shut = Boolean(closesAt || lock);
   const { scrollY } = useScroll();
   const header = useRef<HTMLElement>(null);
   const scrollDirection = useRef({ direction: 0, anchor: 0 });
@@ -76,31 +79,41 @@ export function SiteHeader() {
           <BrandLogo className="w-8 sm:hidden" shape="mark" />
           <BrandLogo className="w-28 max-sm:hidden" />
         </Link>
-        <Link
-          aria-current={pathname === BROWSE.href ? "page" : undefined}
-          className={cn(navLink, "px-1 hover:no-underline hover:text-accent")}
-          href={BROWSE.href}
-        >
-          {BROWSE.label}
-        </Link>
-        <HeaderSearch />
-        <div className="ml-auto flex items-center gap-2 sm:gap-3">
-          <Button
-            asChild
-            className="publish max-sm:px-3 sm:mr-1 max-[380px]:size-control max-[380px]:p-0"
-            variant="primary"
-          >
+        {shut ? null : (
+          <>
             <Link
-              aria-current={pathname === UPLOAD.href ? "page" : undefined}
-              href={UPLOAD.href}
+              aria-current={pathname === BROWSE.href ? "page" : undefined}
+              className={cn(
+                navLink,
+                "px-1 hover:no-underline hover:text-accent",
+              )}
+              href={BROWSE.href}
             >
-              <Plus aria-hidden="true" className="min-[381px]:max-sm:hidden" />
-              <span className="max-[380px]:sr-only">{UPLOAD.label}</span>
+              {BROWSE.label}
             </Link>
-          </Button>
-          <NotificationBell />
-          <AccountMenu />
-        </div>
+            <HeaderSearch />
+            <div className="ml-auto flex items-center gap-2 sm:gap-3">
+              <Button
+                asChild
+                className="publish max-sm:px-3 sm:mr-1 max-[380px]:size-control max-[380px]:p-0"
+                variant="primary"
+              >
+                <Link
+                  aria-current={pathname === UPLOAD.href ? "page" : undefined}
+                  href={UPLOAD.href}
+                >
+                  <Plus
+                    aria-hidden="true"
+                    className="min-[381px]:max-sm:hidden"
+                  />
+                  <span className="max-[380px]:sr-only">{UPLOAD.label}</span>
+                </Link>
+              </Button>
+              <NotificationBell />
+              <AccountMenu />
+            </div>
+          </>
+        )}
       </div>
     </header>
   );

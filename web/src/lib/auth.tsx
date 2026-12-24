@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { api } from "@/lib/api/client";
-import type { Account, SessionState } from "@/lib/api/shapes";
+import type { Account, AccountLock, SessionState } from "@/lib/api/shapes";
 
 export type SignedInAccount = Account;
 
@@ -19,6 +19,7 @@ type AuthContextValue = {
   writer: boolean;
   identity: OwnIdentity;
   closesAt?: string;
+  lock?: AccountLock;
   twoStep: boolean;
   refresh: () => Promise<void>;
   setAccount: (account: SignedInAccount | null) => void;
@@ -44,6 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [writer, setWriter] = useState(false);
   const [identity, setIdentity] = useState<OwnIdentity>(NO_IDENTITY);
   const [closesAt, setClosesAt] = useState<string>();
+  const [lock, setLock] = useState<AccountLock>();
   const [twoStep, setTwoStep] = useState(false);
 
   const clear = useCallback(() => {
@@ -51,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setWriter(false);
     setIdentity(NO_IDENTITY);
     setClosesAt(undefined);
+    setLock(undefined);
     setTwoStep(false);
   }, []);
 
@@ -72,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         avatarUrl: state.avatarUrl,
       });
       setClosesAt(state.closesAt);
+      setLock(state.lock);
       setTwoStep(state.twoStep);
     } catch {
       clear();
@@ -98,13 +102,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       account,
       closesAt,
       identity,
+      lock,
       refresh,
       setAccount,
       signOut,
       twoStep,
       writer,
     }),
-    [account, closesAt, identity, refresh, signOut, twoStep, writer],
+    [account, closesAt, identity, lock, refresh, signOut, twoStep, writer],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

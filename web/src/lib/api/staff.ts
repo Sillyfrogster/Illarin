@@ -38,7 +38,7 @@ export type {
 export type PeopleSearch = {
   find: string;
   order: string;
-  show: "" | "restricted" | "closing";
+  show: "" | "restricted" | "suspended" | "closed" | "closing";
 };
 export type RecordSearch = { by?: string; find?: string; work?: string };
 export type CaseShow = "open" | "urgent" | "again" | "profiles" | "done";
@@ -99,9 +99,10 @@ const change = (
   method: "PUT" | "DELETE",
   path: string,
   reason?: string,
+  more?: object,
 ): Promise<Answer<unknown>> =>
   ask(method, path, {
-    body: reason === undefined ? undefined : { reason },
+    body: reason === undefined ? undefined : { reason, ...more },
     keepalive: true,
   });
 
@@ -112,12 +113,20 @@ export const sendRestriction = (handle: string, reason: string) =>
   change("PUT", profile(handle), reason) as Promise<Answer<RestrictedProfile>>;
 export const sendRestored = (handle: string) =>
   change("DELETE", profile(handle));
+
+const person = (handle: string, part: string) =>
+  `/staff/people/${encodeURIComponent(handle)}/${part}`;
+
 export const sendTwoStepOff = (handle: string, reason: string) =>
-  change(
-    "DELETE",
-    `/staff/people/${encodeURIComponent(handle)}/two-step`,
-    reason,
-  );
+  change("DELETE", person(handle, "two-step"), reason);
+export const sendSuspension = (handle: string, reason: string, days: number) =>
+  change("PUT", person(handle, "suspension"), reason, { days });
+export const sendSuspensionEnded = (handle: string) =>
+  change("DELETE", person(handle, "suspension"));
+export const sendClosing = (handle: string, reason: string, noCopy: boolean) =>
+  change("PUT", person(handle, "closing"), reason, { noCopy });
+export const sendReopened = (handle: string) =>
+  change("DELETE", person(handle, "closing"));
 
 export const sendTakedown = (id: string, reason: string) =>
   change("PUT", `/works/${id}/takedown`, reason);

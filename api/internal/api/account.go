@@ -17,6 +17,15 @@ type Account struct {
 	Role          Role
 	TwoStep       bool
 	ClosesAt      *time.Time
+	Lock          *Lock
+}
+
+// Lock keeps an account out. A suspension with no Until lasts until staff end it
+type Lock struct {
+	Closed  bool
+	Reason  string
+	Until   *time.Time
+	MayCopy bool
 }
 
 type Role string

@@ -75,7 +75,8 @@ const accountWorks = `
 	select id, jsonb_build_object('name', name, 'type', type, 'blurb', blurb, 'tags', tags, 'adult', is_nsfw,
 		'state', lifecycle, 'visibility', visibility, 'version', work_version, 'creditedAuthor', credited_author,
 		'nickname', nickname, 'createdAt', created_at, 'updatedAt', updated_at)
-	  from works where owner_id = $1 and deleted_at is null order by created_at, id`
+	  from works where owner_id = $1
+	   and (deleted_at is null or deleted_at = (select closing_since from users where id = $1)) order by created_at, id`
 
 const profilePictures = `
 	select picture.id, picture.blob_id from profile_media picture
@@ -148,7 +149,7 @@ func (s *Service) putWork(ctx context.Context, archive *zip.Writer, owner uuid.U
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
-	subject, err := s.exportSubject(ctx, tx, held.id, &owner)
+	subject, err := s.exportSubject(ctx, tx, held.id, &owner, true)
 	if err != nil {
 		return nil, err
 	}
@@ -273,8 +274,17 @@ func put(archive *zip.Writer, name string, body []byte) error {
 	return err
 }
 
+// copyOwner lets a suspended account in, and a closed one unless staff said it gets no copy
+func copyOwner(c *gin.Context) (api.Account, bool) {
+	current, err := api.Current(c)
+	if err == nil && current != nil && current.Lock != nil && current.Lock.Closed && current.Lock.MayCopy {
+		return *current, true
+	}
+	return api.SignedInOrSuspended(c, "downloading your data")
+}
+
 func (h *Handlers) DownloadAccountCopy(c *gin.Context) {
-	current, ok := api.SignedIn(c, "downloading your data")
+	current, ok := copyOwner(c)
 	if !ok {
 		return
 	}
