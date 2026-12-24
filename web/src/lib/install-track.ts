@@ -67,7 +67,7 @@ function sendStanding(
       return {
         ...quiet,
         steps: steps(0, 0, "Installed"),
-        note: `Waiting for ${here} to collect it.`,
+        note: `Open ${here} and it will arrive.`,
         live: true,
       };
     case "released":
