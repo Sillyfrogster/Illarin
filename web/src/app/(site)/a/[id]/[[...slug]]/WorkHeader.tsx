@@ -132,7 +132,10 @@ export function WorkHeader({
   const about = (
     <>
       {writing ? (
-        <InlineDetails typeName={typeLabel.toLowerCase()} />
+        <InlineDetails
+          adultByStaff={work.adultByStaff}
+          typeName={typeLabel.toLowerCase()}
+        />
       ) : (
         <>
           {workspace.details.blurb ? (
@@ -303,9 +306,7 @@ export function WorkHeader({
                       work={work}
                     />
                   )}
-                  {work.takedown ? (
-                    <TakedownNotice takedown={work.takedown} />
-                  ) : null}
+                  {work.takedown ? <TakedownNotice work={work} /> : null}
                 </div>
                 <div className="order-5 min-w-0 md:col-start-2">
                   <VersionTimeline

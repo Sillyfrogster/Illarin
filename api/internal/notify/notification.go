@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -20,17 +21,23 @@ const (
 	ProfileRestricted Type = "profile_restricted"
 	ProfileRestored   Type = "profile_restored"
 	GitHubReleaseHeld Type = "github_release_held"
+	WorkKeptDown      Type = "work_kept_down"
+	WorkMarkedAdult   Type = "work_marked_adult"
+	WorkUnmarkedAdult Type = "work_unmarked_adult"
+	ReportActed       Type = "report_acted"
+	ReportCleared     Type = "report_cleared"
 )
 
 // Words is what a notification shows, kept as it read when the change happened.
 type Words struct {
-	WorkName     string `json:"workName,omitempty"`
-	Reason       string `json:"reason,omitempty"`
-	UpdateNumber int    `json:"updateNumber,omitempty"`
-	VersionLabel string `json:"versionLabel,omitempty"`
-	Summary      string `json:"summary,omitempty"`
-	Creator      string `json:"creator,omitempty"`
-	CreatorName  string `json:"creatorName,omitempty"`
+	WorkName     string     `json:"workName,omitempty"`
+	Reason       string     `json:"reason,omitempty"`
+	UpdateNumber int        `json:"updateNumber,omitempty"`
+	VersionLabel string     `json:"versionLabel,omitempty"`
+	Summary      string     `json:"summary,omitempty"`
+	Creator      string     `json:"creator,omitempty"`
+	CreatorName  string     `json:"creatorName,omitempty"`
+	ReportedAt   *time.Time `json:"reportedAt,omitempty"`
 }
 
 // Event is one change to tell people about. Without an account, the fan-out tells the work's followers about an update and the creator's followers about a first publication.

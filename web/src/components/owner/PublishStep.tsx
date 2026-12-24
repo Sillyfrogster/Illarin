@@ -153,9 +153,17 @@ export function PublishStep({
               <Wings className="size-20 text-accent" motion="open" />
             )}
             <DialogTitle className="text-title font-semibold text-balance">
-              {first ? `${words.name} is published` : `Version ${next} is out`}
+              {first
+                ? `${words.name} is published`
+                : `Version ${next} is ${work.takedown ? "saved" : "out"}`}
             </DialogTitle>
-            <InputCopy className="w-full" value={address} />
+            {work.takedown ? (
+              <p className="text-ui text-mute">
+                Now you can ask staff to look again.
+              </p>
+            ) : (
+              <InputCopy className="w-full" value={address} />
+            )}
             <Button className="w-full" onClick={finish} variant="primary">
               Done
             </Button>
@@ -284,7 +292,7 @@ export function PublishStep({
                   ) : null}
                 </>
               )}
-              {!first || (channel && shown === "listed") ? (
+              {!work.takedown && (!first || (channel && shown === "listed")) ? (
                 <div className="grid">
                   {first ? null : (
                     <Switch

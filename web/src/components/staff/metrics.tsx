@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { type Report, readReport } from "@/lib/api/staff";
 import { cn, focusRing } from "@/lib/cn";
 import { changeOf, count, SERIES, type SeriesId, seriesOf } from "@/lib/report";
@@ -29,14 +29,17 @@ type Chosen = ReturnType<typeof useReport>;
 
 export function Metrics({
   chosen: { series, setSeries },
+  first,
   report,
 }: {
   chosen: Chosen;
+  first?: ReactNode;
   report: Report;
 }) {
   return (
     <div className="grid grid-cols-2 gap-3 max-xl:[&>:first-child]:col-span-2 xl:grid-cols-5">
-      {SERIES.map(({ id, name }) => {
+      {first}
+      {(first ? SERIES.slice(0, 4) : SERIES).map(({ id, name }) => {
         const { total, totalBefore, values } = seriesOf(report, id);
         return (
           <button

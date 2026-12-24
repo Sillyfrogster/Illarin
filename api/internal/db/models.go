@@ -97,6 +97,20 @@ type BlogWriter struct {
 	Since      pgtype.Timestamptz
 }
 
+type Case struct {
+	ID         pgtype.UUID
+	AccountID  pgtype.UUID
+	WorkID     pgtype.UUID
+	OpenedAt   pgtype.Timestamptz
+	AgainNote  pgtype.Text
+	PassedBy   pgtype.UUID
+	PassedNote pgtype.Text
+	PassedAt   pgtype.Timestamptz
+	Outcome    pgtype.Text
+	ClosedBy   pgtype.UUID
+	ClosedAt   pgtype.Timestamptz
+}
+
 type ConnectedApp struct {
 	ID                 pgtype.UUID
 	UserID             pgtype.UUID
@@ -527,11 +541,12 @@ type ReaderSecret struct {
 
 type Report struct {
 	ID         pgtype.UUID
-	ProfileID  pgtype.UUID
 	ReporterID pgtype.UUID
 	Reason     string
 	Note       string
 	CreatedAt  pgtype.Timestamptz
+	CaseID     pgtype.UUID
+	Original   string
 }
 
 type RestrictedProfile struct {
@@ -539,15 +554,6 @@ type RestrictedProfile struct {
 	RestrictedBy pgtype.UUID
 	Reason       string
 	RestrictedAt pgtype.Timestamptz
-}
-
-type RestrictedProfileAudit struct {
-	ID         pgtype.UUID
-	ActorID    pgtype.UUID
-	SubjectID  pgtype.UUID
-	Action     string
-	Reason     string
-	RecordedAt pgtype.Timestamptz
 }
 
 type RetiredHandle struct {
@@ -589,6 +595,17 @@ type SignInFailure struct {
 	KeyHash  []byte
 	Failures int32
 	FailedAt pgtype.Timestamptz
+}
+
+type StaffRecord struct {
+	ID         pgtype.UUID
+	ActorID    pgtype.UUID
+	Action     string
+	AccountID  pgtype.UUID
+	WorkID     pgtype.UUID
+	WorkName   string
+	Reason     string
+	RecordedAt pgtype.Timestamptz
 }
 
 type UploadOperation struct {
@@ -669,6 +686,9 @@ type Work struct {
 	PublishedVersionID    pgtype.UUID
 	DraftedChangesVersion int64
 	Look                  []byte
+	TakedownAskedAt       pgtype.Timestamptz
+	TakedownFinal         bool
+	AdultByStaff          bool
 }
 
 type WorkBlock struct {
@@ -773,6 +793,9 @@ type WorkPublicWork struct {
 	VersionNumber      pgtype.Int4
 	PublishedVersionID pgtype.UUID
 	Look               interface{}
+	AdultByStaff       bool
+	TakedownAskedAt    pgtype.Timestamptz
+	TakedownFinal      bool
 }
 
 type WorkPublicWorkBlock struct {

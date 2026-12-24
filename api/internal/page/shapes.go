@@ -72,6 +72,7 @@ type WorkDetail struct {
 	Identifier            *string                  `json:"identifier,omitempty"`
 	InstalledAppVersions  []string                 `json:"installedAppVersions"`
 	IsNsfw                *bool                    `json:"isNsfw" tstype:"boolean | null,required"`
+	AdultByStaff          bool                     `json:"adultByStaff,omitempty"`
 	IsOwner               bool                     `json:"isOwner"`
 	Type                  WorkDetailType           `json:"type"`
 	LatestVersion         *RecordedVersion         `json:"latestVersion,omitempty"`
@@ -229,9 +230,30 @@ type SearchSuggestions struct {
 	Tags     []WorkTagCount     `json:"tags"`
 }
 
+// TakedownStep says whether the creator can still ask staff for another look
+type TakedownStep string
+
+const (
+	TakedownOpen  TakedownStep = "open"
+	TakedownAsked TakedownStep = "asked"
+	TakedownFinal TakedownStep = "final"
+)
+
+func takedownStep(asked, final bool) TakedownStep {
+	switch {
+	case final:
+		return TakedownFinal
+	case asked:
+		return TakedownAsked
+	default:
+		return TakedownOpen
+	}
+}
+
 type WorkTakedown struct {
-	At     time.Time `json:"at"`
-	Reason string    `json:"reason"`
+	At     time.Time    `json:"at"`
+	Reason string       `json:"reason"`
+	Step   TakedownStep `json:"step,omitempty"`
 }
 
 type BrowseWork struct {

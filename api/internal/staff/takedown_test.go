@@ -16,7 +16,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestOnlyAnAdminCanTakeDownAnWorkAndTheDecisionIsRecordedTogether(t *testing.T) {
+func TestNobodyButOtherStaffTakesDownAWorkAndTheDecisionIsRecordedTogether(t *testing.T) {
 	t.Parallel()
 	router, session, works, pool := harness.NewVerifiedUploadRouterWithPool(t, format.NewRegistry())
 	workID := apitest.UploadVisibilityTestWork(t, router, session, works, "")
@@ -42,7 +42,7 @@ func TestOnlyAnAdminCanTakeDownAnWorkAndTheDecisionIsRecordedTogether(t *testing
 	}
 	refused = apitest.Send(t, router, request())
 	if refused.Code != http.StatusForbidden {
-		t.Fatalf("moderator takedown status = %d, want 403: %s", refused.Code, refused.Body.String())
+		t.Fatalf("moderator taking down their own work = %d, want 403: %s", refused.Code, refused.Body.String())
 	}
 
 	var adminID uuid.UUID
@@ -212,13 +212,13 @@ func TestUnavailableWorksAnswerTheSameAcrossEveryPublicRead(t *testing.T) {
 	}
 }
 
-func TestTakenDownWorkRefusesCreatorMutations(t *testing.T) {
+func TestAFinalTakedownRefusesCreatorMutations(t *testing.T) {
 	t.Parallel()
 	router, session, works, pool := harness.NewVerifiedUploadRouterWithPool(t, format.NewRegistry())
 	workID := apitest.UploadVisibilityTestWork(t, router, session, works, "")
 	if _, err := pool.Exec(context.Background(), `
 		update works work
-		   set taken_down_at = now(), taken_down_by = owner.id, taken_down_reason = 'Review'
+		   set taken_down_at = now(), taken_down_by = owner.id, taken_down_reason = 'Review', takedown_final = true
 		  from users owner
 		 where work.id = $1 and owner.username = 'verified.creator'
 	`, workID); err != nil {
@@ -250,7 +250,7 @@ func TestTakenDownWorkRefusesCreatorMutations(t *testing.T) {
 	}
 }
 
-func TestTakenDownWorkRefusesEveryPrivatePromptMutation(t *testing.T) {
+func TestAFinalTakedownRefusesEveryPrivatePromptMutation(t *testing.T) {
 	t.Parallel()
 	_, router, session, _, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())
 	started := apitest.StartPreset(t, router, session, "lumiverse")
@@ -269,7 +269,7 @@ func TestTakenDownWorkRefusesEveryPrivatePromptMutation(t *testing.T) {
 	core = apitest.EditableBlock(apitest.BlockNamed(t, owner.Blocks, "preset_core"))
 	if _, err := pool.Exec(t.Context(), `
 		update works work
-		   set taken_down_at = now(), taken_down_by = owner.id, taken_down_reason = 'Review'
+		   set taken_down_at = now(), taken_down_by = owner.id, taken_down_reason = 'Review', takedown_final = true
 		  from users owner
 		 where work.id = $1 and owner.username = 'verified.creator'
 	`, started.ID); err != nil {

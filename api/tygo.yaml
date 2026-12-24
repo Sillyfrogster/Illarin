@@ -191,9 +191,14 @@ packages:
     output_path: "../web/src/lib/api/shapes/staff.ts"
     enum_style: "union"
     preserve_comments: "none"
+    frontmatter: |
+      import type { WorkBlock } from "./block";
+      import type { TakedownStep } from "./work";
     type_mappings:
       time.Time: "string"
       uuid.UUID: "string"
+      block.WorkBlock: "WorkBlock"
+      page.TakedownStep: "TakedownStep"
     include_files:
       - "shapes.go"
   - path: "github.com/Sillyfrogster/Illarin/api/internal/image"

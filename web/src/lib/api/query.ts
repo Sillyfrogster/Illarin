@@ -1038,13 +1038,6 @@ export async function restoreProfile(handle: string) {
   if (error) throw new Error("Could not restore the profile");
 }
 
-export async function takeDownWork(id: string, reason: string) {
-  const { error } = await api<void>("PUT", `/v1/works/${id}/takedown`, {
-    body: { reason },
-  });
-  if (error) throw new Error("Could not take down the work");
-}
-
 export async function deleteWork(id: string) {
   const { error } = await api<void>("DELETE", `/v1/works/${id}`);
   if (error) throw new Error("Could not delete the work");

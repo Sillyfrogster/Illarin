@@ -82,7 +82,7 @@ func digestDetails(ctx context.Context, tx pgx.Tx, workID uuid.UUID, into hash.H
 	var cover pgtype.UUID
 	var look string
 	err := tx.QueryRow(ctx, `
-		select name, blurb, tags, is_nsfw, look::text,
+		select name, blurb, tags, is_nsfw or adult_by_staff, look::text,
 		       (select blob_id from work_media where id = works.cover_media_id)
 		  from works where id = $1
 	`, workID).Scan(&name, &blurb, &tags, &isNSFW, &look, &cover)

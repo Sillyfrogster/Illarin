@@ -256,21 +256,21 @@ union all
   limit sqlc.arg('tag_limit'));
 
 -- name: WorkPage :one
-select a.id, a.type, a.name, a.blurb, a.tags, a.is_nsfw, a.visibility,
+select a.id, a.type, a.name, a.blurb, a.tags, (a.is_nsfw or a.adult_by_staff) as is_nsfw, a.adult_by_staff, a.visibility,
        a.lifecycle, a.created_at, a.look,
        original.format as original_format, original.media_type as original_media_type,
        original.created_at as original_arrived_at,
        coalesce(original.identifier, '')::text as identifier,
        coalesce(owner.username, 'unknown') as creator,
        coalesce(a.owner_id = sqlc.narg('viewer_id')::uuid, false)::boolean as is_owner,
-       a.taken_down_reason, a.taken_down_at
+       a.taken_down_reason, a.taken_down_at, a.takedown_asked_at, a.takedown_final
   from works a
   left join users owner on owner.id = a.owner_id
   left join work_original_files original on original.id = a.original_file_id
  where a.id = $1
    and a.deleted_at is null
    and (a.lifecycle = 'published' or a.owner_id = sqlc.narg('viewer_id')::uuid)
-   and (a.taken_down_at is null or a.owner_id = sqlc.narg('viewer_id')::uuid);
+   and (a.taken_down_at is null or a.owner_id = sqlc.narg('viewer_id')::uuid or reads_taken_down(sqlc.narg('viewer_id')::uuid));
 
 -- name: WorkPageMedia :many
 select media.id, media.role, media.width, media.height, blob.byte_size,
@@ -334,7 +334,7 @@ with taken_down as (
        set taken_down_at = now(), taken_down_by = $2, taken_down_reason = $3,
            updated_at = now()
      where work.id = $1 and work.lifecycle = 'published'
-       and work.taken_down_at is null and work.deleted_at is null
+       and work.taken_down_at is null
     returning work.id, work.owner_id, work.name, work.published_version_id
 ), stopped as (
     update sends as send
@@ -350,8 +350,9 @@ select taken_down.owner_id, coalesce(version.payload ->> 'name', taken_down.name
 with cleared as (
     update works as work
        set taken_down_at = null, taken_down_by = null, taken_down_reason = null,
+           takedown_asked_at = null, takedown_final = false,
            updated_at = now()
-     where work.id = $1 and work.taken_down_at is not null and work.deleted_at is null
+     where work.id = $1 and work.taken_down_at is not null
     returning work.id, work.owner_id, work.name, work.published_version_id
 )
 select cleared.owner_id, coalesce(version.payload ->> 'name', cleared.name)::text as public_name

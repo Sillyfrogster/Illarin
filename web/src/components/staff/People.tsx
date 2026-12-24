@@ -298,7 +298,7 @@ function Decisions({ person }: { person: Person }) {
         onCancel={() => setStep("")}
         onReason={(reason) => {
           hold({
-            handle,
+            about: handle,
             looks: {
               restricted: {
                 reason,
@@ -323,7 +323,7 @@ function Decisions({ person }: { person: Person }) {
         onCancel={() => setStep("")}
         onReason={(reason) => {
           hold({
-            handle,
+            about: handle,
             looks: { twoStep: false },
             said: `Two-step sign-in is off for ${handle}.`,
             send: () => sendTwoStepOff(handle, reason),
@@ -339,7 +339,7 @@ function Decisions({ person }: { person: Person }) {
           icon={RotateCcw}
           onClick={() =>
             hold({
-              handle,
+              about: handle,
               looks: { restricted: undefined },
               said: `${handle}’s profile is back.`,
               send: () => sendRestored(handle),

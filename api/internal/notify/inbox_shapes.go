@@ -7,15 +7,16 @@ import (
 )
 
 type Notification struct {
-	Work      *NotificationWork      `json:"work,omitempty"`
-	Creator   *NotificationCreator   `json:"creator,omitempty"`
-	CreatedAt time.Time              `json:"createdAt"`
-	Id        uuid.UUID              `json:"id"`
-	ReadAt    *time.Time             `json:"readAt,omitempty"`
-	Reason    *string                `json:"reason,omitempty"`
-	SendTo    *[]NotificationSendApp `json:"sendTo,omitempty"`
-	Type      NotificationType       `json:"type"`
-	Update    *NotificationUpdate    `json:"update,omitempty"`
+	Work       *NotificationWork      `json:"work,omitempty"`
+	Creator    *NotificationCreator   `json:"creator,omitempty"`
+	CreatedAt  time.Time              `json:"createdAt"`
+	Id         uuid.UUID              `json:"id"`
+	ReadAt     *time.Time             `json:"readAt,omitempty"`
+	Reason     *string                `json:"reason,omitempty"`
+	ReportedAt *time.Time             `json:"reportedAt,omitempty"`
+	SendTo     *[]NotificationSendApp `json:"sendTo,omitempty"`
+	Type       NotificationType       `json:"type"`
+	Update     *NotificationUpdate    `json:"update,omitempty"`
 }
 
 type NotificationWork struct {
@@ -55,6 +56,11 @@ const (
 	NotificationTypeProfileRestored   NotificationType = "profile_restored"
 	NotificationTypeProfileRestricted NotificationType = "profile_restricted"
 	NotificationTypeGitHubReleaseHeld NotificationType = "github_release_held"
+	NotificationTypeWorkKeptDown      NotificationType = "work_kept_down"
+	NotificationTypeWorkMarkedAdult   NotificationType = "work_marked_adult"
+	NotificationTypeWorkUnmarkedAdult NotificationType = "work_unmarked_adult"
+	NotificationTypeReportActed       NotificationType = "report_acted"
+	NotificationTypeReportCleared     NotificationType = "report_cleared"
 )
 
 type NotificationUpdate struct {

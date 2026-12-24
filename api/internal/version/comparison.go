@@ -115,7 +115,7 @@ func AddressPictures(
 ) error {
 	var flagged *bool
 	if err := tx.QueryRow(ctx,
-		`select is_nsfw from works where id = $1`, in.WorkID).Scan(&flagged); err != nil {
+		`select is_nsfw or adult_by_staff from works where id = $1`, in.WorkID).Scan(&flagged); err != nil {
 		return fmt.Errorf("read the work to address its pictures: %w", err)
 	}
 	blurred := flagged != nil && *flagged && in.NSFWPreference != work.NSFWShown

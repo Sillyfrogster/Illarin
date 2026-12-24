@@ -11,11 +11,12 @@ import (
 )
 
 var (
-	ErrProfileNotFound       = errors.New("profile does not exist")
-	ErrNotRestricted         = errors.New("profile is not restricted")
-	ErrInvalidReason         = errors.New("invalid reason")
-	ErrWorkNotFound          = errors.New("work not found")
-	ErrInvalidTakedownReason = errors.New("invalid takedown reason")
+	ErrProfileNotFound = errors.New("profile does not exist")
+	ErrNotRestricted   = errors.New("profile is not restricted")
+	ErrInvalidReason   = errors.New("invalid reason")
+	ErrWorkNotFound    = errors.New("work not found")
+	ErrCaseNotFound    = errors.New("case not found or already decided")
+	ErrOwnWork         = errors.New("a moderator cannot decide about their own account or work")
 )
 
 type Service struct {

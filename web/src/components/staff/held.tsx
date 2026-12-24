@@ -18,14 +18,17 @@ const WAIT = 8000;
 const TOAST = "staff-deed";
 
 type Deed = {
-  handle: string;
-  looks: Partial<Person>;
+  about: string;
+  closes?: boolean;
+  looks?: Partial<Person>;
   said: string;
   send: () => Promise<{ error?: string }>;
 };
 
 const HeldContext = createContext<{
+  closing: number;
   hold: (deed: Deed) => void;
+  isHeld: (about: string) => boolean;
   withHeld: (person: Person) => Person;
 } | null>(null);
 
@@ -87,9 +90,11 @@ export function HeldProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(
     () => ({
+      closing: held?.closes ? 1 : 0,
       hold,
+      isHeld: (about: string) => held?.about === about,
       withHeld: (person: Person) =>
-        held?.handle === person.handle ? { ...person, ...held.looks } : person,
+        held?.about === person.handle ? { ...person, ...held.looks } : person,
     }),
     [held, hold],
   );

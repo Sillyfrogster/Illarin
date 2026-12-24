@@ -35,8 +35,11 @@ const WAITING = {
   },
 } as const;
 
-export const waitingLine = (waiting: NonNullable<Owner["waiting"]>) =>
-  WAITING[waiting].line;
+export const waitingLine = (
+  waiting: NonNullable<Owner["waiting"]>,
+  work: Owner["work"],
+) =>
+  work.takedown ? "Staff can’t see your changes yet" : WAITING[waiting].line;
 
 export function PublishButton({ small = false }: { small?: boolean }) {
   const { busy, publish, waiting } = useOwner();
@@ -56,7 +59,7 @@ export function PublishButton({ small = false }: { small?: boolean }) {
 }
 
 export function OwnerActions({ children }: { children: ReactNode }) {
-  const { waiting } = useOwner();
+  const { waiting, work } = useOwner();
   const { link, linkable, target } = useGet();
   if (waiting === "draft")
     return (
@@ -74,9 +77,9 @@ export function OwnerActions({ children }: { children: ReactNode }) {
           <OwnerTools />
         </div>
         {target ? (
-          <SendLine app={target} otherwise={waitingLine(waiting)} />
+          <SendLine app={target} otherwise={waitingLine(waiting, work)} />
         ) : (
-          <Line>{waitingLine(waiting)}</Line>
+          <Line>{waitingLine(waiting, work)}</Line>
         )}
       </div>
     );
@@ -87,7 +90,7 @@ export function OwnerActions({ children }: { children: ReactNode }) {
         <div className="mt-3" data-get="">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <PublishButton small />
-            <p className="text-meta text-mute">{waitingLine(waiting)}</p>
+            <p className="text-meta text-mute">{waitingLine(waiting, work)}</p>
           </div>
         </div>
       ) : null}

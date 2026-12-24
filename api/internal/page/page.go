@@ -35,6 +35,7 @@ type Detail struct {
 	Identifier            *string
 	Dependencies          []Dependency
 	IsNSFW                *bool
+	AdultByStaff          bool
 	Visibility            work.Visibility
 	Lifecycle             work.Lifecycle
 	IsOwner               bool
@@ -102,20 +103,21 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 		return Detail{}, work.ErrNotFound
 	}
 	found := Detail{
-		ID:         uuidFromPgtype(row.ID),
-		Type:       row.Type,
-		Name:       row.Name,
-		Blurb:      row.Blurb,
-		Look:       row.Look,
-		Tags:       detailTags(row.Tags),
-		Creator:    row.Creator,
-		IsNSFW:     boolFromPgtype(row.IsNsfw),
-		Visibility: work.Visibility(row.Visibility),
-		Lifecycle:  work.Lifecycle(row.Lifecycle),
-		IsOwner:    row.IsOwner,
-		Original:   originalUpload(s.reg, row),
-		CreatedAt:  timeFromPgtype(row.CreatedAt),
-		Media:      []work.DetailImage{},
+		ID:           uuidFromPgtype(row.ID),
+		Type:         row.Type,
+		Name:         row.Name,
+		Blurb:        row.Blurb,
+		Look:         row.Look,
+		Tags:         detailTags(row.Tags),
+		Creator:      row.Creator,
+		IsNSFW:       boolFromPgtype(row.IsNsfw),
+		AdultByStaff: row.AdultByStaff,
+		Visibility:   work.Visibility(row.Visibility),
+		Lifecycle:    work.Lifecycle(row.Lifecycle),
+		IsOwner:      row.IsOwner,
+		Original:     originalUpload(s.reg, row),
+		CreatedAt:    timeFromPgtype(row.CreatedAt),
+		Media:        []work.DetailImage{},
 	}
 	if row.Identifier != "" {
 		found.Identifier = &row.Identifier
@@ -169,6 +171,7 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 		found.Takedown = &Takedown{
 			Reason: row.TakenDownReason.String,
 			At:     row.TakenDownAt.Time,
+			Step:   takedownStep(row.TakedownAskedAt.Valid, row.TakedownFinal),
 		}
 	}
 

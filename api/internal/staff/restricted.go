@@ -86,6 +86,9 @@ func (s *Service) RestrictProfile(
 	if err := record(ctx, tx, deed{actor: admin.ID, action: ActionRestrictProfile, account: &subject, reason: reason}); err != nil {
 		return Restricted{}, err
 	}
+	if err := finish(ctx, tx, admin.ID, &subject, nil, OutcomeRestricted); err != nil {
+		return Restricted{}, err
+	}
 	if err := notify.Record(ctx, tx, notify.Event{
 		Type: notify.ProfileRestricted, Account: &subject, Words: notify.Words{Reason: reason},
 	}); err != nil {

@@ -75,7 +75,8 @@ func (s *Service) SetDetails(ctx context.Context, in Details, candidate *work.Ca
 		return ErrRatingUnanswerable
 	}
 	if _, err := tx.Exec(ctx, `
-		update works set name = $2, blurb = $3, is_nsfw = $4,
+		update works set name = $2, blurb = $3,
+		       is_nsfw = case when adult_by_staff then is_nsfw else $4 end,
 		       tags = coalesce($5::text[], tags), look = coalesce($6::jsonb, look), updated_at = now()
 		 where id = $1
 	`, in.WorkID, name, in.Blurb, in.IsNSFW, tags, in.Look); err != nil {

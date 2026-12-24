@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -37,7 +36,7 @@ const personColumns = `
 	       person.two_step_since is not null, person.email, person.closing_since,
 	       restricted.reason, restricted.restricted_at, coalesce(restrictor.username, ''),
 	       (select count(*) from works where owner_id = person.id and lifecycle = 'published' and deleted_at is null)::int as works,
-	       (select count(*) from reports where profile_id = person.id)::int as reports
+	       (select count(*) from reports join cases on cases.id = reports.case_id where cases.account_id = person.id)::int as reports
 	  from users person
 	  left join public_profiles profile on profile.user_id = person.id
 	  left join profile_media avatar on avatar.id = profile.avatar_media_id and avatar.blob_id is not null
@@ -182,10 +181,13 @@ func (h *Handlers) GetPeople(c *gin.Context) {
 	if !ok {
 		return
 	}
-	skip, _ := strconv.Atoi(c.Query("skip"))
+	skip, ok := skipped(c)
+	if !ok {
+		return
+	}
 	found, err := h.staff.People(c.Request.Context(), PeopleSearch{
 		Find: c.Query("find"), Show: c.Query("show"), Order: c.Query("order"),
-		Skip: max(0, skip), Admin: reader.Role == api.RoleAdmin,
+		Skip: skip, Admin: reader.Role == api.RoleAdmin,
 	})
 	if err != nil {
 		api.Refuse(c, http.StatusInternalServerError, "Could not list people.")

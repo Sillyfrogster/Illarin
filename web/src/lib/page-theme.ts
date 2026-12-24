@@ -223,6 +223,8 @@ export function themeStyle(look: Partial<Style>): CSSProperties {
       ? lch(0.55, strength, accent.hue)
       : "#8b4df5",
     "--v-accent-wash": lch(tone.wash, strength * 0.4, accent.hue),
+    "--v-stop": light ? "#a12645" : "#ffa6bc",
+    "--v-stop-wash": light ? "#ffeaf0" : "#3a1b24",
     "--band": lch(
       tone.band,
       Math.min(strength, 0.13) * (light ? 0.4 : 0.75),

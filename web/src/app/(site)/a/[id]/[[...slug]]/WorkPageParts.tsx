@@ -6,6 +6,7 @@ import {
   OwnerInBar,
   OwnerTools,
 } from "@/components/owner/OwnerActions";
+import { WorkMenu } from "@/components/work/WorkMenu";
 import type { FrameParts } from "@/components/work-page/PageFrame";
 import { Section } from "@/components/work-page/Section";
 import type { Fact } from "@/components/work-page/Top";
@@ -19,6 +20,7 @@ import { readCover } from "@/lib/cover-tones";
 import { BRAND_TONE } from "@/lib/dress";
 import { installedVersionsLine } from "@/lib/installed-app-versions";
 import { type Asked, startingTheme } from "@/lib/page-theme";
+import { isFrozen } from "@/lib/takedown";
 import { canSendWork } from "@/lib/work-send";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { stageView } from "@/lib/work-view";
@@ -87,13 +89,29 @@ export async function WorkPageParts({
         >
           {children({
             actions: work.takedown ? (
-              <TakedownNotice takedown={work.takedown} />
+              <>
+                <TakedownNotice work={light} />
+                {!work.isOwner ? null : isFrozen(work) ? (
+                  <Get />
+                ) : (
+                  <OwnerActions>
+                    <Get aside={<OwnerTools />} />
+                  </OwnerActions>
+                )}
+              </>
             ) : work.isOwner ? (
               <OwnerActions>
                 <Get aside={<OwnerTools />} />
               </OwnerActions>
             ) : (
-              <Get aside={<FollowControl />} />
+              <Get
+                aside={
+                  <>
+                    <FollowControl />
+                    <WorkMenu work={light} />
+                  </>
+                }
+              />
             ),
             creator: <CreatorLine handle={work.creator} profile={creator} />,
             facts: [
@@ -158,12 +176,12 @@ export async function WorkPageParts({
                 ) : null}
               </>
             ),
-            inBar: work.takedown ? null : work.isOwner ? (
+            inBar: isFrozen(work) ? null : work.isOwner ? (
               <OwnerInBar />
-            ) : (
+            ) : work.takedown ? null : (
               <GetInBar />
             ),
-            opened: work.isOwner && !work.takedown && asked.edit !== undefined,
+            opened: work.isOwner && !isFrozen(work) && asked.edit !== undefined,
             start: startingTheme(asked, work.look),
             view: { ...stageView(work, tones), focus },
           })}

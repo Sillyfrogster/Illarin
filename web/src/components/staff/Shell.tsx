@@ -3,12 +3,14 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   Activity,
+  Flag,
   History,
   LayoutGrid,
   type LucideIcon,
   Menu,
   Newspaper,
   Search,
+  ShieldOff,
   Undo2,
   UsersRound,
 } from "lucide-react";
@@ -33,7 +35,8 @@ import { PageWaiting } from "@/components/ui/waiting";
 import { readPeople } from "@/lib/api/staff";
 import { useAuth } from "@/lib/auth";
 import { cn, focusRing } from "@/lib/cn";
-import { HeldProvider } from "./held";
+import { HeldProvider, useHeld } from "./held";
+import { useOpenCases } from "./reports-table";
 import { useLate } from "./use-late";
 
 type Place = {
@@ -50,6 +53,8 @@ const PLACES: { name: string; places: Place[] }[] = [
   {
     name: "Moderation",
     places: [
+      { href: "/staff/reports", icon: Flag, label: "Reports" },
+      { href: "/staff/removed", icon: ShieldOff, label: "Taken down" },
       { href: "/staff/people", icon: UsersRound, label: "People" },
       { href: "/staff/record", icon: History, label: "Record" },
     ],
@@ -164,6 +169,8 @@ function Rail({
   here: string;
   onGo?: () => void;
 }) {
+  const { closing } = useHeld();
+  const waiting = (useOpenCases().data?.counts.open ?? 0) - closing;
   return (
     <>
       <Link
@@ -210,6 +217,12 @@ function Rail({
                       strokeWidth={1.75}
                     />
                     {one.label}
+                    {waiting > 0 && one.href === "/staff/reports" ? (
+                      <span className="ml-auto text-meta text-mute tabular-nums">
+                        {waiting}
+                        <span className="sr-only"> open</span>
+                      </span>
+                    ) : null}
                   </Link>
                 </li>
               ))}

@@ -73,7 +73,7 @@ export function OwnerMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {onEdit ? (
-            <DropdownMenuItem disabled={frozen} onSelect={onEdit}>
+            <DropdownMenuItem onSelect={onEdit}>
               <PencilLine aria-hidden="true" />
               Edit
             </DropdownMenuItem>

@@ -1,24 +1,60 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { CircleCheck, Flag } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { readRecord } from "@/lib/api/staff";
+import { cn, focusRing } from "@/lib/cn";
+import { useHeld } from "./held";
 import { Metrics, ReportChart, useReport } from "./metrics";
-import { Panel, PanelLink, Past, Waiting } from "./parts";
+import { ago, Panel, PanelLink, Past, Table, Waiting } from "./parts";
+import {
+  ABOUT,
+  HOW_MANY,
+  nameOf,
+  useOpenCases,
+  WAITED,
+  WHY,
+} from "./reports-table";
 
 export function Overview() {
   const chosen = useReport();
   const { data: report, error, refetch } = chosen.query;
+  const router = useRouter();
+  const { isHeld } = useHeld();
+  const open = useOpenCases();
   const latest = useQuery({
-    queryFn: ({ signal }) =>
-      readRecord({ by: "", find: "" }, undefined, signal),
+    queryFn: ({ signal }) => readRecord({}, undefined, signal),
     queryKey: ["staff", "record", "latest"],
   });
   if (!report) return <Waiting error={error} retry={refetch} />;
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-3 pt-0 md:p-4 md:pt-0">
-      <Metrics chosen={chosen} report={report} />
+      <Metrics chosen={chosen} first={<OpenReports />} report={report} />
       <div className="mt-3 grid items-stretch gap-3 xl:grid-cols-[minmax(0,1fr)_21rem]">
-        <ReportChart chosen={chosen} report={report} />
+        <Panel
+          action={<PanelLink href="/staff/reports">Open reports</PanelLink>}
+          title="Needs a decision"
+        >
+          {open.data ? (
+            <div className="staff-list">
+              <Table
+                columns={[ABOUT, WHY, HOW_MANY, WAITED]}
+                empty="Nothing is waiting."
+                idOf={(one) => one.id}
+                label="Reports that need a decision"
+                nameOf={nameOf}
+                onOpen={(id) => router.push(`/staff/reports?open=${id}`)}
+                rows={open.data.cases
+                  .filter((one) => !isHeld(one.id))
+                  .slice(0, 5)}
+              />
+            </div>
+          ) : (
+            <Waiting error={open.error} retry={open.refetch} />
+          )}
+        </Panel>
         <Panel
           action={<PanelLink href="/staff/record">Record</PanelLink>}
           title="Latest from staff"
@@ -31,7 +67,45 @@ export function Overview() {
             )}
           </div>
         </Panel>
+        <div className="grid xl:col-span-2">
+          <ReportChart chosen={chosen} report={report} />
+        </div>
       </div>
     </div>
+  );
+}
+
+function OpenReports() {
+  const counts = useOpenCases().data?.counts;
+  const { closing } = useHeld();
+  const open = Math.max(0, (counts?.open ?? 0) - closing);
+  const urgent = counts?.urgent ?? 0;
+  const Icon = open || !counts ? Flag : CircleCheck;
+  return (
+    <Link
+      className={cn(
+        "flex items-start justify-between rounded-art px-4 py-3.5 transition-[filter] duration-80 hover:brightness-110",
+        focusRing,
+      )}
+      data-tone={urgent ? "rose" : open || !counts ? "violet" : "green"}
+      href="/staff/reports"
+    >
+      <span>
+        <span className="block text-meta font-medium">Open reports</span>
+        <span className="mt-0.5 block text-name-m font-semibold tracking-[-0.03em] text-ink">
+          {counts ? open : "…"}
+        </span>
+        <span className="block text-meta">
+          {urgent
+            ? `${urgent} could hurt someone`
+            : counts?.oldest
+              ? `Oldest ${ago(counts.oldest)}`
+              : counts
+                ? "All done"
+                : "Loading"}
+        </span>
+      </span>
+      <Icon aria-hidden="true" className="size-5" />
+    </Link>
   );
 }

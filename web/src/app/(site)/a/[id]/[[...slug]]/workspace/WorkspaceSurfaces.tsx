@@ -1,12 +1,10 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { WorkspaceRail } from "@/components/workspace/WorkspaceRail";
 import type { WorkDetail, WorkElement, WorkImage } from "@/lib/api/query";
-import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { ElementFields, elementHint } from "../ElementEditors";
 import { MakePublicConfirmation } from "../MakePublicConfirmation";
@@ -18,7 +16,6 @@ import {
   PrivatePromptsControl,
 } from "../PrivatePromptsControl";
 import { RecordedPromptsPanel } from "../RecordedPromptsPanel";
-import { TakedownControl } from "../TakedownControl";
 import { AddBlock } from "./AddBlock";
 import { RemoveBlock } from "./RemoveBlock";
 import { ShelfPane } from "./ShelfPane";
@@ -27,7 +24,6 @@ import { useWorkspace } from "./state";
 import { EditToggle, WorkspaceDock } from "./WorkspaceDock";
 
 export type WorkspaceSurfacesProps = {
-  creator: string;
   visibility: WorkDetail["visibility"];
   hasOriginal: boolean;
   images: WorkImage[];
@@ -39,12 +35,8 @@ export type WorkspaceSurfacesProps = {
 
 export function WorkspaceSurfaces(props: WorkspaceSurfacesProps) {
   const workspace = useWorkspace();
-  const { account } = useAuth();
   const reduced = useReducedMotion();
   const shelf = useShelf();
-  const canTakeDown = Boolean(
-    account?.role === "admin" && !workspace.isDraft && !props.takenDown,
-  );
   const editProps = {
     detail: detail(
       workspace.isDraft,
@@ -72,21 +64,11 @@ export function WorkspaceSurfaces(props: WorkspaceSurfacesProps) {
 
   return (
     <>
-      {!workspace.isOwner && canTakeDown && workspace.pane === null ? (
-        <Button
-          className="fixed right-4 bottom-4 z-30 bg-field shadow-popover"
-          onClick={() => workspace.openPane({ kind: "staff" })}
-        >
-          <ShieldAlert aria-hidden="true" />
-          Staff tools
-        </Button>
-      ) : null}
-
       {workspace.editing ? <div aria-hidden="true" className="h-28" /> : null}
 
       {workspace.editing ? (
         <WorkspaceDock {...editProps} />
-      ) : workspace.isOwner && !props.takenDown ? (
+      ) : workspace.isOwner ? (
         <EditToggle typeName={props.typeName} />
       ) : null}
 
@@ -206,20 +188,6 @@ export function WorkspaceSurfaces(props: WorkspaceSurfacesProps) {
                 />
               ) : null}
             </div>
-          </WorkspaceRail>
-        ) : null}
-
-        {pane?.kind === "staff" && canTakeDown ? (
-          <WorkspaceRail
-            key="staff"
-            onClose={workspace.closePane}
-            title="Staff tools"
-          >
-            <TakedownControl
-              workId={workspace.workId}
-              creator={props.creator}
-              typeName={props.typeName}
-            />
           </WorkspaceRail>
         ) : null}
       </AnimatePresence>

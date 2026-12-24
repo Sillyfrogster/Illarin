@@ -7,6 +7,7 @@ import (
 	"io"
 	"testing"
 
+	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/Sillyfrogster/Illarin/api/internal/staff"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -39,7 +40,7 @@ func TestRevocationRejectsAnUploadWaitingForCandidateAcceptance(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tx.Rollback(context.Background())
-	if _, err := tx.Exec(context.Background(), `update works set taken_down_at = now(), taken_down_by = owner_id, taken_down_reason = 'Review' where id = $1`, id); err != nil {
+	if _, err := tx.Exec(context.Background(), `update works set taken_down_at = now(), taken_down_by = owner_id, taken_down_reason = 'Review', takedown_final = true where id = $1`, id); err != nil {
 		t.Fatal(err)
 	}
 	if err := writer.Close(); err != nil {
@@ -51,7 +52,7 @@ func TestRevocationRejectsAnUploadWaitingForCandidateAcceptance(t *testing.T) {
 	if err := <-done; !errors.Is(err, work.ErrWorkFrozen) {
 		t.Fatalf("revoked acceptance = %v, want frozen", err)
 	}
-	if err := staff.NewService(svc.works).LiftTakedown(context.Background(), id, owner); err != nil {
+	if err := staff.NewService(svc.works).LiftTakedown(context.Background(), api.Account{ID: owner, Role: api.RoleAdmin}, id); err != nil {
 		t.Fatal(err)
 	}
 	_, err = svc.AcceptOriginalFile(context.Background(), OriginalFileInput{

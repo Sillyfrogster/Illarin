@@ -91,19 +91,19 @@ func (s *Service) AddMedia(ctx context.Context, in AddMediaInput, candidate *Can
 	if !in.Role.Valid() {
 		return Media{}, ErrInvalidMediaRole
 	}
-	var takenDownAt pgtype.Timestamptz
+	var frozen bool
 	err := s.pool.QueryRow(ctx, `
-		select taken_down_at
+		select takedown_final
 		  from works
 		 where id = $1 and owner_id = $2 and deleted_at is null
-	`, in.WorkID, in.OwnerID).Scan(&takenDownAt)
+	`, in.WorkID, in.OwnerID).Scan(&frozen)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Media{}, ErrMediaNotFound
 	}
 	if err != nil {
 		return Media{}, fmt.Errorf("check media owner: %w", err)
 	}
-	if takenDownAt.Valid {
+	if frozen {
 		return Media{}, ErrWorkFrozen
 	}
 
@@ -162,7 +162,7 @@ func (s *Service) ListMedia(ctx context.Context, workID uuid.UUID, viewerID *uui
 		   from works
 		  where id = $1 and deleted_at is null
 		    and (lifecycle = 'published' or owner_id = $2)
-		    and (taken_down_at is null or owner_id = $2)`, workID, viewerID,
+		    and (taken_down_at is null or owner_id = $2 or reads_taken_down($2))`, workID, viewerID,
 	).Scan(&foundWorkID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
@@ -372,8 +372,7 @@ func (s *Service) ImageSize(ctx context.Context, in MediaRequest) (MediaDownload
 		  join works work on work.id = media.work_id
 		  join blobs blob on blob.id = media.blob_id
 		 where media.id = $1
-		   and work.deleted_at is null
-		   and (work.taken_down_at is null or work.owner_id = $2)
+		   and (work.deleted_at is null and (work.taken_down_at is null or work.owner_id = $2) or reads_taken_down($2))
 	`, in.MediaID, in.ViewerID).Scan(&blobID, &digestBytes, &private, &owner, &draft)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return MediaDownload{}, ErrMediaNotFound

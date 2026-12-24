@@ -107,7 +107,7 @@ func (s *Service) recordedPictures(
 ) ([]work.DetailImage, error) {
 	var flagged *bool
 	if err := tx.QueryRow(ctx,
-		`select is_nsfw from public.works where id = $1`, subject.workID).Scan(&flagged); err != nil {
+		`select is_nsfw or adult_by_staff from public.works where id = $1`, subject.workID).Scan(&flagged); err != nil {
 		return nil, fmt.Errorf("read the work to address its pictures: %w", err)
 	}
 	blurred := flagged != nil && *flagged && preference != work.NSFWShown

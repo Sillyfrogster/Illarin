@@ -524,18 +524,23 @@ export const Block = ({
 );
 
 const SAYS: { [action in RecordEntry["action"]]: [string, string?] } = {
+  clear: ["found nothing wrong with"],
+  keep_down: ["kept", "down for good"],
+  mark_adult: ["marked", "as adult"],
+  pass_on: ["passed", "to the admins"],
   restore_profile: ["restored the profile of"],
   restore_work: ["restored"],
   restrict_profile: ["restricted"],
   take_down: ["took down"],
   turn_off_two_step: ["turned off two-step sign-in for"],
+  unmark_adult: ["removed the adult mark from"],
 };
 
 const WHAT = "font-medium text-ink underline-offset-4 hover:underline";
 
 export function Did({ one }: { one: RecordEntry }) {
   const [before, after] = SAYS[one.action];
-  const work = one.action === "take_down" || one.action === "restore_work";
+  const work = Boolean(one.workName);
   const name = work ? one.workName : one.handle && `@${one.handle}`;
   const href = work
     ? one.workId && workHref(one.workId, one.workName)

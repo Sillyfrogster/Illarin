@@ -8,7 +8,7 @@ import { useMaybeOwner } from "./owner-context";
 export function PublishBar() {
   const owner = useMaybeOwner();
   if (!owner) return null;
-  const { saving, settle, stale, trouble, waiting } = owner;
+  const { saving, settle, stale, trouble, waiting, work } = owner;
   if (stale || trouble)
     return (
       <div
@@ -32,7 +32,7 @@ export function PublishBar() {
   return (
     <div className="flex items-center justify-between gap-4 border-t border-rule px-5 py-3">
       <p aria-live="polite" className="text-meta text-mute">
-        {saving ? "Saving" : waitingLine(waiting)}
+        {saving ? "Saving" : waitingLine(waiting, work)}
       </p>
       <PublishButton />
     </div>

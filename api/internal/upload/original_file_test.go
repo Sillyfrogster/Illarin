@@ -260,7 +260,7 @@ func TestOnlyTheOwnerOfALiveWorkCanAddAnOriginalFile(t *testing.T) {
 	}
 
 	if _, err := pool.Exec(context.Background(), `
-		update works set taken_down_at = now(), taken_down_by = $2, taken_down_reason = 'held'
+		update works set taken_down_at = now(), taken_down_by = $2, taken_down_reason = 'held', takedown_final = true
 		 where id = $1
 	`, created.ID, ownerID); err != nil {
 		t.Fatalf("take down work: %v", err)
@@ -270,7 +270,7 @@ func TestOnlyTheOwnerOfALiveWorkCanAddAnOriginalFile(t *testing.T) {
 		File: bytes.NewReader([]byte(`{"spec":"as_character"}`)),
 	}, currentCandidate(t, svc, created.ID))
 	if !errors.Is(err, work.ErrWorkFrozen) {
-		t.Fatalf("taken down revision error = %v, want work.ErrAssetFrozen", err)
+		t.Fatalf("final takedown revision error = %v, want work.ErrWorkFrozen", err)
 	}
 }
 

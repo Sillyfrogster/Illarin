@@ -16,6 +16,7 @@ import {
 import { SheetContent } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { WorkDetail } from "@/lib/api/query";
+import { isFrozen } from "@/lib/takedown";
 import { PHONE_WIDTH, useMediaQuery } from "@/lib/use-media-query";
 import { workHref } from "@/lib/work-url";
 import { useCardStage, type Versions } from "../card/stage";
@@ -80,7 +81,7 @@ export function VersionHistory({
       : listed.find((v) => v.number === chosen);
   const owner: HistoryOwner = {
     workName: work.name,
-    canManage: Boolean(work.isOwner && !work.takedown),
+    canManage: Boolean(work.isOwner && !isFrozen(work)),
     isOwner: work.isOwner,
     draftedChangesVersion: work.draftedChangesVersion ?? 0,
   };

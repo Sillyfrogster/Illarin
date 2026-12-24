@@ -11,6 +11,7 @@ import {
   type WorkDetail,
 } from "@/lib/api/query";
 import { useDraftedChanges } from "@/lib/drafted-changes";
+import { isFrozen } from "@/lib/takedown";
 
 const POLL_MS = 500;
 
@@ -51,9 +52,10 @@ export function useNewFile({
   const [trouble, setTrouble] = useState("");
   const working = useRef(false);
 
-  const { id, takedown } = work;
+  const { id } = work;
+  const frozen = isFrozen(work);
   useEffect(() => {
-    if (takedown) return;
+    if (frozen) return;
     let here = true;
     void fetchWaitingReplacement(id).then((waiting) => {
       if (here && waiting) setOperation((now) => now ?? waiting);
@@ -61,7 +63,7 @@ export function useNewFile({
     return () => {
       here = false;
     };
-  }, [id, takedown]);
+  }, [id, frozen]);
 
   const reading =
     operation?.status === "pending" || operation?.status === "processing"

@@ -41,6 +41,7 @@ type RecordSearch struct {
 	By      string
 	Find    string
 	Account *uuid.UUID
+	Work    *uuid.UUID
 	After   *uuid.UUID
 }
 
@@ -65,8 +66,9 @@ func (s *Service) Record(ctx context.Context, search RecordSearch) (Record, erro
 		   and ($2 = '' or strpos(lower(concat_ws(' ', person.username, entry.work_name, entry.reason)), lower($2)) > 0)
 		   and ($3::uuid is null or entry.account_id = $3)
 		   and ($4::timestamptz is null or (entry.recorded_at, entry.id) < ($4, $5::uuid))
-		 order by entry.recorded_at desc, entry.id desc limit $6
-	`, search.By, search.Find, search.Account, before, search.After, recordPage+1)
+		   and ($6::uuid is null or entry.work_id = $6)
+		 order by entry.recorded_at desc, entry.id desc limit $7
+	`, search.By, search.Find, search.Account, before, search.After, search.Work, recordPage+1)
 	if err != nil {
 		return Record{}, fmt.Errorf("read the staff record: %w", err)
 	}
@@ -114,6 +116,14 @@ func (h *Handlers) GetRecord(c *gin.Context) {
 			return
 		}
 		search.After = &id
+	}
+	if work := c.Query("work"); work != "" {
+		id, err := uuid.Parse(work)
+		if err != nil {
+			api.RefuseParameter(c, "work", err)
+			return
+		}
+		search.Work = &id
 	}
 	page, err := h.staff.Record(c.Request.Context(), search)
 	if errors.Is(err, ErrEntryNotFound) {

@@ -52,7 +52,6 @@ export type SaveState =
 
 export type Pane =
   | { kind: "private-prompts" }
-  | { kind: "staff" }
   | { kind: "shelf" }
   | { kind: "preserved" }
   | { kind: "conflict" }

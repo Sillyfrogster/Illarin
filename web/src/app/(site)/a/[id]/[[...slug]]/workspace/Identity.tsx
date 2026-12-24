@@ -162,7 +162,13 @@ export function CoverDrop({ hasCover }: { hasCover: boolean }) {
 }
 
 /** InlineDetails is the arrange-map editor's way to edit the blurb, tags and rating: in place, where readers see them. */
-export function InlineDetails({ typeName }: { typeName: string }) {
+export function InlineDetails({
+  adultByStaff,
+  typeName,
+}: {
+  adultByStaff?: boolean;
+  typeName: string;
+}) {
   const workspace = useWorkspace();
   const { details, rating, setBlurb, setRating, addTag, removeTag } =
     useDetails();
@@ -198,13 +204,19 @@ export function InlineDetails({ typeName }: { typeName: string }) {
       </div>
       <InlineTags onAdd={addTag} onRemove={removeTag} tags={details.tags} />
       <div className="flex flex-col gap-2" id="adult-content-answer">
-        <Segmented
-          aria-label="Adult content"
-          className="self-start"
-          onValueChange={setRating}
-          options={RATINGS}
-          value={rating}
-        />
+        {adultByStaff ? (
+          <p className="text-ui text-mute">
+            Illarin staff marked this as adult, so only they can change it.
+          </p>
+        ) : (
+          <Segmented
+            aria-label="Adult content"
+            className="self-start"
+            onValueChange={setRating}
+            options={RATINGS}
+            value={rating}
+          />
+        )}
         {rating === null ? (
           <p className="text-label text-mute">
             Say whether this is adult content before you publish.

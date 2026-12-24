@@ -9,6 +9,11 @@ const BADGE_CEILING = 99;
 
 const relative = new Intl.RelativeTimeFormat("en-US", { numeric: "auto" });
 
+const reportDay = new Intl.DateTimeFormat("en-US", {
+  day: "numeric",
+  month: "long",
+});
+
 const PROFILE_SETTINGS = "/settings/profile";
 
 export type NotificationWords = {
@@ -34,7 +39,7 @@ export function notificationWords(entry: Notification): NotificationWords {
       return {
         lead: "Illarin staff restored",
         subject: workName,
-        detail: "Readers can reach it again.",
+        detail: "Anyone can open it again.",
         href: workPage,
       };
     case "work_updated":
@@ -70,6 +75,38 @@ export function notificationWords(entry: Notification): NotificationWords {
         subject: "your profile",
         detail: "You can edit it again.",
         href: PROFILE_SETTINGS,
+      };
+    case "work_kept_down":
+      return {
+        lead: "Illarin staff looked again at",
+        subject: workName,
+        detail: `It stays down. ${entry.reason ?? ""}`,
+        href: workPage,
+      };
+    case "work_marked_adult":
+      return {
+        lead: "Illarin staff put an adult mark on",
+        subject: workName,
+        detail: "People who hide adult content don’t see it anymore.",
+        href: workPage,
+      };
+    case "work_unmarked_adult":
+      return {
+        lead: "Illarin staff removed the adult mark from",
+        subject: workName,
+        detail: "You can change it yourself again.",
+        href: workPage,
+      };
+    case "report_acted":
+    case "report_cleared":
+      return {
+        lead: "Illarin staff looked at",
+        subject: `your report from ${reportDay.format(new Date(entry.reportedAt ?? entry.createdAt))}`,
+        detail:
+          entry.type === "report_acted"
+            ? "We took action."
+            : "We didn’t find anything against the rules.",
+        href: null,
       };
     case "github_release_held":
       return {

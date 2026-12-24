@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Segmented } from "@/components/ui/segmented";
 import { replacementSubjectLabel } from "@/lib/replacement-subject";
+import { isFrozen } from "@/lib/takedown";
 import { useDroppedFiles } from "@/lib/use-dropped-files";
 import { useOwner } from "./owner-context";
 
@@ -16,7 +17,7 @@ import { useOwner } from "./owner-context";
 export function NewFile() {
   const { cover, file, work } = useOwner();
   const card = work.type === "character";
-  const over = useDroppedFiles(!work.takedown && !file.open, (files, drop) => {
+  const over = useDroppedFiles(!isFrozen(work) && !file.open, (files, drop) => {
     const [first] = files;
     if (!first) return;
     const picture = first.type.startsWith("image/");

@@ -53,6 +53,7 @@ type Cover struct {
 type Takedown struct {
 	Reason string
 	At     time.Time
+	Step   TakedownStep
 }
 
 type BrowseItem struct {

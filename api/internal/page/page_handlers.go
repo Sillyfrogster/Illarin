@@ -148,6 +148,7 @@ func ToPage(found Detail, preference work.NSFWPreference) (WorkDetail, error) {
 		ExtensionDependencies: toAPIExtensionDependencies(found.Dependencies),
 		InstalledAppVersions:  []string{},
 		IsNsfw:                found.IsNSFW,
+		AdultByStaff:          found.AdultByStaff,
 		Visibility:            WorkDetailVisibility(found.Visibility),
 		Lifecycle:             WorkDetailLifecycle(found.Lifecycle),
 		IsOwner:               found.IsOwner,
@@ -329,7 +330,7 @@ func toAPITakedown(found *Takedown) *WorkTakedown {
 	if found == nil {
 		return nil
 	}
-	return &WorkTakedown{Reason: found.Reason, At: found.At}
+	return &WorkTakedown{Reason: found.Reason, At: found.At, Step: found.Step}
 }
 
 func countOrAbsent(count int) *int {

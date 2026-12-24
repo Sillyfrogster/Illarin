@@ -8,23 +8,22 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func (s *Service) AcceptOriginalFile(ctx context.Context, in OriginalFileInput, candidate *work.Candidate) (Operation, error) {
-	var takenDownAt pgtype.Timestamptz
+	var frozen bool
 	err := s.pool.QueryRow(ctx, `
-		select taken_down_at
+		select takedown_final
 		  from works
 		 where id = $1 and owner_id = $2 and deleted_at is null
-	`, in.WorkID, in.OwnerID).Scan(&takenDownAt)
+	`, in.WorkID, in.OwnerID).Scan(&frozen)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Operation{}, work.ErrNotFound
 	}
 	if err != nil {
 		return Operation{}, fmt.Errorf("check the original file owner: %w", err)
 	}
-	if takenDownAt.Valid {
+	if frozen {
 		return Operation{}, work.ErrWorkFrozen
 	}
 

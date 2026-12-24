@@ -3,6 +3,8 @@ package staff
 import (
 	"time"
 
+	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/google/uuid"
 )
 
@@ -14,6 +16,11 @@ const (
 	ActionTakeDown        Action = "take_down"
 	ActionRestoreWork     Action = "restore_work"
 	ActionTurnOffTwoStep  Action = "turn_off_two_step"
+	ActionKeepDown        Action = "keep_down"
+	ActionMarkAdult       Action = "mark_adult"
+	ActionUnmarkAdult     Action = "unmark_adult"
+	ActionClear           Action = "clear"
+	ActionPassOn          Action = "pass_on"
 )
 
 // RecordEntry leaves By or Handle empty when that account is gone
@@ -81,10 +88,6 @@ type RestrictProfileRequest struct {
 	Reason string `json:"reason"`
 }
 
-type TakeDownWorkRequest struct {
-	Reason string `json:"reason"`
-}
-
 // Report covers a run of days ending today and the same number of days before them
 type Report struct {
 	From     string       `json:"from"`
@@ -111,4 +114,147 @@ type ReportWork struct {
 	Creator   string  `json:"creator"`
 	Downloads int     `json:"downloads"`
 	Before    int     `json:"before"`
+}
+
+type ReportRequest struct {
+	Reason   ReportReason `json:"reason"`
+	Note     string       `json:"note"`
+	Original string       `json:"original,omitempty"`
+}
+
+type ReportReason string
+
+const (
+	ReasonMinors        ReportReason = "minors"
+	ReasonPerson        ReportReason = "person"
+	ReasonHarmful       ReportReason = "harmful"
+	ReasonHarassment    ReportReason = "harassment"
+	ReasonStolen        ReportReason = "stolen"
+	ReasonImpersonation ReportReason = "impersonation"
+	ReasonAdult         ReportReason = "adult"
+	ReasonSpam          ReportReason = "spam"
+	ReasonOther         ReportReason = "other"
+)
+
+type Outcome string
+
+const (
+	OutcomeCleared     Outcome = "cleared"
+	OutcomeTakenDown   Outcome = "taken_down"
+	OutcomeMarkedAdult Outcome = "marked_adult"
+	OutcomeRestored    Outcome = "restored"
+	OutcomeKeptDown    Outcome = "kept_down"
+	OutcomeRestricted  Outcome = "restricted"
+)
+
+type CaseWork struct {
+	ID      uuid.UUID `json:"id"`
+	Name    string    `json:"name"`
+	Type    string    `json:"type"`
+	Cover   string    `json:"cover,omitempty"`
+	Creator string    `json:"creator"`
+	Adult   bool      `json:"adult"`
+	Deleted bool      `json:"deleted"`
+}
+
+// Case is about its work, or about the profile when Work is empty
+type Case struct {
+	ID          uuid.UUID    `json:"id"`
+	OpenedAt    time.Time    `json:"openedAt"`
+	Work        *CaseWork    `json:"work,omitempty"`
+	Handle      string       `json:"handle"`
+	DisplayName string       `json:"displayName"`
+	AvatarURL   string       `json:"avatarUrl,omitempty"`
+	Reason      ReportReason `json:"reason,omitempty"`
+	Reports     int          `json:"reports"`
+	Urgent      bool         `json:"urgent"`
+	Again       bool         `json:"again"`
+	PassedBy    string       `json:"passedBy,omitempty"`
+	Outcome     Outcome      `json:"outcome,omitempty"`
+	ClosedBy    string       `json:"closedBy,omitempty"`
+	ClosedAt    *time.Time   `json:"closedAt,omitempty"`
+}
+
+type CaseCounts struct {
+	Open     int        `json:"open"`
+	Urgent   int        `json:"urgent"`
+	Again    int        `json:"again"`
+	Profiles int        `json:"profiles"`
+	Oldest   *time.Time `json:"oldest,omitempty"`
+}
+
+type Cases struct {
+	Cases  []Case     `json:"cases"`
+	Counts CaseCounts `json:"counts"`
+	More   bool       `json:"more"`
+}
+
+type CaseReport struct {
+	By           string       `json:"by"`
+	At           time.Time    `json:"at"`
+	Reason       ReportReason `json:"reason"`
+	Note         string       `json:"note"`
+	Original     string       `json:"original,omitempty"`
+	OriginalWork *CaseWork    `json:"originalWork,omitempty"`
+}
+
+type CaseNote struct {
+	By   string    `json:"by"`
+	At   time.Time `json:"at"`
+	Note string    `json:"note"`
+}
+
+type CaseDetails struct {
+	Case         Case          `json:"case"`
+	Said         []CaseReport  `json:"said"`
+	Passed       *CaseNote     `json:"passed,omitempty"`
+	Asked        *CaseNote     `json:"asked,omitempty"`
+	TakenDown    *CaseNote     `json:"takenDown,omitempty"`
+	AdultByStaff bool          `json:"adultByStaff"`
+	Biography    string        `json:"biography,omitempty"`
+	PublishedAt  *time.Time    `json:"publishedAt,omitempty"`
+	Downloads    int           `json:"downloads"`
+	Record       []RecordEntry `json:"record"`
+}
+
+type DecisionRequest struct {
+	Reason string `json:"reason"`
+}
+
+type AskAgainRequest struct {
+	Note string `json:"note"`
+}
+
+type Takedown struct {
+	Work   CaseWork          `json:"work"`
+	Reason string            `json:"reason"`
+	By     string            `json:"by"`
+	At     time.Time         `json:"at"`
+	Step   page.TakedownStep `json:"step"`
+	CaseID *uuid.UUID        `json:"caseId,omitempty"`
+}
+
+type Takedowns struct {
+	Works []Takedown `json:"works"`
+	All   int        `json:"all"`
+	Asked int        `json:"asked"`
+	Final int        `json:"final"`
+	More  bool       `json:"more"`
+}
+
+type FileText struct {
+	Name string `json:"name"`
+	Text string `json:"text"`
+}
+
+type FilePicture struct {
+	Thumb  string `json:"thumb"`
+	Detail string `json:"detail"`
+}
+
+// File leaves the text of private prompts out
+type File struct {
+	Blocks   []block.WorkBlock `json:"blocks"`
+	Unseen   []FileText        `json:"unseen"`
+	Pictures []FilePicture     `json:"pictures"`
 }

@@ -44,16 +44,22 @@ export function About() {
             />
           </Group>
           <Group name="Adult content">
-            <Segmented
-              aria-label="Adult content"
-              className="w-full [&>button]:min-w-0"
-              onValueChange={(answer) => write({ isNsfw: answer === "yes" })}
-              options={[
-                { value: "no", label: "No" },
-                { value: "yes", label: "Yes" },
-              ]}
-              value={isNsfw === null ? null : isNsfw ? "yes" : "no"}
-            />
+            {work.adultByStaff ? (
+              <p className="text-ui text-mute">
+                Illarin staff marked this as adult, so only they can change it.
+              </p>
+            ) : (
+              <Segmented
+                aria-label="Adult content"
+                className="w-full [&>button]:min-w-0"
+                onValueChange={(answer) => write({ isNsfw: answer === "yes" })}
+                options={[
+                  { value: "no", label: "No" },
+                  { value: "yes", label: "Yes" },
+                ]}
+                value={isNsfw === null ? null : isNsfw ? "yes" : "no"}
+              />
+            )}
           </Group>
         </div>
       </div>

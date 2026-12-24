@@ -28,6 +28,18 @@ func Register(routes api.Routes, h *Handlers) {
 	routes.Handle(http.MethodPut, "/v1/profiles/:handle/restricted", d.JSON, h.RestrictProfile)
 	routes.Handle(http.MethodDelete, "/v1/works/:id/takedown", d.JSON, h.LiftTakedown)
 	routes.Handle(http.MethodPut, "/v1/works/:id/takedown", d.JSON, h.TakeDownWork)
+	routes.Handle(http.MethodPut, "/v1/works/:id/takedown/final", d.JSON, h.KeepDown)
+	routes.Handle(http.MethodPost, "/v1/works/:id/takedown/again", d.JSON, h.AskAgain)
+	routes.Handle(http.MethodPut, "/v1/works/:id/adult", d.JSON, h.MarkAdult)
+	routes.Handle(http.MethodDelete, "/v1/works/:id/adult", d.JSON, h.UnmarkAdult)
+	routes.Handle(http.MethodPost, "/v1/works/:id/reports", d.JSON, h.ReportWork)
+	routes.Handle(http.MethodPost, "/v1/profiles/:handle/reports", d.JSON, h.ReportProfile)
+	routes.Handle(http.MethodGet, "/v1/staff/cases", d.JSON, h.GetCases)
+	routes.Handle(http.MethodGet, "/v1/staff/cases/:id", d.JSON, h.GetCase)
+	routes.Handle(http.MethodPut, "/v1/staff/cases/:id/cleared", d.JSON, h.ClearCase)
+	routes.Handle(http.MethodPut, "/v1/staff/cases/:id/passed", d.JSON, h.PassCaseOn)
+	routes.Handle(http.MethodGet, "/v1/staff/takedowns", d.JSON, h.GetTakedowns)
+	routes.Handle(http.MethodGet, "/v1/staff/works/:id/file", d.JSON, h.GetFile)
 	routes.Handle(http.MethodGet, "/v1/staff/people", d.JSON, h.GetPeople)
 	routes.Handle(http.MethodGet, "/v1/staff/people/:handle", d.JSON, h.GetPerson)
 	routes.Handle(http.MethodDelete, "/v1/staff/people/:handle/two-step", d.JSON, h.TurnOffTwoStep)
@@ -97,53 +109,6 @@ func (h *Handlers) RestoreProfile(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
-}
-
-func (h *Handlers) TakeDownWork(c *gin.Context) {
-	id, ok := api.PathID(c, "id")
-	if !ok {
-		return
-	}
-	admin, ok := api.Admin(c, "take down works")
-	if !ok {
-		return
-	}
-	var request TakeDownWorkRequest
-	if err := api.DecodeOneJSON(c.Request.Body, &request); err != nil {
-		api.Refuse(c, http.StatusBadRequest, "Give a reason for taking down the work.")
-		return
-	}
-	err := h.staff.TakeDown(c.Request.Context(), id, admin.ID, request.Reason)
-	switch {
-	case errors.Is(err, ErrInvalidTakedownReason):
-		api.Refuse(c, http.StatusBadRequest, "Give a reason for taking down the work.")
-	case errors.Is(err, ErrWorkNotFound):
-		api.Refuse(c, http.StatusNotFound, "no such work")
-	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not take down the work.")
-	default:
-		c.Status(http.StatusNoContent)
-	}
-}
-
-func (h *Handlers) LiftTakedown(c *gin.Context) {
-	id, ok := api.PathID(c, "id")
-	if !ok {
-		return
-	}
-	admin, ok := api.Admin(c, "restore works")
-	if !ok {
-		return
-	}
-	err := h.staff.LiftTakedown(c.Request.Context(), id, admin.ID)
-	switch {
-	case errors.Is(err, ErrWorkNotFound):
-		api.Refuse(c, http.StatusNotFound, "no such work")
-	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not lift the takedown.")
-	default:
-		c.Status(http.StatusNoContent)
-	}
 }
 
 func restrictedProfileError(c *gin.Context, err error) {

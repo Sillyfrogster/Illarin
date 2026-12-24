@@ -15,6 +15,7 @@ import {
 import { DraftedChangesProvider } from "@/lib/drafted-changes";
 import { ExtensionDependenciesProvider } from "@/lib/extension-dependencies";
 import { readableForMetadata } from "@/lib/site-metadata";
+import { isFrozen } from "@/lib/takedown";
 import { workMetadata } from "@/lib/work-metadata";
 import { canSendWork } from "@/lib/work-send";
 import { TYPE_LABELS } from "@/lib/work-types";
@@ -69,7 +70,7 @@ export default async function WorkPage({
   ]);
   const asked = await searchParams;
   const editingContents =
-    work.isOwner && !work.takedown && asked.edit === "contents";
+    work.isOwner && !isFrozen(work) && asked.edit === "contents";
   if (!editingContents) {
     const others = await fetchWorks({ creator: work.creator, limit: 8 }, cookie)
       .then((page) => page.items.filter((one) => one.id !== work.id))
@@ -156,7 +157,6 @@ export default async function WorkPage({
             </ShelfRoom>
           </ExtensionDependenciesProvider>
           <WorkspaceSurfaces
-            creator={work.creator}
             visibility={work.visibility}
             hasOriginal={Boolean(work.original)}
             images={work.media}

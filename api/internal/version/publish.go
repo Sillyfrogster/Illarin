@@ -69,7 +69,9 @@ func (s *Service) PublishLocked(ctx context.Context, tx pgx.Tx, in PublishReques
 	}
 
 	var workType string
-	err := tx.QueryRow(ctx, `select type from works where id = $1 and owner_id = $2`, in.WorkID, in.OwnerID).Scan(&workType)
+	var takenDown bool
+	err := tx.QueryRow(ctx, `select type, taken_down_at is not null from works where id = $1 and owner_id = $2`,
+		in.WorkID, in.OwnerID).Scan(&workType, &takenDown)
 	if err != nil {
 		return Version{}, nil, err
 	}
@@ -100,6 +102,9 @@ func (s *Service) PublishLocked(ctx context.Context, tx pgx.Tx, in PublishReques
 	drafted, err := s.works.DraftedChanges(ctx, tx, in.WorkID)
 	if err != nil {
 		return Version{}, nil, err
+	}
+	if takenDown {
+		in.Announcement = Announcement{}
 	}
 	if !drafted.Any {
 		return Version{}, nil, ErrNothingToPublish

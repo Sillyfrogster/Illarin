@@ -10,6 +10,7 @@ import {
   type WorkDetail,
   workKeys,
 } from "@/lib/api/query";
+import { isFrozen } from "@/lib/takedown";
 import { workDisplayName } from "@/lib/work-name";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
@@ -43,7 +44,11 @@ export function WorkOwnerMenu({
       noun={noun}
       href={draft ? null : href}
       frozen={Boolean(work.takedown)}
-      onEdit={children ? undefined : () => router.push(`${href}?edit=true`)}
+      onEdit={
+        children || isFrozen(work)
+          ? undefined
+          : () => router.push(`${href}?edit=true`)
+      }
       onDelete={async () => {
         await deleteWork(work.id);
         await query.invalidateQueries({ queryKey: workKeys.all });

@@ -1,5 +1,9 @@
 import { type Answer, ask } from "./request";
 import type {
+  Case,
+  CaseDetails,
+  CaseReport,
+  Cases,
   People,
   Person,
   PersonDetails,
@@ -9,8 +13,18 @@ import type {
   ReportWork,
   RestrictedProfile,
   Record as StaffRecord,
+  Takedown,
+  Takedowns,
+  File as WorkFile,
 } from "./shapes";
 export type {
+  Case,
+  CaseDetails,
+  CaseReport,
+  Cases,
+  Takedown,
+  Takedowns,
+  WorkFile,
   People,
   Person,
   PersonDetails,
@@ -26,7 +40,9 @@ export type PeopleSearch = {
   order: string;
   show: "" | "restricted" | "closing";
 };
-export type RecordSearch = { by: string; find: string };
+export type RecordSearch = { by?: string; find?: string; work?: string };
+export type CaseShow = "open" | "urgent" | "again" | "profiles" | "done";
+export type TakedownShow = "all" | "asked" | "final";
 
 async function read<T>(
   path: string,
@@ -60,6 +76,24 @@ export const readRecord = (
   signal?: AbortSignal,
 ) => read<StaffRecord>("/staff/record", { ...search, after }, signal);
 
+export const readCases = (
+  search: { find: string; show: CaseShow },
+  skip = 0,
+  signal?: AbortSignal,
+) => read<Cases>("/staff/cases", { ...search, skip }, signal);
+
+export const readCase = (id: string, signal?: AbortSignal) =>
+  read<CaseDetails>(`/staff/cases/${id}`, undefined, signal);
+
+export const readTakedowns = (
+  search: { find: string; show: TakedownShow },
+  skip = 0,
+  signal?: AbortSignal,
+) => read<Takedowns>("/staff/takedowns", { ...search, skip }, signal);
+
+export const readFile = (id: string, signal?: AbortSignal) =>
+  read<WorkFile>(`/staff/works/${id}/file`, undefined, signal);
+
 // keepalive lets the change reach the server when someone closes the tab during its last seconds
 const change = (
   method: "PUT" | "DELETE",
@@ -84,3 +118,16 @@ export const sendTwoStepOff = (handle: string, reason: string) =>
     `/staff/people/${encodeURIComponent(handle)}/two-step`,
     reason,
   );
+
+export const sendTakedown = (id: string, reason: string) =>
+  change("PUT", `/works/${id}/takedown`, reason);
+export const sendRestoredWork = (id: string) =>
+  change("DELETE", `/works/${id}/takedown`);
+export const sendKeptDown = (id: string, reason: string) =>
+  change("PUT", `/works/${id}/takedown/final`, reason);
+export const sendAdult = (id: string, adult: boolean) =>
+  change(adult ? "PUT" : "DELETE", `/works/${id}/adult`);
+export const sendCleared = (id: string) =>
+  change("PUT", `/staff/cases/${id}/cleared`);
+export const sendPassed = (id: string, note: string) =>
+  change("PUT", `/staff/cases/${id}/passed`, note);

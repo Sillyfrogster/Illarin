@@ -61,20 +61,20 @@ func LockEditable(
 	workID uuid.UUID,
 ) (string, error) {
 	var workType string
-	var takenDown bool
+	var frozen bool
 	err := tx.QueryRow(ctx, `
-		select type, taken_down_at is not null
+		select type, takedown_final
 		  from works
 		 where id = $1 and owner_id = $2 and deleted_at is null
 		 for update
-	`, workID, ownerID).Scan(&workType, &takenDown)
+	`, workID, ownerID).Scan(&workType, &frozen)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrNotFound
 	}
 	if err != nil {
 		return "", fmt.Errorf("read block owner: %w", err)
 	}
-	if takenDown {
+	if frozen {
 		return "", ErrWorkFrozen
 	}
 	return workType, nil

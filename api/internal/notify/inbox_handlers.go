@@ -199,6 +199,7 @@ func toAPINotification(
 	if entry.Work != nil {
 		shown.Work = &NotificationWork{Id: *entry.Work, Name: entry.Words.WorkName}
 	}
+	shown.ReportedAt = entry.Words.ReportedAt
 	if entry.Words.Reason != "" {
 		reason := entry.Words.Reason
 		shown.Reason = &reason
