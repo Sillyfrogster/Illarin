@@ -238,7 +238,7 @@ func TestATakenDownWorkRefusesNewDetailsWithTheFrozenCode(t *testing.T) {
 	_, r, session, _, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())
 	workID := apitest.PublishedCharacter(t, r, session)
 	if _, err := pool.Exec(context.Background(),
-		`update users set role = 'admin' where username = 'verified.creator'`); err != nil {
+		`update users set role = 'admin', two_step_since = now() where username = 'verified.creator'`); err != nil {
 		t.Fatalf("make the creator an admin: %v", err)
 	}
 	if takenDown := apitest.Send(t, r, apitest.AuthorizedJSONRequest(t, http.MethodPut,

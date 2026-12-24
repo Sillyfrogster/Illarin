@@ -1,6 +1,8 @@
 package account
 
 import (
+	"time"
+
 	"github.com/google/uuid"
 )
 
@@ -36,7 +38,47 @@ const (
 )
 
 type ChangeEmailRequest struct {
-	Email string `json:"email"`
+	Email    string `json:"email"`
+	Password string `json:"password,omitempty"`
+}
+
+type CodeRequest struct {
+	Code string `json:"code"`
+}
+
+// SignInAnswer has no account yet when the sign-in still needs a code
+type SignInAnswer struct {
+	Account    *Account `json:"account,omitempty"`
+	SecondStep bool     `json:"secondStep"`
+}
+
+type TwoStepSetupAnswer struct {
+	Key    string `json:"key"`
+	QrPath string `json:"qrPath"`
+	QrSize int    `json:"qrSize"`
+}
+
+type BackupCodes struct {
+	Codes []string `json:"codes"`
+}
+
+type CloseAccountRequest struct {
+	Password string `json:"password,omitempty"`
+}
+
+type SignedInDevice struct {
+	Id         uuid.UUID `json:"id"`
+	Name       string    `json:"name"`
+	Here       bool      `json:"here"`
+	SignedInAt time.Time `json:"signedInAt"`
+	LastUsedAt time.Time `json:"lastUsedAt"`
+}
+
+type AccountSecurity struct {
+	PendingEmail string           `json:"pendingEmail,omitempty"`
+	TwoStep      bool             `json:"twoStep"`
+	CodesLeft    int64            `json:"codesLeft"`
+	Devices      []SignedInDevice `json:"devices"`
 }
 
 type CompletePasswordResetRequest struct {
@@ -57,6 +99,7 @@ const (
 )
 
 type PasswordRequest struct {
+	Current  string `json:"current,omitempty"`
 	Password string `json:"password"`
 }
 
@@ -69,10 +112,12 @@ type RenameHandleRequest struct {
 }
 
 type SessionState struct {
-	User        *Account `json:"user" tstype:"Account | null,required"`
-	Writer      bool     `json:"writer"`
-	DisplayName string   `json:"displayName,omitempty"`
-	AvatarUrl   string   `json:"avatarUrl,omitempty"`
+	User        *Account   `json:"user" tstype:"Account | null,required"`
+	TwoStep     bool       `json:"twoStep"`
+	Writer      bool       `json:"writer"`
+	DisplayName string     `json:"displayName,omitempty"`
+	AvatarUrl   string     `json:"avatarUrl,omitempty"`
+	ClosesAt    *time.Time `json:"closesAt,omitempty"`
 }
 
 type SignInRequest struct {

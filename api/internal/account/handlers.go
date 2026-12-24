@@ -23,11 +23,15 @@ import (
 const (
 	oauthStateCookieName  = "illarin_discord_state"
 	oauthReturnCookieName = "illarin_discord_return"
+	secondStepCookieName  = "illarin_second_step"
+	knownCookieName       = "illarin_known"
+	knownLifetime         = 365 * 24 * time.Hour
 
 	accountSignUpLimit                = 20
-	accountSignInLimit                = 10
+	accountSignInLimit                = 50
 	accountPasswordResetLimit         = 5
 	accountPasswordResetCompleteLimit = 10
+	accountEmailLimit                 = 10
 )
 
 func (h *Handlers) SignUp(c *gin.Context) {
@@ -40,7 +44,7 @@ func (h *Handlers) SignUp(c *gin.Context) {
 		return
 	}
 
-	input := SignUpInput{Email: request.Email, Password: request.Password, Handle: request.Handle}
+	input := SignUpInput{Email: request.Email, Password: request.Password, Handle: request.Handle, Device: device(c)}
 	if request.App != nil {
 		input.App = *request.App
 	}
@@ -53,6 +57,7 @@ func (h *Handlers) SignUp(c *gin.Context) {
 		return
 	}
 	api.SetSession(c, token, expires)
+	h.remember(c, created)
 	c.JSON(http.StatusCreated, toAPIAccount(created))
 }
 
@@ -62,22 +67,103 @@ func (h *Handlers) SignIn(c *gin.Context) {
 	}
 	var request SignInRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
-		api.Refuse(c, http.StatusUnauthorized, "Email or password is not correct.")
+		api.Refuse(c, http.StatusUnauthorized, "That email and password don't match.")
 		return
 	}
-	current, token, expires, err := h.accounts.SignIn(
-		c.Request.Context(), string(request.Email), request.Password,
+	known, _ := c.Cookie(knownCookieName)
+	entry, err := h.accounts.SignIn(
+		c.Request.Context(), request.Email, request.Password, known, device(c),
 	)
 	if errors.Is(err, ErrCredentials) {
-		api.Refuse(c, http.StatusUnauthorized, "Email or password is not correct.")
+		api.Refuse(c, http.StatusUnauthorized, "That email and password don't match.")
+		return
+	}
+	if refuseWait(c, err) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not sign in.")
+		api.Refuse(c, http.StatusInternalServerError, "You weren't signed in. Try again.")
 		return
 	}
-	api.SetSession(c, token, expires)
-	c.JSON(http.StatusOK, toAPIAccount(current))
+	h.enter(c, entry)
+	if entry.SecondStep {
+		c.JSON(http.StatusOK, SignInAnswer{SecondStep: true})
+		return
+	}
+	signedIn := toAPIAccount(entry.Account)
+	c.JSON(http.StatusOK, SignInAnswer{Account: &signedIn})
+}
+
+func (h *Handlers) FinishSecondStep(c *gin.Context) {
+	if !h.allowAccountAttempt(c, "account-second-step", accountSignInLimit, 15*time.Minute) {
+		return
+	}
+	var request CodeRequest
+	if err := c.ShouldBindJSON(&request); err != nil {
+		api.Refuse(c, http.StatusBadRequest, "Send the code as JSON.")
+		return
+	}
+	token, _ := c.Cookie(secondStepCookieName)
+	entry, err := h.accounts.FinishSecondStep(c.Request.Context(), token, request.Code, device(c))
+	if errors.Is(err, ErrSecondStepEnded) {
+		api.ClearCookie(c, secondStepCookieName)
+		api.Refuse(c, http.StatusGone, "This took too long. Sign in again.")
+		return
+	}
+	if refuseCode(c, err) {
+		return
+	}
+	api.ClearCookie(c, secondStepCookieName)
+	h.enter(c, entry)
+	c.JSON(http.StatusOK, toAPIAccount(entry.Account))
+}
+
+func (h *Handlers) enter(c *gin.Context, entry Entry) {
+	if entry.SecondStep {
+		api.SetCookie(c, secondStepCookieName, entry.Token, entry.Expires)
+		return
+	}
+	api.SetSession(c, entry.Token, entry.Expires)
+	h.remember(c, entry.Account)
+}
+
+func (h *Handlers) remember(c *gin.Context, current api.Account) {
+	if current.Email == nil {
+		return
+	}
+	if known := h.accounts.RememberBrowser(*current.Email); known != "" {
+		api.SetCookie(c, knownCookieName, known, time.Now().Add(knownLifetime))
+	}
+}
+
+func device(c *gin.Context) string { return deviceName(c.Request.UserAgent()) }
+
+func refuseWait(c *gin.Context, err error) bool {
+	var wait WaitError
+	if !errors.As(err, &wait) {
+		return false
+	}
+	seconds := int((wait.After + time.Second - 1) / time.Second)
+	c.Header("Retry-After", strconv.Itoa(seconds))
+	api.Refuse(c, http.StatusTooManyRequests, "Too many wrong tries.")
+	return true
+}
+
+func refuseCode(c *gin.Context, err error) bool {
+	switch {
+	case err == nil:
+		return false
+	case refuseWait(c, err):
+	case errors.Is(err, ErrCode):
+		api.RefuseField(c, http.StatusBadRequest, "code", "That code isn't right. Try the newest one.")
+	case errors.Is(err, ErrTwoStepOff):
+		api.Refuse(c, http.StatusConflict, "Two-step sign-in isn't on.")
+	case errors.Is(err, ErrTwoStepOn):
+		api.Refuse(c, http.StatusConflict, "Two-step sign-in is already on.")
+	default:
+		api.Refuse(c, http.StatusInternalServerError, "That didn't work. Try again.")
+	}
+	return true
 }
 
 func (h *Handlers) BeginDiscord(c *gin.Context) {
@@ -110,15 +196,15 @@ func (h *Handlers) BeginDiscord(c *gin.Context) {
 		return
 	}
 	if errors.Is(err, ErrDiscordUnavailable) {
-		api.Refuse(c, http.StatusServiceUnavailable, "Discord sign-in is not available.")
+		api.Refuse(c, http.StatusServiceUnavailable, "Discord sign-in isn't available right now.")
 		return
 	}
 	if errors.Is(err, ErrUnauthorized) {
-		api.Refuse(c, http.StatusUnauthorized, "Sign in before attaching Discord.")
+		api.Refuse(c, http.StatusUnauthorized, "Sign in to connect Discord.")
 		return
 	}
 	if errors.Is(err, ErrEmailUnverified) {
-		api.Refuse(c, http.StatusForbidden, "Verify your email before attaching Discord.")
+		api.Refuse(c, http.StatusForbidden, "Verify your email before connecting Discord.")
 		return
 	}
 	if err != nil {
@@ -157,7 +243,7 @@ func (h *Handlers) CompleteDiscord(c *gin.Context) {
 		return
 	}
 	completion, err := h.accounts.CompleteDiscord(
-		c.Request.Context(), params.State, *params.Code,
+		c.Request.Context(), params.State, *params.Code, device(c),
 	)
 	attached := completion.Intent == DiscordAttach
 	if err != nil {
@@ -182,7 +268,15 @@ func (h *Handlers) CompleteDiscord(c *gin.Context) {
 		c.Redirect(http.StatusSeeOther, "/settings?discord=attached")
 		return
 	}
-	api.SetSession(c, completion.SessionToken, completion.SessionExpires)
+	h.enter(c, completion.Entry)
+	if completion.Entry.SecondStep {
+		c.Redirect(http.StatusSeeOther, withReturn("/sign-in", "step", "code", returnTo))
+		return
+	}
+	if completion.Created {
+		c.Redirect(http.StatusSeeOther, withReturn("/welcome", "", "", returnTo))
+		return
+	}
 	if returnTo == "" {
 		returnTo = "/browse"
 	}
@@ -219,8 +313,11 @@ func (h *Handlers) GetSession(c *gin.Context) {
 		api.Refuse(c, http.StatusInternalServerError, "Could not read the signed-in account.")
 		return
 	}
+	if expires, err := h.accounts.RenewSession(c.Request.Context(), api.SessionToken(c), device(c)); err == nil {
+		api.SetSession(c, api.SessionToken(c), expires)
+	}
 	user := toAPIAccount(*current)
-	state := SessionState{User: &user, Writer: writer, DisplayName: own.DisplayName}
+	state := SessionState{User: &user, Writer: writer, DisplayName: own.DisplayName, ClosesAt: current.ClosesAt, TwoStep: current.TwoStep}
 	if own.Avatar != nil {
 		state.AvatarUrl = PictureURL(Avatar, own.Avatar.MediaID, own.Avatar.ImageSizeVersion)
 	}
@@ -230,18 +327,18 @@ func (h *Handlers) GetSession(c *gin.Context) {
 func (h *Handlers) VerifyEmail(c *gin.Context) {
 	var request VerifyEmailRequest
 	if err := c.ShouldBindJSON(&request); err != nil || request.Token == "" {
-		api.Refuse(c, http.StatusBadRequest, "The verification link is incomplete.")
+		api.Refuse(c, http.StatusBadRequest, "This link is incomplete. Open it from the email again.")
 		return
 	}
 	verified, err := h.accounts.VerifyEmail(c.Request.Context(), request.Token)
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrVerification):
-			api.Refuse(c, http.StatusBadRequest, "This verification link is invalid or has expired.")
+			api.Refuse(c, http.StatusBadRequest, "This link has expired or was already used.")
 		case errors.Is(err, ErrEmailUnavailable):
-			api.Refuse(c, http.StatusConflict, "Another account verified this email first.")
+			api.Refuse(c, http.StatusConflict, "Another account already uses this email.")
 		default:
-			api.Refuse(c, http.StatusInternalServerError, "Could not verify the email.")
+			api.Refuse(c, http.StatusInternalServerError, "Your email wasn't verified. Try again.")
 		}
 		return
 	}
@@ -258,7 +355,7 @@ func (h *Handlers) RequestPasswordReset(c *gin.Context) {
 		return
 	}
 	if err := h.accounts.RequestPasswordReset(c.Request.Context(), string(request.Email)); err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not request a password reset.")
+		api.Refuse(c, http.StatusInternalServerError, "The email wasn't sent. Try again.")
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -287,9 +384,9 @@ func (h *Handlers) CompletePasswordReset(c *gin.Context) {
 		case errors.As(err, &field):
 			api.RefuseField(c, http.StatusBadRequest, field.Field, field.Message)
 		case errors.Is(err, ErrPasswordReset):
-			api.Refuse(c, http.StatusBadRequest, "This password reset link is invalid or has expired.")
+			api.Refuse(c, http.StatusBadRequest, "This link has expired or was already used.")
 		default:
-			api.Refuse(c, http.StatusInternalServerError, "Could not reset the password.")
+			api.Refuse(c, http.StatusInternalServerError, "Your password wasn't changed. Try again.")
 		}
 		return
 	}
@@ -310,7 +407,7 @@ func (h *Handlers) allowAccountAttempt(
 	if errors.As(err, &limited) {
 		seconds := int((limited.After + time.Second - 1) / time.Second)
 		c.Header("Retry-After", strconv.Itoa(seconds))
-		api.Refuse(c, http.StatusTooManyRequests, "Too many attempts. Try again later.")
+		api.Refuse(c, http.StatusTooManyRequests, "Too many tries.")
 		return false
 	}
 	api.Refuse(c, http.StatusInternalServerError, "Could not check the request limit.")
@@ -335,25 +432,31 @@ func (h *Handlers) RenameHandle(c *gin.Context) {
 		case errors.Is(err, ErrEmailUnverified):
 			api.Refuse(c, http.StatusForbidden, "Verify your email before changing your handle.")
 		case errors.Is(err, ErrHandleUnavailable):
-			api.Refuse(c, http.StatusConflict, "That handle is not available.")
+			api.RefuseField(c, http.StatusConflict, "handle", "That handle is taken.")
 		default:
-			api.Refuse(c, http.StatusInternalServerError, "Could not change the handle.")
+			api.Refuse(c, http.StatusInternalServerError, "Your handle wasn't changed. Try again.")
 		}
 		return
 	}
 	c.JSON(http.StatusOK, toAPIAccount(updated))
 }
 
-func (h *Handlers) ChangeUnverifiedEmail(c *gin.Context) {
+func (h *Handlers) ChangeEmail(c *gin.Context) {
+	if !h.allowAccountAttempt(c, "account-email", accountEmailLimit, time.Hour) {
+		return
+	}
 	var request ChangeEmailRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
 		api.Refuse(c, http.StatusBadRequest, "Send the corrected email as JSON.")
 		return
 	}
 	token := api.SessionToken(c)
-	updated, err := h.accounts.ChangeUnverifiedEmail(
-		c.Request.Context(), token, string(request.Email),
+	updated, err := h.accounts.ChangeEmail(
+		c.Request.Context(), token, request.Email, request.Password,
 	)
+	if refuseWait(c, err) {
+		return
+	}
 	if err != nil {
 		var field FieldError
 		switch {
@@ -362,11 +465,13 @@ func (h *Handlers) ChangeUnverifiedEmail(c *gin.Context) {
 		case errors.Is(err, ErrUnauthorized):
 			api.Refuse(c, http.StatusUnauthorized, "Sign in before changing your email.")
 		case errors.Is(err, ErrEmailUnavailable):
-			api.Refuse(c, http.StatusConflict, "An account already uses that email. Sign in instead.")
-		case errors.Is(err, ErrEmailVerified):
-			api.Refuse(c, http.StatusConflict, "This email is already verified.")
+			api.RefuseField(c, http.StatusConflict, "email", "An account already uses that email.")
+		case errors.Is(err, ErrEmailUnchanged):
+			api.RefuseField(c, http.StatusConflict, "email", "That's already your email.")
+		case errors.Is(err, ErrCurrentPassword):
+			api.RefuseField(c, http.StatusForbidden, "current", "That isn't your password.")
 		default:
-			api.Refuse(c, http.StatusInternalServerError, "Could not change the email.")
+			api.Refuse(c, http.StatusInternalServerError, "Your email wasn't changed. Try again.")
 		}
 		return
 	}
@@ -380,7 +485,10 @@ func (h *Handlers) SetPassword(c *gin.Context) {
 		return
 	}
 	token := api.SessionToken(c)
-	updated, err := h.accounts.SetPassword(c.Request.Context(), token, request.Password)
+	updated, err := h.accounts.SetPassword(c.Request.Context(), token, request.Current, request.Password)
+	if refuseWait(c, err) {
+		return
+	}
 	if err != nil {
 		var field FieldError
 		switch {
@@ -388,10 +496,10 @@ func (h *Handlers) SetPassword(c *gin.Context) {
 			api.RefuseField(c, http.StatusBadRequest, field.Field, field.Message)
 		case errors.Is(err, ErrUnauthorized):
 			api.Refuse(c, http.StatusUnauthorized, "Sign in before setting a password.")
-		case errors.Is(err, ErrPasswordAlreadySet):
-			api.Refuse(c, http.StatusConflict, "This account already has a password. Use password recovery to replace it.")
+		case errors.Is(err, ErrCurrentPassword):
+			api.RefuseField(c, http.StatusForbidden, "current", "That isn't your password.")
 		default:
-			api.Refuse(c, http.StatusInternalServerError, "Could not set the password.")
+			api.Refuse(c, http.StatusInternalServerError, "Your password wasn't changed. Try again.")
 		}
 		return
 	}
@@ -466,13 +574,13 @@ func (h *Handlers) DetachDiscord(c *gin.Context) {
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrUnauthorized):
-			api.Refuse(c, http.StatusUnauthorized, "Sign in before detaching Discord.")
+			api.Refuse(c, http.StatusUnauthorized, "Sign in to disconnect Discord.")
 		case errors.Is(err, ErrLastSignInMethod):
-			api.Refuse(c, http.StatusConflict, "Verify an email and set a password before detaching Discord.")
+			api.Refuse(c, http.StatusConflict, "Verify your email and set a password before disconnecting Discord.")
 		case errors.Is(err, ErrDiscordNotLinked):
-			api.Refuse(c, http.StatusConflict, "Discord is not attached to this account.")
+			api.Refuse(c, http.StatusConflict, "Discord isn't connected to this account.")
 		default:
-			api.Refuse(c, http.StatusInternalServerError, "Could not detach Discord.")
+			api.Refuse(c, http.StatusInternalServerError, "Discord wasn't disconnected. Try again.")
 		}
 		return
 	}
@@ -485,14 +593,14 @@ func (h *Handlers) accountError(c *gin.Context, err error) {
 	case errors.As(err, &field):
 		api.RefuseField(c, http.StatusBadRequest, field.Field, field.Message)
 	case errors.Is(err, ErrHandleUnavailable):
-		api.Refuse(c, http.StatusConflict, "That handle is not available.")
+		api.RefuseField(c, http.StatusConflict, "handle", "That handle is taken.")
 	case errors.Is(err, ErrEmailBelongsDiscord):
-		api.Refuse(c, http.StatusConflict, "That email belongs to a Discord account. Sign in with Discord and set a password.")
+		api.RefuseField(c, http.StatusConflict, "email", "That email belongs to an account that signs in with Discord.")
 	case errors.Is(err, ErrEmailUnavailable):
-		api.Refuse(c, http.StatusConflict, "An account already uses that email. Sign in instead.")
+		api.RefuseField(c, http.StatusConflict, "email", "An account already uses that email.")
 	default:
 		logSignUpFailure(err)
-		api.Refuse(c, http.StatusInternalServerError, "Could not create the account.")
+		api.Refuse(c, http.StatusInternalServerError, "Your account wasn't created. Try again.")
 	}
 }
 
@@ -565,11 +673,21 @@ func safeInternalPath(candidate *string) string {
 }
 
 func discordSignInDestination(status, returnTo string) string {
-	query := url.Values{"discord": {status}}
+	return withReturn("/sign-in", "discord", status, returnTo)
+}
+
+func withReturn(path, name, value, returnTo string) string {
+	query := url.Values{}
+	if name != "" {
+		query.Set(name, value)
+	}
 	if returnTo != "" {
 		query.Set("returnTo", returnTo)
 	}
-	return "/sign-in?" + query.Encode()
+	if len(query) == 0 {
+		return path
+	}
+	return path + "?" + query.Encode()
 }
 
 func toAPIAccount(value api.Account) Account {

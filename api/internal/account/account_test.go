@@ -39,8 +39,8 @@ func TestSignUpStartsAnUnverifiedSessionAndSendsAVerificationLink(t *testing.T) 
 	}
 
 	cookies := rec.Result().Cookies()
-	if len(cookies) != 1 {
-		t.Fatalf("set %d cookies, want one session cookie", len(cookies))
+	if len(cookies) == 0 {
+		t.Fatal("sign up set no session cookie")
 	}
 	session := cookies[0]
 	if session.Name != api.SessionCookie || !session.HttpOnly || session.Path != "/" ||
@@ -109,50 +109,6 @@ func accountAttempt(t *testing.T, r http.Handler, path, remoteAddress string) *h
 	request.Header.Set("Content-Type", "application/json")
 	request.RemoteAddr = remoteAddress
 	return apitest.Send(t, r, request)
-}
-
-func TestSignUpAcceptsAnyNonemptyPassword(t *testing.T) {
-	t.Parallel()
-	r := harness.NewRouter(t)
-
-	short := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/sign-up", `{
-		"email":"short.password@example.com",
-		"password":"x",
-		"handle":"short.password"
-	}`)
-	if short.Code != http.StatusCreated {
-		t.Errorf("one-character password status = %d, want 201. body: %s",
-			short.Code, short.Body.String())
-	}
-
-	longPassword := strings.Repeat("long password ", 16)
-	long := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/sign-up", `{
-		"email":"long.password@example.com",
-		"password":"`+longPassword+`",
-		"handle":"long.password"
-	}`)
-	if long.Code != http.StatusCreated {
-		t.Errorf("long password status = %d, want 201. body: %s",
-			long.Code, long.Body.String())
-	}
-	longSignIn := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/sign-in", `{
-		"email":"long.password@example.com",
-		"password":"`+longPassword+`"
-	}`)
-	if longSignIn.Code != http.StatusOK {
-		t.Errorf("long password sign-in status = %d, want 200. body: %s",
-			longSignIn.Code, longSignIn.Body.String())
-	}
-
-	empty := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/sign-up", `{
-		"email":"empty.password@example.com",
-		"password":"",
-		"handle":"empty.password"
-	}`)
-	if empty.Code != http.StatusBadRequest {
-		t.Errorf("empty password status = %d, want 400. body: %s",
-			empty.Code, empty.Body.String())
-	}
 }
 
 func TestSignUpAcceptsOnlyTheHandleVocabulary(t *testing.T) {

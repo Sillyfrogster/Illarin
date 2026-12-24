@@ -15,18 +15,18 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
+	"github.com/Sillyfrogster/Illarin/api/internal/secrets"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"golang.org/x/crypto/bcrypt"
 )
 
 const (
 	verificationLifetime  = 24 * time.Hour
 	passwordResetLifetime = time.Hour
-	sessionLifetime       = 30 * 24 * time.Hour
+	sessionLifetime       = 60 * 24 * time.Hour
 	oauthStateLifetime    = 10 * time.Minute
 )
 
@@ -39,7 +39,7 @@ var (
 	ErrEmailUnverified      = errors.New("email is not verified")
 	ErrProfileNotFound      = errors.New("profile does not exist")
 	ErrProfileRestricted    = errors.New("profile is restricted")
-	ErrEmailVerified        = errors.New("verified email cannot be replaced here")
+	ErrEmailUnchanged       = errors.New("email is already verified on this account")
 	ErrEmailBelongsDiscord  = errors.New("verified email belongs to a Discord account")
 	ErrDiscordUnavailable   = errors.New("Discord sign-in is not configured")
 	ErrDiscordFlow          = errors.New("Discord sign-in could not be completed")
@@ -47,19 +47,9 @@ var (
 	ErrDiscordClaimed       = errors.New("Discord identity is already claimed")
 	ErrDiscordNotLinked     = errors.New("account has no Discord identity")
 	ErrLastSignInMethod     = errors.New("account would have no verified sign-in method")
-	ErrPasswordAlreadySet   = errors.New("account already has a password")
+	ErrCurrentPassword      = errors.New("current password is not correct")
 	ErrPasswordReset        = errors.New("password reset link is invalid")
 )
-
-var dummyPasswordHash = func() []byte {
-	hash, err := bcrypt.GenerateFromPassword(
-		passwordMaterial("password used only for timing"), bcrypt.DefaultCost,
-	)
-	if err != nil {
-		panic(err)
-	}
-	return hash
-}()
 
 type FieldError struct {
 	Field   string
@@ -71,6 +61,7 @@ func (e FieldError) Error() string { return e.Message }
 type EmailSender interface {
 	SendVerification(ctx context.Context, address, link string) error
 	SendPasswordReset(ctx context.Context, address, link string) error
+	SendNotice(ctx context.Context, address string, notice Notice) error
 }
 
 type DiscordProvider interface {
@@ -83,8 +74,9 @@ type Service struct {
 	sender       EmailSender
 	discord      DiscordProvider
 	media        *mediaproc.Library
+	sealing      secrets.Key
 	siteURL      string
-	passwordCost int
+	passwordCost passwordCost
 }
 
 func NewService(
@@ -92,6 +84,7 @@ func NewService(
 	sender EmailSender,
 	discord DiscordProvider,
 	library *mediaproc.Library,
+	sealing secrets.Key,
 	siteURL string,
 ) *Service {
 	return &Service{
@@ -99,15 +92,16 @@ func NewService(
 		sender:       sender,
 		discord:      discord,
 		media:        library,
+		sealing:      sealing,
 		siteURL:      strings.TrimRight(siteURL, "/"),
-		passwordCost: bcrypt.DefaultCost,
+		passwordCost: standardPasswordCost,
 	}
 }
 
-// WithPasswordCost returns a copy that hashes new passwords at the given bcrypt cost
-func (s *Service) WithPasswordCost(cost int) *Service {
+// WithQuickPasswords returns a copy whose password hashes are cheap enough for tests
+func (s *Service) WithQuickPasswords() *Service {
 	copied := *s
-	copied.passwordCost = cost
+	copied.passwordCost = passwordCost{memory: 64, passes: 1}
 	return &copied
 }
 
@@ -119,11 +113,8 @@ func (s *Service) SignUp(ctx context.Context, in SignUpInput) (api.Account, stri
 	if err := validateHandle(in.Handle); err != nil {
 		return api.Account{}, "", time.Time{}, err
 	}
-	if in.Password == "" {
-		return api.Account{}, "", time.Time{}, FieldError{
-			Field:   "password",
-			Message: "Enter a password.",
-		}
+	if err := validatePassword(in.Password); err != nil {
+		return api.Account{}, "", time.Time{}, err
 	}
 	if in.App != "" && !ValidApp(in.App) {
 		return api.Account{}, "", time.Time{}, FieldError{Field: "app", Message: "Choose one of the apps listed, or any."}
@@ -132,7 +123,7 @@ func (s *Service) SignUp(ctx context.Context, in SignUpInput) (api.Account, stri
 		return api.Account{}, "", time.Time{}, FieldError{Field: "nsfwPreference", Message: "Choose hidden, blurred or shown."}
 	}
 
-	passwordHash, err := bcrypt.GenerateFromPassword(passwordMaterial(in.Password), s.passwordCost)
+	passwordHash, err := hashPassword(in.Password, s.passwordCost)
 	if err != nil {
 		return api.Account{}, "", time.Time{}, fmt.Errorf("hash password: %w", err)
 	}
@@ -140,13 +131,8 @@ func (s *Service) SignUp(ctx context.Context, in SignUpInput) (api.Account, stri
 	if err != nil {
 		return api.Account{}, "", time.Time{}, err
 	}
-	sessionToken, sessionHash, err := newCredential()
-	if err != nil {
-		return api.Account{}, "", time.Time{}, err
-	}
 
 	now := time.Now()
-	sessionExpires := now.Add(sessionLifetime)
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return api.Account{}, "", time.Time{}, fmt.Errorf("begin sign up: %w", err)
@@ -187,7 +173,7 @@ func (s *Service) SignUp(ctx context.Context, in SignUpInput) (api.Account, stri
 		ID:           uuidValue(userID),
 		Username:     in.Handle,
 		Email:        text(email),
-		PasswordHash: text(string(passwordHash)),
+		PasswordHash: text(passwordHash),
 	})
 	if err != nil {
 		return api.Account{}, "", time.Time{}, fmt.Errorf("create account: %w", err)
@@ -203,12 +189,9 @@ func (s *Service) SignUp(ctx context.Context, in SignUpInput) (api.Account, stri
 	}); err != nil {
 		return api.Account{}, "", time.Time{}, fmt.Errorf("store verification: %w", err)
 	}
-	if err := queries.InsertSession(ctx, db.InsertSessionParams{
-		TokenHash: sessionHash,
-		UserID:    uuidValue(userID),
-		ExpiresAt: timestamptz(sessionExpires),
-	}); err != nil {
-		return api.Account{}, "", time.Time{}, fmt.Errorf("store session: %w", err)
+	sessionToken, sessionExpires, err := insertSession(ctx, queries, uuidValue(userID), in.Device)
+	if err != nil {
+		return api.Account{}, "", time.Time{}, err
 	}
 
 	link := s.siteURL + "/verify-email?token=" + url.QueryEscape(verificationToken)
@@ -242,6 +225,11 @@ func (s *Service) Current(ctx context.Context, token string) (*api.Account, erro
 		ID: row.ID, Handle: row.Username, Email: row.Email, Verified: row.EmailVerifiedAt,
 		HasPassword: row.HasPassword, DiscordLinked: row.DiscordLinked, Role: api.Role(row.Role),
 	})
+	account.TwoStep = row.TwoStep
+	if row.ClosingSince.Valid {
+		closes := row.ClosingSince.Time.Add(closingPeriod)
+		account.ClosesAt = &closes
+	}
 	return &account, nil
 }
 
@@ -370,6 +358,10 @@ func (s *Service) VerifyEmail(ctx context.Context, token string) (api.Account, e
 	if verification.Email != email {
 		return api.Account{}, ErrVerification
 	}
+	previous, err := queries.TwoStepForUser(ctx, verification.UserID)
+	if err != nil {
+		return api.Account{}, fmt.Errorf("read email before verification: %w", err)
+	}
 	verified, err := queries.VerifyUserEmail(ctx, db.VerifyUserEmailParams{
 		ID:    verification.UserID,
 		Email: text(verification.Email),
@@ -393,8 +385,14 @@ func (s *Service) VerifyEmail(ctx context.Context, token string) (api.Account, e
 	if err := queries.DeleteVerificationTokensForEmail(ctx, verification.Email); err != nil {
 		return api.Account{}, fmt.Errorf("clear verification links: %w", err)
 	}
+	if err := queries.DeletePasswordResetForUser(ctx, verification.UserID); err != nil {
+		return api.Account{}, fmt.Errorf("clear password resets: %w", err)
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return api.Account{}, fmt.Errorf("commit verification: %w", err)
+	}
+	if previous.EmailVerifiedAt.Valid && previous.Email.String != email {
+		s.notify(ctx, previous.Email.String, noticeEmailChanged)
 	}
 
 	return accountFrom(accountRecord{
@@ -404,50 +402,78 @@ func (s *Service) VerifyEmail(ctx context.Context, token string) (api.Account, e
 	}), nil
 }
 
-func (s *Service) SignIn(ctx context.Context, email, password string) (api.Account, string, time.Time, error) {
+func (s *Service) SignIn(ctx context.Context, email, password, known, device string) (Entry, error) {
 	normalized, err := normalizeEmail(email)
 	if err != nil {
-		_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, passwordMaterial(password))
-		return api.Account{}, "", time.Time{}, ErrCredentials
+		return Entry{}, ErrCredentials
 	}
-	rows, err := db.New(s.pool).UsersForSignIn(ctx, text(normalized))
+	key := s.passwordKey(normalized, known)
+	if err := s.checkWait(ctx, key); err != nil {
+		return Entry{}, err
+	}
+	queries := db.New(s.pool)
+	rows, err := queries.UsersForSignIn(ctx, text(normalized))
 	if err != nil {
-		return api.Account{}, "", time.Time{}, fmt.Errorf("find account: %w", err)
+		return Entry{}, fmt.Errorf("find account: %w", err)
 	}
 
-	matches := make([]db.UsersForSignInRow, 0, 1)
+	var matches []db.UsersForSignInRow
+	stale := false
 	if len(rows) == 0 {
-		_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, passwordMaterial(password))
+		argonKey(password, make([]byte, argonSaltBytes), s.passwordCost)
 	}
 	for _, row := range rows {
-		if bcrypt.CompareHashAndPassword(
-			[]byte(row.PasswordHash.String), passwordMaterial(password),
-		) == nil {
-			matches = append(matches, row)
+		matched, old := checkPassword(row.PasswordHash.String, password, s.passwordCost)
+		if matched {
+			matches, stale = append(matches, row), old
 		}
 	}
 	if len(matches) != 1 {
-		return api.Account{}, "", time.Time{}, ErrCredentials
+		return Entry{}, s.countFailure(ctx, key, ErrCredentials)
 	}
-
-	token, hash, err := newCredential()
-	if err != nil {
-		return api.Account{}, "", time.Time{}, err
+	if err := s.clearFailures(ctx, key); err != nil {
+		return Entry{}, err
 	}
-	expires := time.Now().Add(sessionLifetime)
-	if err := db.New(s.pool).InsertSession(ctx, db.InsertSessionParams{
-		TokenHash: hash,
-		UserID:    matches[0].ID,
-		ExpiresAt: timestamptz(expires),
-	}); err != nil {
-		return api.Account{}, "", time.Time{}, fmt.Errorf("store session: %w", err)
-	}
-
 	row := matches[0]
-	return accountFrom(accountRecord{
+	if stale {
+		if err := s.replacePassword(ctx, queries, row.ID, password); err != nil {
+			return Entry{}, err
+		}
+	}
+	return s.admit(ctx, queries, accountFrom(accountRecord{
 		ID: row.ID, Handle: row.Username, Email: row.Email, Verified: row.EmailVerifiedAt,
 		HasPassword: true, DiscordLinked: row.DiscordLinked, Role: api.Role(row.Role),
-	}), token, expires, nil
+	}), device)
+}
+
+func (s *Service) replacePassword(ctx context.Context, queries *db.Queries, id pgtype.UUID, password string) error {
+	hash, err := hashPassword(password, s.passwordCost)
+	if err != nil {
+		return err
+	}
+	if err := queries.ReplacePassword(ctx, db.ReplacePasswordParams{ID: id, PasswordHash: text(hash)}); err != nil {
+		return fmt.Errorf("save password: %w", err)
+	}
+	return nil
+}
+
+// confirmPassword passes an account that has no password, since it signs in with Discord
+func (s *Service) confirmPassword(ctx context.Context, id uuid.UUID, password string) error {
+	key := failureKey("confirm", id.String())
+	if err := s.checkWait(ctx, key); err != nil {
+		return err
+	}
+	stored, err := db.New(s.pool).PasswordHashForUser(ctx, uuidValue(id))
+	if err != nil {
+		return fmt.Errorf("read password: %w", err)
+	}
+	if !stored.Valid {
+		return nil
+	}
+	if matched, _ := checkPassword(stored.String, password, s.passwordCost); !matched {
+		return s.countFailure(ctx, key, ErrCurrentPassword)
+	}
+	return s.clearFailures(ctx, key)
 }
 
 func (s *Service) SignOut(ctx context.Context, token string) error {
@@ -547,7 +573,8 @@ func (s *Service) CreatorListing(ctx context.Context, handle string) (CreatorLis
 	}, nil
 }
 
-func (s *Service) ChangeUnverifiedEmail(ctx context.Context, token, rawEmail string) (api.Account, error) {
+// ChangeEmail keeps a verified address in use until the link sent to the new one is opened
+func (s *Service) ChangeEmail(ctx context.Context, token, rawEmail, password string) (api.Account, error) {
 	email, err := normalizeEmail(rawEmail)
 	if err != nil {
 		return api.Account{}, err
@@ -575,8 +602,18 @@ func (s *Service) ChangeUnverifiedEmail(ctx context.Context, token, rawEmail str
 	if err != nil {
 		return api.Account{}, fmt.Errorf("read account: %w", err)
 	}
-	if current.EmailVerifiedAt.Valid {
-		return api.Account{}, ErrEmailVerified
+	verified := current.EmailVerifiedAt.Valid
+	if verified && current.Email.String == email {
+		return api.Account{}, ErrEmailUnchanged
+	}
+	pending, err := queries.PendingEmailForUser(ctx, current.ID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return api.Account{}, fmt.Errorf("read pending email: %w", err)
+	}
+	if verified && pending != email {
+		if err := s.confirmPassword(ctx, uuid.UUID(current.ID.Bytes), password); err != nil {
+			return api.Account{}, err
+		}
 	}
 	if _, err := queries.LockEmail(ctx, email); err != nil {
 		return api.Account{}, fmt.Errorf("lock email: %w", err)
@@ -588,15 +625,16 @@ func (s *Service) ChangeUnverifiedEmail(ctx context.Context, token, rawEmail str
 	if claimed {
 		return api.Account{}, ErrEmailUnavailable
 	}
-	updated, err := queries.UpdateUnverifiedEmail(ctx, db.UpdateUnverifiedEmailParams{
-		ID:    current.ID,
-		Email: text(email),
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return api.Account{}, ErrEmailVerified
-	}
-	if err != nil {
-		return api.Account{}, fmt.Errorf("change email: %w", err)
+	held := current.Email
+	if !verified {
+		updated, err := queries.UpdateUnverifiedEmail(ctx, db.UpdateUnverifiedEmailParams{
+			ID:    current.ID,
+			Email: text(email),
+		})
+		if err != nil {
+			return api.Account{}, fmt.Errorf("change email: %w", err)
+		}
+		held = updated.Email
 	}
 	if err := queries.DeleteVerificationTokensForUser(ctx, current.ID); err != nil {
 		return api.Account{}, fmt.Errorf("clear old verification: %w", err)
@@ -617,46 +655,38 @@ func (s *Service) ChangeUnverifiedEmail(ctx context.Context, token, rawEmail str
 		return api.Account{}, fmt.Errorf("commit email change: %w", err)
 	}
 	return accountFrom(accountRecord{
-		ID: updated.ID, Handle: updated.Username, Email: updated.Email,
-		Verified: updated.EmailVerifiedAt, HasPassword: current.HasPassword,
+		ID: current.ID, Handle: current.Username, Email: held,
+		Verified: current.EmailVerifiedAt, HasPassword: current.HasPassword,
 		DiscordLinked: current.DiscordLinked, Role: api.Role(current.Role),
 	}), nil
 }
 
-func (s *Service) SetPassword(ctx context.Context, sessionToken, password string) (api.Account, error) {
-	if password == "" {
-		return api.Account{}, FieldError{Field: "password", Message: "Enter a password."}
+// SetPassword asks for the current password when there is one, and signs out every other device
+func (s *Service) SetPassword(ctx context.Context, sessionToken, currentPassword, password string) (api.Account, error) {
+	if err := validatePassword(password); err != nil {
+		return api.Account{}, err
 	}
-	hash, ok := credentialHash(sessionToken)
-	if !ok {
+	current, err := s.Current(ctx, sessionToken)
+	if err != nil {
+		return api.Account{}, err
+	}
+	if current == nil {
 		return api.Account{}, ErrUnauthorized
 	}
-	current, err := db.New(s.pool).UserBySessionHash(ctx, hash)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return api.Account{}, ErrUnauthorized
+	if err := s.confirmPassword(ctx, current.ID, currentPassword); err != nil {
+		return api.Account{}, err
 	}
-	if err != nil {
-		return api.Account{}, fmt.Errorf("read account for password: %w", err)
+	if err := s.replacePassword(ctx, db.New(s.pool), uuidValue(current.ID), password); err != nil {
+		return api.Account{}, err
 	}
-	passwordHash, err := bcrypt.GenerateFromPassword(passwordMaterial(password), s.passwordCost)
-	if err != nil {
-		return api.Account{}, fmt.Errorf("hash password: %w", err)
+	if err := s.SignOutOthers(ctx, current.ID, sessionToken); err != nil {
+		return api.Account{}, err
 	}
-	updated, err := db.New(s.pool).SetFirstPassword(ctx, db.SetFirstPasswordParams{
-		ID:           current.ID,
-		PasswordHash: text(string(passwordHash)),
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return api.Account{}, ErrPasswordAlreadySet
+	if current.HasPassword {
+		s.tell(ctx, current.ID, noticePasswordChanged)
 	}
-	if err != nil {
-		return api.Account{}, fmt.Errorf("set password: %w", err)
-	}
-	return accountFrom(accountRecord{
-		ID: updated.ID, Handle: updated.Username, Email: updated.Email,
-		Verified: updated.EmailVerifiedAt, HasPassword: true,
-		DiscordLinked: current.DiscordLinked, Role: api.Role(current.Role),
-	}), nil
+	current.HasPassword = true
+	return *current, nil
 }
 
 func (s *Service) RequestPasswordReset(ctx context.Context, rawEmail string) error {
@@ -702,16 +732,12 @@ func (s *Service) RequestPasswordReset(ctx context.Context, rawEmail string) err
 }
 
 func (s *Service) CompletePasswordReset(ctx context.Context, token, password string) error {
-	if password == "" {
-		return FieldError{Field: "password", Message: "Enter a password."}
+	if err := validatePassword(password); err != nil {
+		return err
 	}
 	hash, ok := credentialHash(token)
 	if !ok {
 		return ErrPasswordReset
-	}
-	passwordHash, err := bcrypt.GenerateFromPassword(passwordMaterial(password), s.passwordCost)
-	if err != nil {
-		return fmt.Errorf("hash reset password: %w", err)
 	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -726,36 +752,17 @@ func (s *Service) CompletePasswordReset(ctx context.Context, token, password str
 	if err != nil {
 		return fmt.Errorf("take password reset: %w", err)
 	}
-	if err := queries.ReplacePassword(ctx, db.ReplacePasswordParams{
-		ID:           userID,
-		PasswordHash: text(string(passwordHash)),
-	}); err != nil {
-		return fmt.Errorf("set reset password: %w", err)
+	if err := s.replacePassword(ctx, queries, userID, password); err != nil {
+		return err
+	}
+	if err := queries.DeleteSessionsForUser(ctx, userID); err != nil {
+		return fmt.Errorf("sign out every device: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit password reset completion: %w", err)
 	}
+	s.tell(ctx, uuid.UUID(userID.Bytes), noticePasswordChanged)
 	return nil
-}
-
-func insertSession(
-	ctx context.Context,
-	queries *db.Queries,
-	userID pgtype.UUID,
-) (string, time.Time, error) {
-	token, hash, err := newCredential()
-	if err != nil {
-		return "", time.Time{}, err
-	}
-	expires := time.Now().Add(sessionLifetime)
-	if err := queries.InsertSession(ctx, db.InsertSessionParams{
-		TokenHash: hash,
-		UserID:    userID,
-		ExpiresAt: timestamptz(expires),
-	}); err != nil {
-		return "", time.Time{}, fmt.Errorf("store session: %w", err)
-	}
-	return token, expires, nil
 }
 
 func orderedHandles(first, second string) []string {

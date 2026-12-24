@@ -399,7 +399,7 @@ func newInboxStack(t *testing.T) inboxStack {
 	router, pool, handlers := harness.NewRouterWithSenderPoolAndServices(t, 1<<20, api.DefaultDeadlines(), outbox)
 	creator := apitest.VerifiedSignUp(t, router, outbox, "creator@example.com", apitest.CreatorHandle)
 	staff := apitest.VerifiedSignUp(t, router, outbox, "staff@example.com", staffHandle)
-	if _, err := pool.Exec(t.Context(), `update users set role = 'admin' where username = $1`, staffHandle); err != nil {
+	if _, err := pool.Exec(t.Context(), `update users set role = 'admin', two_step_since = now() where username = $1`, staffHandle); err != nil {
 		t.Fatalf("make the staff account an admin: %v", err)
 	}
 	return inboxStack{

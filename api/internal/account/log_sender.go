@@ -22,3 +22,8 @@ func (s *LogVerificationSender) SendPasswordReset(_ context.Context, _ string, l
 	s.logger.Printf("password reset link: %s", link)
 	return nil
 }
+
+func (s *LogVerificationSender) SendNotice(_ context.Context, _ string, notice Notice) error {
+	s.logger.Printf("account notice: %s", notice.Subject)
+	return nil
+}

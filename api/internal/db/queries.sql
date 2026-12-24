@@ -432,13 +432,14 @@ insert into email_verification_tokens (token_hash, user_id, email, expires_at)
 values ($1, $2, $3, $4);
 
 -- name: InsertSession :exec
-insert into sessions (token_hash, user_id, expires_at)
-values ($1, $2, $3);
+insert into sessions (token_hash, user_id, expires_at, device)
+values ($1, $2, $3, $4);
 
 -- name: UserBySessionHash :one
 select u.id, u.username, u.email, u.email_verified_at,
-       u.role,
+       u.role, u.closing_since,
        case when u.password_hash is null then false else true end as has_password,
+       case when u.two_step_since is null then false else true end as two_step,
        exists (
            select 1 from oauth_identities oi
             where oi.user_id = u.id and oi.provider = 'discord'
@@ -493,8 +494,8 @@ select email
 -- name: VerifyUserEmail :one
 with verified as (
     update users
-       set email_verified_at = now(), updated_at = now()
-     where users.id = $1 and users.email = $2 and users.email_verified_at is null
+       set email = $2, email_source = 'creator', email_verified_at = now(), updated_at = now()
+     where users.id = $1
     returning users.id, users.username, users.email,
               users.email_verified_at, users.password_hash
 )
@@ -530,6 +531,116 @@ select u.id, u.username, u.email, u.email_verified_at, u.password_hash,
 -- name: DeleteSession :exec
 delete from sessions where token_hash = $1;
 
+-- name: RenewSession :exec
+update sessions
+   set last_used_at = now(), expires_at = $2, device = $3
+ where token_hash = $1 and expires_at > now() and last_used_at < now() - interval '1 hour';
+
+-- name: SessionsForUser :many
+select id, device, created_at, last_used_at, token_hash
+  from sessions
+ where user_id = $1 and expires_at > now()
+ order by last_used_at desc;
+
+-- name: DeleteSessionForUser :execrows
+delete from sessions where id = $1 and user_id = $2;
+
+-- name: DeleteSessionsForUser :exec
+delete from sessions where user_id = $1;
+
+-- name: DeleteOtherSessionsForUser :exec
+delete from sessions where user_id = $1 and token_hash <> $2;
+
+-- name: DeleteExpiredSessions :exec
+delete from sessions where expires_at <= now();
+
+-- name: PasswordHashForUser :one
+select password_hash from users where id = $1;
+
+-- name: PendingEmailForUser :one
+select t.email
+  from email_verification_tokens t
+  join users u on u.id = t.user_id
+ where t.user_id = $1 and t.expires_at > now() and t.email is distinct from u.email;
+
+-- name: TwoStepForUser :one
+select username, email, email_verified_at, two_step_secret, two_step_since, two_step_last_step,
+       (select count(*) from backup_codes code where code.user_id = users.id) as codes_left
+  from users where id = $1;
+
+-- name: SetTwoStepSecret :execrows
+update users set two_step_secret = $2, two_step_last_step = 0, updated_at = now()
+ where id = $1 and two_step_since is null;
+
+-- name: TurnOnTwoStep :execrows
+update users set two_step_since = now(), updated_at = now()
+ where id = $1 and two_step_since is null and two_step_secret is not null;
+
+-- name: TurnOffTwoStep :exec
+update users set two_step_since = null, two_step_secret = null, two_step_last_step = 0, updated_at = now()
+ where id = $1;
+
+-- name: UseTwoStepStep :execrows
+update users set two_step_last_step = $2 where id = $1 and two_step_last_step < $2;
+
+-- name: UseBackupCode :execrows
+delete from backup_codes where user_id = $1 and code_hash = $2;
+
+-- name: DeleteBackupCodes :exec
+delete from backup_codes where user_id = $1;
+
+-- name: InsertBackupCodes :exec
+insert into backup_codes (user_id, code_hash)
+select sqlc.arg('user_id'), unnest(sqlc.arg('code_hashes')::bytea[]);
+
+-- name: InsertSecondStep :exec
+insert into second_steps (token_hash, user_id, expires_at) values ($1, $2, $3);
+
+-- name: SecondStepUser :one
+select user_id from second_steps where token_hash = $1 and expires_at > now();
+
+-- name: DeleteSecondStep :execrows
+delete from second_steps where token_hash = $1;
+
+-- name: DeleteExpiredSecondSteps :exec
+delete from second_steps where expires_at <= now();
+
+-- name: SignInFailures :one
+select failures, failed_at from sign_in_failures where key_hash = $1;
+
+-- name: AddSignInFailure :one
+insert into sign_in_failures (key_hash, failures, failed_at) values ($1, 1, now())
+on conflict (key_hash) do update
+   set failures = case when sign_in_failures.failed_at < now() - interval '1 day' then 1
+                       else sign_in_failures.failures + 1 end,
+       failed_at = now()
+returning failures;
+
+-- name: ClearSignInFailures :exec
+delete from sign_in_failures where key_hash = $1;
+
+-- name: DeleteOldSignInFailures :exec
+delete from sign_in_failures where failed_at < now() - interval '1 day';
+
+-- name: CloseAccount :one
+update users set closing_since = now(), updated_at = now()
+ where id = $1 and closing_since is null
+returning closing_since;
+
+-- name: HideWorksOfClosingAccount :exec
+update works set deleted_at = $2, recoverable_until = $3, updated_at = $2
+ where owner_id = $1 and deleted_at is null;
+
+-- name: KeepAccount :one
+update users u set closing_since = null, updated_at = now()
+  from (select id, closing_since from users where users.id = $1 for update) held
+ where u.id = held.id and held.closing_since is not null
+returning held.closing_since;
+
+-- name: RestoreWorksOfKeptAccount :exec
+update works set deleted_at = null, recoverable_until = null, updated_at = now()
+ where owner_id = $1 and deleted_at = $2;
+
 -- name: UserHandleForUpdate :one
 select username from users where id = $1 for update;
 
@@ -542,7 +653,7 @@ returning id, username, email, email_verified_at;
 
 -- name: ProfileByHandle :one
 select id, username, show_nsfw_contributions_on_profile
-  from users where username = $1;
+  from users where username = $1 and closing_since is null;
 
 -- name: UpdateUnverifiedEmail :one
 update users
@@ -607,12 +718,6 @@ select id, username, email, email_verified_at, email_source,
   from users
  where id = $1
  for update;
-
--- name: SetFirstPassword :one
-update users
-   set password_hash = $2, updated_at = now()
- where id = $1 and password_hash is null
-returning id, username, email, email_verified_at;
 
 -- name: ReplacePassword :exec
 update users

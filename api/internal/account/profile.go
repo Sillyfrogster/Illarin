@@ -122,7 +122,7 @@ func (s *Service) PublicProfile(ctx context.Context, handle string) (PublicProfi
 		         on avatar.id = profile.avatar_media_id and avatar.blob_id is not null
 		  left join profile_media banner
 		         on banner.id = profile.banner_media_id and banner.blob_id is not null
-		 where account.username = $1
+		 where account.username = $1 and account.closing_since is null
 	`, handle).Scan(
 		&found.ID, &found.Handle, &found.ShowNSFWContributionsOnProfile, &found.Restricted,
 		&found.DisplayName, &found.Biography, &found.ContactEmail, &found.Status, &tint,

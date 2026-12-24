@@ -14,7 +14,7 @@ import (
 func takeDownAsAdmin(t *testing.T, r http.Handler, pool *pgxpool.Pool, session *http.Cookie, handle, workID string) {
 	t.Helper()
 	if _, err := pool.Exec(context.Background(),
-		`update users set role = 'admin' where username = $1`, handle); err != nil {
+		`update users set role = 'admin', two_step_since = now() where username = $1`, handle); err != nil {
 		t.Fatalf("make %s an admin: %v", handle, err)
 	}
 	rec := apitest.Send(t, r, apitest.AuthorizedJSONRequest(t, http.MethodPut, "/v1/works/"+workID+"/takedown",

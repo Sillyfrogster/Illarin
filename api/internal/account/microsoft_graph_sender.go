@@ -88,6 +88,14 @@ func (s *MicrosoftGraphSender) SendPasswordReset(ctx context.Context, address, l
 	return s.send(ctx, address, message)
 }
 
+func (s *MicrosoftGraphSender) SendNotice(ctx context.Context, address string, notice Notice) error {
+	message, err := noticeEmail(notice)
+	if err != nil {
+		return err
+	}
+	return s.send(ctx, address, message)
+}
+
 func (s *MicrosoftGraphSender) send(ctx context.Context, address string, message accountEmail) error {
 	token, err := s.token(ctx)
 	if err != nil {

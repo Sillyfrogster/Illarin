@@ -73,6 +73,10 @@ func SignedIn(c *gin.Context, action string) (Account, bool) {
 		Refuse(c, http.StatusUnauthorized, "Sign in before "+action+".")
 		return Account{}, false
 	}
+	if current.ClosesAt != nil {
+		Refuse(c, http.StatusForbidden, "Keep your account before "+action+".")
+		return Account{}, false
+	}
 	return *current, true
 }
 
@@ -99,6 +103,10 @@ func Admin(c *gin.Context, action string) (Account, bool) {
 		Refuse(c, http.StatusForbidden, "Only an admin can "+action+".")
 		return Account{}, false
 	}
+	if !current.TwoStep {
+		Refuse(c, http.StatusForbidden, "Turn on two-step sign-in to use staff pages.")
+		return Account{}, false
+	}
 	return current, true
 }
 
@@ -110,6 +118,10 @@ func Staff(c *gin.Context, action string) (Account, bool) {
 	}
 	if current.Role != RoleAdmin && current.Role != RoleModerator {
 		Refuse(c, http.StatusForbidden, "Only staff can "+action+".")
+		return Account{}, false
+	}
+	if !current.TwoStep {
+		Refuse(c, http.StatusForbidden, "Turn on two-step sign-in to use staff pages.")
 		return Account{}, false
 	}
 	return current, true

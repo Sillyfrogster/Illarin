@@ -1,6 +1,10 @@
 package api
 
-import "github.com/google/uuid"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 // Account is a person's account as every feature sees it
 type Account struct {
@@ -11,6 +15,8 @@ type Account struct {
 	DiscordLinked bool
 	HasPassword   bool
 	Role          Role
+	TwoStep       bool
+	ClosesAt      *time.Time
 }
 
 type Role string

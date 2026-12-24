@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/Sillyfrogster/Illarin/api/internal/account"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -85,6 +86,7 @@ type VerificationMessage struct {
 type VerificationOutbox struct {
 	Messages       []VerificationMessage
 	PasswordResets []VerificationMessage
+	Notices        []string
 }
 
 func (o *VerificationOutbox) SendVerification(_ context.Context, address, link string) error {
@@ -97,12 +99,17 @@ func (o *VerificationOutbox) SendPasswordReset(_ context.Context, address, link 
 	return nil
 }
 
-// SetRole gives an account one of the staff roles
+// SetRole gives an account a staff role and the two-step sign-in that staff pages ask for
 func SetRole(t *testing.T, pool *pgxpool.Pool, handle, role string) {
 	t.Helper()
 	if _, err := pool.Exec(context.Background(), `
-		update users set role = $2 where username = $1
+		update users set role = $2, two_step_since = now() where username = $1
 	`, handle, role); err != nil {
 		t.Fatalf("set %s role: %v", handle, err)
 	}
+}
+
+func (o *VerificationOutbox) SendNotice(_ context.Context, address string, notice account.Notice) error {
+	o.Notices = append(o.Notices, address+": "+notice.Subject)
+	return nil
 }

@@ -21,7 +21,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"golang.org/x/crypto/bcrypt"
 )
 
 func Registry(t *testing.T) *format.Registry {
@@ -46,8 +45,8 @@ func NewAccounts(
 	provider account.DiscordProvider,
 	library *mediaproc.Library,
 ) *account.Service {
-	return account.NewService(pool, sender, provider, library, "http://localhost:3000").
-		WithPasswordCost(bcrypt.MinCost)
+	return account.NewService(pool, sender, provider, library, SealingKey(), "http://localhost:3000").
+		WithQuickPasswords()
 }
 
 func MediaLibrary(store storage.Store) *mediaproc.Library {

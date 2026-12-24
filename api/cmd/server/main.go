@@ -147,11 +147,16 @@ func run() error {
 		}
 	}
 	images := mediaproc.NewLibrary(blob, mediaproc.NewProcessor(mediaproc.DefaultLimits()), 1)
-	accounts := account.NewService(pool, verificationSender, discordProvider, images, cfg.SiteURL)
 	sealing, err := secrets.NewKey(cfg.IntegrationSecretKey)
 	if err != nil {
 		return fmt.Errorf("integration secret key: %w", err)
 	}
+	accounts := account.NewService(pool, verificationSender, discordProvider, images, sealing, cfg.SiteURL)
+	background.Add(1)
+	go func() {
+		defer background.Done()
+		accounts.RunRemoval(runtimeContext, func(err error) { log.Printf("account removal: %v", err) })
+	}()
 	integrations := integration.NewService(pool, sealing, &http.Client{Timeout: 10 * time.Second}, cfg.SiteURL)
 	posts := blog.NewService(pool, images, integrations, cfg.SiteURL)
 	versions := version.NewService(pool, svc)

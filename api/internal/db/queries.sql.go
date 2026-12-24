@@ -55,6 +55,22 @@ func (q *Queries) AcknowledgeSends(ctx context.Context, arg AcknowledgeSendsPara
 	return result.RowsAffected(), nil
 }
 
+const addSignInFailure = `-- name: AddSignInFailure :one
+insert into sign_in_failures (key_hash, failures, failed_at) values ($1, 1, now())
+on conflict (key_hash) do update
+   set failures = case when sign_in_failures.failed_at < now() - interval '1 day' then 1
+                       else sign_in_failures.failures + 1 end,
+       failed_at = now()
+returning failures
+`
+
+func (q *Queries) AddSignInFailure(ctx context.Context, keyHash []byte) (int32, error) {
+	row := q.db.QueryRow(ctx, addSignInFailure, keyHash)
+	var failures int32
+	err := row.Scan(&failures)
+	return failures, err
+}
+
 const appLibraryCounts = `-- name: AppLibraryCounts :many
 select entry.connected_app_id,
        count(*)::bigint as installed,
@@ -597,6 +613,28 @@ func (q *Queries) ClearPendingEmailCopies(ctx context.Context, arg ClearPendingE
 	return err
 }
 
+const clearSignInFailures = `-- name: ClearSignInFailures :exec
+delete from sign_in_failures where key_hash = $1
+`
+
+func (q *Queries) ClearSignInFailures(ctx context.Context, keyHash []byte) error {
+	_, err := q.db.Exec(ctx, clearSignInFailures, keyHash)
+	return err
+}
+
+const closeAccount = `-- name: CloseAccount :one
+update users set closing_since = now(), updated_at = now()
+ where id = $1 and closing_since is null
+returning closing_since
+`
+
+func (q *Queries) CloseAccount(ctx context.Context, id pgtype.UUID) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, closeAccount, id)
+	var closing_since pgtype.Timestamptz
+	err := row.Scan(&closing_since)
+	return closing_since, err
+}
+
 const connectedAppForUsedRefreshToken = `-- name: ConnectedAppForUsedRefreshToken :one
 select history.connected_app_id, app.user_id
   from app_refresh_history as history
@@ -628,6 +666,15 @@ func (q *Queries) CountLiveSends(ctx context.Context, connectedAppID pgtype.UUID
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const deleteBackupCodes = `-- name: DeleteBackupCodes :exec
+delete from backup_codes where user_id = $1
+`
+
+func (q *Queries) DeleteBackupCodes(ctx context.Context, userID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteBackupCodes, userID)
+	return err
 }
 
 const deleteExpiredAppAccessTokens = `-- name: DeleteExpiredAppAccessTokens :execrows
@@ -745,6 +792,15 @@ func (q *Queries) DeleteExpiredConnectionRequests(ctx context.Context, batchSize
 	return result.RowsAffected(), nil
 }
 
+const deleteExpiredSecondSteps = `-- name: DeleteExpiredSecondSteps :exec
+delete from second_steps where expires_at <= now()
+`
+
+func (q *Queries) DeleteExpiredSecondSteps(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteExpiredSecondSteps)
+	return err
+}
+
 const deleteExpiredSends = `-- name: DeleteExpiredSends :execrows
 with expired as (
     select id
@@ -767,6 +823,15 @@ func (q *Queries) DeleteExpiredSends(ctx context.Context, batchSize int32) (int6
 	return result.RowsAffected(), nil
 }
 
+const deleteExpiredSessions = `-- name: DeleteExpiredSessions :exec
+delete from sessions where expires_at <= now()
+`
+
+func (q *Queries) DeleteExpiredSessions(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteExpiredSessions)
+	return err
+}
+
 const deleteOAuthIdentitiesForUser = `-- name: DeleteOAuthIdentitiesForUser :exec
 delete from oauth_identities
  where user_id = $1 and provider = 'discord'
@@ -774,6 +839,29 @@ delete from oauth_identities
 
 func (q *Queries) DeleteOAuthIdentitiesForUser(ctx context.Context, userID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, deleteOAuthIdentitiesForUser, userID)
+	return err
+}
+
+const deleteOldSignInFailures = `-- name: DeleteOldSignInFailures :exec
+delete from sign_in_failures where failed_at < now() - interval '1 day'
+`
+
+func (q *Queries) DeleteOldSignInFailures(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteOldSignInFailures)
+	return err
+}
+
+const deleteOtherSessionsForUser = `-- name: DeleteOtherSessionsForUser :exec
+delete from sessions where user_id = $1 and token_hash <> $2
+`
+
+type DeleteOtherSessionsForUserParams struct {
+	UserID    pgtype.UUID
+	TokenHash []byte
+}
+
+func (q *Queries) DeleteOtherSessionsForUser(ctx context.Context, arg DeleteOtherSessionsForUserParams) error {
+	_, err := q.db.Exec(ctx, deleteOtherSessionsForUser, arg.UserID, arg.TokenHash)
 	return err
 }
 
@@ -786,12 +874,50 @@ func (q *Queries) DeletePasswordResetForUser(ctx context.Context, userID pgtype.
 	return err
 }
 
+const deleteSecondStep = `-- name: DeleteSecondStep :execrows
+delete from second_steps where token_hash = $1
+`
+
+func (q *Queries) DeleteSecondStep(ctx context.Context, tokenHash []byte) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSecondStep, tokenHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteSession = `-- name: DeleteSession :exec
 delete from sessions where token_hash = $1
 `
 
 func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
 	_, err := q.db.Exec(ctx, deleteSession, tokenHash)
+	return err
+}
+
+const deleteSessionForUser = `-- name: DeleteSessionForUser :execrows
+delete from sessions where id = $1 and user_id = $2
+`
+
+type DeleteSessionForUserParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
+}
+
+func (q *Queries) DeleteSessionForUser(ctx context.Context, arg DeleteSessionForUserParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSessionForUser, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteSessionsForUser = `-- name: DeleteSessionsForUser :exec
+delete from sessions where user_id = $1
+`
+
+func (q *Queries) DeleteSessionsForUser(ctx context.Context, userID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteSessionsForUser, userID)
 	return err
 }
 
@@ -1049,6 +1175,22 @@ func (q *Queries) HandleUnavailable(ctx context.Context, username string) (bool,
 	return exists, err
 }
 
+const hideWorksOfClosingAccount = `-- name: HideWorksOfClosingAccount :exec
+update works set deleted_at = $2, recoverable_until = $3, updated_at = $2
+ where owner_id = $1 and deleted_at is null
+`
+
+type HideWorksOfClosingAccountParams struct {
+	OwnerID          pgtype.UUID
+	DeletedAt        pgtype.Timestamptz
+	RecoverableUntil pgtype.Timestamptz
+}
+
+func (q *Queries) HideWorksOfClosingAccount(ctx context.Context, arg HideWorksOfClosingAccountParams) error {
+	_, err := q.db.Exec(ctx, hideWorksOfClosingAccount, arg.OwnerID, arg.DeletedAt, arg.RecoverableUntil)
+	return err
+}
+
 const insertAppAccessToken = `-- name: InsertAppAccessToken :one
 with live_app as (
     select id
@@ -1079,6 +1221,21 @@ func (q *Queries) InsertAppAccessToken(ctx context.Context, arg InsertAppAccessT
 	var i InsertAppAccessTokenRow
 	err := row.Scan(&i.TokenHash, &i.ConnectedAppID, &i.ExpiresAt)
 	return i, err
+}
+
+const insertBackupCodes = `-- name: InsertBackupCodes :exec
+insert into backup_codes (user_id, code_hash)
+select $1, unnest($2::bytea[])
+`
+
+type InsertBackupCodesParams struct {
+	UserID     pgtype.UUID
+	CodeHashes [][]byte
+}
+
+func (q *Queries) InsertBackupCodes(ctx context.Context, arg InsertBackupCodesParams) error {
+	_, err := q.db.Exec(ctx, insertBackupCodes, arg.UserID, arg.CodeHashes)
+	return err
 }
 
 const insertConnectedApp = `-- name: InsertConnectedApp :one
@@ -1424,19 +1581,40 @@ func (q *Queries) InsertRetiredHandle(ctx context.Context, handle string) error 
 	return err
 }
 
+const insertSecondStep = `-- name: InsertSecondStep :exec
+insert into second_steps (token_hash, user_id, expires_at) values ($1, $2, $3)
+`
+
+type InsertSecondStepParams struct {
+	TokenHash []byte
+	UserID    pgtype.UUID
+	ExpiresAt pgtype.Timestamptz
+}
+
+func (q *Queries) InsertSecondStep(ctx context.Context, arg InsertSecondStepParams) error {
+	_, err := q.db.Exec(ctx, insertSecondStep, arg.TokenHash, arg.UserID, arg.ExpiresAt)
+	return err
+}
+
 const insertSession = `-- name: InsertSession :exec
-insert into sessions (token_hash, user_id, expires_at)
-values ($1, $2, $3)
+insert into sessions (token_hash, user_id, expires_at, device)
+values ($1, $2, $3, $4)
 `
 
 type InsertSessionParams struct {
 	TokenHash []byte
 	UserID    pgtype.UUID
 	ExpiresAt pgtype.Timestamptz
+	Device    string
 }
 
 func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) error {
-	_, err := q.db.Exec(ctx, insertSession, arg.TokenHash, arg.UserID, arg.ExpiresAt)
+	_, err := q.db.Exec(ctx, insertSession,
+		arg.TokenHash,
+		arg.UserID,
+		arg.ExpiresAt,
+		arg.Device,
+	)
 	return err
 }
 
@@ -1598,6 +1776,20 @@ func (q *Queries) InstalledAppVersions(ctx context.Context, arg InstalledAppVers
 		return nil, err
 	}
 	return items, nil
+}
+
+const keepAccount = `-- name: KeepAccount :one
+update users u set closing_since = null, updated_at = now()
+  from (select id, closing_since from users where users.id = $1 for update) held
+ where u.id = held.id and held.closing_since is not null
+returning held.closing_since
+`
+
+func (q *Queries) KeepAccount(ctx context.Context, id pgtype.UUID) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, keepAccount, id)
+	var closing_since pgtype.Timestamptz
+	err := row.Scan(&closing_since)
+	return closing_since, err
 }
 
 const libraryWorkVersions = `-- name: LibraryWorkVersions :many
@@ -2176,6 +2368,31 @@ func (q *Queries) OriginalFileLocation(ctx context.Context, arg OriginalFileLoca
 	return i, err
 }
 
+const passwordHashForUser = `-- name: PasswordHashForUser :one
+select password_hash from users where id = $1
+`
+
+func (q *Queries) PasswordHashForUser(ctx context.Context, id pgtype.UUID) (pgtype.Text, error) {
+	row := q.db.QueryRow(ctx, passwordHashForUser, id)
+	var password_hash pgtype.Text
+	err := row.Scan(&password_hash)
+	return password_hash, err
+}
+
+const pendingEmailForUser = `-- name: PendingEmailForUser :one
+select t.email
+  from email_verification_tokens t
+  join users u on u.id = t.user_id
+ where t.user_id = $1 and t.expires_at > now() and t.email is distinct from u.email
+`
+
+func (q *Queries) PendingEmailForUser(ctx context.Context, userID pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, pendingEmailForUser, userID)
+	var email string
+	err := row.Scan(&email)
+	return email, err
+}
+
 const preferencesBySessionHash = `-- name: PreferencesBySessionHash :one
 select u.app_preference, u.nsfw_preference
   from sessions session
@@ -2197,7 +2414,7 @@ func (q *Queries) PreferencesBySessionHash(ctx context.Context, tokenHash []byte
 
 const profileByHandle = `-- name: ProfileByHandle :one
 select id, username, show_nsfw_contributions_on_profile
-  from users where username = $1
+  from users where username = $1 and closing_since is null
 `
 
 type ProfileByHandleRow struct {
@@ -2476,6 +2693,23 @@ func (q *Queries) RemoveLibraryEntries(ctx context.Context, arg RemoveLibraryEnt
 	return result.RowsAffected(), nil
 }
 
+const renewSession = `-- name: RenewSession :exec
+update sessions
+   set last_used_at = now(), expires_at = $2, device = $3
+ where token_hash = $1 and expires_at > now() and last_used_at < now() - interval '1 hour'
+`
+
+type RenewSessionParams struct {
+	TokenHash []byte
+	ExpiresAt pgtype.Timestamptz
+	Device    string
+}
+
+func (q *Queries) RenewSession(ctx context.Context, arg RenewSessionParams) error {
+	_, err := q.db.Exec(ctx, renewSession, arg.TokenHash, arg.ExpiresAt, arg.Device)
+	return err
+}
+
 const replacePassword = `-- name: ReplacePassword :exec
 update users
    set password_hash = $2, updated_at = now()
@@ -2544,6 +2778,21 @@ func (q *Queries) RestoreWork(ctx context.Context, arg RestoreWorkParams) (int64
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const restoreWorksOfKeptAccount = `-- name: RestoreWorksOfKeptAccount :exec
+update works set deleted_at = null, recoverable_until = null, updated_at = now()
+ where owner_id = $1 and deleted_at = $2
+`
+
+type RestoreWorksOfKeptAccountParams struct {
+	OwnerID   pgtype.UUID
+	DeletedAt pgtype.Timestamptz
+}
+
+func (q *Queries) RestoreWorksOfKeptAccount(ctx context.Context, arg RestoreWorksOfKeptAccountParams) error {
+	_, err := q.db.Exec(ctx, restoreWorksOfKeptAccount, arg.OwnerID, arg.DeletedAt)
+	return err
 }
 
 const reviewConnectionAuthorization = `-- name: ReviewConnectionAuthorization :one
@@ -2789,6 +3038,17 @@ func (q *Queries) RotateAppRefreshToken(ctx context.Context, arg RotateAppRefres
 	return connected_app_id, err
 }
 
+const secondStepUser = `-- name: SecondStepUser :one
+select user_id from second_steps where token_hash = $1 and expires_at > now()
+`
+
+func (q *Queries) SecondStepUser(ctx context.Context, tokenHash []byte) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, secondStepUser, tokenHash)
+	var user_id pgtype.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
+}
+
 const sendForMainFile = `-- name: SendForMainFile :one
 select send.work_id, send.chosen_format, app.id as connected_app_id
   from sends as send
@@ -2832,6 +3092,47 @@ func (q *Queries) SendableWorkVersion(ctx context.Context, workID pgtype.UUID) (
 	return number, err
 }
 
+const sessionsForUser = `-- name: SessionsForUser :many
+select id, device, created_at, last_used_at, token_hash
+  from sessions
+ where user_id = $1 and expires_at > now()
+ order by last_used_at desc
+`
+
+type SessionsForUserRow struct {
+	ID         pgtype.UUID
+	Device     string
+	CreatedAt  pgtype.Timestamptz
+	LastUsedAt pgtype.Timestamptz
+	TokenHash  []byte
+}
+
+func (q *Queries) SessionsForUser(ctx context.Context, userID pgtype.UUID) ([]SessionsForUserRow, error) {
+	rows, err := q.db.Query(ctx, sessionsForUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SessionsForUserRow
+	for rows.Next() {
+		var i SessionsForUserRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Device,
+			&i.CreatedAt,
+			&i.LastUsedAt,
+			&i.TokenHash,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setAppPreferenceBySessionHash = `-- name: SetAppPreferenceBySessionHash :execrows
 update users u
    set app_preference = $1, updated_at = now()
@@ -2851,37 +3152,6 @@ func (q *Queries) SetAppPreferenceBySessionHash(ctx context.Context, arg SetAppP
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const setFirstPassword = `-- name: SetFirstPassword :one
-update users
-   set password_hash = $2, updated_at = now()
- where id = $1 and password_hash is null
-returning id, username, email, email_verified_at
-`
-
-type SetFirstPasswordParams struct {
-	ID           pgtype.UUID
-	PasswordHash pgtype.Text
-}
-
-type SetFirstPasswordRow struct {
-	ID              pgtype.UUID
-	Username        string
-	Email           pgtype.Text
-	EmailVerifiedAt pgtype.Timestamptz
-}
-
-func (q *Queries) SetFirstPassword(ctx context.Context, arg SetFirstPasswordParams) (SetFirstPasswordRow, error) {
-	row := q.db.QueryRow(ctx, setFirstPassword, arg.ID, arg.PasswordHash)
-	var i SetFirstPasswordRow
-	err := row.Scan(
-		&i.ID,
-		&i.Username,
-		&i.Email,
-		&i.EmailVerifiedAt,
-	)
-	return i, err
 }
 
 const setNSFWPreferenceBySessionHash = `-- name: SetNSFWPreferenceBySessionHash :execrows
@@ -2953,6 +3223,24 @@ func (q *Queries) SetSendFormat(ctx context.Context, arg SetSendFormatParams) er
 	return err
 }
 
+const setTwoStepSecret = `-- name: SetTwoStepSecret :execrows
+update users set two_step_secret = $2, two_step_last_step = 0, updated_at = now()
+ where id = $1 and two_step_since is null
+`
+
+type SetTwoStepSecretParams struct {
+	ID            pgtype.UUID
+	TwoStepSecret []byte
+}
+
+func (q *Queries) SetTwoStepSecret(ctx context.Context, arg SetTwoStepSecretParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setTwoStepSecret, arg.ID, arg.TwoStepSecret)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setWorkVisibility = `-- name: SetWorkVisibility :execrows
 update works
    set visibility = $3, updated_at = now()
@@ -2972,6 +3260,22 @@ func (q *Queries) SetWorkVisibility(ctx context.Context, arg SetWorkVisibilityPa
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const signInFailures = `-- name: SignInFailures :one
+select failures, failed_at from sign_in_failures where key_hash = $1
+`
+
+type SignInFailuresRow struct {
+	Failures int32
+	FailedAt pgtype.Timestamptz
+}
+
+func (q *Queries) SignInFailures(ctx context.Context, keyHash []byte) (SignInFailuresRow, error) {
+	row := q.db.QueryRow(ctx, signInFailures, keyHash)
+	var i SignInFailuresRow
+	err := row.Scan(&i.Failures, &i.FailedAt)
+	return i, err
 }
 
 const softDeleteWork = `-- name: SoftDeleteWork :execrows
@@ -3313,6 +3617,60 @@ func (q *Queries) TouchConnectedAppByAccessToken(ctx context.Context, tokenHash 
 	return i, err
 }
 
+const turnOffTwoStep = `-- name: TurnOffTwoStep :exec
+update users set two_step_since = null, two_step_secret = null, two_step_last_step = 0, updated_at = now()
+ where id = $1
+`
+
+func (q *Queries) TurnOffTwoStep(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, turnOffTwoStep, id)
+	return err
+}
+
+const turnOnTwoStep = `-- name: TurnOnTwoStep :execrows
+update users set two_step_since = now(), updated_at = now()
+ where id = $1 and two_step_since is null and two_step_secret is not null
+`
+
+func (q *Queries) TurnOnTwoStep(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, turnOnTwoStep, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const twoStepForUser = `-- name: TwoStepForUser :one
+select username, email, email_verified_at, two_step_secret, two_step_since, two_step_last_step,
+       (select count(*) from backup_codes code where code.user_id = users.id) as codes_left
+  from users where id = $1
+`
+
+type TwoStepForUserRow struct {
+	Username        string
+	Email           pgtype.Text
+	EmailVerifiedAt pgtype.Timestamptz
+	TwoStepSecret   []byte
+	TwoStepSince    pgtype.Timestamptz
+	TwoStepLastStep int64
+	CodesLeft       int64
+}
+
+func (q *Queries) TwoStepForUser(ctx context.Context, id pgtype.UUID) (TwoStepForUserRow, error) {
+	row := q.db.QueryRow(ctx, twoStepForUser, id)
+	var i TwoStepForUserRow
+	err := row.Scan(
+		&i.Username,
+		&i.Email,
+		&i.EmailVerifiedAt,
+		&i.TwoStepSecret,
+		&i.TwoStepSince,
+		&i.TwoStepLastStep,
+		&i.CodesLeft,
+	)
+	return i, err
+}
+
 const updateConnectedAppCapabilities = `-- name: UpdateConnectedAppCapabilities :one
 update connected_apps
    set app_version = $1,
@@ -3571,6 +3929,40 @@ func (q *Queries) UpsertBlob(ctx context.Context, arg UpsertBlobParams) (Blob, e
 	return i, err
 }
 
+const useBackupCode = `-- name: UseBackupCode :execrows
+delete from backup_codes where user_id = $1 and code_hash = $2
+`
+
+type UseBackupCodeParams struct {
+	UserID   pgtype.UUID
+	CodeHash []byte
+}
+
+func (q *Queries) UseBackupCode(ctx context.Context, arg UseBackupCodeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, useBackupCode, arg.UserID, arg.CodeHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const useTwoStepStep = `-- name: UseTwoStepStep :execrows
+update users set two_step_last_step = $2 where id = $1 and two_step_last_step < $2
+`
+
+type UseTwoStepStepParams struct {
+	ID              pgtype.UUID
+	TwoStepLastStep int64
+}
+
+func (q *Queries) UseTwoStepStep(ctx context.Context, arg UseTwoStepStepParams) (int64, error) {
+	result, err := q.db.Exec(ctx, useTwoStepStep, arg.ID, arg.TwoStepLastStep)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const userByOAuthIdentity = `-- name: UserByOAuthIdentity :one
 select u.id, u.username, u.email, u.email_verified_at, u.email_source,
        u.role,
@@ -3612,8 +4004,9 @@ func (q *Queries) UserByOAuthIdentity(ctx context.Context, arg UserByOAuthIdenti
 
 const userBySessionHash = `-- name: UserBySessionHash :one
 select u.id, u.username, u.email, u.email_verified_at,
-       u.role,
+       u.role, u.closing_since,
        case when u.password_hash is null then false else true end as has_password,
+       case when u.two_step_since is null then false else true end as two_step,
        exists (
            select 1 from oauth_identities oi
             where oi.user_id = u.id and oi.provider = 'discord'
@@ -3629,7 +4022,9 @@ type UserBySessionHashRow struct {
 	Email           pgtype.Text
 	EmailVerifiedAt pgtype.Timestamptz
 	Role            string
+	ClosingSince    pgtype.Timestamptz
 	HasPassword     bool
+	TwoStep         bool
 	DiscordLinked   bool
 }
 
@@ -3642,7 +4037,9 @@ func (q *Queries) UserBySessionHash(ctx context.Context, tokenHash []byte) (User
 		&i.Email,
 		&i.EmailVerifiedAt,
 		&i.Role,
+		&i.ClosingSince,
 		&i.HasPassword,
+		&i.TwoStep,
 		&i.DiscordLinked,
 	)
 	return i, err
@@ -3817,8 +4214,8 @@ func (q *Queries) VerifiedUserIDByEmail(ctx context.Context, email pgtype.Text) 
 const verifyUserEmail = `-- name: VerifyUserEmail :one
 with verified as (
     update users
-       set email_verified_at = now(), updated_at = now()
-     where users.id = $1 and users.email = $2 and users.email_verified_at is null
+       set email = $2, email_source = 'creator', email_verified_at = now(), updated_at = now()
+     where users.id = $1
     returning users.id, users.username, users.email,
               users.email_verified_at, users.password_hash
 )

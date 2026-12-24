@@ -30,6 +30,11 @@ type AppRefreshHistory struct {
 	DetectableUntil pgtype.Timestamptz
 }
 
+type BackupCode struct {
+	UserID   pgtype.UUID
+	CodeHash []byte
+}
+
 type Blob struct {
 	ID         pgtype.UUID
 	Sha256     []byte
@@ -548,6 +553,12 @@ type RetiredHandle struct {
 	Handle string
 }
 
+type SecondStep struct {
+	TokenHash []byte
+	UserID    pgtype.UUID
+	ExpiresAt pgtype.Timestamptz
+}
+
 type Send struct {
 	ID             pgtype.UUID
 	ConnectedAppID pgtype.UUID
@@ -564,9 +575,19 @@ type Send struct {
 }
 
 type Session struct {
-	TokenHash []byte
-	UserID    pgtype.UUID
-	ExpiresAt pgtype.Timestamptz
+	TokenHash  []byte
+	UserID     pgtype.UUID
+	ExpiresAt  pgtype.Timestamptz
+	ID         pgtype.UUID
+	Device     string
+	CreatedAt  pgtype.Timestamptz
+	LastUsedAt pgtype.Timestamptz
+}
+
+type SignInFailure struct {
+	KeyHash  []byte
+	Failures int32
+	FailedAt pgtype.Timestamptz
 }
 
 type UploadOperation struct {
@@ -614,6 +635,10 @@ type User struct {
 	DefaultExcludeTags             []byte
 	AppPreference                  pgtype.Text
 	Artwork                        bool
+	TwoStepSecret                  []byte
+	TwoStepSince                   pgtype.Timestamptz
+	TwoStepLastStep                int64
+	ClosingSince                   pgtype.Timestamptz
 }
 
 type Work struct {

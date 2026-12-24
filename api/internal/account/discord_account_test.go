@@ -58,8 +58,8 @@ func TestDiscordSignUpSeedsAnAvailableHandleAndStartsASession(t *testing.T) {
 	if callback.Code != http.StatusSeeOther {
 		t.Fatalf("callback status = %d, want 303. body: %s", callback.Code, callback.Body.String())
 	}
-	if location := callback.Header().Get("Location"); location != "/browse" {
-		t.Errorf("callback redirects to %q, want /browse", location)
+	if location := callback.Header().Get("Location"); location != "/welcome" {
+		t.Errorf("callback redirects to %q, want /welcome", location)
 	}
 	stateAfterSignIn := apitest.SessionState(t, r, responseCookie(t, callback, api.SessionCookie))
 	if stateAfterSignIn.Handle != "storyteller.2" || stateAfterSignIn.Email == nil ||
@@ -164,7 +164,7 @@ func TestEmailSignUpRefusesAnAddressHeldByADiscordAccount(t *testing.T) {
 	if err := json.Unmarshal(refused.Body.Bytes(), &answer); err != nil {
 		t.Fatalf("decode refusal: %v", err)
 	}
-	want := "That email belongs to a Discord account. Sign in with Discord and set a password."
+	want := "That email belongs to an account that signs in with Discord."
 	if answer.Error != want {
 		t.Errorf("refusal = %q, want %q", answer.Error, want)
 	}
@@ -273,8 +273,8 @@ func TestDiscordCanDetachOnlyAfterAVerifiedEmailHasAPassword(t *testing.T) {
 		strings.NewReader(`{"password":"replacement attempt"}`))
 	replacementRequest.Header.Set("Content-Type", "application/json")
 	apitest.Authorized(replacementRequest, session)
-	if replacement := apitest.Send(t, r, replacementRequest); replacement.Code != http.StatusConflict {
-		t.Fatalf("replace password status = %d, want 409. body: %s",
+	if replacement := apitest.Send(t, r, replacementRequest); replacement.Code != http.StatusForbidden {
+		t.Fatalf("replace password without the old one = %d, want 403. body: %s",
 			replacement.Code, replacement.Body.String())
 	}
 
@@ -556,13 +556,11 @@ func TestDiscordCallbackBelongsToTheBrowserThatBeganSignIn(t *testing.T) {
 	ownedRequest := httptest.NewRequest(http.MethodGet, callbackURL, nil)
 	ownedRequest.AddCookie(cookies[0])
 	owned := apitest.Send(t, r, ownedRequest)
-	if owned.Code != http.StatusSeeOther || owned.Header().Get("Location") != "/browse" {
-		t.Fatalf("owned callback = %d %q, want browse redirect",
+	if owned.Code != http.StatusSeeOther || owned.Header().Get("Location") != "/welcome" {
+		t.Fatalf("owned callback = %d %q, want welcome redirect",
 			owned.Code, owned.Header().Get("Location"))
 	}
-	if sessionCookies := owned.Result().Cookies(); len(sessionCookies) != 3 {
-		t.Errorf("owned callback cookies = %+v, want cleared OAuth cookies and new session", sessionCookies)
-	}
+	responseCookie(t, owned, api.SessionCookie)
 }
 
 func TestDiscordSignInReturnsToTheInternalPageThatStartedIt(t *testing.T) {
@@ -580,7 +578,7 @@ func TestDiscordSignInReturnsToTheInternalPageThatStartedIt(t *testing.T) {
 	))
 	callback := apitest.Send(t, r, oauthCallbackRequest(t, begin, "accepted"))
 	if callback.Code != http.StatusSeeOther ||
-		callback.Header().Get("Location") != "/link?code=ABCD-1234" {
+		callback.Header().Get("Location") != "/welcome?returnTo=%2Flink%3Fcode%3DABCD-1234" {
 		t.Fatalf("callback = %d %q, want link return", callback.Code, callback.Header().Get("Location"))
 	}
 

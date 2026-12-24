@@ -1,0 +1,62 @@
+package account
+
+import (
+	"context"
+	"log"
+
+	"github.com/Sillyfrogster/Illarin/api/internal/db"
+	"github.com/google/uuid"
+)
+
+// Notice is an email about a change to an account, with a page to open if it was not the owner
+type Notice struct {
+	Subject string
+	Line    string
+	Action  string
+	Path    string
+	Link    string
+}
+
+const notYou = "If this wasn't you, reset your password now."
+
+var (
+	noticePasswordChanged = Notice{
+		Subject: "Your Illarin password was changed",
+		Line:    "Every other device was signed out. " + notYou,
+		Action:  "Reset password", Path: "/forgot-password",
+	}
+	noticeEmailChanged = Notice{
+		Subject: "Your Illarin email was changed",
+		Line:    "This address no longer signs in to your account. If this wasn't you, contact us from the Illarin site.",
+		Action:  "Open Illarin", Path: "/",
+	}
+	noticeTwoStepOff = Notice{
+		Subject: "Two-step sign-in was turned off",
+		Line:    "Your Illarin account now opens without a code. " + notYou,
+		Action:  "Open settings", Path: "/settings",
+	}
+	noticeClosing = Notice{
+		Subject: "Your Illarin account will be deleted",
+		Line:    "Your works and profile are hidden now and deleted in 30 days. Sign in before then to keep your account.",
+		Action:  "Keep my account", Path: "/sign-in?returnTo=%2Fsettings",
+	}
+)
+
+func (s *Service) tell(ctx context.Context, userID uuid.UUID, notice Notice) {
+	owner, err := db.New(s.pool).TwoStepForUser(ctx, uuidValue(userID))
+	if err != nil {
+		log.Print("account notice failed: could not read the account")
+		return
+	}
+	if owner.EmailVerifiedAt.Valid {
+		s.notify(ctx, owner.Email.String, notice)
+	}
+}
+
+// a notice that can't be sent never undoes the change it is about
+func (s *Service) notify(ctx context.Context, address string, notice Notice) {
+	notice.Link = s.siteURL + notice.Path
+	if err := s.sender.SendNotice(ctx, address, notice); err != nil {
+		log.Printf("account notice failed: %q", notice.Subject)
+	}
+}

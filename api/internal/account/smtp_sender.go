@@ -49,6 +49,14 @@ func (s *SMTPSender) SendPasswordReset(_ context.Context, address, link string) 
 	return s.send(address, message)
 }
 
+func (s *SMTPSender) SendNotice(_ context.Context, address string, notice Notice) error {
+	message, err := noticeEmail(notice)
+	if err != nil {
+		return err
+	}
+	return s.send(address, message)
+}
+
 func (s *SMTPSender) send(address string, message accountEmail) error {
 	var auth smtp.Auth
 	if s.settings.Username != "" {

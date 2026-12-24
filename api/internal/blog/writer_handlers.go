@@ -146,7 +146,7 @@ func (h *Handlers) GetBlogWorkspace(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, BlogWorkspace{
 		Handle:     current.Handle,
-		Admin:      current.Role == api.RoleAdmin,
+		Admin:      current.Role == api.RoleAdmin && current.TwoStep,
 		Writer:     writer,
 		Discord:    discord,
 		Categories: toAPICategories(open),

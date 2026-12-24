@@ -79,6 +79,7 @@ func (s *Service) CompleteDiscord(
 	ctx context.Context,
 	state string,
 	code string,
+	device string,
 ) (DiscordCompletion, error) {
 	if s.discord == nil {
 		return DiscordCompletion{}, ErrDiscordUnavailable
@@ -103,11 +104,11 @@ func (s *Service) CompleteDiscord(
 		return result, ErrDiscordFlow
 	}
 	if result.Intent == DiscordAttach {
-		result.Account, err = s.attachDiscord(ctx, flow.UserID, profile)
+		_, err = s.attachDiscord(ctx, flow.UserID, profile)
 		return result, err
 	}
 	chosen := db.SetNewAccountPreferencesParams{AppPreference: flow.AppPreference, NsfwPreference: flow.NsfwPreference}
-	result.Account, result.SessionToken, result.SessionExpires, err = s.signInDiscord(ctx, profile, chosen)
+	result.Entry, result.Created, err = s.signInDiscord(ctx, profile, chosen, device)
 	return result, err
 }
 
@@ -115,10 +116,11 @@ func (s *Service) signInDiscord(
 	ctx context.Context,
 	profile DiscordProfile,
 	chosen db.SetNewAccountPreferencesParams,
-) (api.Account, string, time.Time, error) {
+	device string,
+) (Entry, bool, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return api.Account{}, "", time.Time{}, fmt.Errorf("begin Discord sign-in: %w", err)
+		return Entry{}, false, fmt.Errorf("begin Discord sign-in: %w", err)
 	}
 	defer tx.Rollback(ctx)
 	queries := db.New(tx)
@@ -127,7 +129,7 @@ func (s *Service) signInDiscord(
 		Provider: "discord",
 		Subject:  profile.Subject,
 	}); err != nil {
-		return api.Account{}, "", time.Time{}, fmt.Errorf("lock Discord identity: %w", err)
+		return Entry{}, false, fmt.Errorf("lock Discord identity: %w", err)
 	}
 
 	linked, findErr := queries.UserByOAuthIdentity(ctx, db.UserByOAuthIdentityParams{
@@ -154,17 +156,17 @@ func (s *Service) signInDiscord(
 		err = fmt.Errorf("find Discord identity: %w", findErr)
 	}
 	if err != nil {
-		return api.Account{}, "", time.Time{}, err
+		return Entry{}, false, err
 	}
 
-	token, expires, err := insertSession(ctx, queries, userID)
+	entry, err := s.admit(ctx, queries, current, device)
 	if err != nil {
-		return api.Account{}, "", time.Time{}, err
+		return Entry{}, false, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return api.Account{}, "", time.Time{}, fmt.Errorf("commit Discord %s: %w", commitAction, err)
+		return Entry{}, false, fmt.Errorf("commit Discord %s: %w", commitAction, err)
 	}
-	return current, token, expires, nil
+	return entry, commitAction == "sign-up", nil
 }
 
 func syncDiscordAccount(

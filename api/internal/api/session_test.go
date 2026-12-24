@@ -89,7 +89,8 @@ func TestVerifiedAndAdminRefuseWithTheActionNamed(t *testing.T) {
 		{"unverified", Account{}, Verified, "uploading", http.StatusForbidden, "Verify your email before uploading."},
 		{"verified", Account{EmailVerified: true}, Verified, "uploading", http.StatusOK, ""},
 		{"not an admin", Account{EmailVerified: true, Role: RoleUser}, Admin, "restrict a profile", http.StatusForbidden, "Only an admin can restrict a profile."},
-		{"admin", Account{EmailVerified: true, Role: RoleAdmin}, Admin, "restrict a profile", http.StatusOK, ""},
+		{"admin without two-step", Account{EmailVerified: true, Role: RoleAdmin}, Admin, "restrict a profile", http.StatusForbidden, "Turn on two-step sign-in to use staff pages."},
+		{"admin", Account{EmailVerified: true, Role: RoleAdmin, TwoStep: true}, Admin, "restrict a profile", http.StatusOK, ""},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

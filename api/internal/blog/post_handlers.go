@@ -323,7 +323,7 @@ func (h *Handlers) postEditor(c *gin.Context, action string) (Editor, bool) {
 	}
 	return Editor{
 		ID:    current.ID,
-		Admin: current.Role == api.RoleAdmin,
+		Admin: current.Role == api.RoleAdmin && current.TwoStep,
 	}, true
 }
 

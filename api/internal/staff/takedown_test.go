@@ -36,7 +36,7 @@ func TestOnlyAnAdminCanTakeDownAnWorkAndTheDecisionIsRecordedTogether(t *testing
 		t.Fatalf("creator takedown status = %d, want 403: %s", refused.Code, refused.Body.String())
 	}
 	if _, err := pool.Exec(context.Background(), `
-		update users set role = 'moderator' where username = 'verified.creator'
+		update users set role = 'moderator', two_step_since = now() where username = 'verified.creator'
 	`); err != nil {
 		t.Fatalf("make test account a moderator: %v", err)
 	}
@@ -47,7 +47,7 @@ func TestOnlyAnAdminCanTakeDownAnWorkAndTheDecisionIsRecordedTogether(t *testing
 
 	var adminID uuid.UUID
 	if err := pool.QueryRow(context.Background(), `
-		update users set role = 'admin' where username = 'verified.creator' returning id
+		update users set role = 'admin', two_step_since = now() where username = 'verified.creator' returning id
 	`).Scan(&adminID); err != nil {
 		t.Fatalf("make test account an admin: %v", err)
 	}

@@ -3,7 +3,6 @@ package account
 import (
 	"time"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/google/uuid"
 )
@@ -41,6 +40,7 @@ type SignUpInput struct {
 	Handle   string
 	App      string
 	NSFW     NSFWPreference
+	Device   string
 }
 
 type DiscordProfile struct {
@@ -67,10 +67,9 @@ type DiscordAuthorization struct {
 }
 
 type DiscordCompletion struct {
-	Account        api.Account
-	SessionToken   string
-	SessionExpires time.Time
-	Intent         DiscordIntent
+	Entry   Entry
+	Created bool
+	Intent  DiscordIntent
 }
 
 type CreatorListing struct {

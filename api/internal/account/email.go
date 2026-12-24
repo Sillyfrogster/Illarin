@@ -29,7 +29,7 @@ var accountEmailTemplate = template.Must(template.New("account email").Parse(`<!
       <h1 style="margin:0 0 18px;font-size:32px;font-weight:700;letter-spacing:-0.045em;line-height:1.16;">{{.Title}}</h1>
       <p style="margin:0;color:#554e5b;font-size:16px;line-height:1.6;">{{.Summary}}</p>
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:32px 0;"><tr><td bgcolor="#6d28d9" style="border-radius:8px;"><a href="{{.Link}}" style="display:inline-block;padding:15px 22px;color:#ffffff;font-size:16px;font-weight:700;line-height:1.2;text-decoration:none;">{{.Action}}</a></td></tr></table>
-      <p style="margin:0;color:#554e5b;font-size:14px;line-height:1.6;">{{.Note}}</p>
+      {{if .Note}}<p style="margin:0;color:#554e5b;font-size:14px;line-height:1.6;">{{.Note}}</p>{{end}}
       <div style="height:1px;background:#e8e3ed;margin:32px 0 24px;"></div>
       <p style="margin:0 0 8px;color:#554e5b;font-size:13px;line-height:1.5;">Button not working? Open this link:</p>
       <a href="{{.Link}}" style="color:#6d28d9;font-size:13px;line-height:1.5;overflow-wrap:anywhere;word-break:break-all;">{{.Link}}</a>
@@ -40,11 +40,15 @@ var accountEmailTemplate = template.Must(template.New("account email").Parse(`<!
 </body></html>`))
 
 func verificationEmail(link string) (accountEmail, error) {
-	return renderAccountEmail("Verify your Illarin email", "Verify your email", "Use this link to verify the email address for your Illarin account.", "Verify email", "This link expires in 24 hours. If you didn't request it, you can ignore this email.", link)
+	return renderAccountEmail("Verify your Illarin email", "Verify your email", "Open this link to verify your email.", "Verify email", "This link expires in 24 hours. If you didn't request it, you can ignore this email.", link)
 }
 
 func passwordResetEmail(link string) (accountEmail, error) {
-	return renderAccountEmail("Reset your Illarin password", "Reset your password", "Use this link to set a new password for your Illarin account.", "Reset password", "This link expires in 1 hour. If you didn't request it, you can ignore this email.", link)
+	return renderAccountEmail("Reset your Illarin password", "Reset your password", "Open this link to set a new password.", "Reset password", "This link expires in 1 hour. If you didn't request it, you can ignore this email.", link)
+}
+
+func noticeEmail(notice Notice) (accountEmail, error) {
+	return renderAccountEmail(notice.Subject, notice.Subject, notice.Line, notice.Action, "", notice.Link)
 }
 
 func renderAccountEmail(subject, title, summary, action, note, link string) (accountEmail, error) {
