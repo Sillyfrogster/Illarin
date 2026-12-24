@@ -661,27 +661,6 @@ func (q *Queries) ConnectedAppForUsedRefreshToken(ctx context.Context, refreshTo
 	return i, err
 }
 
-const connectionAttempts = `-- name: ConnectionAttempts :one
-select coalesce(max(attempts), 0)::integer
-  from connection_rate_limits
- where key_hash = $1
-   and action = $2
-   and window_start > $3
-`
-
-type ConnectionAttemptsParams struct {
-	KeyHash      []byte
-	Action       string
-	WindowCutoff pgtype.Timestamptz
-}
-
-func (q *Queries) ConnectionAttempts(ctx context.Context, arg ConnectionAttemptsParams) (int32, error) {
-	row := q.db.QueryRow(ctx, connectionAttempts, arg.KeyHash, arg.Action, arg.WindowCutoff)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const countLiveSends = `-- name: CountLiveSends :one
 select count(*)::bigint
   from sends
@@ -764,33 +743,6 @@ delete from connection_authorizations as request
 
 func (q *Queries) DeleteExpiredConnectionAuthorizations(ctx context.Context, batchSize int32) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteExpiredConnectionAuthorizations, batchSize)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const deleteExpiredConnectionRateLimits = `-- name: DeleteExpiredConnectionRateLimits :execrows
-with expired as (
-    select key_hash, action
-      from connection_rate_limits
-     where connection_rate_limits.window_start <= $1
-     order by connection_rate_limits.window_start
-     limit $2
-     for update skip locked
-)
-delete from connection_rate_limits as rate
- using expired
- where rate.key_hash = expired.key_hash and rate.action = expired.action
-`
-
-type DeleteExpiredConnectionRateLimitsParams struct {
-	WindowCutoff pgtype.Timestamptz
-	BatchSize    int32
-}
-
-func (q *Queries) DeleteExpiredConnectionRateLimits(ctx context.Context, arg DeleteExpiredConnectionRateLimitsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteExpiredConnectionRateLimits, arg.WindowCutoff, arg.BatchSize)
 	if err != nil {
 		return 0, err
 	}
@@ -3500,41 +3452,6 @@ func (q *Queries) SuggestTags(ctx context.Context, arg SuggestTagsParams) ([]Sug
 		return nil, err
 	}
 	return items, nil
-}
-
-const takeConnectionRateLimit = `-- name: TakeConnectionRateLimit :one
-insert into connection_rate_limits as rate (key_hash, action, attempts, window_start)
-values ($1, $2, 1, now())
-on conflict (key_hash, action) do update
-   set attempts = case
-           when rate.window_start > $3
-               then rate.attempts + 1
-           else 1
-       end,
-       window_start = case
-           when rate.window_start > $3
-               then rate.window_start
-           else now()
-       end
-returning rate.attempts, rate.window_start
-`
-
-type TakeConnectionRateLimitParams struct {
-	KeyHash      []byte
-	Action       string
-	WindowCutoff pgtype.Timestamptz
-}
-
-type TakeConnectionRateLimitRow struct {
-	Attempts    int32
-	WindowStart pgtype.Timestamptz
-}
-
-func (q *Queries) TakeConnectionRateLimit(ctx context.Context, arg TakeConnectionRateLimitParams) (TakeConnectionRateLimitRow, error) {
-	row := q.db.QueryRow(ctx, takeConnectionRateLimit, arg.KeyHash, arg.Action, arg.WindowCutoff)
-	var i TakeConnectionRateLimitRow
-	err := row.Scan(&i.Attempts, &i.WindowStart)
-	return i, err
 }
 
 const takeDownWork = `-- name: TakeDownWork :one

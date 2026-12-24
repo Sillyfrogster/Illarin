@@ -87,7 +87,7 @@ func RefuseLocked(c *gin.Context, lock Lock) {
 func SignedInOrSuspended(c *gin.Context, action string) (Account, bool) {
 	current, err := Current(c)
 	if err != nil {
-		Refuse(c, http.StatusInternalServerError, "Could not check the signed-in account.")
+		Fail(c, err, "Could not check the signed-in account.")
 		return Account{}, false
 	}
 	if current == nil {

@@ -77,7 +77,7 @@ func RefuseFile(c *gin.Context, err error, maxUploadBytes int64) {
 		return
 	}
 	if errors.Is(err, format.ErrInvariant) {
-		api.Refuse(c, http.StatusInternalServerError, "could not create the work")
+		api.Fail(c, err, "could not create the work")
 		return
 	}
 

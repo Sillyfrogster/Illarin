@@ -16,7 +16,7 @@ func (h *Handlers) GetSecurity(c *gin.Context) {
 	}
 	security, err := h.accounts.Security(c.Request.Context(), current.ID, api.SessionToken(c))
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Your account settings didn't load. Try again.")
+		api.Fail(c, err, "Your account settings didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, security)
@@ -28,7 +28,7 @@ func (h *Handlers) SignOutOthers(c *gin.Context) {
 		return
 	}
 	if err := h.accounts.SignOutOthers(c.Request.Context(), current.ID, api.SessionToken(c)); err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Your other devices weren't signed out. Try again.")
+		api.Fail(c, err, "Your other devices weren't signed out. Try again.")
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -49,7 +49,7 @@ func (h *Handlers) SignOutDevice(c *gin.Context) {
 	case errors.Is(err, ErrDeviceNotFound):
 		api.Refuse(c, http.StatusNotFound, "That device is already signed out.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "That device wasn't signed out. Try again.")
+		api.Fail(c, err, "That device wasn't signed out. Try again.")
 	default:
 		c.Status(http.StatusNoContent)
 	}
@@ -130,14 +130,14 @@ func (h *Handlers) CloseAccount(c *gin.Context) {
 	case errors.Is(err, ErrStaffAccount):
 		api.Refuse(c, http.StatusConflict, "Staff accounts can't be deleted. Ask an admin to remove your role first.")
 	default:
-		api.Refuse(c, http.StatusInternalServerError, "Your account wasn't deleted. Try again.")
+		api.Fail(c, err, "Your account wasn't deleted. Try again.")
 	}
 }
 
 func (h *Handlers) KeepAccount(c *gin.Context) {
 	current, err := api.Current(c)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Your account wasn't restored. Try again.")
+		api.Fail(c, err, "Your account wasn't restored. Try again.")
 		return
 	}
 	if current == nil {
@@ -150,7 +150,7 @@ func (h *Handlers) KeepAccount(c *gin.Context) {
 	}
 	err = h.accounts.Keep(c.Request.Context(), current.ID)
 	if err != nil && !errors.Is(err, ErrNotClosing) {
-		api.Refuse(c, http.StatusInternalServerError, "Your account wasn't restored. Try again.")
+		api.Fail(c, err, "Your account wasn't restored. Try again.")
 		return
 	}
 	c.Status(http.StatusNoContent)

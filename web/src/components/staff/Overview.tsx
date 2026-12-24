@@ -5,7 +5,9 @@ import { CircleCheck, Flag } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { readRecord } from "@/lib/api/staff";
+import { useAuth } from "@/lib/auth";
 import { cn, focusRing } from "@/lib/cn";
+import { Health } from "./Health";
 import { useHeld } from "./held";
 import { Metrics, ReportChart, useReport } from "./metrics";
 import { ago, Panel, PanelLink, Past, Table, Waiting } from "./parts";
@@ -19,15 +21,12 @@ import {
 } from "./reports-table";
 
 export function Overview() {
+  const isAdmin = useAuth().account?.role === "admin";
   const chosen = useReport();
   const { data: report, error, refetch } = chosen.query;
   const router = useRouter();
   const { isHeld } = useHeld();
   const open = useOpenCases();
-  const latest = useQuery({
-    queryFn: ({ signal }) => readRecord({}, undefined, signal),
-    queryKey: ["staff", "record", "latest"],
-  });
   if (!report) return <Waiting error={error} retry={refetch} />;
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-3 pt-0 md:p-4 md:pt-0">
@@ -55,23 +54,34 @@ export function Overview() {
             <Waiting error={open.error} retry={open.refetch} />
           )}
         </Panel>
-        <Panel
-          action={<PanelLink href="/staff/record">Record</PanelLink>}
-          title="Latest from staff"
-        >
-          <div className="px-4 pt-1 pb-4">
-            {latest.data ? (
-              <Past entries={latest.data.entries.slice(0, 6)} />
-            ) : (
-              <Waiting error={latest.error} retry={latest.refetch} />
-            )}
-          </div>
-        </Panel>
-        <div className="grid xl:col-span-2">
+        {isAdmin ? <Health /> : <Latest />}
+        <div className={cn("grid", !isAdmin && "xl:col-span-2")}>
           <ReportChart chosen={chosen} report={report} />
         </div>
+        {isAdmin ? <Latest /> : null}
       </div>
     </div>
+  );
+}
+
+function Latest() {
+  const latest = useQuery({
+    queryFn: ({ signal }) => readRecord({}, undefined, signal),
+    queryKey: ["staff", "record", "latest"],
+  });
+  return (
+    <Panel
+      action={<PanelLink href="/staff/record">Record</PanelLink>}
+      title="Latest from staff"
+    >
+      <div className="px-4 pt-1 pb-4">
+        {latest.data ? (
+          <Past entries={latest.data.entries.slice(0, 6)} />
+        ) : (
+          <Waiting error={latest.error} retry={latest.refetch} />
+        )}
+      </div>
+    </Panel>
   );
 }
 

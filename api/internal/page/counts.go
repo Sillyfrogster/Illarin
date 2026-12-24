@@ -64,7 +64,7 @@ func (h *Handlers) RecordView(c *gin.Context) {
 	if agent := c.Request.UserAgent(); api.CountsAsReader(agent) {
 		reader := readerkey.Reader{Address: api.RequestSource(c), Agent: agent}
 		if err := h.works.RecordView(c.Request.Context(), id, viewerID, reader, time.Now()); err != nil {
-			api.Refuse(c, http.StatusInternalServerError, "could not count the view")
+			api.Fail(c, err, "could not count the view")
 			return
 		}
 	}

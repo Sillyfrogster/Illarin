@@ -32,18 +32,18 @@ func (h *Handlers) startWorkFromNothing(c *gin.Context, owner api.Account) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not start the work.")
+		api.Fail(c, err, "Could not start the work.")
 		return
 	}
 
 	found, err := h.works.Detail(c.Request.Context(), id, &owner.ID, work.NSFWShown)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the new work.")
+		api.Fail(c, err, "Could not read the new work.")
 		return
 	}
 	page, err := page.ToPage(found, work.NSFWShown)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the new work.")
+		api.Fail(c, err, "Could not read the new work.")
 		return
 	}
 	c.Header("Location", "/v1/works/"+id.String())

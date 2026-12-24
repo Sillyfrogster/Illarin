@@ -173,7 +173,7 @@ func (h *Handlers) blogError(c *gin.Context, err error) {
 			"Uploads are temporarily unavailable because storage is low.")
 	default:
 		refuseBlog(c, http.StatusInternalServerError, BlogErrorCodeServerError,
-			"Could not change the blog.")
+			api.Noted(c, err, "Could not change the blog."))
 	}
 }
 
@@ -213,7 +213,7 @@ func (h *Handlers) withProfiles(c *gin.Context, found []Writer) ([]WriterRespons
 	for _, one := range found {
 		shown, err := h.accounts.PublicProfile(c.Request.Context(), one.Handle)
 		if err != nil {
-			api.Refuse(c, http.StatusInternalServerError, "Could not read a writer.")
+			api.Fail(c, err, "Could not read a writer.")
 			return nil, err
 		}
 		listed = append(listed, toAPIWriter(one, shown))

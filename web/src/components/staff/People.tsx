@@ -16,6 +16,7 @@ import {
 import Link from "next/link";
 import { useState } from "react";
 import {
+  type LimitHit,
   type PeopleSearch,
   type Person,
   readPeople,
@@ -81,6 +82,22 @@ function standing(one: Person): { label: string; tone: Tone } {
   return { label: "Active", tone: "grey" };
 }
 
+const LIMITS: { [action in LimitHit["action"]]: string } = {
+  follows: "Follows",
+  pictures: "Pictures",
+  reports: "Reports",
+  saves: "Saves",
+  uploads: "Uploads",
+};
+
+const overLimits = (one: Person) =>
+  one.limits
+    .map(
+      ({ action, times }) =>
+        `${LIMITS[action]}, ${times === 1 ? "once" : `${times} times`}`,
+    )
+    .join(". ");
+
 export function People() {
   const { account } = useAuth();
   const { withHeld } = useHeld();
@@ -129,6 +146,11 @@ export function People() {
                 count: first?.closing,
                 label: "Deleting account",
                 value: "closing",
+              },
+              {
+                count: first?.limited,
+                label: "Over limits",
+                value: "limited",
               },
             ]}
             value={show}
@@ -311,6 +333,12 @@ function OnePerson({
                 ["Joined", onDate(person.joinedAt)],
                 ["Works", person.works],
                 ["Reports", person.reports],
+                ...(person.limits.length
+                  ? ([["Over limits", overLimits(person)]] as [
+                      string,
+                      string,
+                    ][])
+                  : []),
                 ...(account?.role === "admin"
                   ? ([["Email", person.email || "None"]] as [string, string][])
                   : []),

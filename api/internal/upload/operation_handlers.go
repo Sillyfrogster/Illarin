@@ -156,7 +156,7 @@ func (h *Handlers) GetWorkReplacement(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not load the replacement file. Try again.")
+		api.Fail(c, err, "Could not load the replacement file. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, toAPIUpload(operation))
@@ -215,7 +215,7 @@ func (h *Handlers) AcceptWorkOriginalFile(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not apply the replacement file. Try again.")
+		api.Fail(c, err, "Could not apply the replacement file. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, toAPIUpload(operation))
@@ -240,7 +240,7 @@ func (h *Handlers) CancelWorkOriginalFile(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not discard the replacement file. Try again.")
+		api.Fail(c, err, "Could not discard the replacement file. Try again.")
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -261,7 +261,7 @@ func (h *Handlers) GetUpload(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not load import status. Try again.")
+		api.Fail(c, err, "Could not load import status. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, toAPIUpload(operation))

@@ -32,7 +32,6 @@ var (
 	ErrAccessDenied        = errors.New("the creator denied the connection request")
 	ErrPollTooSoon         = errors.New("the client must slow down")
 	ErrTooManyCodes        = errors.New("too many connection codes were entered")
-	ErrTooManyRequests     = errors.New("too many connection requests were made")
 	ErrAppNotFound         = errors.New("no live connected app has that id")
 	ErrNotLive             = errors.New("the token does not identify a live connected app")
 	ErrRefreshReuse        = errors.New("a replaced refresh token was reused")

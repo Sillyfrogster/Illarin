@@ -5,20 +5,23 @@ import {
   useInfiniteQuery,
   useQuery,
 } from "@tanstack/react-query";
-import { ArrowUpRight, RotateCcw } from "lucide-react";
+import { ArrowUpRight, Eraser, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { BrowseType } from "@/lib/api/query";
 import {
   readRecord,
+  readSharedFiles,
   readTakedowns,
   sendRestoredWork,
   type Takedown,
   type TakedownShow,
 } from "@/lib/api/staff";
+import { useAuth } from "@/lib/auth";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
+import { Erase, whereShared } from "./Erase";
 import { useHeld } from "./held";
 import {
   ago,
@@ -172,6 +175,12 @@ export function TakenDown() {
 function Work({ one, onClose }: { one: Takedown; onClose: () => void }) {
   const { hold } = useHeld();
   const { work } = one;
+  const isAdmin = useAuth().account?.role === "admin";
+  const [erasing, setErasing] = useState(false);
+  const shared = useQuery({
+    queryFn: ({ signal }) => readSharedFiles(work.id, signal),
+    queryKey: ["staff", "shared", work.id],
+  });
   const past = useQuery({
     queryFn: ({ signal }) => readRecord({ work: work.id }, undefined, signal),
     queryKey: ["staff", "record", "work", work.id],
@@ -179,30 +188,44 @@ function Work({ one, onClose }: { one: Takedown; onClose: () => void }) {
   return (
     <Inspector
       foot={
-        <Deeds>
-          {one.caseId ? (
-            <Button asChild className="justify-start" variant="primary">
-              <Link href={`/staff/reports?open=${one.caseId}`}>
-                <RotateCcw aria-hidden="true" />
-                Look again
-              </Link>
-            </Button>
-          ) : (
-            <Deed
-              icon={RotateCcw}
-              onClick={() => {
-                hold({
-                  about: work.id,
-                  said: `${work.name} is back.`,
-                  send: () => sendRestoredWork(work.id),
-                });
-                onClose();
-              }}
-            >
-              Restore
-            </Deed>
-          )}
-        </Deeds>
+        erasing && shared.data ? (
+          <Erase
+            onCancel={() => setErasing(false)}
+            onErased={onClose}
+            shared={shared.data}
+            work={work}
+          />
+        ) : (
+          <Deeds>
+            {one.caseId ? (
+              <Button asChild className="justify-start" variant="primary">
+                <Link href={`/staff/reports?open=${one.caseId}`}>
+                  <RotateCcw aria-hidden="true" />
+                  Look again
+                </Link>
+              </Button>
+            ) : (
+              <Deed
+                icon={RotateCcw}
+                onClick={() => {
+                  hold({
+                    about: work.id,
+                    said: `${work.name} is back.`,
+                    send: () => sendRestoredWork(work.id),
+                  });
+                  onClose();
+                }}
+              >
+                Restore
+              </Deed>
+            )}
+            {isAdmin && shared.data ? (
+              <Deed icon={Eraser} onClick={() => setErasing(true)}>
+                Erase for good
+              </Deed>
+            ) : null}
+          </Deeds>
+        )
       }
       label={work.name}
       onClose={onClose}
@@ -244,6 +267,14 @@ function Work({ one, onClose }: { one: Takedown; onClose: () => void }) {
           rows={[
             ["Taken down", onDate(one.at)],
             ["By", one.by || "Someone no longer here"],
+            [
+              "Also used in",
+              shared.data?.length
+                ? shared.data.map(whereShared).join(". ")
+                : shared.data
+                  ? "Nowhere else"
+                  : (shared.error?.message ?? "Checking…"),
+            ],
           ]}
         />
       </Block>

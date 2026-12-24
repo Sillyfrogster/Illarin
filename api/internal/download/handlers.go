@@ -124,7 +124,7 @@ func Refuse(c *gin.Context, err error) {
 	case errors.Is(err, ErrExportImageUnreadable):
 		api.Refuse(c, http.StatusServiceUnavailable, unreadableDownloadImage)
 	default:
-		api.Refuse(c, http.StatusInternalServerError, "could not read the file")
+		api.Fail(c, err, "could not read the file")
 	}
 }
 
@@ -214,12 +214,12 @@ func (h *Handlers) GetRecordedVersionDownloads(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the version's downloads.")
+		api.Fail(c, err, "Could not read the version's downloads.")
 		return
 	}
 	blocks, err := block.ToBlocks(offered.Type, offered.Blocks)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the version's downloads.")
+		api.Fail(c, err, "Could not read the version's downloads.")
 		return
 	}
 	c.JSON(http.StatusOK, RecordedVersionDownloads{

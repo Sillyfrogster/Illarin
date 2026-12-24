@@ -25,7 +25,7 @@ func ReaderNSFWPreference(
 	}
 	preference, err := accounts.NSFWPreference(c.Request.Context(), api.SessionToken(c))
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "could not read the content preference")
+		api.Fail(c, err, "could not read the content preference")
 		return "", false
 	}
 	return work.NSFWPreference(preference), true
@@ -43,7 +43,7 @@ func ReaderApp(c *gin.Context, accounts *account.Service, requested *string) (*s
 	}
 	preferences, err := accounts.Preferences(c.Request.Context(), api.SessionToken(c))
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "could not read the app preference")
+		api.Fail(c, err, "could not read the app preference")
 		return nil, false
 	}
 	if preferences.App != nil {
@@ -92,17 +92,17 @@ func (h *Handlers) GetWork(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "could not read the work")
+		api.Fail(c, err, "could not read the work")
 		return
 	}
 	page, err := ToPage(found, preference)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "could not read the work")
+		api.Fail(c, err, "could not read the work")
 		return
 	}
 	page.InstalledAppVersions, err = h.sends.InstalledAppVersions(c.Request.Context(), found.ID, found.InstallCapabilities)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "could not read the work")
+		api.Fail(c, err, "could not read the work")
 		return
 	}
 	if page.ReaderApp, ok = ReaderApp(c, h.accounts, nil); !ok {
@@ -114,7 +114,7 @@ func (h *Handlers) GetWork(c *gin.Context) {
 	if viewerID != nil && !found.IsOwner && found.Lifecycle != work.LifecycleDraft {
 		follow, err := h.notifications.FollowOf(c.Request.Context(), *viewerID, found.ID)
 		if err != nil {
-			api.Refuse(c, http.StatusInternalServerError, "could not read the work")
+			api.Fail(c, err, "could not read the work")
 			return
 		}
 		shown := notify.ToAPIFollow(follow)

@@ -63,15 +63,15 @@ func TestAReportIsRefusedWithoutWhatStaffNeed(t *testing.T) {
 		t.Errorf("signed out = %d, want 401", got.Code)
 	}
 
-	if _, err := stack.pool.Exec(t.Context(), `
-		with filled as (insert into cases (account_id, outcome, closed_at)
-			select $1, 'cleared', now() from generate_series(1, 20) returning id)
-		insert into reports (case_id, reporter_id, reason) select filled.id, users.id, 'spam' from filled, users
-		 where users.username = 'moon.reader'
-	`, stack.ownerID); err != nil {
-		t.Fatal(err)
+	for tries := 0; ; tries++ {
+		sent := apitest.Send(t, stack.router, apitest.AuthorizedJSONRequest(t, http.MethodPost, work, `{"reason":"spam"}`, reader))
+		if sent.Code == http.StatusTooManyRequests {
+			break
+		}
+		if tries > 20 {
+			t.Fatal("nothing stopped a flood of reports")
+		}
 	}
-	stack.act(t, reader, http.MethodPost, work, `{"reason":"spam"}`, http.StatusTooManyRequests)
 }
 
 func TestReportsOfOneWorkAreOneCaseThatAModeratorEndsAndEveryReporterHears(t *testing.T) {

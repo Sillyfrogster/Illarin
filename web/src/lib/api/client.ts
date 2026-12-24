@@ -59,6 +59,8 @@ export async function api<T>(
     headers.set("Content-Type", "application/json");
   }
   markBrowserMutation(method, headers);
+  const page = globalThis.location?.pathname;
+  if (page) headers.set("X-Illarin-Page", encodeURI(page));
 
   const response = await fetch(`${baseUrl}${path}${searchOf(query)}`, {
     method,

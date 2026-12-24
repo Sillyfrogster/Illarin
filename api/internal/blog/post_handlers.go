@@ -246,7 +246,7 @@ func (h *Handlers) CorrectPostByline(c *gin.Context) {
 func (h *Handlers) ListPostCategories(c *gin.Context) {
 	found, err := h.blog.ReadableCategories(c.Request.Context())
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the categories.")
+		api.Fail(c, err, "Could not read the categories.")
 		return
 	}
 	c.JSON(http.StatusOK, BlogCategoryList{Categories: toAPICategories(found)})
@@ -278,7 +278,7 @@ func (h *Handlers) ListPublishedPosts(c *gin.Context) {
 		api.Refuse(c, http.StatusNotFound, "No such blog category.")
 		return
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not load blog posts. Try again.")
+		api.Fail(c, err, "Could not load blog posts. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, toAPIArchive(found))
@@ -295,7 +295,7 @@ func (h *Handlers) GetPublishedPost(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the post.")
+		api.Fail(c, err, "Could not read the post.")
 		return
 	}
 	c.JSON(http.StatusOK, toAPIPublicPost(found))

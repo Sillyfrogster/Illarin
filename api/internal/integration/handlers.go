@@ -49,7 +49,7 @@ func (h *Handlers) blog(act channelAction) gin.HandlerFunc {
 func (h *Handlers) read(c *gin.Context, owner *uuid.UUID) {
 	connected, err := h.integrations.Connected(c.Request.Context(), owner)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Illarin could not read the Discord channel.")
+		api.Fail(c, err, "Illarin could not read the Discord channel.")
 		return
 	}
 	c.JSON(http.StatusOK, DiscordChannel{Connected: connected})
@@ -67,7 +67,7 @@ func (h *Handlers) connect(c *gin.Context, owner *uuid.UUID) {
 		api.RefuseField(c, http.StatusBadRequest, "address",
 			"That isn't a Discord webhook address. Copy it from the channel's Integrations settings.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Illarin could not save the Discord channel. Try again.")
+		api.Fail(c, err, "Illarin could not save the Discord channel. Try again.")
 	default:
 		c.JSON(http.StatusOK, DiscordChannel{Connected: true})
 	}
@@ -75,7 +75,7 @@ func (h *Handlers) connect(c *gin.Context, owner *uuid.UUID) {
 
 func (h *Handlers) disconnect(c *gin.Context, owner *uuid.UUID) {
 	if err := h.integrations.Disconnect(c.Request.Context(), owner); err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Illarin could not remove the Discord channel. Try again.")
+		api.Fail(c, err, "Illarin could not remove the Discord channel. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, DiscordChannel{Connected: false})

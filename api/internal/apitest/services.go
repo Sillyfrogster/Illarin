@@ -9,11 +9,13 @@ import (
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
+	"github.com/Sillyfrogster/Illarin/api/internal/alert"
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/connect"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/preset"
 	"github.com/Sillyfrogster/Illarin/api/internal/integration"
+	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
 	"github.com/Sillyfrogster/Illarin/api/internal/secrets"
@@ -63,6 +65,14 @@ func NewIntegrations(pool *pgxpool.Pool, client *http.Client) *integration.Servi
 	return integration.NewService(pool, SealingKey(), client, Site)
 }
 
+// NewAlerts posts to Discord through the given client; nil refuses every post
+func NewAlerts(pool *pgxpool.Pool, sender account.EmailSender, client *http.Client) *alert.Service {
+	if client == nil {
+		client = &http.Client{Transport: closedTransport{}}
+	}
+	return alert.NewService(pool, SealingKey(), client, sender, Site)
+}
+
 func SealingKey() secrets.Key {
 	key, err := secrets.NewKey(bytes.Repeat([]byte{3}, secrets.KeyBytes))
 	if err != nil {
@@ -81,7 +91,7 @@ func (closedTransport) RoundTrip(*http.Request) (*http.Response, error) {
 var ProofKey = []byte("01234567890123456789012345678901")
 
 func NewAppsService(pool *pgxpool.Pool) *connect.Apps {
-	return connect.NewApps(pool, "http://localhost:3000", ProofKey)
+	return connect.NewApps(pool, "http://localhost:3000", ProofKey, limit.NewService(pool, ProofKey))
 }
 
 func NewSendsService(

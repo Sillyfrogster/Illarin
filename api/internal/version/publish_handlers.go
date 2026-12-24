@@ -57,7 +57,7 @@ func (h *Handlers) PublishWorkVersion(c *gin.Context) {
 	case errors.Is(err, work.ErrNotFound):
 		api.Refuse(c, http.StatusNotFound, "No such work.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not publish the version.")
+		api.Fail(c, err, "Could not publish the version.")
 	default:
 		c.JSON(http.StatusOK, WorkVersion{
 			Id: recorded.ID, Number: recorded.Number,

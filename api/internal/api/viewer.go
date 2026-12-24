@@ -1,8 +1,6 @@
 package api
 
 import (
-	"net/http"
-
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
@@ -11,7 +9,7 @@ import (
 func ViewerID(c *gin.Context) (*uuid.UUID, bool) {
 	current, err := Current(c)
 	if err != nil {
-		Refuse(c, http.StatusInternalServerError, "Could not read the signed-in account.")
+		Fail(c, err, "Could not read the signed-in account.")
 		return nil, false
 	}
 	if current == nil {

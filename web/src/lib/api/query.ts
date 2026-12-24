@@ -375,7 +375,7 @@ export async function saveWorkVisibility(
   const { error } = await api<void>("PUT", `/v1/works/${id}/visibility`, {
     body: { visibility },
   });
-  if (error) throw new Error("Could not save the visibility");
+  if (error) throw writeRefusal(error, "Could not save the visibility");
 }
 
 export async function saveWorkBlock(
@@ -441,16 +441,17 @@ export async function addWorkImage(
   const body = new FormData();
   body.append("metadata", JSON.stringify({ role }));
   body.append("file", file, file.name);
-  const { data: added, response } = await api<{ id?: unknown }>(
-    "POST",
-    `/v1/works/${workId}/media`,
-    {
-      candidate,
-      body,
-    },
-  );
+  const {
+    data: added,
+    error,
+    response,
+  } = await api<{ id?: unknown }>("POST", `/v1/works/${workId}/media`, {
+    candidate,
+    body,
+  });
   if (!response.ok) {
-    throw new Error(
+    throw writeRefusal(
+      error,
       response.status === 413
         ? "That image is larger than Illarin accepts."
         : "The image could not be added. Try again.",
@@ -743,7 +744,8 @@ export async function cancelWorkReplacement(id: string, operationId: string) {
     "DELETE",
     `/v1/works/${id}/original-file/${operationId}`,
   );
-  if (error) throw new Error("That file could not be discarded. Try again.");
+  if (error)
+    throw writeRefusal(error, "That file could not be discarded. Try again.");
 }
 
 export async function publishWorkVersion(
@@ -1040,10 +1042,10 @@ export async function restoreProfile(handle: string) {
 
 export async function deleteWork(id: string) {
   const { error } = await api<void>("DELETE", `/v1/works/${id}`);
-  if (error) throw new Error("Could not delete the work");
+  if (error) throw writeRefusal(error, "Could not delete the work");
 }
 
 export async function restoreWork(id: string) {
   const { error } = await api<void>("POST", `/v1/works/${id}/restore`);
-  if (error) throw new Error("Could not restore the work");
+  if (error) throw writeRefusal(error, "Could not restore the work");
 }

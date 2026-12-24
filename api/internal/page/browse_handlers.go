@@ -42,12 +42,12 @@ func (h *Handlers) ListWorks(c *gin.Context) {
 			return
 		}
 		if err != nil {
-			api.Refuse(c, http.StatusInternalServerError, "Could not read the profile.")
+			api.Fail(c, err, "Could not read the profile.")
 			return
 		}
 		current, err := api.Current(c)
 		if err != nil {
-			api.Refuse(c, http.StatusInternalServerError, "Could not read the signed-in account.")
+			api.Fail(c, err, "Could not read the signed-in account.")
 			return
 		}
 		f.Profile = &ProfileListingScope{CreatorID: creator.ID}
@@ -101,7 +101,7 @@ func (h *Handlers) ListWorks(c *gin.Context) {
 	}
 	found, err := h.works.Browse(c.Request.Context(), f, preference)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "could not list works")
+		api.Fail(c, err, "could not list works")
 		return
 	}
 
@@ -173,7 +173,7 @@ func (h *Handlers) Suggest(c *gin.Context) {
 	}
 	found, err := h.works.Suggest(c.Request.Context(), typed, preference)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "could not search")
+		api.Fail(c, err, "could not search")
 		return
 	}
 	creators := make([]SuggestedCreator, 0, len(found.Creators))

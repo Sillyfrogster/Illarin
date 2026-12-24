@@ -22,6 +22,7 @@ const (
 	ProfileRestored   Type = "profile_restored"
 	GitHubReleaseHeld Type = "github_release_held"
 	WorkKeptDown      Type = "work_kept_down"
+	WorkErased        Type = "work_erased"
 	WorkMarkedAdult   Type = "work_marked_adult"
 	WorkUnmarkedAdult Type = "work_unmarked_adult"
 	ReportActed       Type = "report_acted"

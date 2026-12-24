@@ -63,11 +63,11 @@ func (h *Handlers) SaveWorkBlock(c *gin.Context) {
 	case errors.Is(err, block.ErrInvalid):
 		api.Refuse(c, http.StatusBadRequest, err.Error())
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not save the block.")
+		api.Fail(c, err, "Could not save the block.")
 	default:
 		blocks, conversionErr := block.ToBlocks(saved.Type, []block.Block{saved.Block})
 		if conversionErr != nil {
-			api.Refuse(c, http.StatusInternalServerError, "Could not read the saved block.")
+			api.Fail(c, err, "Could not read the saved block.")
 			return
 		}
 		c.JSON(http.StatusOK, blocks[0])

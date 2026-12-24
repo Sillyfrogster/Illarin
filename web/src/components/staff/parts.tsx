@@ -36,6 +36,8 @@ export function ago(when: string): string {
   if (minutes < 60 * 24 * 14) return `${Math.round(minutes / 1440)}d`;
   return DATE.format(at);
 }
+export const since = (when: string) =>
+  ago(when).replace(/^\d+[mhd]$/, "$& ago");
 export const onDate = (at: string) => DATE.format(Date.parse(at));
 export const atTime = (at: string) => TIME.format(Date.parse(at));
 function useFace(handle: string) {
@@ -524,7 +526,11 @@ export const Block = ({
 );
 
 const SAYS: { [action in RecordEntry["action"]]: [string, string?] } = {
+  add_moderator: ["made", "a moderator"],
+  change_alerts: ["changed where alerts go"],
+  remove_moderator: ["took the moderator role from"],
   close_account: ["closed the account of"],
+  erase_work: ["erased", "for good"],
   end_suspension: ["ended the suspension of"],
   reopen_account: ["reopened the account of"],
   suspend: ["suspended"],
@@ -562,7 +568,7 @@ export function Did({ one }: { one: RecordEntry }) {
         {one.by || "Someone no longer here"}
       </span>{" "}
       {before}{" "}
-      {href ? (
+      {one.action === "change_alerts" ? null : href ? (
         <Link className={WHAT} href={href}>
           {name}
         </Link>

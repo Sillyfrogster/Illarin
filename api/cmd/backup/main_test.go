@@ -122,8 +122,8 @@ func TestLoadSettingsUsesThirtyDayRetention(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.keepDaily != 30 || cfg.commandTimeout != 12*time.Hour {
-		t.Fatalf("defaults = keep %d, timeout %s", cfg.keepDaily, cfg.commandTimeout)
+	if cfg.keepDays != 30 || cfg.commandTimeout != 12*time.Hour {
+		t.Fatalf("defaults = keep %d, timeout %s", cfg.keepDays, cfg.commandTimeout)
 	}
 
 	wantEnvironment := []string{"RESTIC_REPOSITORY=s3:bucket", "RESTIC_PASSWORD_FILE=/run/secrets/restic"}
@@ -182,7 +182,7 @@ func testSettings(uploadsDir, workDir string) settings {
 		workDir:        workDir,
 		repository:     "s3:bucket",
 		passwordFile:   "/run/secrets/restic",
-		keepDaily:      30,
+		keepDays:       30,
 		commandTimeout: time.Hour,
 	}
 }

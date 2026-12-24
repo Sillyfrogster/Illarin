@@ -1,5 +1,6 @@
 import {
   Clock,
+  Eraser,
   Eye,
   EyeOff,
   Flag,
@@ -34,6 +35,7 @@ const MARKS = {
   profile_restricted: { icon: ShieldOff, tone: TAKEN_TONE },
   profile_restored: { icon: ShieldCheck, tone: GIVEN_BACK_TONE },
   work_kept_down: { icon: LockKeyhole, tone: TAKEN_TONE },
+  work_erased: { icon: Eraser, tone: TAKEN_TONE },
   work_marked_adult: { icon: EyeOff, tone: NEWS_TONE },
   work_unmarked_adult: { icon: Eye, tone: GIVEN_BACK_TONE },
   report_acted: { icon: Flag, tone: NEWS_TONE },

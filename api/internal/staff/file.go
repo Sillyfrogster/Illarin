@@ -135,7 +135,7 @@ func (h *Handlers) GetFile(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the file.")
+		api.Fail(c, err, "Could not read the file.")
 		return
 	}
 	c.JSON(http.StatusOK, file)

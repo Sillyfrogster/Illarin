@@ -28,6 +28,27 @@ type ActiveLock struct {
 	MayCopy  bool
 }
 
+type AlertChannel struct {
+	Kind    string
+	Discord []byte
+	Email   pgtype.Text
+}
+
+type AlertPost struct {
+	ID        pgtype.UUID
+	Kind      string
+	Via       string
+	Key       string
+	Title     string
+	Line      string
+	Path      string
+	Tries     int32
+	DueAt     pgtype.Timestamptz
+	SentAt    pgtype.Timestamptz
+	FailedAt  pgtype.Timestamptz
+	CreatedAt pgtype.Timestamptz
+}
+
 type AppAccessToken struct {
 	TokenHash      []byte
 	ConnectedAppID pgtype.UUID
@@ -179,13 +200,6 @@ type ConnectionAuthorization struct {
 	ReplacesAppID         pgtype.UUID
 }
 
-type ConnectionRateLimit struct {
-	KeyHash     []byte
-	Action      string
-	Attempts    int32
-	WindowStart pgtype.Timestamptz
-}
-
 type ConnectionRequest struct {
 	DeviceCodeHash      []byte
 	UserCodeHash        []byte
@@ -295,6 +309,32 @@ type ExtensionReleaseSource struct {
 	LastError          pgtype.Text
 }
 
+type Failure struct {
+	ID      pgtype.UUID
+	Key     []byte
+	What    string
+	Place   string
+	Page    string
+	Why     string
+	OnSite  bool
+	FirstAt pgtype.Timestamptz
+	LastAt  pgtype.Timestamptz
+	FixedAt pgtype.Timestamptz
+}
+
+type FailureCode struct {
+	Code      string
+	FailureID pgtype.UUID
+	At        pgtype.Timestamptz
+}
+
+type Health struct {
+	Name   string
+	GoodAt pgtype.Timestamptz
+	BadAt  pgtype.Timestamptz
+	Fails  int32
+}
+
 type InboxEntry struct {
 	ID          pgtype.UUID
 	AccountID   pgtype.UUID
@@ -304,6 +344,20 @@ type InboxEntry struct {
 	CreatedAt   pgtype.Timestamptz
 	ReadAt      pgtype.Timestamptz
 	UpdateCount int32
+}
+
+type LimitCount struct {
+	KeyHash     []byte
+	Action      string
+	Attempts    int32
+	WindowStart pgtype.Timestamptz
+}
+
+type LimitWait struct {
+	UserID pgtype.UUID
+	Action string
+	Hits   int32
+	Until  pgtype.Timestamptz
 }
 
 type MigrationException struct {
@@ -683,6 +737,7 @@ type User struct {
 	TwoStepSince                   pgtype.Timestamptz
 	TwoStepLastStep                int64
 	ClosingSince                   pgtype.Timestamptz
+	StaffSince                     pgtype.Timestamptz
 }
 
 type Work struct {

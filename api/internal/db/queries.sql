@@ -805,42 +805,6 @@ delete from app_refresh_history as history
  using expired
  where history.token_hash = expired.token_hash;
 
--- name: DeleteExpiredConnectionRateLimits :execrows
-with expired as (
-    select key_hash, action
-      from connection_rate_limits
-     where connection_rate_limits.window_start <= sqlc.arg('window_cutoff')
-     order by connection_rate_limits.window_start
-     limit sqlc.arg('batch_size')
-     for update skip locked
-)
-delete from connection_rate_limits as rate
- using expired
- where rate.key_hash = expired.key_hash and rate.action = expired.action;
-
--- name: TakeConnectionRateLimit :one
-insert into connection_rate_limits as rate (key_hash, action, attempts, window_start)
-values (sqlc.arg('key_hash'), sqlc.arg('action'), 1, now())
-on conflict (key_hash, action) do update
-   set attempts = case
-           when rate.window_start > sqlc.arg('window_cutoff')
-               then rate.attempts + 1
-           else 1
-       end,
-       window_start = case
-           when rate.window_start > sqlc.arg('window_cutoff')
-               then rate.window_start
-           else now()
-       end
-returning rate.attempts, rate.window_start;
-
--- name: ConnectionAttempts :one
-select coalesce(max(attempts), 0)::integer
-  from connection_rate_limits
- where key_hash = sqlc.arg('key_hash')
-   and action = sqlc.arg('action')
-   and window_start > sqlc.arg('window_cutoff');
-
 -- name: InsertConnectionRequest :exec
 insert into connection_requests (
     device_code_hash, user_code_hash,

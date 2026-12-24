@@ -36,7 +36,7 @@ func (h *Handlers) ExportPreservedPrompts(c *gin.Context) {
 	case errors.Is(err, ErrNotFound):
 		api.Refuse(c, http.StatusNotFound, "This work holds no preserved prompts.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the preserved prompts.")
+		api.Fail(c, err, "Could not read the preserved prompts.")
 	default:
 		c.Header("Content-Disposition", `attachment; filename="`+preserved.Filename+`"`)
 		c.Header("X-Content-Type-Options", "nosniff")

@@ -266,7 +266,7 @@ func answerDecision(c *gin.Context, err error) {
 	case errors.Is(err, ErrWorkNotFound), errors.Is(err, ErrCaseNotFound):
 		api.Refuse(c, http.StatusNotFound, "Someone may have decided it already. Look at it again.")
 	default:
-		api.Refuse(c, http.StatusInternalServerError, "Illarin could not save that. Try again.")
+		api.Fail(c, err, "Illarin could not save that. Try again.")
 	}
 }
 
@@ -280,7 +280,7 @@ func (h *Handlers) GetTakedowns(c *gin.Context) {
 	}
 	found, err := h.staff.Takedowns(c.Request.Context(), c.Query("show"), c.Query("find"), skip)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the takedowns.")
+		api.Fail(c, err, "Could not read the takedowns.")
 		return
 	}
 	c.JSON(http.StatusOK, found)

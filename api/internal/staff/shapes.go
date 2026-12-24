@@ -25,6 +25,10 @@ const (
 	ActionEndSuspension   Action = "end_suspension"
 	ActionCloseAccount    Action = "close_account"
 	ActionReopenAccount   Action = "reopen_account"
+	ActionAddModerator    Action = "add_moderator"
+	ActionRemoveModerator Action = "remove_moderator"
+	ActionChangeAlerts    Action = "change_alerts"
+	ActionEraseWork       Action = "erase_work"
 )
 
 // RecordEntry leaves By or Handle empty when that account is gone
@@ -66,6 +70,13 @@ type Person struct {
 	Restricted  *RestrictedProfile `json:"restricted,omitempty"`
 	Works       int                `json:"works"`
 	Reports     int                `json:"reports"`
+	Limits      []LimitHit         `json:"limits"`
+}
+
+// LimitHit is how often someone went over a limit, counted until they stay under it for a day
+type LimitHit struct {
+	Action string `json:"action" tstype:"'uploads' | 'pictures' | 'saves' | 'follows' | 'reports'"`
+	Times  int    `json:"times"`
 }
 
 type People struct {
@@ -75,6 +86,7 @@ type People struct {
 	Closing    int      `json:"closing"`
 	Suspended  int      `json:"suspended"`
 	Closed     int      `json:"closed"`
+	Limited    int      `json:"limited"`
 	More       bool     `json:"more"`
 }
 
@@ -99,6 +111,38 @@ type SuspendRequest struct {
 type CloseRequest struct {
 	Reason string `json:"reason"`
 	NoCopy bool   `json:"noCopy"`
+}
+
+type Member struct {
+	Handle      string     `json:"handle"`
+	DisplayName string     `json:"displayName"`
+	AvatarURL   string     `json:"avatarUrl,omitempty"`
+	Role        string     `json:"role"`
+	TwoStep     bool       `json:"twoStep"`
+	Since       *time.Time `json:"since,omitempty"`
+}
+
+type AlertKind string
+
+const (
+	AlertReports AlertKind = "reports"
+	AlertTrouble AlertKind = "trouble"
+)
+
+// AlertChannel never holds the Discord address, since anyone who has it can post there
+type AlertChannel struct {
+	Kind    AlertKind `json:"kind"`
+	Discord bool      `json:"discord"`
+	Email   string    `json:"email"`
+}
+
+type Team struct {
+	Members []Member       `json:"members"`
+	Alerts  []AlertChannel `json:"alerts"`
+}
+
+type AlertRequest struct {
+	Address string `json:"address"`
 }
 
 type TurnOffTwoStepRequest struct {
@@ -248,6 +292,19 @@ type CaseDetails struct {
 
 type DecisionRequest struct {
 	Reason string `json:"reason"`
+}
+
+type EraseRequest struct {
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
+}
+
+// SharedFile is a work, a profile or a blog post that uses the same file; ID is a handle for a profile
+type SharedFile struct {
+	Kind  string `json:"kind" tstype:"'work' | 'profile' | 'post'"`
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Owner string `json:"owner"`
 }
 
 type AskAgainRequest struct {

@@ -23,7 +23,7 @@ func (s *Sends) Collect(
 	if len(acknowledged) > s.settings.MaxAcknowledged {
 		return Collected{}, ErrAcknowledgement
 	}
-	if err := s.apps.Throttle(
+	if err := s.apps.limits.Take(
 		ctx, actionCollect, app.ID.String(), collectLimit, time.Hour,
 	); err != nil {
 		return Collected{}, err

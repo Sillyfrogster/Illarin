@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
+	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -42,21 +43,15 @@ type PollDelayError struct {
 func (e *PollDelayError) Error() string { return ErrPollTooSoon.Error() }
 func (e *PollDelayError) Unwrap() error { return ErrPollTooSoon }
 
-type RateLimitError struct {
-	After time.Duration
-}
-
-func (e *RateLimitError) Error() string { return ErrTooManyRequests.Error() }
-func (e *RateLimitError) Unwrap() error { return ErrTooManyRequests }
-
 type Apps struct {
 	pool          *pgxpool.Pool
 	siteURL       string
 	browserOrigin string
 	hmacKey       []byte
+	limits        *limit.Service
 }
 
-func NewApps(pool *pgxpool.Pool, siteURL string, hmacKey []byte) *Apps {
+func NewApps(pool *pgxpool.Pool, siteURL string, hmacKey []byte, limits *limit.Service) *Apps {
 	trimmed := strings.TrimRight(siteURL, "/")
 	origin := trimmed
 	if parsed, err := url.Parse(trimmed); err == nil && parsed.Scheme != "" && parsed.Host != "" {
@@ -64,7 +59,7 @@ func NewApps(pool *pgxpool.Pool, siteURL string, hmacKey []byte) *Apps {
 	}
 	return &Apps{
 		pool: pool, siteURL: trimmed, browserOrigin: origin,
-		hmacKey: append([]byte(nil), hmacKey...),
+		hmacKey: append([]byte(nil), hmacKey...), limits: limits,
 	}
 }
 
@@ -75,15 +70,12 @@ func (s *Apps) Start(ctx context.Context, source string, input StartInput) (Requ
 	if err != nil {
 		return Request{}, err
 	}
-	if err := s.takeRate(ctx, "start", source, 30, time.Hour); err != nil {
+	if err := s.limits.Take(ctx, "start", source, 30, time.Hour); err != nil {
 		return Request{}, err
 	}
 	queries := db.New(s.pool)
 	if _, err := queries.DeleteExpiredConnectionRequests(ctx, cleanupBatch); err != nil {
 		return Request{}, fmt.Errorf("clear device requests: %w", err)
-	}
-	if err := deleteExpiredRates(ctx, queries); err != nil {
-		return Request{}, err
 	}
 
 	expiresAt := time.Now().Add(requestLifetime)
@@ -132,15 +124,12 @@ func (s *Apps) StartAuthorization(
 	if err != nil {
 		return Authorization{}, err
 	}
-	if err := s.takeRate(ctx, "start", source, 30, time.Hour); err != nil {
+	if err := s.limits.Take(ctx, "start", source, 30, time.Hour); err != nil {
 		return Authorization{}, err
 	}
 	queries := db.New(s.pool)
 	if _, err := queries.DeleteExpiredConnectionAuthorizations(ctx, cleanupBatch); err != nil {
 		return Authorization{}, fmt.Errorf("clear browser authorizations: %w", err)
-	}
-	if err := deleteExpiredRates(ctx, queries); err != nil {
-		return Authorization{}, err
 	}
 	expiresAt := time.Now().Add(authorizationLifetime)
 	requestCode, requestHash, err := newOpaqueCode()
@@ -175,10 +164,7 @@ func (s *Apps) Pending(ctx context.Context, userID uuid.UUID, rawCode string) (P
 		return Pending{}, ErrRequestNotFound
 	}
 	queries := db.New(s.pool)
-	wrong, err := queries.ConnectionAttempts(ctx, db.ConnectionAttemptsParams{
-		KeyHash: s.digest("rate:"+actionWrongCode, userID.String()), Action: actionWrongCode,
-		WindowCutoff: timestamptz(time.Now().Add(-time.Hour)),
-	})
+	wrong, err := s.limits.Count(ctx, actionWrongCode, userID.String(), time.Hour)
 	if err != nil {
 		return Pending{}, fmt.Errorf("count wrong connection codes: %w", err)
 	}
@@ -190,7 +176,7 @@ func (s *Apps) Pending(ctx context.Context, userID uuid.UUID, rawCode string) (P
 		UserCodeHash: s.digest("user-code", code),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		if err := s.takeRate(ctx, actionWrongCode, userID.String(), codeAttemptLimit, time.Hour); err != nil {
+		if err := s.limits.Take(ctx, actionWrongCode, userID.String(), codeAttemptLimit, time.Hour); err != nil {
 			return Pending{}, ErrTooManyCodes
 		}
 		return Pending{}, ErrRequestNotFound
@@ -382,7 +368,7 @@ func (s *Apps) Poll(
 	source string,
 	deviceCode string,
 ) (Credentials, bool, error) {
-	if err := s.takeRate(ctx, "poll", source, 600, time.Minute); err != nil {
+	if err := s.limits.Take(ctx, "poll", source, 600, time.Minute); err != nil {
 		return Credentials{}, false, err
 	}
 	hash, ok := opaqueCodeHash(deviceCode)
@@ -459,7 +445,7 @@ func (s *Apps) Exchange(
 	verifier string,
 	redirectURI string,
 ) (Credentials, error) {
-	if err := s.takeRate(ctx, "exchange", source, 60, time.Hour); err != nil {
+	if err := s.limits.Take(ctx, "exchange", source, 60, time.Hour); err != nil {
 		return Credentials{}, err
 	}
 	codeHash, ok := opaqueCodeHash(authorizationCode)
@@ -654,44 +640,6 @@ func capabilitiesFrom(
 		AppVersion: textFrom(appVersion), ProtocolVersion: int(protocol),
 		Declared: declared, AcceptedFormats: formats,
 	}
-}
-
-func (s *Apps) takeRate(
-	ctx context.Context,
-	action string,
-	source string,
-	limit int32,
-	window time.Duration,
-) error {
-	if source == "" {
-		source = "unknown"
-	}
-	row, err := db.New(s.pool).TakeConnectionRateLimit(ctx, db.TakeConnectionRateLimitParams{
-		KeyHash: s.digest("rate:"+action, source), Action: action,
-		WindowCutoff: timestamptz(time.Now().Add(-window)),
-	})
-	if err != nil {
-		return fmt.Errorf("rate a connection request: %w", err)
-	}
-	if row.Attempts > limit {
-		after := time.Until(row.WindowStart.Time.Add(window))
-		if after < time.Second {
-			after = time.Second
-		}
-		return &RateLimitError{After: after}
-	}
-	return nil
-}
-
-func deleteExpiredRates(ctx context.Context, queries *db.Queries) error {
-	_, err := queries.DeleteExpiredConnectionRateLimits(ctx, db.DeleteExpiredConnectionRateLimitsParams{
-		WindowCutoff: timestamptz(time.Now().Add(-24 * time.Hour)),
-		BatchSize:    cleanupBatch,
-	})
-	if err != nil {
-		return fmt.Errorf("clear connection rate limits: %w", err)
-	}
-	return nil
 }
 
 func (s *Apps) digest(purpose, value string) []byte {

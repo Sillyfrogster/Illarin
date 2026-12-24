@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
+	"github.com/Sillyfrogster/Illarin/api/internal/alert"
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/block/edit"
 	"github.com/Sillyfrogster/Illarin/api/internal/blog"
@@ -22,8 +23,11 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/connect"
 	"github.com/Sillyfrogster/Illarin/api/internal/discord"
 	"github.com/Sillyfrogster/Illarin/api/internal/download"
+	"github.com/Sillyfrogster/Illarin/api/internal/failure"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/modules"
+	"github.com/Sillyfrogster/Illarin/api/internal/health"
 	"github.com/Sillyfrogster/Illarin/api/internal/integration"
+	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
@@ -64,6 +68,8 @@ func run() error {
 		return fmt.Errorf("database ping: %w", err)
 	}
 
+	failures := failure.NewService(pool)
+	running := health.NewService(pool, health.Disk{Path: cfg.UploadsDir, Reserve: cfg.StorageFreeSpaceReserveBytes})
 	blob, err := storage.NewStoreWithCapacity(pool, cfg.UploadsDir, storage.Capacity{
 		FreeSpaceReserveBytes: cfg.StorageFreeSpaceReserveBytes,
 		MaximumBlobWriteBytes: max(cfg.MaxUploadBytes, int64(cfg.ProbeLimits.MaxEntryBytes), upload.CharXMaxBytes),
@@ -99,15 +105,11 @@ func run() error {
 	background.Add(2)
 	go func() {
 		defer background.Done()
-		uploads.RunUploadWorkers(runtimeContext, cfg.UploadWorkers, func(err error) {
-			log.Printf("upload worker: %v", err)
-		})
+		uploads.RunUploadWorkers(runtimeContext, cfg.UploadWorkers, failures.Job("Finishing an upload failed."))
 	}()
 	go func() {
 		defer background.Done()
-		storage.NewCleanup(pool, blob).RunCleanup(runtimeContext, func(err error) {
-			log.Printf("blob cleanup: %v", err)
-		})
+		storage.NewCleanup(pool, blob).RunCleanup(runtimeContext, failures.Job("Clearing out old files failed."))
 	}()
 	defer func() {
 		cancelRuntime()
@@ -135,6 +137,7 @@ func run() error {
 			return fmt.Errorf("verification email: %w", err)
 		}
 	}
+	verificationSender = running.Watch(verificationSender)
 	var discordProvider account.DiscordProvider
 	if cfg.Discord.ClientID != "" {
 		discordProvider, err = discord.NewClient(discord.DefaultConfig(
@@ -155,9 +158,17 @@ func run() error {
 	background.Add(1)
 	go func() {
 		defer background.Done()
-		accounts.RunRemoval(runtimeContext, func(err error) { log.Printf("account removal: %v", err) })
+		accounts.RunRemoval(runtimeContext, failures.Job("Deleting a closed account failed."))
 	}()
 	integrations := integration.NewService(pool, sealing, &http.Client{Timeout: 10 * time.Second}, cfg.SiteURL)
+	alerts := alert.NewService(
+		pool, sealing, &http.Client{Timeout: 10 * time.Second}, verificationSender, cfg.SiteURL,
+	)
+	background.Add(1)
+	go func() {
+		defer background.Done()
+		alerts.Run(runtimeContext, failures.Job("Sending an alert to staff failed."))
+	}()
 	posts := blog.NewService(pool, images, integrations, cfg.SiteURL)
 	versions := version.NewService(pool, svc)
 	versions.OnPublished(integrations.Announce, version.TellFollowers)
@@ -165,60 +176,61 @@ func run() error {
 	background.Add(1)
 	go func() {
 		defer background.Done()
-		githubReleases.Run(runtimeContext, func(err error) { log.Printf("GitHub release import: %v", err) })
+		githubReleases.Run(runtimeContext, failures.Job("Checking GitHub for releases failed."))
 	}()
 	pages := page.NewService(pool, svc)
 	pages.OnFirstPublication(integrations.AnnounceFirst)
-	apps := connect.NewApps(pool, cfg.SiteURL, cfg.LinkingHMACKey)
+	limits := limit.NewService(pool, cfg.LinkingHMACKey)
+	apps := connect.NewApps(pool, cfg.SiteURL, cfg.LinkingHMACKey, limits)
 	sends := connect.NewSends(pool, svc, apps, connect.DefaultSettings())
 	notifications := notify.NewService(pool)
 	background.Add(7)
 	go func() {
 		defer background.Done()
-		staff.NewService(svc).RunRollup(runtimeContext, func(err error) {
-			log.Printf("daily totals: %v", err)
-		})
+		staff.NewService(svc).RunRollup(runtimeContext, failures.Job("Adding up the daily totals failed."))
 	}()
 	go func() {
 		defer background.Done()
-		notifications.RunFanOut(runtimeContext, func(err error) {
-			log.Printf("notification fan-out: %v", err)
-		})
+		notifications.RunFanOut(runtimeContext, failures.Job("Sending notifications failed."))
 	}()
 	go func() {
 		defer background.Done()
-		notifications.RunCleanup(runtimeContext, func(err error) {
-			log.Printf("notification cleanup: %v", err)
-		})
+		notifications.RunCleanup(runtimeContext, failures.Job("Clearing out old notifications failed."))
 	}()
 	go func() {
 		defer background.Done()
-		integrations.RunAnnouncements(runtimeContext, func(err error) {
-			log.Printf("Discord announcements: %v", err)
-		})
+		integrations.RunAnnouncements(runtimeContext, failures.Job("Posting to Discord failed."))
 	}()
 	go func() {
 		defer background.Done()
-		sends.RunCleanup(runtimeContext, func(err error) {
-			log.Printf("send cleanup: %v", err)
-		})
+		sends.RunCleanup(runtimeContext, failures.Job("Clearing out old sends failed."))
 	}()
 	go func() {
 		defer background.Done()
-		posts.RunScheduler(runtimeContext, func(err error) {
-			log.Printf("blog scheduler: %v", err)
-		})
+		posts.RunScheduler(runtimeContext, failures.Job("Publishing a scheduled post failed."))
 	}()
 	go func() {
 		defer background.Done()
-		posts.RunRecovery(runtimeContext, func(err error) {
-			log.Printf("blog recovery: %v", err)
-		})
+		posts.RunRecovery(runtimeContext, failures.Job("Clearing out old blog drafts failed."))
+	}()
+
+	background.Add(3)
+	go func() {
+		defer background.Done()
+		limits.Run(runtimeContext, failures.Job("Clearing old limits failed."))
+	}()
+	go func() {
+		defer background.Done()
+		failures.Run(runtimeContext, failures.Job("Clearing out old errors failed."))
+	}()
+	go func() {
+		defer background.Done()
+		running.Run(runtimeContext, failures.Job("Checking backups and the disk failed."))
 	}()
 
 	r := gin.New()
 	r.Use(api.Recovery(log.Default()))
-	running := services{
+	parts := services{
 		Works:          svc,
 		Pages:          pages,
 		Blocks:         edit.NewService(pool, svc),
@@ -231,6 +243,10 @@ func run() error {
 		Sends:          sends,
 		Blog:           posts,
 		Integrations:   integrations,
+		Alerts:         alerts,
+		Failures:       failures,
+		Health:         running,
+		Limits:         limits,
 		Notifications:  notifications,
 		MaxUploadBytes: cfg.MaxUploadBytes,
 	}
@@ -249,7 +265,7 @@ func run() error {
 		}
 		return nil
 	}
-	if err := registerRoutes(r, running, cfg.Deadlines, ready); err != nil {
+	if err := registerRoutes(r, parts, cfg.Deadlines, ready); err != nil {
 		return fmt.Errorf("routes: %w", err)
 	}
 

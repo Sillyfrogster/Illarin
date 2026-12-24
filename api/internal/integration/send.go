@@ -1,15 +1,14 @@
 package integration
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
 	"time"
 
+	"github.com/Sillyfrogster/Illarin/api/internal/integration/discord"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -88,7 +87,7 @@ func (s *Service) send(ctx context.Context, held leased) error {
 	if err != nil {
 		return fmt.Errorf("open the Discord address: %w", err)
 	}
-	status := s.post(ctx, string(address), held.body)
+	status := discord.Post(ctx, s.client, string(address), held.body)
 	switch {
 	case status >= 200 && status < 300:
 		return s.settle(ctx, held.id, "sent_at = now()")
@@ -100,22 +99,6 @@ func (s *Service) send(ctx context.Context, held leased) error {
 	// ponytail: a failed post is only logged; show it to its owner if creators ask
 	log.Printf("Discord post %s failed after %d tries with status %d", held.id, held.tries, status)
 	return s.settle(ctx, held.id, "failed_at = now()")
-}
-
-// post answers Discord's status, or 0 when Discord could not be reached
-func (s *Service) post(ctx context.Context, address string, body []byte) int {
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, address, bytes.NewReader(body))
-	if err != nil {
-		return 0
-	}
-	request.Header.Set("Content-Type", "application/json")
-	answer, err := s.client.Do(request)
-	if err != nil {
-		return 0
-	}
-	defer answer.Body.Close()
-	io.Copy(io.Discard, io.LimitReader(answer.Body, 64<<10))
-	return answer.StatusCode
 }
 
 func (s *Service) settle(ctx context.Context, id uuid.UUID, set string, args ...any) error {

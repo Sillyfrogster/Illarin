@@ -3,6 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   Activity,
+  Bug,
   Flag,
   History,
   LayoutGrid,
@@ -12,6 +13,7 @@ import {
   Search,
   ShieldOff,
   Undo2,
+  UserRoundCog,
   UsersRound,
 } from "lucide-react";
 import Link from "next/link";
@@ -35,6 +37,7 @@ import { PageWaiting } from "@/components/ui/waiting";
 import { readPeople } from "@/lib/api/staff";
 import { useAuth } from "@/lib/auth";
 import { cn, focusRing } from "@/lib/cn";
+import { useOpenErrors } from "./Errors";
 import { HeldProvider, useHeld } from "./held";
 import { useOpenCases } from "./reports-table";
 import { useLate } from "./use-late";
@@ -63,7 +66,14 @@ const PLACES: { name: string; places: Place[] }[] = [
     name: "Site",
     places: [
       { href: "/staff/activity", icon: Activity, label: "Activity" },
+      { admin: true, href: "/staff/errors", icon: Bug, label: "Errors" },
       { admin: true, href: "/admin/blog", icon: Newspaper, label: "Blog" },
+      {
+        admin: true,
+        href: "/staff/team",
+        icon: UserRoundCog,
+        label: "Team and alerts",
+      },
     ],
   },
 ];
@@ -170,7 +180,10 @@ function Rail({
   onGo?: () => void;
 }) {
   const { closing } = useHeld();
-  const waiting = (useOpenCases().data?.counts.open ?? 0) - closing;
+  const waiting: Record<string, number> = {
+    "/staff/errors": useOpenErrors().data?.open ?? 0,
+    "/staff/reports": (useOpenCases().data?.counts.open ?? 0) - closing,
+  };
   return (
     <>
       <Link
@@ -217,9 +230,9 @@ function Rail({
                       strokeWidth={1.75}
                     />
                     {one.label}
-                    {waiting > 0 && one.href === "/staff/reports" ? (
+                    {waiting[one.href] > 0 ? (
                       <span className="ml-auto text-meta text-mute tabular-nums">
-                        {waiting}
+                        {waiting[one.href]}
                         <span className="sr-only"> open</span>
                       </span>
                     ) : null}

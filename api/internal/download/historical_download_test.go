@@ -354,9 +354,12 @@ func TestHistoryFollowsTheWorkThroughDeletionRecoveryAndPurge(t *testing.T) {
 		t.Fatalf("version 1 after recovery = %d, want it whole again", recovered.Code)
 	}
 
-	if err := cleanup(works).Purge(t.Context(), sha256.Sum256(firstCover), "test_purge", uuid.New()); err != nil {
-		t.Fatalf("purge the first cover: %v", err)
+	digest := sha256.Sum256(firstCover)
+	var coverID uuid.UUID
+	if err := pool.QueryRow(t.Context(), `select id from blobs where sha256 = $1`, digest[:]).Scan(&coverID); err != nil {
+		t.Fatalf("find the first cover: %v", err)
 	}
+	apitest.EraseFile(t, works, coverID)
 	purged := downloadVersion(t, r, nil, started.ID, "charx", "?version=1")
 	if purged.Code != http.StatusOK {
 		t.Fatalf("version 1 after the purge: %d %s", purged.Code, purged.Body.String())

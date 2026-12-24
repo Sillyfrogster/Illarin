@@ -26,7 +26,7 @@ func (h *Handlers) ListWorkVersions(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the version history.")
+		api.Fail(c, err, "Could not read the version history.")
 		return
 	}
 	items := make([]page.RecordedVersion, 0, len(history))
@@ -67,7 +67,7 @@ func (h *Handlers) RestoreWorkVersion(c *gin.Context) {
 	case errors.Is(err, work.ErrNotFound):
 		api.Refuse(c, http.StatusNotFound, "No such version.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not restore the version.")
+		api.Fail(c, err, "Could not restore the version.")
 	default:
 		c.Status(http.StatusNoContent)
 	}
@@ -101,7 +101,7 @@ func (h *Handlers) CorrectWorkVersionNotes(c *gin.Context) {
 	case errors.Is(err, work.ErrWorkFrozen):
 		api.Refuse(c, http.StatusConflict, "This work is frozen while it is taken down.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not correct the notes.")
+		api.Fail(c, err, "Could not correct the notes.")
 	default:
 		c.Status(http.StatusNoContent)
 	}
@@ -140,7 +140,7 @@ func (h *Handlers) WithdrawWorkVersion(c *gin.Context) {
 	case errors.Is(err, work.ErrNotFound):
 		api.Refuse(c, http.StatusNotFound, "No such version.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not withdraw the version.")
+		api.Fail(c, err, "Could not withdraw the version.")
 	default:
 		c.Status(http.StatusNoContent)
 	}
@@ -177,7 +177,7 @@ func (h *Handlers) CompareWorkVersions(c *gin.Context) {
 	case errors.Is(err, work.ErrNoEarlierVersion):
 		api.Refuse(c, http.StatusConflict, "Nothing was recorded before that version.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not compare the versions.")
+		api.Fail(c, err, "Could not compare the versions.")
 	default:
 		c.JSON(http.StatusOK, toAPIComparison(compared))
 	}
@@ -205,7 +205,7 @@ func (h *Handlers) CompareDraftedChanges(c *gin.Context) {
 	case errors.Is(err, work.ErrNotFound):
 		api.Refuse(c, http.StatusNotFound, "No such work.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not compare the drafted changes.")
+		api.Fail(c, err, "Could not compare the drafted changes.")
 	default:
 		c.JSON(http.StatusOK, ToChangeGroups(groups))
 	}
@@ -226,7 +226,7 @@ func (h *Handlers) ListPrivatePromptMismatches(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the private prompts.")
+		api.Fail(c, err, "Could not read the private prompts.")
 		return
 	}
 	items := make([]PrivatePromptMismatch, 0, len(mismatches))
@@ -275,7 +275,7 @@ func (h *Handlers) ResolvePromptCorrespondence(c *gin.Context) {
 	case errors.Is(err, work.ErrNotFound):
 		api.Refuse(c, http.StatusNotFound, "No such version.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not settle the private prompts.")
+		api.Fail(c, err, "Could not settle the private prompts.")
 	default:
 		c.Status(http.StatusNoContent)
 	}

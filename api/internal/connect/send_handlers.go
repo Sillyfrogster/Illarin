@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
+	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
@@ -180,18 +180,17 @@ func (h *Handlers) DownloadSendFile(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "could not read the file")
+		api.Fail(c, err, "could not read the file")
 		return
 	}
 	h.files.ServeSendFile(c, file)
 }
 
 func (h *Handlers) sendError(c *gin.Context, err error) {
-	var limited *RateLimitError
+	var limited *limit.Reached
 	switch {
 	case errors.As(err, &limited):
-		seconds := int((limited.After + time.Second - 1) / time.Second)
-		c.Header("Retry-After", strconv.Itoa(seconds))
+		c.Header("Retry-After", strconv.Itoa(limited.Seconds()))
 		api.Refuse(c, http.StatusTooManyRequests, "Too many requests. Try again later.")
 	case errors.Is(err, ErrTooManyCollectors):
 		c.Header("Retry-After", strconv.Itoa(collectorsBusySeconds))
@@ -219,7 +218,7 @@ func (h *Handlers) sendError(c *gin.Context, err error) {
 	case errors.Is(err, ErrAcknowledgement):
 		api.Refuse(c, http.StatusBadRequest, "Acknowledge at most 32 sends in one request.")
 	default:
-		api.Refuse(c, http.StatusInternalServerError, "Could not complete the request.")
+		api.Fail(c, err, "Could not complete the request.")
 	}
 }
 

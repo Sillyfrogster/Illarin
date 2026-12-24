@@ -2,7 +2,6 @@ package work_test
 
 import (
 	"context"
-	"crypto/sha256"
 	"strings"
 	"testing"
 	"time"
@@ -152,9 +151,7 @@ func TestVersionMediaStillObeysPurgeAndWorkDeletion(t *testing.T) {
 	versionExec(t, pool, `insert into work_media (id, work_id, role, width, height, blob_id)
 		values ($1, $2, 'avatar', 1, 1, $3)`, mediaID, id, stored.ID)
 	versionExec(t, pool, `select record_initial_work_version($1, true)`, id)
-	if err := apitest.Cleanup(svc).Purge(ctx, sha256.Sum256([]byte(content)), "test_purge", uuid.New()); err != nil {
-		t.Fatal(err)
-	}
+	apitest.EraseFile(t, svc, stored.ID)
 	var removed bool
 	err = pool.QueryRow(ctx, `select blob_id is null and not exists(select 1 from blobs where id = $2)
 		from work_media where id = $1`, mediaID, stored.ID).Scan(&removed)

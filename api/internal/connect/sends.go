@@ -91,7 +91,7 @@ func (s *Sends) Queue(
 	appID uuid.UUID,
 	workID uuid.UUID,
 ) (Send, error) {
-	if err := s.apps.Throttle(
+	if err := s.apps.limits.Take(
 		ctx, actionQueue, userID.String(), queueLimit, time.Hour,
 	); err != nil {
 		return Send{}, err

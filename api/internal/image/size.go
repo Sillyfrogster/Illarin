@@ -57,7 +57,7 @@ func (h *Handlers) GetImageSize(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "could not read the image")
+		api.Fail(c, err, "could not read the image")
 		return
 	}
 	cache := "public, max-age=31536000, immutable"
@@ -100,7 +100,7 @@ func (h *Handlers) sharedImageSize(
 			api.Refuse(c, http.StatusServiceUnavailable, "The image is temporarily unavailable.")
 			return
 		case err != nil:
-			api.Refuse(c, http.StatusInternalServerError, "could not read the image")
+			api.Fail(c, err, "could not read the image")
 			return
 		}
 		cache := "public, max-age=31536000, immutable"

@@ -7,14 +7,18 @@ import (
 	"testing"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
+	"github.com/Sillyfrogster/Illarin/api/internal/alert"
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/block/edit"
 	"github.com/Sillyfrogster/Illarin/api/internal/blog"
 	"github.com/Sillyfrogster/Illarin/api/internal/connect"
 	"github.com/Sillyfrogster/Illarin/api/internal/download"
+	"github.com/Sillyfrogster/Illarin/api/internal/failure"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/extension"
+	"github.com/Sillyfrogster/Illarin/api/internal/health"
 	"github.com/Sillyfrogster/Illarin/api/internal/integration"
+	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
@@ -44,6 +48,10 @@ type Services struct {
 	Sends          *connect.Sends
 	Blog           *blog.Service
 	Integrations   *integration.Service
+	Alerts         *alert.Service
+	Failures       *failure.Service
+	Health         *health.Service
+	Limits         *limit.Service
 	Notifications  *notify.Service
 	MaxUploadBytes int64
 }
@@ -156,6 +164,10 @@ func NewServicesWithSends(
 		Sends:          connect.NewSends(pool, works, apps, settings),
 		Blog:           blog.NewService(pool, MediaLibrary(blob), integrations, Site),
 		Integrations:   integrations,
+		Alerts:         NewAlerts(pool, sender, nil),
+		Failures:       failure.NewService(pool),
+		Health:         health.NewService(pool, health.Disk{Path: "/"}),
+		Limits:         limit.NewService(pool, ProofKey),
 		Notifications:  NewNotifications(pool),
 		MaxUploadBytes: maxUploadBytes,
 	}
@@ -189,6 +201,10 @@ func NewServicesOver(
 		Sends:          NewSendsService(pool, works, apps),
 		Blog:           blog.NewService(pool, MediaLibrary(blobs), integrations, Site),
 		Integrations:   integrations,
+		Alerts:         NewAlerts(pool, sender, nil),
+		Failures:       failure.NewService(pool),
+		Health:         health.NewService(pool, health.Disk{Path: "/"}),
+		Limits:         limit.NewService(pool, ProofKey),
 		Notifications:  NewNotifications(pool),
 		MaxUploadBytes: 1 << 20,
 	}

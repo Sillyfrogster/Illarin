@@ -80,7 +80,7 @@ func (h *Handlers) ListMedia(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "could not list the images")
+		api.Fail(c, err, "could not list the images")
 		return
 	}
 	items := make([]Media, 0, len(found))

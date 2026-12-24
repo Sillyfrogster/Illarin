@@ -8,17 +8,24 @@ import (
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
+	"github.com/Sillyfrogster/Illarin/api/internal/alert"
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
+	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/gin-gonic/gin"
 )
 
 type Handlers struct {
 	staff    *Service
 	accounts *account.Service
+	alerts   *alert.Service
+	files    *storage.Cleanup
 }
 
-func NewHandlers(staff *Service, accounts *account.Service) *Handlers {
-	return &Handlers{staff: staff, accounts: accounts}
+func NewHandlers(staff *Service, accounts *account.Service, alerts *alert.Service) *Handlers {
+	return &Handlers{
+		staff: staff, accounts: accounts, alerts: alerts,
+		files: storage.NewCleanup(staff.pool, staff.works.Store()),
+	}
 }
 
 func Register(routes api.Routes, h *Handlers) {
@@ -40,6 +47,8 @@ func Register(routes api.Routes, h *Handlers) {
 	routes.Handle(http.MethodPut, "/v1/staff/cases/:id/passed", d.JSON, h.PassCaseOn)
 	routes.Handle(http.MethodGet, "/v1/staff/takedowns", d.JSON, h.GetTakedowns)
 	routes.Handle(http.MethodGet, "/v1/staff/works/:id/file", d.JSON, h.GetFile)
+	routes.Handle(http.MethodGet, "/v1/staff/works/:id/shared", d.JSON, h.GetSharedFiles)
+	routes.Handle(http.MethodDelete, "/v1/staff/works/:id", d.Upload, h.EraseWork)
 	routes.Handle(http.MethodGet, "/v1/staff/people", d.JSON, h.GetPeople)
 	routes.Handle(http.MethodGet, "/v1/staff/people/:handle", d.JSON, h.GetPerson)
 	routes.Handle(http.MethodDelete, "/v1/staff/people/:handle/two-step", d.JSON, h.TurnOffTwoStep)
@@ -47,6 +56,11 @@ func Register(routes api.Routes, h *Handlers) {
 	routes.Handle(http.MethodDelete, "/v1/staff/people/:handle/suspension", d.JSON, h.EndSuspension)
 	routes.Handle(http.MethodPut, "/v1/staff/people/:handle/closing", d.JSON, h.CloseAccount)
 	routes.Handle(http.MethodDelete, "/v1/staff/people/:handle/closing", d.JSON, h.ReopenAccount)
+	routes.Handle(http.MethodPut, "/v1/staff/people/:handle/moderator", d.JSON, h.AddModerator)
+	routes.Handle(http.MethodDelete, "/v1/staff/people/:handle/moderator", d.JSON, h.RemoveModerator)
+	routes.Handle(http.MethodGet, "/v1/staff/team", d.JSON, h.GetTeam)
+	routes.Handle(http.MethodPut, "/v1/staff/alerts/:kind/:via", d.JSON, h.SetAlerts)
+	routes.Handle(http.MethodPost, "/v1/staff/alerts/:kind/:via/test", d.JSON, h.TestAlerts)
 	routes.Handle(http.MethodGet, "/v1/staff/record", d.JSON, h.GetRecord)
 	routes.Handle(http.MethodGet, "/v1/staff/report", d.JSON, h.GetReport)
 	routes.Handle(http.MethodPost, "/v1/visits", d.JSON, h.RecordVisit)
@@ -64,7 +78,7 @@ func (h *Handlers) GetReport(c *gin.Context) {
 	}
 	report, err := h.staff.Report(c.Request.Context(), time.Now(), days)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the report.")
+		api.Fail(c, err, "Could not read the report.")
 		return
 	}
 	c.JSON(http.StatusOK, report)
@@ -124,7 +138,7 @@ func restrictedProfileError(c *gin.Context, err error) {
 	case errors.Is(err, ErrNotRestricted):
 		api.Refuse(c, http.StatusNotFound, "That profile is not restricted.")
 	default:
-		api.Refuse(c, http.StatusInternalServerError, "Could not change whether the profile is restricted.")
+		api.Fail(c, err, "Could not change whether the profile is restricted.")
 	}
 }
 

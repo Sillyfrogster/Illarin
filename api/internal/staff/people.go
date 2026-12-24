@@ -17,7 +17,12 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const peoplePage = 50
+const (
+	peoplePage = 50
+	// going over a limit once or twice happens to busy creators
+	keepsHitting = `exists (select from limit_waits over
+		where over.user_id = person.id and over.hits >= 3 and over.until > now() - interval '1 day')`
+)
 
 var ErrOwnTwoStep = errors.New("staff turn off their own two-step sign-in in settings")
 
@@ -37,7 +42,9 @@ const personColumns = `
 	       restricted.reason, restricted.restricted_at, coalesce(restrictor.username, ''),
 	       held.closed, held.reason, held.locked_at, coalesce(locker.username, ''), held.until,
 	       (select count(*) from works where owner_id = person.id and lifecycle = 'published' and deleted_at is null)::int as works,
-	       (select count(*) from reports join cases on cases.id = reports.case_id where cases.account_id = person.id)::int as reports
+	       (select count(*) from reports join cases on cases.id = reports.case_id where cases.account_id = person.id)::int as reports,
+	       coalesce((select jsonb_agg(jsonb_build_object('action', action, 'times', hits) order by hits desc, action)
+	                   from limit_waits where user_id = person.id and until > now() - interval '1 day'), '[]')
 	  from users person
 	  left join public_profiles profile on profile.user_id = person.id
 	  left join profile_media avatar on avatar.id = profile.avatar_media_id and avatar.blob_id is not null
@@ -59,7 +66,7 @@ func scanPerson(row pgx.CollectableRow, admin bool) (Person, error) {
 	var held LockDetails
 	if err := row.Scan(&person.ID, &person.Handle, &person.DisplayName, &avatar, &person.Role, &person.JoinedAt,
 		&person.TwoStep, &email, &closing, &reason, &restrictedAt, &restrictedBy,
-		&closed, &lockReason, &lockedAt, &held.By, &held.Until, &person.Works, &person.Reports); err != nil {
+		&closed, &lockReason, &lockedAt, &held.By, &held.Until, &person.Works, &person.Reports, &person.Limits); err != nil {
 		return Person{}, err
 	}
 	if avatar != nil {
@@ -108,12 +115,13 @@ func (s *Service) People(ctx context.Context, search PeopleSearch) (People, erro
 	if err := s.pool.QueryRow(ctx, `
 		select count(*)::int, count(restricted.user_id)::int,
 		       (count(person.closing_since) filter (where held.closed is not true))::int,
-		       (count(*) filter (where not held.closed))::int, (count(*) filter (where held.closed))::int
+		       (count(*) filter (where not held.closed))::int, (count(*) filter (where held.closed))::int,
+		       (count(*) filter (where `+keepsHitting+`))::int
 		  from users person
 		  left join public_profiles profile on profile.user_id = person.id
 		  left join restricted_profiles restricted on restricted.user_id = person.id
 		  left join active_locks held on held.user_id = person.id
-		 where `+matches, find, search.Admin).Scan(&found.Everyone, &found.Restricted, &found.Closing, &found.Suspended, &found.Closed); err != nil {
+		 where `+matches, find, search.Admin).Scan(&found.Everyone, &found.Restricted, &found.Closing, &found.Suspended, &found.Closed, &found.Limited); err != nil {
 		return People{}, fmt.Errorf("count people: %w", err)
 	}
 	rows, err := s.pool.Query(ctx, personColumns+` where `+matches+`
@@ -121,6 +129,7 @@ func (s *Service) People(ctx context.Context, search PeopleSearch) (People, erro
 		   and ($3 <> 'closing' or (person.closing_since is not null and held.closed is not true))
 		   and ($3 <> 'suspended' or not held.closed)
 		   and ($3 <> 'closed' or held.closed)
+		   and ($3 <> 'limited' or `+keepsHitting+`)
 		 order by `+order+` limit $4 offset $5
 	`, find, search.Admin, search.Show, peoplePage+1, search.Skip)
 	if err != nil {
@@ -212,7 +221,7 @@ func (h *Handlers) GetPeople(c *gin.Context) {
 		Skip: skip, Admin: reader.Role == api.RoleAdmin,
 	})
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not list people.")
+		api.Fail(c, err, "Could not list people.")
 		return
 	}
 	c.JSON(http.StatusOK, found)
@@ -229,7 +238,7 @@ func (h *Handlers) GetPerson(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read that account.")
+		api.Fail(c, err, "Could not read that account.")
 		return
 	}
 	c.JSON(http.StatusOK, found)
@@ -256,7 +265,7 @@ func (h *Handlers) TurnOffTwoStep(c *gin.Context) {
 	case errors.Is(err, account.ErrTwoStepOff):
 		api.Refuse(c, http.StatusConflict, "Two-step sign-in is already off for them.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not turn off two-step sign-in.")
+		api.Fail(c, err, "Could not turn off two-step sign-in.")
 	default:
 		h.accounts.TellStaffTurnedOffTwoStep(c.Request.Context(), subject)
 		c.Status(http.StatusNoContent)

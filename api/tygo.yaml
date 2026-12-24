@@ -187,6 +187,24 @@ packages:
       - "post_unpublish_handlers.go"
       - "writer_handlers.go"
       - "handlers.go"
+  - path: "github.com/Sillyfrogster/Illarin/api/internal/failure"
+    output_path: "../web/src/lib/api/shapes/failure.ts"
+    enum_style: "union"
+    preserve_comments: "none"
+    type_mappings:
+      time.Time: "string"
+      uuid.UUID: "string"
+    include_files:
+      - "shapes.go"
+  - path: "github.com/Sillyfrogster/Illarin/api/internal/health"
+    output_path: "../web/src/lib/api/shapes/health.ts"
+    enum_style: "union"
+    preserve_comments: "none"
+    type_mappings:
+      time.Time: "string"
+      uuid.UUID: "string"
+    include_files:
+      - "shapes.go"
   - path: "github.com/Sillyfrogster/Illarin/api/internal/staff"
     output_path: "../web/src/lib/api/shapes/staff.ts"
     enum_style: "union"
@@ -212,6 +230,8 @@ packages:
       export * from "./shapes/connect";
       export * from "./shapes/download";
       export * from "./shapes/edit";
+      export * from "./shapes/failure";
+      export * from "./shapes/health";
       export * from "./shapes/integration";
       export * from "./shapes/notify";
       export * from "./shapes/profile";

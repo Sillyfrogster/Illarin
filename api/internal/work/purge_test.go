@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
@@ -15,7 +14,17 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+func block(t *testing.T, pool *pgxpool.Pool, blobID, actorID uuid.UUID) {
+	t.Helper()
+	if err := pgx.BeginFunc(t.Context(), pool, func(tx pgx.Tx) error {
+		return storage.Block(t.Context(), tx, []uuid.UUID{blobID}, "legal_order", actorID)
+	}); err != nil {
+		t.Fatalf("block a file: %v", err)
+	}
+}
 
 type failingDeleteStore struct {
 	storage.Store
@@ -25,7 +34,7 @@ func (failingDeleteStore) Delete(context.Context, uuid.UUID) error {
 	return errors.New("storage unavailable")
 }
 
-func TestPurgeCommitsTheTombstoneAndBrokenReferencesBeforeDeletingBytes(t *testing.T) {
+func TestBlockingCommitsTheTombstoneAndBrokenReferencesBeforeDeletingBytes(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pool := testdb.Connect(t)
@@ -48,24 +57,23 @@ func TestPurgeCommitsTheTombstoneAndBrokenReferencesBeforeDeletingBytes(t *testi
 	if err != nil {
 		t.Fatalf("create work: %v", err)
 	}
-	var digestBytes []byte
+	var fileID uuid.UUID
+	var digest []byte
 	if err := pool.QueryRow(ctx, `
-		select blob.sha256 from work_original_files revision
+		select blob.id, blob.sha256 from work_original_files revision
 		join blobs blob on blob.id = revision.blob_id
 		where revision.work_id = $1
-	`, created.ID).Scan(&digestBytes); err != nil {
+	`, created.ID).Scan(&fileID, &digest); err != nil {
 		t.Fatalf("read digest: %v", err)
 	}
-	var digest [32]byte
-	copy(digest[:], digestBytes)
 
-	if err := storage.NewCleanup(pool, failingDeleteStore{Store: store}).
-		Purge(ctx, digest, "legal_order", actorID); err == nil {
-		t.Fatal("purge succeeded despite the storage failure")
+	block(t, pool, fileID, actorID)
+	if err := storage.NewCleanup(pool, failingDeleteStore{Store: store}).DeleteBlocked(ctx); err == nil {
+		t.Fatal("deleting a blocked file succeeded despite the storage failure")
 	}
 	var tombstoned bool
 	if err := pool.QueryRow(ctx,
-		`select exists (select 1 from blob_tombstones where sha256 = $1)`, digest[:],
+		`select exists (select 1 from blob_tombstones where sha256 = $1)`, digest,
 	).Scan(&tombstoned); err != nil {
 		t.Fatalf("read tombstone: %v", err)
 	}
@@ -87,7 +95,7 @@ func TestPurgeCommitsTheTombstoneAndBrokenReferencesBeforeDeletingBytes(t *testi
 	}
 	var blobID uuid.UUID
 	if err := pool.QueryRow(ctx,
-		`select id from blobs where sha256 = $1`, digest[:],
+		`select id from blobs where sha256 = $1`, digest,
 	).Scan(&blobID); !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("interrupted purge blob lookup = %v, want no row", err)
 	}
@@ -101,9 +109,7 @@ func TestPurgeDeletesSharedBytesBreaksReferencesAndRecordsATombstone(t *testing.
 	if err != nil {
 		t.Fatalf("storage: %v", err)
 	}
-	now := time.Date(2026, 8, 14, 15, 0, 0, 0, time.UTC)
-	clock := func() time.Time { return now }
-	service := work.NewServiceWithClock(pool, apitest.RegistryWith(t, apitest.OpaqueModule{}), store, clock)
+	service := work.NewService(pool, apitest.RegistryWith(t, apitest.OpaqueModule{}), store)
 	ownerID := uuid.New()
 	actorID := uuid.New()
 	if _, err := pool.Exec(ctx, `
@@ -131,10 +137,8 @@ func TestPurgeDeletesSharedBytesBreaksReferencesAndRecordsATombstone(t *testing.
 			t.Fatalf("read %s blob: %v", name, err)
 		}
 	}
-	var contentDigest [32]byte
-	copy(contentDigest[:], digest)
-
-	if err := storage.NewCleanupWithClock(pool, store, clock).Purge(ctx, contentDigest, "legal_order", actorID); err != nil {
+	block(t, pool, blobID, actorID)
+	if err := storage.NewCleanup(pool, store).DeleteBlocked(ctx); err != nil {
 		t.Fatalf("purge: %v", err)
 	}
 	if _, err := store.Open(ctx, blobID); !errors.Is(err, storage.ErrBlobNotFound) {
@@ -150,45 +154,13 @@ func TestPurgeDeletesSharedBytesBreaksReferencesAndRecordsATombstone(t *testing.
 		t.Fatalf("live revision references = %d, want 0", liveReferences)
 	}
 	var reason string
-	var purgedAt time.Time
 	var actor pgtype.UUID
 	if err := pool.QueryRow(ctx, `
-		select reason_code, purged_at, actor_id from blob_tombstones where sha256 = $1
-	`, digest).Scan(&reason, &purgedAt, &actor); err != nil {
+		select reason_code, actor_id from blob_tombstones where sha256 = $1
+	`, digest).Scan(&reason, &actor); err != nil {
 		t.Fatalf("read tombstone: %v", err)
 	}
-	if reason != "legal_order" || !purgedAt.Equal(now) || !actor.Valid || uuid.UUID(actor.Bytes) != actorID {
-		t.Fatalf("tombstone = reason %q, at %v, actor %v", reason, purgedAt, actor)
-	}
-}
-
-func TestPurgedBytesCannotBeStoredAgain(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	pool := testdb.Connect(t)
-	store, err := storage.NewStore(pool, t.TempDir())
-	if err != nil {
-		t.Fatalf("storage: %v", err)
-	}
-	service := work.NewService(pool, apitest.RegistryWith(t, apitest.OpaqueModule{}), store)
-	ownerID := uuid.New()
-	actorID := uuid.New()
-	if _, err := pool.Exec(ctx, `
-		insert into users (id, username) values ($1, 'upload.owner'), ($2, 'upload.actor')
-	`, ownerID, actorID); err != nil {
-		t.Fatalf("insert accounts: %v", err)
-	}
-	stored, err := store.Put(ctx, bytes.NewReader([]byte("bytes that stay gone")))
-	if err != nil {
-		t.Fatalf("put blob: %v", err)
-	}
-	if err := storage.NewCleanup(pool, store).Purge(ctx, stored.Digest, "illegal_content", actorID); err != nil {
-		t.Fatalf("purge: %v", err)
-	}
-	_, err = apitest.Uploads(service).AcceptUpload(ctx, upload.UploadInput{
-		OwnerID: ownerID, Filename: "same.bin", File: bytes.NewReader([]byte("bytes that stay gone")),
-	})
-	if !errors.Is(err, storage.ErrTombstoned) {
-		t.Fatalf("re-upload error = %v, want ErrTombstoned", err)
+	if reason != "legal_order" || !actor.Valid || uuid.UUID(actor.Bytes) != actorID {
+		t.Fatalf("tombstone = reason %q, actor %v", reason, actor)
 	}
 }

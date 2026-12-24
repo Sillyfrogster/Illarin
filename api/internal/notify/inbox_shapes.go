@@ -8,6 +8,7 @@ import (
 
 type Notification struct {
 	Work       *NotificationWork      `json:"work,omitempty"`
+	ErasedName *string                `json:"erasedName,omitempty"`
 	Creator    *NotificationCreator   `json:"creator,omitempty"`
 	CreatedAt  time.Time              `json:"createdAt"`
 	Id         uuid.UUID              `json:"id"`
@@ -57,6 +58,7 @@ const (
 	NotificationTypeProfileRestricted NotificationType = "profile_restricted"
 	NotificationTypeGitHubReleaseHeld NotificationType = "github_release_held"
 	NotificationTypeWorkKeptDown      NotificationType = "work_kept_down"
+	NotificationTypeWorkErased        NotificationType = "work_erased"
 	NotificationTypeWorkMarkedAdult   NotificationType = "work_marked_adult"
 	NotificationTypeWorkUnmarkedAdult NotificationType = "work_unmarked_adult"
 	NotificationTypeReportActed       NotificationType = "report_acted"

@@ -16,6 +16,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/upload"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -143,6 +144,19 @@ func SaveGreeting(t *testing.T, works *work.Service, owner, draft uuid.UUID, tex
 // Cleanup cleans up blobs the way the server's background job does
 func Cleanup(works *work.Service) *storage.Cleanup {
 	return storage.NewCleanup(works.Pool(), works.Store())
+}
+
+// EraseFile blocks one stored file and deletes its bytes, the way erasing a work does
+func EraseFile(t *testing.T, works *work.Service, blobID uuid.UUID) {
+	t.Helper()
+	if err := pgx.BeginFunc(t.Context(), works.Pool(), func(tx pgx.Tx) error {
+		return storage.Block(t.Context(), tx, []uuid.UUID{blobID}, "erase_work", uuid.New())
+	}); err != nil {
+		t.Fatalf("block a file: %v", err)
+	}
+	if err := Cleanup(works).DeleteBlocked(t.Context()); err != nil {
+		t.Fatalf("delete a blocked file: %v", err)
+	}
 }
 
 // CleanupAt cleans up on a clock the test moves

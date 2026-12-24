@@ -1,9 +1,14 @@
 import { type Answer, ask } from "./request";
 import type {
+  AlertChannel,
   Case,
   CaseDetails,
   CaseReport,
   Cases,
+  Failure,
+  Failures,
+  Health,
+  LimitHit,
   People,
   Person,
   PersonDetails,
@@ -12,18 +17,25 @@ import type {
   ReportDay,
   ReportWork,
   RestrictedProfile,
+  SharedFile,
   Record as StaffRecord,
   Takedown,
   Takedowns,
+  Team,
+  Member as TeamMember,
   File as WorkFile,
 } from "./shapes";
 export type {
+  AlertChannel,
   Case,
   CaseDetails,
   CaseReport,
   Cases,
+  Failure,
+  LimitHit,
   Takedown,
   Takedowns,
+  TeamMember,
   WorkFile,
   People,
   Person,
@@ -32,16 +44,18 @@ export type {
   Report,
   ReportDay,
   ReportWork,
+  SharedFile,
   StaffRecord,
 };
 
 export type PeopleSearch = {
   find: string;
   order: string;
-  show: "" | "restricted" | "suspended" | "closed" | "closing";
+  show: "" | "restricted" | "suspended" | "closed" | "closing" | "limited";
 };
 export type RecordSearch = { by?: string; find?: string; work?: string };
 export type CaseShow = "open" | "urgent" | "again" | "profiles" | "done";
+export type ErrorShow = "open" | "fixed";
 export type TakedownShow = "all" | "asked" | "final";
 
 async function read<T>(
@@ -91,6 +105,17 @@ export const readTakedowns = (
   signal?: AbortSignal,
 ) => read<Takedowns>("/staff/takedowns", { ...search, skip }, signal);
 
+export const readErrors = (
+  search: { find: string; show: ErrorShow },
+  signal?: AbortSignal,
+) => read<Failures>("/staff/errors", search, signal);
+
+export const readHealth = (signal?: AbortSignal) =>
+  read<Health>("/staff/health", undefined, signal);
+
+export const readTeam = (signal?: AbortSignal) =>
+  read<Team>("/staff/team", undefined, signal);
+
 export const readFile = (id: string, signal?: AbortSignal) =>
   read<WorkFile>(`/staff/works/${id}/file`, undefined, signal);
 
@@ -128,15 +153,35 @@ export const sendClosing = (handle: string, reason: string, noCopy: boolean) =>
 export const sendReopened = (handle: string) =>
   change("DELETE", person(handle, "closing"));
 
+export const sendModerator = (handle: string) =>
+  change("PUT", person(handle, "moderator"));
+export const sendModeratorRemoved = (handle: string) =>
+  change("DELETE", person(handle, "moderator"));
+
+export type AlertVia = "discord" | "email";
+export const sendAlertAddress = (
+  kind: AlertChannel["kind"],
+  via: AlertVia,
+  address: string,
+) => ask("PUT", `/staff/alerts/${kind}/${via}`, { body: { address } });
+export const sendAlertTest = (kind: AlertChannel["kind"], via: AlertVia) =>
+  ask("POST", `/staff/alerts/${kind}/${via}/test`);
+
 export const sendTakedown = (id: string, reason: string) =>
   change("PUT", `/works/${id}/takedown`, reason);
 export const sendRestoredWork = (id: string) =>
   change("DELETE", `/works/${id}/takedown`);
 export const sendKeptDown = (id: string, reason: string) =>
   change("PUT", `/works/${id}/takedown/final`, reason);
+export const readSharedFiles = (id: string, signal?: AbortSignal) =>
+  read<SharedFile[]>(`/staff/works/${id}/shared`, undefined, signal);
+export const sendErased = (id: string, name: string, reason: string) =>
+  ask("DELETE", `/staff/works/${id}`, { body: { name, reason } });
 export const sendAdult = (id: string, adult: boolean) =>
   change(adult ? "PUT" : "DELETE", `/works/${id}/adult`);
 export const sendCleared = (id: string) =>
   change("PUT", `/staff/cases/${id}/cleared`);
 export const sendPassed = (id: string, note: string) =>
   change("PUT", `/staff/cases/${id}/passed`, note);
+export const sendFixed = (id: string) =>
+  change("PUT", `/staff/errors/${id}/fixed`);

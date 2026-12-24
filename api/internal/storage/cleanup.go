@@ -33,9 +33,7 @@ func (s *Cleanup) Cleanup(ctx context.Context) (CleanupResult, error) {
 	if _, err := s.store.RecordOrphans(ctx); err != nil {
 		return CleanupResult{}, fmt.Errorf("record filesystem orphans: %w", err)
 	}
-	if err := s.resumePurges(ctx); err != nil {
-		return CleanupResult{}, err
-	}
+	blockedError := s.DeleteBlocked(ctx)
 	marked, err := s.pool.Exec(ctx, `
 		insert into blob_cleanup_marks (blob_id, marked_at)
 		select blob.id, $1
@@ -77,7 +75,7 @@ func (s *Cleanup) Cleanup(ctx context.Context) (CleanupResult, error) {
 			result.Deleted++
 		}
 	}
-	return result, nil
+	return result, blockedError
 }
 
 func (s *Cleanup) deleteExpiredVersions(ctx context.Context) error {
@@ -142,44 +140,6 @@ func (s *Cleanup) deleteExpiredPrivatePrompts(ctx context.Context, now time.Time
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit private prompt cleanup: %w", err)
-	}
-	return nil
-}
-
-func (s *Cleanup) resumePurges(ctx context.Context) error {
-	rows, err := s.pool.Query(ctx, `
-		select blob.id, blob.sha256
-		  from blobs blob
-		  join blob_tombstones tombstone on tombstone.sha256 = blob.sha256
-		 order by tombstone.purged_at, blob.id
-	`)
-	if err != nil {
-		return fmt.Errorf("list interrupted purges: %w", err)
-	}
-	type interruptedPurge struct {
-		blobID uuid.UUID
-		digest [32]byte
-	}
-	var interrupted []interruptedPurge
-	for rows.Next() {
-		var purge interruptedPurge
-		var digestBytes []byte
-		if err := rows.Scan(&purge.blobID, &digestBytes); err != nil {
-			rows.Close()
-			return fmt.Errorf("read interrupted purge: %w", err)
-		}
-		copy(purge.digest[:], digestBytes)
-		interrupted = append(interrupted, purge)
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return fmt.Errorf("list interrupted purges: %w", err)
-	}
-	rows.Close()
-	for _, purge := range interrupted {
-		if err := s.deletePurgedBlob(ctx, purge.blobID, purge.digest); err != nil {
-			return fmt.Errorf("resume interrupted purge: %w", err)
-		}
 	}
 	return nil
 }

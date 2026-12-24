@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { DeadEnd } from "@/components/ui/dead-end";
 import { FONT_VARIABLES } from "@/lib/fonts";
+import { usePageFailure } from "@/lib/use-page-failure";
 import "./globals.css";
 
 export default function GlobalError({
@@ -22,7 +23,7 @@ export default function GlobalError({
           <DeadEnd
             heading="This page could not load"
             line="Illarin could not load this page. Try again."
-            note={error.digest ? `Reference ${error.digest}` : undefined}
+            note={usePageFailure(error)}
           >
             <Button onClick={() => retry()} variant="primary">
               Try again

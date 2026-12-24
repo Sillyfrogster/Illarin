@@ -34,7 +34,7 @@ func (h *Handlers) SetWorkVisibility(c *gin.Context) {
 	case errors.Is(err, work.ErrWorkIsDraft):
 		api.Refuse(c, http.StatusConflict, "Visibility applies once the work is published.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not save the visibility. Try again.")
+		api.Fail(c, err, "Could not save the visibility. Try again.")
 	default:
 		c.Status(http.StatusNoContent)
 	}
@@ -94,7 +94,7 @@ func (h *Handlers) PublishWork(c *gin.Context) {
 		api.Refuse(c, http.StatusNotFound, "No such draft.")
 		return
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not publish the work.")
+		api.Fail(c, err, "Could not publish the work.")
 		return
 	}
 
@@ -104,12 +104,12 @@ func (h *Handlers) PublishWork(c *gin.Context) {
 	}
 	found, err := h.works.Detail(c.Request.Context(), id, &owner.ID, preference)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the published work.")
+		api.Fail(c, err, "Could not read the published work.")
 		return
 	}
 	page, err := ToPage(found, preference)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the published work.")
+		api.Fail(c, err, "Could not read the published work.")
 		return
 	}
 	c.JSON(http.StatusOK, page)

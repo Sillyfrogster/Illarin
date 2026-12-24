@@ -8,6 +8,7 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
+	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -124,15 +125,19 @@ func (s *Service) remove(ctx context.Context, id pgtype.UUID, now time.Time) err
 	if err != nil {
 		return fmt.Errorf("lock closed account: %w", err)
 	}
-	for _, step := range []string{
-		`update works set recoverable_until = least(recoverable_until, now()), published_version_id = null where owner_id = $1`,
-		`delete from work_versions version using works work where version.work_id = work.id and work.owner_id = $1`,
-		`delete from works where owner_id = $1`,
-		`update works set taken_down_by = null where taken_down_by = $1`,
-	} {
-		if _, err := tx.Exec(ctx, step, id); err != nil {
-			return fmt.Errorf("remove works of a closed account: %w", err)
-		}
+	rows, err := tx.Query(ctx, `select id from works where owner_id = $1`, id)
+	if err != nil {
+		return fmt.Errorf("list works of a closed account: %w", err)
+	}
+	works, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return fmt.Errorf("list works of a closed account: %w", err)
+	}
+	if err := storage.RemoveWorks(ctx, tx, works); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `update works set taken_down_by = null where taken_down_by = $1`, id); err != nil {
+		return fmt.Errorf("let go of what a closed account took down: %w", err)
 	}
 	if err := db.New(tx).InsertRetiredHandle(ctx, handle); err != nil {
 		return fmt.Errorf("retire handle: %w", err)

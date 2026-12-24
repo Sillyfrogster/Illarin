@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
-	"github.com/Sillyfrogster/Illarin/api/internal/connect"
+	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	"github.com/google/uuid"
 )
 
@@ -16,12 +16,12 @@ type Writers interface {
 
 type Handlers struct {
 	accounts *Service
-	apps     *connect.Apps
 	blog     Writers
+	limits   *limit.Service
 }
 
-func NewHandlers(accounts *Service, apps *connect.Apps, posts Writers) *Handlers {
-	return &Handlers{accounts: accounts, apps: apps, blog: posts}
+func NewHandlers(accounts *Service, posts Writers, limits *limit.Service) *Handlers {
+	return &Handlers{accounts: accounts, blog: posts, limits: limits}
 }
 
 func Register(routes api.Routes, h *Handlers) {

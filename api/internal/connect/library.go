@@ -22,11 +22,11 @@ func (s *Sends) Sync(
 	if err != nil {
 		return LibraryResult{}, ErrLibraryVersion
 	}
-	action, limit := actionSyncPart, int32(syncPartLimit)
+	action, limit := actionSyncPart, syncPartLimit
 	if report.Snapshot {
-		action, limit = actionSyncWhole, int32(syncWholeLimit)
+		action, limit = actionSyncWhole, syncWholeLimit
 	}
-	if err := s.apps.Throttle(
+	if err := s.apps.limits.Take(
 		ctx, action, app.ID.String(), limit, time.Hour,
 	); err != nil {
 		return LibraryResult{}, err

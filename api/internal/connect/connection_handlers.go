@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
+	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	"github.com/gin-gonic/gin"
 )
 
@@ -380,7 +381,7 @@ func (h *Handlers) connectedApp(c *gin.Context, needs Permission) (ConnectedApp,
 		api.Refuse(c, http.StatusForbidden, "This connected app was not granted that permission.")
 		return ConnectedApp{}, false
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the connected app.")
+		api.Fail(c, err, "Could not read the connected app.")
 		return ConnectedApp{}, false
 	}
 	return found, true
@@ -396,7 +397,7 @@ func bearerToken(c *gin.Context) string {
 
 func (h *Handlers) connectionError(c *gin.Context, err error) {
 	var delay *PollDelayError
-	var limited *RateLimitError
+	var limited *limit.Reached
 	switch {
 	case errors.As(err, &delay):
 		c.Header("Retry-After", strconv.Itoa(int(delay.After.Seconds())))
@@ -405,8 +406,7 @@ func (h *Handlers) connectionError(c *gin.Context, err error) {
 		c.Header("Retry-After", strconv.Itoa(int(time.Hour.Seconds())))
 		api.Refuse(c, http.StatusTooManyRequests, "Too many codes were entered. Try again later.")
 	case errors.As(err, &limited):
-		seconds := int((limited.After + time.Second - 1) / time.Second)
-		c.Header("Retry-After", strconv.Itoa(seconds))
+		c.Header("Retry-After", strconv.Itoa(limited.Seconds()))
 		api.Refuse(c, http.StatusTooManyRequests, "Too many connection requests. Try again later.")
 	case errors.Is(err, ErrInvalidName):
 		api.Refuse(c, http.StatusBadRequest, "Give appName and name, each 64 characters or fewer.")
@@ -431,7 +431,7 @@ func (h *Handlers) connectionError(c *gin.Context, err error) {
 	case errors.Is(err, ErrAppNotFound):
 		api.Refuse(c, http.StatusNotFound, "No live connected app has that id.")
 	default:
-		api.Refuse(c, http.StatusInternalServerError, "Could not complete the connection request.")
+		api.Fail(c, err, "Could not complete the connection request.")
 	}
 }
 

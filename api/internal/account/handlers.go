@@ -1,23 +1,18 @@
 package account
 
 import (
-	"context"
 	"crypto/subtle"
 	"encoding/base64"
 	"errors"
-	"fmt"
-	"log"
 	"net/http"
-	"net/textproto"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
-	"github.com/Sillyfrogster/Illarin/api/internal/connect"
+	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	"github.com/gin-gonic/gin"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 const (
@@ -82,7 +77,7 @@ func (h *Handlers) SignIn(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "You weren't signed in. Try again.")
+		api.Fail(c, err, "You weren't signed in. Try again.")
 		return
 	}
 	h.enter(c, entry)
@@ -161,7 +156,7 @@ func refuseCode(c *gin.Context, err error) bool {
 	case errors.Is(err, ErrTwoStepOn):
 		api.Refuse(c, http.StatusConflict, "Two-step sign-in is already on.")
 	default:
-		api.Refuse(c, http.StatusInternalServerError, "That didn't work. Try again.")
+		api.Fail(c, err, "That didn't work. Try again.")
 	}
 	return true
 }
@@ -211,7 +206,7 @@ func (h *Handlers) BeginDiscord(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not begin Discord sign-in.")
+		api.Fail(c, err, "Could not begin Discord sign-in.")
 		return
 	}
 	setOAuthStateCookie(c, authorization.State, authorization.Expires)
@@ -291,7 +286,7 @@ func (h *Handlers) CompleteDiscord(c *gin.Context) {
 func (h *Handlers) SignOut(c *gin.Context) {
 	token := api.SessionToken(c)
 	if err := h.accounts.SignOut(c.Request.Context(), token); err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not sign out.")
+		api.Fail(c, err, "Could not sign out.")
 		return
 	}
 	api.ClearSession(c)
@@ -301,7 +296,7 @@ func (h *Handlers) SignOut(c *gin.Context) {
 func (h *Handlers) GetSession(c *gin.Context) {
 	current, err := api.Current(c)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the signed-in account.")
+		api.Fail(c, err, "Could not read the signed-in account.")
 		return
 	}
 	if current == nil {
@@ -310,12 +305,12 @@ func (h *Handlers) GetSession(c *gin.Context) {
 	}
 	writer, err := h.blog.IsWriter(c.Request.Context(), current.ID)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the signed-in account.")
+		api.Fail(c, err, "Could not read the signed-in account.")
 		return
 	}
 	own, err := h.accounts.ReadOwnIdentity(c.Request.Context(), current.ID)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the signed-in account.")
+		api.Fail(c, err, "Could not read the signed-in account.")
 		return
 	}
 	if expires, err := h.accounts.RenewSession(c.Request.Context(), api.SessionToken(c), device(c)); err == nil {
@@ -346,7 +341,7 @@ func (h *Handlers) VerifyEmail(c *gin.Context) {
 		case errors.Is(err, ErrEmailUnavailable):
 			api.Refuse(c, http.StatusConflict, "Another account already uses this email.")
 		default:
-			api.Refuse(c, http.StatusInternalServerError, "Your email wasn't verified. Try again.")
+			api.Fail(c, err, "Your email wasn't verified. Try again.")
 		}
 		return
 	}
@@ -363,7 +358,7 @@ func (h *Handlers) RequestPasswordReset(c *gin.Context) {
 		return
 	}
 	if err := h.accounts.RequestPasswordReset(c.Request.Context(), string(request.Email)); err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "The email wasn't sent. Try again.")
+		api.Fail(c, err, "The email wasn't sent. Try again.")
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -394,7 +389,7 @@ func (h *Handlers) CompletePasswordReset(c *gin.Context) {
 		case errors.Is(err, ErrPasswordReset):
 			api.Refuse(c, http.StatusBadRequest, "This link has expired or was already used.")
 		default:
-			api.Refuse(c, http.StatusInternalServerError, "Your password wasn't changed. Try again.")
+			api.Fail(c, err, "Your password wasn't changed. Try again.")
 		}
 		return
 	}
@@ -404,22 +399,14 @@ func (h *Handlers) CompletePasswordReset(c *gin.Context) {
 func (h *Handlers) allowAccountAttempt(
 	c *gin.Context,
 	action string,
-	limit int32,
+	most int,
 	window time.Duration,
 ) bool {
-	err := h.apps.Throttle(c.Request.Context(), action, api.RequestSource(c), limit, window)
-	if err == nil {
-		return true
+	err := h.limits.Take(c.Request.Context(), action, api.RequestSource(c), most, window)
+	if err != nil {
+		limit.Refuse(c, err, "Too many tries.")
 	}
-	var limited *connect.RateLimitError
-	if errors.As(err, &limited) {
-		seconds := int((limited.After + time.Second - 1) / time.Second)
-		c.Header("Retry-After", strconv.Itoa(seconds))
-		api.Refuse(c, http.StatusTooManyRequests, "Too many tries.")
-		return false
-	}
-	api.Refuse(c, http.StatusInternalServerError, "Could not check the request limit.")
-	return false
+	return err == nil
 }
 
 func (h *Handlers) RenameHandle(c *gin.Context) {
@@ -445,7 +432,7 @@ func (h *Handlers) RenameHandle(c *gin.Context) {
 		case errors.Is(err, ErrHandleUnavailable):
 			api.RefuseField(c, http.StatusConflict, "handle", "That handle is taken.")
 		default:
-			api.Refuse(c, http.StatusInternalServerError, "Your handle wasn't changed. Try again.")
+			api.Fail(c, err, "Your handle wasn't changed. Try again.")
 		}
 		return
 	}
@@ -487,7 +474,7 @@ func (h *Handlers) ChangeEmail(c *gin.Context) {
 		case errors.Is(err, ErrCurrentPassword):
 			api.RefuseField(c, http.StatusForbidden, "current", "That isn't your password.")
 		default:
-			api.Refuse(c, http.StatusInternalServerError, "Your email wasn't changed. Try again.")
+			api.Fail(c, err, "Your email wasn't changed. Try again.")
 		}
 		return
 	}
@@ -518,7 +505,7 @@ func (h *Handlers) SetPassword(c *gin.Context) {
 		case errors.Is(err, ErrCurrentPassword):
 			api.RefuseField(c, http.StatusForbidden, "current", "That isn't your password.")
 		default:
-			api.Refuse(c, http.StatusInternalServerError, "Your password wasn't changed. Try again.")
+			api.Fail(c, err, "Your password wasn't changed. Try again.")
 		}
 		return
 	}
@@ -540,7 +527,7 @@ func (h *Handlers) SetNsfwPreference(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not save the content preference.")
+		api.Fail(c, err, "Could not save the content preference.")
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -549,7 +536,7 @@ func (h *Handlers) SetNsfwPreference(c *gin.Context) {
 func (h *Handlers) GetPreferences(c *gin.Context) {
 	current, err := api.Current(c)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the signed-in account.")
+		api.Fail(c, err, "Could not read the signed-in account.")
 		return
 	}
 	if current == nil {
@@ -558,7 +545,7 @@ func (h *Handlers) GetPreferences(c *gin.Context) {
 	}
 	preferences, err := h.accounts.Preferences(c.Request.Context(), api.SessionToken(c))
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read your preferences.")
+		api.Fail(c, err, "Could not read your preferences.")
 		return
 	}
 	c.JSON(http.StatusOK, ReaderPreferences{
@@ -581,7 +568,7 @@ func (h *Handlers) SetAppPreference(c *gin.Context) {
 	case errors.Is(err, ErrUnauthorized):
 		api.Refuse(c, http.StatusUnauthorized, "Sign in before saving an app preference.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not save the app preference.")
+		api.Fail(c, err, "Could not save the app preference.")
 	default:
 		c.Status(http.StatusNoContent)
 	}
@@ -602,7 +589,7 @@ func (h *Handlers) DetachDiscord(c *gin.Context) {
 		case errors.Is(err, ErrDiscordNotLinked):
 			api.Refuse(c, http.StatusConflict, "Discord isn't connected to this account.")
 		default:
-			api.Refuse(c, http.StatusInternalServerError, "Discord wasn't disconnected. Try again.")
+			api.Fail(c, err, "Discord wasn't disconnected. Try again.")
 		}
 		return
 	}
@@ -635,36 +622,8 @@ func (h *Handlers) accountError(c *gin.Context, err error) {
 	case errors.Is(err, ErrBarred):
 		api.RefuseField(c, http.StatusForbidden, "email", emailBarred)
 	default:
-		logSignUpFailure(err)
-		api.Refuse(c, http.StatusInternalServerError, "Your account wasn't created. Try again.")
+		api.Fail(c, err, "Your account wasn't created. Try again.")
 	}
-}
-
-func logSignUpFailure(err error) {
-	stage := "sign up"
-	if errors.Unwrap(err) != nil {
-		stage, _, _ = strings.Cut(err.Error(), ": ")
-	}
-	root := err
-	for errors.Unwrap(root) != nil {
-		root = errors.Unwrap(root)
-	}
-	cause := fmt.Sprintf("%T", root)
-	switch failure := root.(type) {
-	case *pgconn.PgError:
-		cause = "SQLSTATE " + failure.Code
-	case *textproto.Error:
-		cause = fmt.Sprintf("SMTP %d", failure.Code)
-	case *microsoftHTTPError:
-		cause = fmt.Sprintf("%s: HTTP %d", failure.action, failure.status)
-	default:
-		if errors.Is(err, context.DeadlineExceeded) {
-			cause = context.DeadlineExceeded.Error()
-		} else if errors.Is(err, context.Canceled) {
-			cause = context.Canceled.Error()
-		}
-	}
-	log.Printf("account sign-up failed: stage=%q cause=%q", stage, cause)
 }
 
 func setOAuthStateCookie(c *gin.Context, state string, expires time.Time) {

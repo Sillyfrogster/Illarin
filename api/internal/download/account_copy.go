@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -294,7 +293,7 @@ func (h *Handlers) DownloadAccountCopy(c *gin.Context) {
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Status(http.StatusOK)
 	if err := h.downloads.WriteAccountCopy(c.Request.Context(), current.ID, c.Writer); err != nil {
-		log.Printf("write an account copy: %v", err)
+		api.Noted(c, err, "A copy of someone's data stopped halfway.")
 		panic(http.ErrAbortHandler)
 	}
 }

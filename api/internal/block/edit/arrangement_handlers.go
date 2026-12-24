@@ -42,11 +42,11 @@ func (h *Handlers) AddWorkBlock(c *gin.Context) {
 	case errors.Is(err, block.ErrInvalid):
 		api.Refuse(c, http.StatusBadRequest, err.Error())
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not add the block.")
+		api.Fail(c, err, "Could not add the block.")
 	default:
 		blocks, conversionErr := block.ToBlocks(saved.Type, []block.Block{saved.Block})
 		if conversionErr != nil {
-			api.Refuse(c, http.StatusInternalServerError, "Could not read the new block.")
+			api.Fail(c, err, "Could not read the new block.")
 			return
 		}
 		c.JSON(http.StatusCreated, blocks[0])
@@ -88,11 +88,11 @@ func (h *Handlers) ArrangeWorkBlocks(c *gin.Context) {
 	case errors.Is(err, block.ErrInvalid):
 		api.Refuse(c, http.StatusBadRequest, err.Error())
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not arrange the blocks.")
+		api.Fail(c, err, "Could not arrange the blocks.")
 	default:
 		blocks, conversionErr := block.ToBlocks(saved.Type, saved.Blocks)
 		if conversionErr != nil {
-			api.Refuse(c, http.StatusInternalServerError, "Could not read the arranged blocks.")
+			api.Fail(c, err, "Could not read the arranged blocks.")
 			return
 		}
 		c.JSON(http.StatusOK, blocks)
@@ -127,7 +127,7 @@ func (h *Handlers) RemoveWorkBlock(c *gin.Context) {
 	case errors.Is(err, block.ErrInvalid):
 		api.Refuse(c, http.StatusBadRequest, err.Error())
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not remove the block.")
+		api.Fail(c, err, "Could not remove the block.")
 	default:
 		c.Status(http.StatusNoContent)
 	}
@@ -167,11 +167,11 @@ func (h *Handlers) MoveWorkBlockContent(c *gin.Context) {
 	case errors.Is(err, block.ErrInvalid):
 		api.Refuse(c, http.StatusBadRequest, err.Error())
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not move the block content.")
+		api.Fail(c, err, "Could not move the block content.")
 	default:
 		blocks, conversionErr := block.ToBlocks(saved.Type, saved.Blocks)
 		if conversionErr != nil {
-			api.Refuse(c, http.StatusInternalServerError, "Could not read the arranged blocks.")
+			api.Fail(c, err, "Could not read the arranged blocks.")
 			return
 		}
 		c.JSON(http.StatusOK, blocks)

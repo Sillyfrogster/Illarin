@@ -191,3 +191,22 @@ export function DayChart({
     </div>
   );
 }
+
+export function DayBars({ days }: { days: number[] }) {
+  const top = Math.max(1, ...days);
+  return (
+    <span aria-hidden="true" className="flex h-8 w-32 items-end gap-0.5">
+      {days.map((day, at) => (
+        <span
+          className={cn(
+            "flex-1 rounded-t-[2px]",
+            day ? "bg-[var(--rose)]" : "bg-rule/60",
+          )}
+          // biome-ignore lint/suspicious/noArrayIndexKey: The days never move.
+          key={at}
+          style={{ height: day ? `${Math.max(10, (day / top) * 100)}%` : 2 }}
+        />
+      ))}
+    </span>
+  );
+}

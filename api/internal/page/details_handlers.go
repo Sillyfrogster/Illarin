@@ -63,7 +63,7 @@ func (h *Handlers) SetWorkDetails(c *gin.Context) {
 	case errors.Is(err, ErrRatingUnanswerable):
 		api.Refuse(c, http.StatusBadRequest, "A published work needs an adult content answer.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not save the details.")
+		api.Fail(c, err, "Could not save the details.")
 	default:
 		c.Status(http.StatusNoContent)
 	}

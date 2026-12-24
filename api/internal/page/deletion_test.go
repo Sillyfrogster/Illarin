@@ -153,26 +153,13 @@ func TestUploadRefusesBytesNamedByAPurgeTombstone(t *testing.T) {
 		t, router, session, works,
 		withFilename(apitest.ExampleMetadata("Gone for good"), "gone-for-good"), file,
 	))
-	var digest []byte
-	if err := pool.QueryRow(context.Background(), `
-		select blob.sha256
-		  from work_original_files original
-		  join blobs blob on blob.id = original.blob_id
-		 where original.work_id = $1
-	`, workID).Scan(&digest); err != nil {
-		t.Fatalf("read work digest: %v", err)
+	var fileID uuid.UUID
+	if err := pool.QueryRow(context.Background(),
+		`select blob_id from work_original_files where work_id = $1`, workID,
+	).Scan(&fileID); err != nil {
+		t.Fatalf("find the file: %v", err)
 	}
-	var contentDigest [32]byte
-	copy(contentDigest[:], digest)
-	actorID := uuid.New()
-	if _, err := pool.Exec(context.Background(),
-		`insert into users (id, username) values ($1, 'purge.actor')`, actorID,
-	); err != nil {
-		t.Fatalf("insert purge actor: %v", err)
-	}
-	if err := cleanup(works).Purge(context.Background(), contentDigest, "legal_order", actorID); err != nil {
-		t.Fatalf("purge: %v", err)
-	}
+	apitest.EraseFile(t, works, fileID)
 
 	reupload := apitest.Send(t, router, apitest.Authorized(
 		apitest.UploadRequest(t, withFilename(apitest.ExampleMetadata("Attempted return"), "attempted-return"), file),

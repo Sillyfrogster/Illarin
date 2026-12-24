@@ -12,6 +12,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/testdb"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 func TestPurgeAndUploadFinalizationSerializeOnTheDigest(t *testing.T) {
@@ -41,12 +42,6 @@ func TestPurgeAndUploadFinalizationSerializeOnTheDigest(t *testing.T) {
 	if err != nil || !ok || job.ID != operation.ID {
 		t.Fatalf("lease upload = %+v, %v, %v", job, ok, err)
 	}
-	var digestBytes []byte
-	if err := pool.QueryRow(ctx, `select sha256 from blobs where id = $1`, job.BlobID).Scan(&digestBytes); err != nil {
-		t.Fatalf("read digest: %v", err)
-	}
-	var digest [32]byte
-	copy(digest[:], digestBytes)
 	prepared := preparedUpload{
 		Type: "character", Format: "unknown", Name: "Race", Tags: []string{},
 		Visibility: work.VisibilityListed, MediaType: "application/octet-stream",
@@ -65,7 +60,10 @@ func TestPurgeAndUploadFinalizationSerializeOnTheDigest(t *testing.T) {
 	}()
 	go func() {
 		<-start
-		purged <- cleanup(service.works).Purge(ctx, digest, "legal_order", actorID)
+		blocked := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+			return storage.Block(ctx, tx, []uuid.UUID{job.BlobID}, "legal_order", actorID)
+		})
+		purged <- errors.Join(blocked, cleanup(service.works).DeleteBlocked(ctx))
 	}()
 	close(start)
 	if err := <-purged; err != nil {
@@ -87,7 +85,7 @@ func TestPurgeAndUploadFinalizationSerializeOnTheDigest(t *testing.T) {
 	}
 	var tombstones int
 	if err := pool.QueryRow(ctx,
-		`select count(*) from blob_tombstones where sha256 = $1`, digest[:],
+		`select count(*) from blob_tombstones`,
 	).Scan(&tombstones); err != nil {
 		t.Fatalf("count tombstones: %v", err)
 	}

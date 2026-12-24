@@ -13,7 +13,7 @@ import (
 )
 
 func (s *Apps) Refresh(ctx context.Context, source, refreshToken string) (Credentials, error) {
-	if err := s.takeRate(ctx, "refresh", source, 600, time.Hour); err != nil {
+	if err := s.limits.Take(ctx, "refresh", source, 600, time.Hour); err != nil {
 		return Credentials{}, err
 	}
 	oldHash, ok := credentialHash(refreshToken, refreshTokenType)

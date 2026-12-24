@@ -83,6 +83,13 @@ export function notificationWords(entry: Notification): NotificationWords {
         detail: `It stays down. ${entry.reason ?? ""}`,
         href: workPage,
       };
+    case "work_erased":
+      return {
+        lead: "Illarin staff erased",
+        subject: entry.erasedName || workName,
+        detail: `Every version and picture is gone. ${entry.reason ?? ""}`,
+        href: null,
+      };
     case "work_marked_adult":
       return {
         lead: "Illarin staff put an adult mark on",

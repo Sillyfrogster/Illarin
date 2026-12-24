@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/exec"
@@ -12,7 +14,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Sillyfrogster/Illarin/api/internal/health"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const backupLockName = "illarin-backup:blob-deletion"
@@ -23,7 +27,7 @@ type settings struct {
 	workDir        string
 	repository     string
 	passwordFile   string
-	keepDaily      int
+	keepDays       int
 	commandTimeout time.Duration
 }
 
@@ -40,10 +44,12 @@ type processRunner struct{}
 func (processRunner) run(ctx context.Context, name string, args, environment []string) error {
 	command := exec.CommandContext(ctx, name, args...)
 	command.Env = append(os.Environ(), environment...)
+	var said bytes.Buffer
 	command.Stdout = os.Stdout
-	command.Stderr = os.Stderr
+	command.Stderr = io.MultiWriter(os.Stderr, &said)
 	if err := command.Run(); err != nil {
-		return fmt.Errorf("run %s: %w", name, err)
+		lines := strings.Split(strings.TrimSpace(said.String()), "\n")
+		return fmt.Errorf("run %s: %w: %s", name, err, lines[len(lines)-1])
 	}
 	return nil
 }
@@ -78,9 +84,28 @@ func (l postgresLock) acquire(ctx context.Context) (func() error, error) {
 }
 
 func main() {
-	if err := run(); err != nil {
+	err := run()
+	if len(os.Args) == 2 && os.Args[1] != "init" {
+		tellStaff(os.Getenv("DATABASE_URL"), os.Args[1] == "run", err)
+	}
+	if err != nil {
 		log.Printf("backup failed: %v", err)
 		os.Exit(1)
+	}
+}
+
+// tellStaff records how it went, so the staff pages show it and a failure sends an alert
+func tellStaff(databaseURL string, isBackup bool, failed error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	pool, err := pgxpool.New(ctx, databaseURL)
+	if err != nil {
+		log.Print("the result was not recorded: could not reach the database")
+		return
+	}
+	defer pool.Close()
+	if err := health.NewService(pool, health.Disk{}).BackupRan(ctx, isBackup, failed); err != nil {
+		log.Printf("the result was not recorded: %v", err)
 	}
 }
 
@@ -144,13 +169,13 @@ func loadSettings(get func(string) string) (settings, error) {
 }
 
 func loadResticSettings(get func(string) string) (settings, error) {
-	keepDaily := 30
-	if value := strings.TrimSpace(get("RESTIC_KEEP_DAILY")); value != "" {
+	keepDays := 30
+	if value := strings.TrimSpace(get("RESTIC_KEEP_DAYS")); value != "" {
 		parsed, err := strconv.Atoi(value)
 		if err != nil || parsed < 1 {
-			return settings{}, errors.New("RESTIC_KEEP_DAILY must be a positive number")
+			return settings{}, errors.New("RESTIC_KEEP_DAYS must be a positive number")
 		}
-		keepDaily = parsed
+		keepDays = parsed
 	}
 
 	commandTimeout := 12 * time.Hour
@@ -166,7 +191,7 @@ func loadResticSettings(get func(string) string) (settings, error) {
 		workDir:        strings.TrimSpace(get("BACKUP_WORK_DIR")),
 		repository:     strings.TrimSpace(get("RESTIC_REPOSITORY")),
 		passwordFile:   strings.TrimSpace(get("RESTIC_PASSWORD_FILE")),
-		keepDaily:      keepDaily,
+		keepDays:       keepDays,
 		commandTimeout: commandTimeout,
 	}
 	if cfg.workDir == "" {
@@ -233,6 +258,7 @@ func takeBackup(ctx context.Context, cfg settings, locker lockSession, runner co
 	if err := runner.run(ctx, "restic", []string{
 		"backup",
 		"--tag", "illarin",
+		"--host", "illarin",
 		dumpPath,
 		blobsDir,
 	}, resticEnv); err != nil {
@@ -248,7 +274,8 @@ func takeBackup(ctx context.Context, cfg settings, locker lockSession, runner co
 	if err := runner.run(ctx, "restic", []string{
 		"forget",
 		"--tag", "illarin",
-		"--keep-daily", strconv.Itoa(cfg.keepDaily),
+		"--group-by", "tags",
+		"--keep-within", strconv.Itoa(cfg.keepDays) + "d",
 		"--prune",
 	}, resticEnv); err != nil {
 		return fmt.Errorf("apply backup retention: %w", err)

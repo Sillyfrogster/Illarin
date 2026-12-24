@@ -235,7 +235,13 @@ func TestAClosedAccountIsRemovedOnlyAfterThirtyDays(t *testing.T) {
 	t.Parallel()
 	pool, _, _, owner := securityStack(t)
 	accounts := apitest.NewAccounts(pool, &apitest.VerificationOutbox{}, nil, nil)
-	seedOwnedWork(t, pool, false)
+	uploaded := seedOwnedWork(t, pool, false)
+	if _, err := pool.Exec(t.Context(), `
+		insert into upload_operations (id, owner_id, filename, status, work_id)
+		select gen_random_uuid(), owner_id, 'one.png', 'success', id from works where id = $1
+	`, uploaded); err != nil {
+		t.Fatal(err)
+	}
 	owner.want(204, "POST", "/v1/account/closing", `{"password":"`+testPassword+`"}`)
 
 	left := func(at time.Duration) (users, works int) {

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	"github.com/Sillyfrogster/Illarin/api/internal/testdb"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -175,6 +176,7 @@ func TestAConnectedAppIsRefusedAPermissionItWasNotGranted(t *testing.T) {
 		pool,
 		"http://localhost:3000",
 		[]byte("01234567890123456789012345678901"),
+		limit.NewService(pool, []byte("synthetic key")),
 	)
 	creator := insertCreator(t, pool)
 

@@ -41,7 +41,7 @@ func answerFollow(c *gin.Context, follow FollowState, err error) {
 	case errors.Is(err, ErrOwnWork):
 		api.Refuse(c, http.StatusForbidden, "You cannot follow your own work.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not change whether you follow this work. Try again.")
+		api.Fail(c, err, "Could not change whether you follow this work. Try again.")
 	default:
 		c.JSON(http.StatusOK, ToAPIFollow(follow))
 	}

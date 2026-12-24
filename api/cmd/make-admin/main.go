@@ -34,7 +34,7 @@ func run(ctx context.Context, handle string) error {
 	}
 	defer pool.Close()
 
-	made, err := pool.Exec(ctx, `update users set role = 'admin' where username = $1`, handle)
+	made, err := pool.Exec(ctx, `update users set role = 'admin', staff_since = now() where username = $1`, handle)
 	if err != nil {
 		return fmt.Errorf("make admin: %w", err)
 	}

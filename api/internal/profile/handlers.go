@@ -28,7 +28,7 @@ func (h *Handlers) GetProfile(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the profile.")
+		api.Fail(c, err, "Could not read the profile.")
 		return
 	}
 	h.showProfile(c, found)
@@ -152,7 +152,7 @@ func (h *Handlers) setCreatorFollow(
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the profile.")
+		api.Fail(c, err, "Could not read the profile.")
 		return
 	}
 	follow, err := change(c.Request.Context(), current.ID, found.ID)
@@ -160,7 +160,7 @@ func (h *Handlers) setCreatorFollow(
 	case errors.Is(err, notify.ErrOwnProfile):
 		api.Refuse(c, http.StatusForbidden, "You cannot follow yourself.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not change whether you follow this creator. Try again.")
+		api.Fail(c, err, "Could not change whether you follow this creator. Try again.")
 	default:
 		c.JSON(http.StatusOK, CreatorFollow{Followers: follow.Followers, Following: follow.Following != nil && *follow.Following})
 	}
@@ -174,7 +174,7 @@ func refuseProfile(c *gin.Context, err error) {
 	case errors.Is(err, account.ErrProfileRestricted):
 		api.Refuse(c, http.StatusForbidden, restrictedOwnerMessage)
 	default:
-		api.Refuse(c, http.StatusInternalServerError, "Could not save the profile.")
+		api.Fail(c, err, "Could not save the profile.")
 	}
 }
 
@@ -205,14 +205,14 @@ func (h *Handlers) showProfile(c *gin.Context, found account.PublicProfile) {
 	shown.IsOwner = viewer != nil && *viewer == found.ID
 	follow, err := h.notifications.CreatorFollowOf(ctx, viewer, found.ID)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the profile.")
+		api.Fail(c, err, "Could not read the profile.")
 		return
 	}
 	shown.Followers, shown.Following = follow.Followers, follow.Following
 	if !found.Restricted && len(found.FeaturedWorkIDs) > 0 {
 		featured, err := h.pages.Featured(ctx, found.ID, preference)
 		if err != nil {
-			api.Refuse(c, http.StatusInternalServerError, "Could not read the profile.")
+			api.Fail(c, err, "Could not read the profile.")
 			return
 		}
 		shown.Featured = page.ToAPIBrowseWorks(featured)
@@ -220,7 +220,7 @@ func (h *Handlers) showProfile(c *gin.Context, found account.PublicProfile) {
 	if !found.Restricted {
 		recommended, count, err := h.pages.Recommendations(ctx, found.ID, preference)
 		if err != nil {
-			api.Refuse(c, http.StatusInternalServerError, "Could not read the profile.")
+			api.Fail(c, err, "Could not read the profile.")
 			return
 		}
 		shown.Recommendations = page.ToAPIBrowseWorks(recommended)
@@ -235,7 +235,7 @@ func (h *Handlers) showProfile(c *gin.Context, found account.PublicProfile) {
 	}
 	recent, err := h.versions.RecentByCreator(ctx, found.ID, preference, recentVersionsRead)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the profile.")
+		api.Fail(c, err, "Could not read the profile.")
 		return
 	}
 	for _, one := range recent {

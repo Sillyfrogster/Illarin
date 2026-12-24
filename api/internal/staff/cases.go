@@ -231,10 +231,12 @@ func (s *Service) PassCaseOn(ctx context.Context, actor api.Account, id uuid.UUI
 		return err
 	}
 	return s.settleCase(ctx, actor, id, ActionPassOn, note, func(tx pgx.Tx, _, _ *uuid.UUID) error {
-		_, err := tx.Exec(ctx, `
+		if _, err := tx.Exec(ctx, `
 			update cases set passed_by = $2, passed_note = $3, passed_at = now() where id = $1
-		`, id, actor.ID, note)
-		return err
+		`, id, actor.ID, note); err != nil {
+			return err
+		}
+		return tellStaff(ctx, tx, id, "Passed to the admins", "A moderator left it for an admin to decide.")
 	})
 }
 
@@ -297,7 +299,7 @@ func (h *Handlers) GetCases(c *gin.Context) {
 	}
 	found, err := h.staff.Cases(c.Request.Context(), reader, c.Query("show"), c.Query("find"), skip)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the reports.")
+		api.Fail(c, err, "Could not read the reports.")
 		return
 	}
 	c.JSON(http.StatusOK, found)
@@ -318,7 +320,7 @@ func (h *Handlers) GetCase(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not read the report.")
+		api.Fail(c, err, "Could not read the report.")
 		return
 	}
 	c.JSON(http.StatusOK, found)

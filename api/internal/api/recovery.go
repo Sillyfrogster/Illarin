@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"log"
 	nethttp "net/http"
 
@@ -23,6 +24,11 @@ func Recovery(logger *log.Logger) gin.HandlerFunc {
 			route,
 			recovered,
 		)
-		c.AbortWithStatus(nethttp.StatusInternalServerError)
+		c.Abort()
+		if c.Writer.Written() {
+			noted(c, fmt.Errorf("panic: %v", recovered), "Illarin stopped halfway through an answer.")
+			return
+		}
+		Fail(c, fmt.Errorf("panic: %v", recovered), "Something went wrong. Try again.")
 	})
 }

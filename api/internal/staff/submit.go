@@ -19,13 +19,11 @@ import (
 )
 
 const (
-	noteLimit         = 1000
-	addressLimit      = 500
-	reportHourlyLimit = 20
+	noteLimit    = 1000
+	addressLimit = 500
 )
 
 var (
-	ErrTooManyReports  = errors.New("the account sent too many reports this hour")
 	ErrOwnReport       = errors.New("nobody can report themselves")
 	ErrCannotAsk       = errors.New("the creator cannot ask about this takedown")
 	ErrPublishFirst    = errors.New("the work has unpublished changes")
@@ -119,15 +117,6 @@ func (s *Service) keepReport(
 	if account != nil && *account == reporter {
 		return ErrOwnReport
 	}
-	var recent int
-	if err := tx.QueryRow(ctx, `
-		select count(*) from reports where reporter_id = $1 and created_at > now() - interval '1 hour'
-	`, reporter).Scan(&recent); err != nil {
-		return fmt.Errorf("count recent reports: %w", err)
-	}
-	if recent >= reportHourlyLimit {
-		return ErrTooManyReports
-	}
 	var open uuid.UUID
 	err = tx.QueryRow(ctx, `
 		select id from cases
@@ -145,6 +134,9 @@ func (s *Service) keepReport(
 		   set reason = excluded.reason, note = excluded.note, original = excluded.original, created_at = now()
 	`, open, reporter, sent.Reason, sent.Note, sent.Original); err != nil {
 		return fmt.Errorf("keep a report: %w", err)
+	}
+	if err := tellReported(ctx, tx, open, sent.Reason); err != nil {
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit a report: %w", err)
@@ -183,8 +175,14 @@ func (s *Service) AskAgain(ctx context.Context, owner, id uuid.UUID, rawNote str
 	if drafted.Any {
 		return ErrPublishFirst
 	}
-	if _, err := tx.Exec(ctx, `insert into cases (work_id, account_id, again_note) values ($1, $2, $3)`, id, owner, note); err != nil {
+	var opened uuid.UUID
+	if err := tx.QueryRow(ctx, `
+		insert into cases (work_id, account_id, again_note) values ($1, $2, $3) returning id
+	`, id, owner, note).Scan(&opened); err != nil {
 		return fmt.Errorf("open a case for another look: %w", err)
+	}
+	if err := tellStaff(ctx, tx, opened, "Look again", "The creator changed it and wants it back."); err != nil {
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit asking for another look: %w", err)
@@ -229,10 +227,8 @@ func (h *Handlers) report(c *gin.Context, missing, own string, keep func(uuid.UU
 		api.Refuse(c, http.StatusNotFound, missing)
 	case errors.Is(err, ErrOwnReport):
 		api.Refuse(c, http.StatusForbidden, own)
-	case errors.Is(err, ErrTooManyReports):
-		api.Refuse(c, http.StatusTooManyRequests, "You have sent 20 reports in the last hour. Try again in an hour.")
 	default:
-		api.Refuse(c, http.StatusInternalServerError, "Illarin could not send your report. Try again.")
+		api.Fail(c, err, "Illarin could not send your report. Try again.")
 	}
 }
 
@@ -262,6 +258,6 @@ func (h *Handlers) AskAgain(c *gin.Context) {
 	case errors.Is(err, ErrCannotAsk), errors.Is(err, work.ErrNotFound):
 		api.Refuse(c, http.StatusConflict, "You can't ask about this one any more.")
 	default:
-		api.Refuse(c, http.StatusInternalServerError, "Illarin could not send that. Try again.")
+		api.Fail(c, err, "Illarin could not send that. Try again.")
 	}
 }

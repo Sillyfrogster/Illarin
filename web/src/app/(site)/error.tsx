@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { DeadEnd } from "@/components/ui/dead-end";
+import { usePageFailure } from "@/lib/use-page-failure";
 
 export default function SiteError({
   error,
@@ -15,7 +16,7 @@ export default function SiteError({
     <DeadEnd
       heading="This page could not load"
       line="Illarin could not load this page. Try again."
-      note={error.digest ? `Reference ${error.digest}` : undefined}
+      note={usePageFailure(error)}
     >
       <Button onClick={retry} variant="primary">
         Try again

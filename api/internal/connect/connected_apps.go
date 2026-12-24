@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/google/uuid"
@@ -54,14 +53,4 @@ func (s *Apps) LiveByID(
 		Prefix: row.RefreshTokenPrefix, Permissions: permissionsFrom(row.Permissions),
 		ConnectedAt: row.ConnectedAt.Time, LastSeenAt: optionalTime(row.LastSeenAt),
 	}, nil
-}
-
-func (s *Apps) Throttle(
-	ctx context.Context,
-	action string,
-	source string,
-	limit int32,
-	window time.Duration,
-) error {
-	return s.takeRate(ctx, action, source, limit, window)
 }

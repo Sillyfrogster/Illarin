@@ -12,8 +12,11 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/blog"
 	"github.com/Sillyfrogster/Illarin/api/internal/connect"
 	"github.com/Sillyfrogster/Illarin/api/internal/download"
+	"github.com/Sillyfrogster/Illarin/api/internal/failure"
+	"github.com/Sillyfrogster/Illarin/api/internal/health"
 	"github.com/Sillyfrogster/Illarin/api/internal/image"
 	"github.com/Sillyfrogster/Illarin/api/internal/integration"
+	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
@@ -33,9 +36,11 @@ func Register(r *gin.Engine, s apitest.Services, d api.Deadlines) error {
 	}
 	routes := api.NewRoutes(r.Group(
 		"",
+		api.Failures(s.Failures.Note),
 		api.NoStoreCredentialResponses(),
 		api.GuardBrowserMutations(s.Apps.BrowserOrigin()),
 		api.Sessions(s.Accounts.Current),
+		limit.Accounts(s.Limits),
 	), d)
 	routes.Handle(http.MethodGet, "/healthz", d.JSON, ok)
 	routes.Handle(http.MethodGet, "/readyz", d.JSON, ok)
@@ -44,7 +49,7 @@ func Register(r *gin.Engine, s apitest.Services, d api.Deadlines) error {
 	downloads := download.NewHandlers(s.Downloads, s.Accounts)
 	posts := blog.NewHandlers(s.Blog, s.Accounts, s.MaxUploadBytes)
 
-	account.Register(routes, account.NewHandlers(s.Accounts, s.Apps, s.Blog))
+	account.Register(routes, account.NewHandlers(s.Accounts, s.Blog, s.Limits))
 	profile.Register(routes, profile.NewHandlers(s.Accounts, s.Pages, s.Versions, s.Notifications, s.MaxUploadBytes))
 	notify.Register(routes, notify.NewHandlers(s.Notifications, s.Sends))
 	page.Register(routes, page.NewHandlers(s.Pages, s.Accounts, s.Sends, s.Notifications))
@@ -58,7 +63,9 @@ func Register(r *gin.Engine, s apitest.Services, d api.Deadlines) error {
 	connect.Register(routes, connect.NewHandlers(s.Apps, s.Sends, downloads))
 	blog.Register(routes, posts)
 	integration.Register(routes, integration.NewHandlers(s.Integrations))
-	staff.Register(routes, staff.NewHandlers(staff.NewService(s.Works), s.Accounts))
+	staff.Register(routes, staff.NewHandlers(staff.NewService(s.Works), s.Accounts, s.Alerts))
+	failure.Register(routes, failure.NewHandlers(s.Failures, s.Limits))
+	health.Register(routes, s.Health)
 	return nil
 }
 

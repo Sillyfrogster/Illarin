@@ -26,7 +26,7 @@ func (h *Handlers) DeleteWork(c *gin.Context) {
 	case errors.Is(err, work.ErrWorkFrozen):
 		api.Refuse(c, http.StatusConflict, "A taken-down work cannot be deleted.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not delete the work.")
+		api.Fail(c, err, "Could not delete the work.")
 	default:
 		c.Status(http.StatusNoContent)
 	}
@@ -46,7 +46,7 @@ func (h *Handlers) RestoreWork(c *gin.Context) {
 	case errors.Is(err, work.ErrNotFound):
 		api.Refuse(c, http.StatusNotFound, "no such recoverable work")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not restore the work.")
+		api.Fail(c, err, "Could not restore the work.")
 	default:
 		c.Status(http.StatusNoContent)
 	}
@@ -64,7 +64,7 @@ func (h *Handlers) ListDeletedWorks(c *gin.Context) {
 	}
 	found, err := h.works.Deleted(c.Request.Context(), owner.ID, strings.ToLower(handle))
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Could not list deleted works.")
+		api.Fail(c, err, "Could not list deleted works.")
 		return
 	}
 	c.JSON(http.StatusOK, DeletedWorkList{Items: found})

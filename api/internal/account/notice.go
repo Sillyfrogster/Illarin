@@ -52,6 +52,23 @@ func (s *Service) TellStaffTurnedOffTwoStep(ctx context.Context, userID uuid.UUI
 	s.tell(ctx, userID, noticeStaffTurnedOffTwoStep)
 }
 
+// TellModerator emails someone who joined or left the staff
+func (s *Service) TellModerator(ctx context.Context, userID uuid.UUID, joined bool) {
+	notice := Notice{
+		Subject: "You're a moderator on Illarin",
+		Line:    "Turn on two-step sign-in in your settings to open the staff pages.",
+		Action:  "Open the staff pages", Path: "/staff",
+	}
+	if !joined {
+		notice = Notice{
+			Subject: "You're no longer a moderator on Illarin",
+			Line:    "The rest of your account stays the same.",
+			Action:  "Open Illarin", Path: "/",
+		}
+	}
+	s.tell(ctx, userID, notice)
+}
+
 func (s *Service) tell(ctx context.Context, userID uuid.UUID, notice Notice) {
 	owner, err := db.New(s.pool).TwoStepForUser(ctx, uuidValue(userID))
 	if err != nil {
@@ -63,10 +80,8 @@ func (s *Service) tell(ctx context.Context, userID uuid.UUID, notice Notice) {
 	}
 }
 
-// a notice that can't be sent never undoes the change it is about
+// a notice that can't be sent never undoes the change it is about, and the sender records it
 func (s *Service) notify(ctx context.Context, address string, notice Notice) {
 	notice.Link = s.siteURL + notice.Path
-	if err := s.sender.SendNotice(ctx, address, notice); err != nil {
-		log.Printf("account notice failed: %q", notice.Subject)
-	}
+	_ = s.sender.SendNotice(ctx, address, notice)
 }

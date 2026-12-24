@@ -24,7 +24,7 @@ func (h *Handlers) ListPreservedData(c *gin.Context) {
 	case errors.Is(err, work.ErrNotFound):
 		api.Refuse(c, http.StatusNotFound, "No such work.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not load extra file data. Try again.")
+		api.Fail(c, err, "Could not load extra file data. Try again.")
 	default:
 		served := make([]PreservedData, 0, len(found))
 		for _, namespace := range found {
@@ -60,7 +60,7 @@ func (h *Handlers) DeletePreservedData(c *gin.Context) {
 	case errors.Is(err, work.ErrNotFound):
 		api.Refuse(c, http.StatusNotFound, "This work preserves no such data.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Could not delete the preserved data.")
+		api.Fail(c, err, "Could not delete the preserved data.")
 	default:
 		c.Status(http.StatusNoContent)
 	}

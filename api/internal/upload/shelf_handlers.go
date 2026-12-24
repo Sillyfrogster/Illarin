@@ -38,7 +38,7 @@ func (h *Handlers) ListShelf(c *gin.Context) {
 	case errors.Is(err, work.ErrNotFound):
 		api.Refuse(c, http.StatusNotFound, "No such work.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Illarin could not read the shelf. Try again.")
+		api.Fail(c, err, "Illarin could not read the shelf. Try again.")
 	default:
 		c.JSON(http.StatusOK, toAPIShelf(imports))
 	}
@@ -68,7 +68,7 @@ func (h *Handlers) AddMarkdown(c *gin.Context) {
 	case errors.Is(err, work.ErrWorkFrozen):
 		api.Refuse(c, http.StatusConflict, "This work was taken down, so it can't change.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Illarin could not add the Markdown. Try again.")
+		api.Fail(c, err, "Illarin could not add the Markdown. Try again.")
 	default:
 		c.JSON(http.StatusCreated, toAPIShelf(imports))
 	}
@@ -102,7 +102,7 @@ func (h *Handlers) PlaceShelfPiece(c *gin.Context) {
 	case errors.Is(err, work.ErrInvalidBlock), errors.Is(err, work.ErrMediaNotFound):
 		api.Refuse(c, http.StatusBadRequest, err.Error())
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Illarin could not place the piece. Try again.")
+		api.Fail(c, err, "Illarin could not place the piece. Try again.")
 	default:
 		answerBlocks(c, saved)
 	}
@@ -156,7 +156,7 @@ func (h *Handlers) answerUndo(c *gin.Context, candidate *work.Candidate, saved w
 	case errors.Is(err, work.ErrInvalidBlock):
 		api.Refuse(c, http.StatusBadRequest, err.Error())
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Illarin could not undo that. Try again.")
+		api.Fail(c, err, "Illarin could not undo that. Try again.")
 	default:
 		answerBlocks(c, saved)
 	}
@@ -178,11 +178,11 @@ func (h *Handlers) PlaceShelfImport(c *gin.Context) {
 	case errors.Is(err, work.ErrInvalidBlock):
 		api.Refuse(c, http.StatusBadRequest, err.Error())
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Illarin could not place the import. Try again.")
+		api.Fail(c, err, "Illarin could not place the import. Try again.")
 	default:
 		blocks, err := block.ToBlocks(saved.Type, saved.Blocks)
 		if err != nil {
-			api.Refuse(c, http.StatusInternalServerError, "Illarin could not read the page back. Reload it.")
+			api.Fail(c, err, "Illarin could not read the page back. Reload it.")
 			return
 		}
 		c.JSON(http.StatusOK, PlacedImport{Blocks: blocks, PieceIds: placed})
@@ -215,7 +215,7 @@ func (h *Handlers) answerLetGo(c *gin.Context, candidate *work.Candidate, err, m
 	case errors.Is(err, work.ErrNotFound), errors.Is(err, missing):
 		api.Refuse(c, http.StatusNotFound, "That isn't on the shelf anymore.")
 	case err != nil:
-		api.Refuse(c, http.StatusInternalServerError, "Illarin could not let that go. Try again.")
+		api.Fail(c, err, "Illarin could not let that go. Try again.")
 	default:
 		c.Status(http.StatusNoContent)
 	}
@@ -245,7 +245,7 @@ func shelfWrite(c *gin.Context, action, param string) (uuid.UUID, uuid.UUID, *wo
 func answerBlocks(c *gin.Context, saved work.SavedBlocks) {
 	blocks, err := block.ToBlocks(saved.Type, saved.Blocks)
 	if err != nil {
-		api.Refuse(c, http.StatusInternalServerError, "Illarin could not read the page back. Reload it.")
+		api.Fail(c, err, "Illarin could not read the page back. Reload it.")
 		return
 	}
 	c.JSON(http.StatusOK, blocks)
