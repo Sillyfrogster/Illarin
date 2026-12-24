@@ -4,11 +4,14 @@ import { ChartNoAxesColumn, ShieldOff } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { Wings } from "@/components/brand/Wings";
 import { CreatorPortrait } from "@/components/media/CreatorPortrait";
+import { SupportButterfly } from "@/components/support/SupportButterfly";
+import { SupporterName } from "@/components/support/SupporterName";
 import { usePage } from "@/components/work-page/page-context";
 import { Fold } from "@/components/work-page/Section";
 import { EditName, type TopParts } from "@/components/work-page/Top";
 import { useAuth } from "@/lib/auth";
 import { cn, focusRing } from "@/lib/cn";
+import { supporter } from "@/lib/support";
 import { Desk } from "./Desk";
 import { Links } from "./Links";
 import { Numbers } from "./Numbers";
@@ -122,6 +125,7 @@ function Who({ children }: { children: ReactNode }) {
   const { all, profile } = useProfile();
   const { account } = useAuth();
   const status = profile.status.trim();
+  const supports = supporter(profile.handle);
   const whole = all && !all.nextCursor;
   const downloads = whole
     ? all.items
@@ -146,6 +150,12 @@ function Who({ children }: { children: ReactNode }) {
           priority
           size="sm"
         />
+        {supports ? (
+          <SupportButterfly
+            className="support-perch"
+            months={supports.months}
+          />
+        ) : null}
         {status && !profile.restricted ? (
           <p className="who-status">{status}</p>
         ) : null}
@@ -156,7 +166,9 @@ function Who({ children }: { children: ReactNode }) {
           className="dress-name text-ink [overflow-wrap:anywhere]"
           style={{ "--grow": theme.titleSize / 100 } as CSSProperties}
         >
-          {profile.displayName.trim() || profile.handle}
+          <SupporterName style={supports?.name}>
+            {profile.displayName.trim() || profile.handle}
+          </SupporterName>
         </h1>
         <p className="mt-1 text-ui text-mute [overflow-wrap:anywhere]">
           @{profile.handle}

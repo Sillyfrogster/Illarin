@@ -1,0 +1,114 @@
+"use client";
+
+import { SiDiscord } from "@icons-pack/react-simple-icons";
+import { HardDrive, ImagePlay, SwatchBook } from "lucide-react";
+import { useState } from "react";
+import { CreatorCard } from "@/components/profile/CreatorCard";
+import type { Profile } from "@/lib/api/query";
+import { useAuth } from "@/lib/auth";
+import { cn, focusRing } from "@/lib/cn";
+import { AGES, type NameStyle } from "@/lib/support";
+import { COLORS, ColorChoice, NameChoice, useSiteColor } from "./Choices";
+import { SupportButterfly } from "./SupportButterfly";
+
+const ALSO = [
+  {
+    icon: ImagePlay,
+    name: "GIF support",
+    note: "Profile picture, banner and covers",
+  },
+  { icon: SwatchBook, name: "Page themes", note: "Three for your works" },
+  { icon: HardDrive, name: "5 GB of space", note: "Instead of 1 GB" },
+  { icon: SiDiscord, name: "Discord role", note: "In Illarin’s server" },
+];
+
+const EXAMPLE: Profile = {
+  biography:
+    "Your biography goes here, above the covers of the works you’ve published.",
+  contactEmail: "",
+  displayName: "Your name",
+  featured: [],
+  followers: 128,
+  handle: "yourname",
+  id: "",
+  isOwner: false,
+  links: [],
+  recentVersions: [],
+  recommendationCount: 0,
+  recommendations: [],
+  restricted: false,
+  reviews: {},
+  status: "",
+  tint: "",
+  works: 12,
+};
+
+export function Benefits() {
+  const { account } = useAuth();
+  const [months, setMonths] = useState<number>(12);
+  const [name, setName] = useState<NameStyle>("dusk");
+  const [color, setColor] = useState(COLORS[0]);
+  useSiteColor(color);
+
+  return (
+    <>
+      <div className="support-ages">
+        {AGES.map((age) => (
+          <button
+            aria-pressed={months === age.months}
+            className={cn("support-age", focusRing)}
+            key={age.months}
+            onClick={() => setMonths(age.months)}
+            type="button"
+          >
+            <SupportButterfly
+              className="w-full"
+              months={age.months}
+              size="large"
+            />
+            <span className="mt-3 block text-ui font-medium sm:text-article">
+              {age.label}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-12 grid items-center gap-x-16 gap-y-12 lg:mt-16 lg:grid-cols-2">
+        <div
+          className="w-[21.5rem] max-w-full justify-self-center overflow-hidden rounded-card bg-plane shadow-card"
+          inert
+        >
+          <CreatorCard
+            example={!account}
+            handle={account?.handle ?? EXAMPLE.handle}
+            key={`${account?.handle} ${months}`}
+            start={account ? undefined : EXAMPLE}
+            wears={{ months, name }}
+          />
+        </div>
+        <div className="grid gap-9">
+          <div className="grid gap-3.5">
+            <h3 className="text-article font-semibold text-ink">Your name</h3>
+            <NameChoice onChange={setName} value={name} />
+          </div>
+          <div className="grid gap-3.5">
+            <h3 className="text-article font-semibold text-ink">
+              Illarin’s color, seen only by you
+            </h3>
+            <ColorChoice onChange={setColor} value={color} />
+          </div>
+        </div>
+      </div>
+
+      <ul className="m-0 mt-16 grid list-none grid-cols-2 gap-x-6 gap-y-8 p-0 lg:grid-cols-4">
+        {ALSO.map(({ icon: Icon, name: title, note }) => (
+          <li className="grid justify-items-center text-center" key={title}>
+            <Icon aria-hidden="true" className="size-6 text-accent" />
+            <p className="mt-3 text-article font-semibold text-ink">{title}</p>
+            <p className="text-ui text-mute">{note}</p>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

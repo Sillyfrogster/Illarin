@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { ConnectedApps } from "@/components/connect/ConnectedApps";
 import { Shell } from "@/components/layout/Shell";
+import { SupportRows } from "@/components/support/SupportRows";
 import { Alert } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { AppName } from "@/lib/api/query";
@@ -151,6 +152,7 @@ export function Settings({
         <SettingsSection id="connected-apps" title="Linked apps">
           <ConnectedApps />
         </SettingsSection>
+        <SupportRows />
         <SettingsSection id="your-data" title="Your data">
           <DataRows account={account} />
         </SettingsSection>

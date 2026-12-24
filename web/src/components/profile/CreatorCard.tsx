@@ -5,9 +5,12 @@ import Link from "next/link";
 import { type CSSProperties, type ReactElement, useState } from "react";
 import { Wings } from "@/components/brand/Wings";
 import { CreatorPortrait } from "@/components/media/CreatorPortrait";
+import { SupportButterfly } from "@/components/support/SupportButterfly";
+import { SupporterName } from "@/components/support/SupporterName";
 import { PreviewCard } from "@/components/ui/preview-card";
 import { fetchProfile, fetchWorks, type Profile } from "@/lib/api/query";
 import { cn } from "@/lib/cn";
+import { type Supporter, supporter } from "@/lib/support";
 import { workDisplayName } from "@/lib/work-name";
 import { workHref } from "@/lib/work-url";
 import { FollowButton } from "./FollowButton";
@@ -36,11 +39,22 @@ export function CreatorHover({
 
 const at = (place: number) => ({ "--n": place }) as CSSProperties;
 
-function CreatorCard({ handle, start }: { handle: string; start?: Profile }) {
+export function CreatorCard({
+  example = false,
+  handle,
+  start,
+  wears,
+}: {
+  example?: boolean;
+  handle: string;
+  start?: Profile;
+  wears?: Pick<Supporter, "months" | "name">;
+}) {
   const [changed, setChanged] = useState<Partial<Profile>>({});
   const { data } = useQuery({
     queryKey: ["profiles", handle],
     queryFn: () => fetchProfile(handle),
+    enabled: !example,
     initialData: start,
     staleTime: FRESH,
   });
@@ -48,9 +62,11 @@ function CreatorCard({ handle, start }: { handle: string; start?: Profile }) {
     queryKey: ["profiles", handle, "works"],
     queryFn: async () =>
       (await fetchWorks({ creator: handle, limit: 8 })).items,
+    enabled: !example,
     staleTime: FRESH,
   });
   const profile = data ? { ...data, ...changed } : null;
+  const supports = wears ?? supporter(handle);
   const covers = [
     ...new Map(
       [...(profile?.featured ?? []), ...(works.data ?? [])].map((one) => [
@@ -89,11 +105,19 @@ function CreatorCard({ handle, start }: { handle: string; start?: Profile }) {
       </div>
       <div className="px-5 pb-5">
         <div className="flex items-end justify-between gap-4">
-          <CreatorPortrait
-            className="-mt-9 size-18 ring-4 ring-plane"
-            handle={handle}
-            picture={profile?.avatar}
-          />
+          <div className="relative -mt-9">
+            <CreatorPortrait
+              className="size-18 ring-4 ring-plane"
+              handle={handle}
+              picture={profile?.avatar}
+            />
+            {supports ? (
+              <SupportButterfly
+                className="support-perch"
+                months={supports.months}
+              />
+            ) : null}
+          </div>
           {profile && !profile.isOwner ? (
             <FollowButton
               following={profile.following ?? false}
@@ -108,7 +132,9 @@ function CreatorCard({ handle, start }: { handle: string; start?: Profile }) {
           className="mt-3 block truncate text-article font-semibold text-ink hover:text-accent"
           href={`/@${handle}`}
         >
-          {profile?.displayName || handle}
+          <SupporterName style={supports?.name}>
+            {profile?.displayName || handle}
+          </SupporterName>
         </Link>
         <p className="truncate text-meta text-mute">
           @{handle}
@@ -121,7 +147,7 @@ function CreatorCard({ handle, start }: { handle: string; start?: Profile }) {
             {about}
           </p>
         ) : null}
-        {covers.length || works.isPending ? (
+        {covers.length || works.isLoading ? (
           <ul className="m-0 mt-4 grid list-none grid-cols-4 gap-2 p-0">
             {covers.length
               ? covers.map((one, place) => (

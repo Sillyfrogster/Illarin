@@ -11,9 +11,11 @@ import {
   ViewTransition,
 } from "react";
 import { CreatorHover } from "@/components/profile/CreatorCard";
+import { SupporterName } from "@/components/support/SupporterName";
 import type { BrowseWork, NsfwPreference, WorkDetail } from "@/lib/api/query";
 import { cn } from "@/lib/cn";
 import { appOnly } from "@/lib/one-app";
+import { supporter } from "@/lib/support";
 import { workDisplayName } from "@/lib/work-name";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
@@ -162,7 +164,9 @@ export function BrowseCard({
                 href={`/@${work.creator}`}
                 prefetch={false}
               >
-                {work.creator}
+                <SupporterName still style={supporter(work.creator)?.name}>
+                  {work.creator}
+                </SupporterName>
               </Link>
             </CreatorHover>
           ) : null}

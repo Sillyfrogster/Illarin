@@ -9,6 +9,7 @@
 @import "../components/browse/browse.css";
 @import "../components/profile/profile.css";
 @import "../components/staff/staff.css";
+@import "../components/support/support.css";
 @source "../app";
 @source "../components";
 @source "../lib";

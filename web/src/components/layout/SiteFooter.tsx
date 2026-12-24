@@ -1,14 +1,17 @@
-import { SiDiscord, SiKofi } from "@icons-pack/react-simple-icons";
+import { SiDiscord } from "@icons-pack/react-simple-icons";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { FooterAppearance } from "@/components/layout/FooterAppearance";
 import { shellClasses } from "@/components/layout/Shell";
+import { SupportButterfly } from "@/components/support/SupportButterfly";
 import { BLOG_HOME } from "@/lib/blog-paths";
 import { navLink } from "@/lib/cn";
-import { DISCORD_INVITE, KOFI_PAGE } from "@/lib/contact";
+import { DISCORD_INVITE } from "@/lib/contact";
 import { LEGAL_DOCUMENTS } from "@/lib/legal-documents";
+import { supportAt } from "@/lib/support";
 
 export function SiteFooter() {
+  const { month, share } = supportAt("some");
   const destinations = [
     { label: "Guide", href: "/docs" },
     { label: "Blog", href: BLOG_HOME },
@@ -31,6 +34,13 @@ export function SiteFooter() {
             <div className="mt-4">
               <FooterAppearance />
             </div>
+            <Link
+              className="mt-3 flex min-h-control w-fit items-center gap-2.5 text-ui text-ink hover:text-accent"
+              href="/support"
+            >
+              <SupportButterfly className="w-7" fill={share} />
+              {month} is {share}% paid for
+            </Link>
             <p className="mt-4 text-meta text-mute">© 2026 Illarin</p>
           </div>
 
@@ -53,17 +63,6 @@ export function SiteFooter() {
                 >
                   <SiDiscord aria-hidden="true" className="size-4" title="" />
                   Discord
-                </a>
-              </li>
-              <li>
-                <a
-                  className="flex min-h-control w-fit items-center gap-2 text-ui font-medium text-ink decoration-accent underline-offset-4 hover:underline"
-                  href={KOFI_PAGE}
-                  rel="noopener"
-                  target="_blank"
-                >
-                  <SiKofi aria-hidden="true" className="size-4" title="" />
-                  Ko-fi
                 </a>
               </li>
             </ul>

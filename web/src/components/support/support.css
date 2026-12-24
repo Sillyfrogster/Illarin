@@ -1,0 +1,236 @@
+@property --fill {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 100;
+}
+
+.support-butterfly {
+  position: relative;
+  display: inline-block;
+  aspect-ratio: 712 / 619;
+}
+
+.support-wing {
+  position: absolute;
+  inset: 0 50% 0 0;
+  transform-origin: 100% 50%;
+}
+
+.support-wing[data-side="right"] {
+  inset: 0 0 0 50%;
+  transform-origin: 0 50%;
+  --from: 100%;
+  --lean: -1;
+  --root: 0%;
+}
+
+.support-wing::after,
+.support-butterfly[data-filling] .support-wing::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--picture) var(--from, 0%) 0 / 200% 100% no-repeat;
+}
+
+.support-butterfly[data-filling] .support-wing::before {
+  filter: grayscale(1) brightness(0.62);
+  opacity: 0.5;
+}
+
+/* color spreads out from the body as the month is paid */
+.support-butterfly[data-filling] .support-wing::after {
+  mask-image: radial-gradient(
+    circle farthest-side at var(--root, 100%) 48%,
+    #000 calc(var(--fill) * 1.02%),
+    transparent calc(var(--fill) * 1.02% + min(var(--fill), 7) * 1%)
+  );
+}
+
+.support-opening {
+  padding-top: 1.5rem;
+  text-align: center;
+}
+
+.support-bill {
+  display: grid;
+  grid-template-areas: "wings wings" "paid bill";
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  justify-items: center;
+  gap: 1rem 2rem;
+}
+
+.support-bill .support-butterfly {
+  grid-area: wings;
+  width: min(27rem, 80vw);
+}
+
+.support-sum {
+  display: grid;
+  align-self: start;
+  gap: 0.125rem;
+}
+
+.support-sum[data-side="paid"] {
+  grid-area: paid;
+  justify-self: end;
+}
+
+.support-sum[data-side="bill"] {
+  grid-area: bill;
+  justify-self: start;
+}
+
+@media (min-width: 64rem) {
+  .support-bill {
+    grid-template-areas: "paid wings bill";
+    grid-template-columns: 1fr auto 1fr;
+    column-gap: 3.5rem;
+  }
+
+  .support-sum {
+    align-self: center;
+  }
+}
+
+.support-ages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (min-width: 48rem) {
+  .support-ages {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.support-age {
+  cursor: pointer;
+  padding: 1.25rem 0.75rem 1rem;
+  border-radius: var(--radius-plate);
+  color: var(--v-mute);
+  transition: background-color 80ms;
+}
+
+.support-age:hover {
+  background: var(--v-inset);
+  color: var(--v-ink);
+}
+
+.support-age[aria-pressed="true"] {
+  background: var(--v-plane);
+  color: var(--v-ink);
+}
+
+.support-perch {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 56%;
+  translate: -38% -46%;
+  rotate: -14deg;
+  filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.55));
+}
+
+.supporter-name {
+  background: var(--paint) 0 0 / 220% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.supporter-name[data-name="violet"] {
+  --paint: linear-gradient(100deg, #b89aff, #e6d9ff 28%, #a583ff 55%, #b89aff);
+}
+
+.supporter-name[data-name="gold"] {
+  --paint: linear-gradient(100deg, #e0b25a, #fff0c2 28%, #cf9a3f 55%, #e0b25a);
+}
+
+.supporter-name[data-name="dusk"] {
+  --paint: linear-gradient(100deg, #ff9fc2, #c9a2ff 32%, #86b8ff 62%, #ff9fc2);
+}
+
+.supporter-name[data-name="frost"] {
+  --paint: linear-gradient(100deg, #9fdcf5, #f4fcff 28%, #7fc4ea 55%, #9fdcf5);
+}
+
+.supporter-name[data-name="rose"] {
+  --paint: linear-gradient(100deg, #ff8fb0, #ffd9e4 28%, #ff7aa5 55%, #ff8fb0);
+}
+
+.supporter-name[data-name="ember"] {
+  --paint: linear-gradient(100deg, #ff8a5c, #ffd27a 32%, #ff6b5e 62%, #ff8a5c);
+}
+
+.supporter-name[data-name="mint"] {
+  --paint: linear-gradient(100deg, #6fdcae, #d8ffe9 28%, #55c9a4 55%, #6fdcae);
+}
+
+.supporter-name[data-name="silver"] {
+  --paint: linear-gradient(100deg, #b4bac4, #ffffff 28%, #949ca9 55%, #b4bac4);
+}
+
+@media (forced-colors: active) {
+  .supporter-name {
+    background: none;
+    -webkit-text-fill-color: currentcolor;
+    color: inherit;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .support-bill .support-butterfly {
+    animation: support-fill 1.8s cubic-bezier(0.25, 0.6, 0.2, 1) 0.25s backwards;
+  }
+
+  .support-bill .support-wing {
+    animation: support-open 1.5s cubic-bezier(0.3, 0, 0.2, 1) backwards;
+  }
+
+  .support-perch .support-wing,
+  .support-age:hover .support-wing {
+    animation: support-settle 0.9s cubic-bezier(0.3, 0, 0.2, 1);
+  }
+
+  .supporter-name-lit {
+    animation: supporter-light 1.4s var(--ease-wipe) backwards;
+  }
+
+  .supporter-name-lit:hover {
+    background-position-x: 100%;
+    transition: background-position 1s var(--ease-wipe);
+  }
+}
+
+@keyframes support-fill {
+  from {
+    --fill: 0;
+  }
+}
+
+@keyframes support-open {
+  from {
+    transform: scaleX(0.12) skewY(calc(var(--lean, 1) * 14deg));
+  }
+}
+
+@keyframes support-settle {
+  0%,
+  45% {
+    transform: scaleX(0.25) skewY(calc(var(--lean, 1) * 10deg));
+  }
+  22%,
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes supporter-light {
+  from {
+    background-position-x: 100%;
+  }
+}
