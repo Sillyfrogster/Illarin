@@ -1,7 +1,6 @@
 "use client";
 
-import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
-import { CircleUserRound, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -23,62 +22,49 @@ import { DestinationIcon } from "./DestinationIcon";
 import { accountDestinations, isCurrentPage } from "./destinations";
 import { SIGN_OUT_FAILURE, useSignOut } from "./use-sign-out";
 
-/** AccountMenu is the header's avatar: your pages, the theme and sign out, or sign in and create an account. */
 export function AccountMenu() {
   const pathname = usePathname();
   const { account, identity, writer } = useAuth();
   const [open, setOpen] = useState(false);
-  const { signingOut, failed, signOut } = useSignOut(() => setOpen(false));
+  const { signingOut, failed, signOut } = useSignOut();
 
   if (account === undefined) return <span className="block size-control" />;
-  const groups = account ? accountDestinations(account, writer) : [];
+  if (!account) return <SignInButton pathname={pathname} />;
+  const groups = accountDestinations(account, writer);
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <Button className="rounded-full text-ink" size="icon" variant="ghost">
-          {account ? (
-            <Portrait
-              className="size-7"
-              handle={account.handle}
-              picture={identity.avatarUrl}
-            />
-          ) : (
-            <CircleUserRound aria-hidden="true" />
-          )}
+          <Portrait
+            className="size-7"
+            handle={account.handle}
+            picture={identity.avatarUrl}
+          />
           <span className="sr-only">Account menu</span>
         </Button>
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" className="w-72">
-        {account ? (
-          <DropdownMenuItem asChild className="gap-3 py-2">
-            <Link href={`/@${account.handle}`}>
-              <Portrait
-                className="size-10 text-lede"
-                handle={account.handle}
-                picture={identity.avatarUrl}
-              />
-              <span className="min-w-0 leading-tight">
-                <span className="block truncate font-medium">
-                  {identity.displayName || `@${account.handle}`}
-                </span>
-                {identity.displayName ? (
-                  <span className="block truncate text-meta text-mute">
-                    @{account.handle}
-                  </span>
-                ) : null}
+        <DropdownMenuItem asChild className="gap-3 py-2">
+          <Link href={`/@${account.handle}`}>
+            <Portrait
+              className="size-10 text-lede"
+              handle={account.handle}
+              picture={identity.avatarUrl}
+            />
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate font-medium">
+                {identity.displayName || `@${account.handle}`}
               </span>
-            </Link>
-          </DropdownMenuItem>
-        ) : (
-          <div className="grid grid-cols-2 gap-1.5">
-            <Way href="/sign-in" variant="primary">
-              Sign in
-            </Way>
-            <Way href="/sign-up">Create account</Way>
-          </div>
-        )}
+              {identity.displayName ? (
+                <span className="block truncate text-meta text-mute">
+                  @{account.handle}
+                </span>
+              ) : null}
+            </span>
+          </Link>
+        </DropdownMenuItem>
 
         {groups.map((group) => (
           <DropdownMenuGroup key={group[0].id}>
@@ -107,46 +93,42 @@ export function AccountMenu() {
         <DropdownMenuSeparator />
         <AppearanceChoices />
 
-        {account ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              disabled={signingOut}
-              onSelect={(event) => {
-                event.preventDefault();
-                signOut();
-              }}
-            >
-              <LogOut aria-hidden="true" className="text-mute" />
-              {signingOut ? "Signing out…" : "Sign out"}
-            </DropdownMenuItem>
-            {failed ? (
-              <p role="alert" className="px-2.5 pt-1 pb-2 text-meta text-stop">
-                {SIGN_OUT_FAILURE}
-              </p>
-            ) : null}
-          </>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          disabled={signingOut}
+          onSelect={(event) => {
+            event.preventDefault();
+            signOut();
+          }}
+        >
+          <LogOut aria-hidden="true" className="text-mute" />
+          {signingOut ? "Signing out…" : "Sign out"}
+        </DropdownMenuItem>
+        {failed ? (
+          <p role="alert" className="px-2.5 pt-1 pb-2 text-meta text-stop">
+            {SIGN_OUT_FAILURE}
+          </p>
         ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
-function Way({
-  children,
-  href,
-  variant,
-}: {
-  children: string;
-  href: string;
-  variant?: "primary";
-}) {
+const DOORS = ["/sign-in", "/sign-up", "/forgot-password", "/reset-password"];
+
+function SignInButton({ pathname }: { pathname: string }) {
+  const back = pathname === "/" || DOORS.includes(pathname) ? "" : pathname;
   return (
-    <DropdownMenuPrimitive.Item asChild>
-      <Button asChild className="px-2 outline-none" variant={variant}>
-        <Link href={href}>{children}</Link>
-      </Button>
-    </DropdownMenuPrimitive.Item>
+    <Button asChild>
+      <Link
+        aria-current={pathname === "/sign-in" ? "page" : undefined}
+        href={
+          back ? `/sign-in?returnTo=${encodeURIComponent(back)}` : "/sign-in"
+        }
+      >
+        Sign in
+      </Link>
+    </Button>
   );
 }
 

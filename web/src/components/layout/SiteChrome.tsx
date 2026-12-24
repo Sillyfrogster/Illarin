@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { UnlessClosing } from "@/components/account/Closing";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
 
@@ -12,7 +13,9 @@ export function SiteChrome({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <SiteHeader />
-      <main id="main-content">{children}</main>
+      <main id="main-content">
+        <UnlessClosing>{children}</UnlessClosing>
+      </main>
       <SiteFooter />
     </>
   );

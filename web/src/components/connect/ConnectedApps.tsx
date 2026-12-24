@@ -1,6 +1,6 @@
 "use client";
 
-import { Plug, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -191,20 +191,13 @@ export function ConnectedApps() {
   }
 
   return (
-    <section aria-labelledby="connected-apps">
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div className="min-w-0 max-w-[52ch]">
-          <h2
-            className="font-display text-section font-medium tracking-tight text-ink"
-            id="connected-apps"
-          >
-            Linked apps
-          </h2>
-          <p className="mt-2 font-prose text-ui text-mute">
-            Each entry is one app installation you approved. Remove one to stop
-            its access immediately.
-          </p>
-        </div>
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+        <p className="min-w-0 flex-1 basis-40 text-ui text-mute">
+          {apps?.length === 0
+            ? "None yet. Start linking in your app, then enter the code it shows you."
+            : "Removing an app stops its access right away."}
+        </p>
         <div className="flex flex-wrap items-center gap-2">
           {unusedCount > 0 ? (
             confirmingUnused ? (
@@ -235,7 +228,7 @@ export function ConnectedApps() {
               </Button>
             )
           ) : null}
-          <Button asChild variant="secondary">
+          <Button asChild className="-mr-4 text-ink" variant="ghost">
             <Link href="/connect">Link an app</Link>
           </Button>
         </div>
@@ -251,7 +244,7 @@ export function ConnectedApps() {
         </div>
       ) : null}
 
-      <div aria-busy={apps === undefined} className="mt-6">
+      <div aria-busy={apps === undefined} className="mt-3">
         {apps === undefined ? (
           <p aria-live="polite" className="font-ui text-ui text-mute">
             Loading your linked apps…
@@ -270,19 +263,7 @@ export function ConnectedApps() {
               Try again
             </Button>
           </div>
-        ) : apps.length === 0 ? (
-          <div className="flex flex-wrap items-center gap-4 rounded-plate bg-deep px-6 py-6">
-            <Plug
-              aria-hidden="true"
-              className="size-6 shrink-0 text-mute"
-              strokeWidth={1.5}
-            />
-            <p className="min-w-0 flex-1 basis-64 font-prose text-ui text-mute">
-              No linked apps. Start linking in your app, then enter the code it
-              shows you.
-            </p>
-          </div>
-        ) : (
+        ) : apps.length === 0 ? null : (
           <ItemGroup label="Linked apps">
             {apps.map((app) => (
               <ConnectedAppRow
@@ -299,6 +280,6 @@ export function ConnectedApps() {
           </ItemGroup>
         )}
       </div>
-    </section>
+    </div>
   );
 }

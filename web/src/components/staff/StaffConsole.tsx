@@ -4,6 +4,7 @@ import { ArrowLeft, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
+import { NeedsTwoStep } from "@/components/account/NeedsTwoStep";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { AccountMenu } from "@/components/layout/AccountMenu";
 import { NothingHere } from "@/components/layout/NothingHere";
@@ -44,12 +45,13 @@ import {
 
 /** The console's own shell, with sections down the side and the page's own header above its panels. */
 export function StaffConsole({ children }: { children: ReactNode }) {
-  const { account } = useAuth();
+  const { account, twoStep } = useAuth();
 
   if (account === undefined) {
     return <PageWaiting>Checking your account…</PageWaiting>;
   }
   if (!isStaff(account)) return <NothingHere />;
+  if (!twoStep) return <NeedsTwoStep />;
 
   return (
     <SidebarProvider>

@@ -23,7 +23,8 @@ const CLAUSES: LegalClause[] = [
         </p>
         <p>
           Every account also has the handle you chose, and the date it was
-          created.
+          created. For each device you are signed in on, we keep the name of its
+          browser and system, when you signed in and when you last used it.
         </p>
 
         <h3>1.2 What you upload</h3>
@@ -162,10 +163,14 @@ const CLAUSES: LegalClause[] = [
     body: (
       <>
         <p>
-          Illarin sets a cookie holding your session when you sign in, and two
-          short-lived cookies during a Discord sign-in so that it can bring you
-          back to the page you started from. All three are strictly necessary to
-          sign you in. Counting page views sets no cookie.
+          Illarin sets a cookie holding your session when you sign in, which
+          lasts 60 days from your last visit. Another remembers for a year that
+          you have signed in on this browser before, so that somebody guessing
+          your password elsewhere can&rsquo;t hold up your own sign-in. A
+          short-lived one waits for your two-step code, and two more bring you
+          back to the page you started from during a Discord sign-in. All of
+          them are strictly necessary to sign you in. Counting page views sets
+          no cookie.
         </p>
         <p>
           Your browser also keeps a few display choices locally, which never
@@ -304,12 +309,14 @@ const CLAUSES: LegalClause[] = [
         <p>
           You can see and change most of your data in your account settings,
           including your email address, your password, your handle, your
-          connected apps, and your content preferences. Deleting a work or your
-          account is a normal control, not a request you have to file.
+          connected apps, and your content preferences. You can download a copy
+          of your data there too. Deleting a work or your account is a normal
+          control, not a request you have to file. A deleted account can be
+          brought back for 30 days, and is destroyed after that.
         </p>
         <p>
-          For anything else — a copy of your data, a correction you cannot make
-          yourself, an objection, or withdrawing consent — write to{" "}
+          For anything else — a correction you cannot make yourself, an
+          objection, or withdrawing consent — write to{" "}
           <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>. If you are in
           California you have further rights under the CCPA and CPRA. If you are
           in the EEA or UK you have further rights under the GDPR and UK GDPR,

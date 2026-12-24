@@ -1,12 +1,12 @@
-import { AccountForm } from "@/components/auth/AccountForm";
-import { AuthPage } from "@/components/auth/AuthPage";
+import { SignIn } from "@/components/account/SignIn";
+import { uploadCovers } from "@/lib/home";
 import { safeInternalReturnPath } from "@/lib/internal-return";
 
 const DISCORD_ERRORS: Record<string, string> = {
-  cancelled: "Discord sign-in was cancelled. Nothing changed.",
+  cancelled: "You left Discord before signing in.",
   "email-conflict":
-    "That verified address already belongs to another Illarin account. No accounts were merged.",
-  failed: "Discord could not sign you in. Please try again.",
+    "Another account already uses your Discord email. Sign in with email, then connect Discord in Settings.",
+  failed: "Discord didn't sign you in. Try again.",
 };
 
 export const metadata = { title: "Sign in" };
@@ -14,28 +14,16 @@ export const metadata = { title: "Sign in" };
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{
-    discord?: string | string[];
-    returnTo?: string | string[];
-  }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const query = await searchParams;
-  const discord = Array.isArray(query.discord)
-    ? query.discord[0]
-    : query.discord;
-  const returnTo = safeInternalReturnPath(query.returnTo);
-
   return (
-    <AuthPage
-      returnTo={returnTo}
-      switchTo={{ href: "/sign-up", label: "Create an account" }}
-      title="Sign in to Illarin"
-    >
-      <AccountForm
-        mode="sign-in"
-        discordError={discord ? DISCORD_ERRORS[discord] : undefined}
-        returnTo={returnTo}
-      />
-    </AuthPage>
+    <SignIn
+      closed={query.closed !== undefined}
+      code={query.step === "code"}
+      covers={await uploadCovers()}
+      discordTrouble={DISCORD_ERRORS[String(query.discord)]}
+      returnTo={safeInternalReturnPath(query.returnTo)}
+    />
   );
 }

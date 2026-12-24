@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { NeedsTwoStep } from "@/components/account/NeedsTwoStep";
 import { Shell } from "@/components/layout/Shell";
 import { Gate } from "@/components/ui/gate";
 import { Waiting } from "@/components/ui/waiting";
@@ -15,7 +16,7 @@ export function AdminPage({
   heading: string;
   hint: string;
 }) {
-  const { account } = useAuth();
+  const { account, twoStep } = useAuth();
   const admin = account?.role === "admin";
 
   return (
@@ -38,7 +39,7 @@ export function AdminPage({
             line="Only an admin can use these controls."
           />
         ) : null}
-        {account && admin ? children : null}
+        {account && admin ? twoStep ? children : <NeedsTwoStep /> : null}
       </div>
     </Shell>
   );

@@ -13,6 +13,7 @@ export function buildRobots(origin: string): MetadataRoute.Robots {
         "/download/",
         "/link",
         "/settings",
+        "/welcome",
         "/upload",
         "/sign-in",
         "/sign-up",

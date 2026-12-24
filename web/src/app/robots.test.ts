@@ -28,6 +28,7 @@ test("keeps crawlers off the API, downloads and the link handover", () => {
 test("keeps crawlers off the pages that need an account or carry a token", () => {
   for (const path of [
     "/settings",
+    "/welcome",
     "/upload",
     "/sign-in",
     "/sign-up",

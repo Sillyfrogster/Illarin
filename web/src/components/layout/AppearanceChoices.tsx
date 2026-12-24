@@ -11,7 +11,7 @@ import {
   type ThemePreference,
 } from "@/lib/theme";
 
-const CHOICES = [
+export const APPEARANCES = [
   { value: "system", label: "System", Icon: Monitor },
   { value: "light", label: "Light", Icon: Sun },
   { value: "dark", label: "Dark", Icon: Moon },
@@ -34,7 +34,7 @@ export function AppearanceChoices() {
       }}
       value={preference}
     >
-      {CHOICES.map(({ value, label, Icon }) => (
+      {APPEARANCES.map(({ value, label, Icon }) => (
         <DropdownMenuPrimitive.RadioItem
           className={cn(
             "relative isolate flex h-segment cursor-pointer items-center justify-center gap-1.5 rounded-chip text-ui text-mute transition-colors duration-80 outline-none select-none data-highlighted:text-ink data-[state=checked]:font-medium data-[state=checked]:text-ink [&_svg]:size-4",

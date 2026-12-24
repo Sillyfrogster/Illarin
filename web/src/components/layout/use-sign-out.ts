@@ -6,7 +6,8 @@ import { useAuth } from "@/lib/auth";
 export const SIGN_OUT_FAILURE =
   "Could not sign out. Check your connection and try again.";
 
-export function useSignOut(onSignedOut: () => void) {
+// signing out loads the home page afresh, so nothing of the account stays on screen
+export function useSignOut() {
   const { signOut } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -16,10 +17,8 @@ export function useSignOut(onSignedOut: () => void) {
     setFailed(false);
     try {
       await signOut();
-      onSignedOut();
     } catch {
       setFailed(true);
-    } finally {
       setSigningOut(false);
     }
   }

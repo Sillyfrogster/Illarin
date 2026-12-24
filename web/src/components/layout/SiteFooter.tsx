@@ -1,6 +1,7 @@
 import { SiDiscord, SiKofi } from "@icons-pack/react-simple-icons";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { FooterAppearance } from "@/components/layout/FooterAppearance";
 import { shellClasses } from "@/components/layout/Shell";
 import { BLOG_HOME } from "@/lib/blog-paths";
 import { navLink } from "@/lib/cn";
@@ -27,7 +28,10 @@ export function SiteFooter() {
             >
               Download the brand kit
             </a>
-            <p className="mt-8 text-meta text-mute">© 2026 Illarin</p>
+            <div className="mt-4">
+              <FooterAppearance />
+            </div>
+            <p className="mt-4 text-meta text-mute">© 2026 Illarin</p>
           </div>
 
           <nav aria-label="Site">

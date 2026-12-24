@@ -1,19 +1,20 @@
-import { Suspense } from "react";
-import { AuthPage } from "@/components/auth/AuthPage";
-import { VerificationPanel } from "@/components/auth/VerificationPanel";
-import { Waiting } from "@/components/ui/waiting";
+import { VerifyEmail } from "@/components/account/VerifyEmail";
+import { uploadCovers } from "@/lib/home";
+import { safeInternalReturnPath } from "@/lib/internal-return";
 
 export const metadata = { title: "Verify your email" };
 
-export default function VerifyEmailPage() {
+export default async function VerifyEmailPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ returnTo?: string | string[]; token?: string }>;
+}) {
+  const { returnTo, token } = await searchParams;
   return (
-    <AuthPage
-      title="Verify your email"
-      introduction="Verification is required before publishing or connecting an app. You can keep browsing while the account is unverified."
-    >
-      <Suspense fallback={<Waiting>Opening your verification link…</Waiting>}>
-        <VerificationPanel />
-      </Suspense>
-    </AuthPage>
+    <VerifyEmail
+      covers={await uploadCovers()}
+      returnTo={safeInternalReturnPath(returnTo)}
+      token={token}
+    />
   );
 }

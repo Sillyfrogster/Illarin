@@ -18,6 +18,8 @@ type AuthContextValue = {
   account: SignedInAccount | null | undefined;
   writer: boolean;
   identity: OwnIdentity;
+  closesAt?: string;
+  twoStep: boolean;
   refresh: () => Promise<void>;
   setAccount: (account: SignedInAccount | null) => void;
   signOut: () => Promise<void>;
@@ -30,12 +32,27 @@ const NO_IDENTITY: OwnIdentity = {};
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+// the Back button can bring back a whole page kept from before a sign-in or sign-out
+function reloadKeptPage(event: PageTransitionEvent) {
+  if (event.persisted) window.location.reload();
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<SignedInAccount | null | undefined>(
     undefined,
   );
   const [writer, setWriter] = useState(false);
   const [identity, setIdentity] = useState<OwnIdentity>(NO_IDENTITY);
+  const [closesAt, setClosesAt] = useState<string>();
+  const [twoStep, setTwoStep] = useState(false);
+
+  const clear = useCallback(() => {
+    setAccount(null);
+    setWriter(false);
+    setIdentity(NO_IDENTITY);
+    setClosesAt(undefined);
+    setTwoStep(false);
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -45,9 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         { cache: "no-store" },
       );
       if (!state) {
-        setAccount(null);
-        setWriter(false);
-        setIdentity(NO_IDENTITY);
+        clear();
         return;
       }
       setAccount(state.user);
@@ -56,35 +71,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         displayName: state.displayName,
         avatarUrl: state.avatarUrl,
       });
+      setClosesAt(state.closesAt);
+      setTwoStep(state.twoStep);
     } catch {
-      setAccount(null);
-      setWriter(false);
-      setIdentity(NO_IDENTITY);
+      clear();
     }
-  }, []);
+  }, [clear]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
+  useEffect(() => {
+    window.addEventListener("pageshow", reloadKeptPage);
+    return () => window.removeEventListener("pageshow", reloadKeptPage);
+  }, []);
+
   const signOut = useCallback(async () => {
     const { response } = await api<void>("POST", "/v1/auth/sign-out");
     if (!response.ok) throw new Error("Could not sign out");
-    setAccount(null);
-    setWriter(false);
-    setIdentity(NO_IDENTITY);
+    window.location.assign("/");
   }, []);
 
   const value = useMemo(
     () => ({
       account,
+      closesAt,
       identity,
       refresh,
       setAccount,
       signOut,
+      twoStep,
       writer,
     }),
-    [account, identity, refresh, signOut, writer],
+    [account, closesAt, identity, refresh, signOut, twoStep, writer],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -94,4 +114,14 @@ export function useAuth() {
   const value = useContext(AuthContext);
   if (!value) throw new Error("useAuth must be used inside AuthProvider");
   return value;
+}
+
+// useOwnAccount leaves for the sign-in page when a kept page outlives the sign-in it was made for
+export function useOwnAccount(first: SignedInAccount) {
+  const { account } = useAuth();
+  const gone = account === null;
+  useEffect(() => {
+    if (gone) window.location.replace("/sign-in");
+  }, [gone]);
+  return gone ? null : (account ?? first);
 }
