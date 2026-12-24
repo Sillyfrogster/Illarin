@@ -141,7 +141,7 @@ func TestOnlyStaffReadTheReportAndItCoversThirtyDaysThroughToday(t *testing.T) {
 		insert into daily_totals (day, kind, work_id, count) values
 			(current_date - 1, 'visit', null, 40), (current_date - 1, 'download', $2, 3),
 			(current_date - 1, 'download', $1, 5), (current_date - 29, 'sign_up', null, 2),
-			(current_date - 30, 'sign_up', null, 9), (current_date, 'send', $2, 1)
+			(current_date - 30, 'sign_up', null, 9), (current_date - 31, 'download', $2, 4), (current_date, 'send', $2, 1)
 	`, other, workID); err != nil {
 		t.Fatalf("insert totals: %v", err)
 	}
@@ -167,10 +167,10 @@ func TestOnlyStaffReadTheReportAndItCoversThirtyDaysThroughToday(t *testing.T) {
 	if last.Visits != 40 || last.Downloads != 8 || last.Sends != 0 || first.SignUps != 2 || first.Day != report.From {
 		t.Fatalf("days = first %+v, last %+v", first, last)
 	}
-	if report.Previous != (staff.ReportTotals{SignUps: 9}) {
-		t.Fatalf("previous 30 days = %+v, want only the 9 sign-ups on the day before the report", report.Previous)
+	if len(report.Before) != 30 || report.Before[29].SignUps != 9 || report.Before[29].Day >= report.From {
+		t.Fatalf("the days before end with %+v, want the 9 sign-ups on the day before the report", report.Before[len(report.Before)-1])
 	}
-	if len(report.TopWorks) != 2 || report.TopWorks[0].ID != other.String() || report.TopWorks[0].Downloads != 5 ||
+	if len(report.TopWorks) != 2 || report.TopWorks[0].ID != other.String() || report.TopWorks[0].Downloads != 5 || report.TopWorks[1].Before != 4 ||
 		report.TopWorks[0].Name != "Quiet Shelf" || report.TopWorks[0].Cover != nil || report.TopWorks[1].ID != workID {
 		t.Fatalf("top works = %+v", report.TopWorks)
 	}

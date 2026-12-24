@@ -7,16 +7,18 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/readerkey"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 const (
-	// ReportDays is how many complete days the report covers
-	ReportDays = 30
 	// EventRetentionDays is how long a raw event stays before the nightly rollup deletes it
 	EventRetentionDays  = 30
 	topWorks            = 10
 	rollupAfterMidnight = 20 * time.Minute
 )
+
+// ReportLengths are the runs of days a report can cover
+var ReportLengths = []int{7, 30, 90}
 
 // RunRollup rolls up once at start and then every day shortly after midnight UTC until the context ends
 func (s *Service) RunRollup(ctx context.Context, onError func(error)) {
@@ -68,21 +70,23 @@ func (s *Service) Rollup(ctx context.Context, now time.Time) error {
 	return nil
 }
 
-// Report reads the last 30 days through today, every day present even when nothing happened
-func (s *Service) Report(ctx context.Context, now time.Time) (Report, error) {
+// Report reads the days through today and as many before them, quiet days included
+func (s *Service) Report(ctx context.Context, now time.Time, length int) (Report, error) {
 	through := now.UTC().Truncate(24 * time.Hour)
-	from := through.AddDate(0, 0, -(ReportDays - 1))
-	report := Report{From: day(from), Through: day(through), Days: make([]ReportDay, ReportDays), TopWorks: []ReportWork{}}
-	for i := range report.Days {
-		report.Days[i].Day = day(from.AddDate(0, 0, i))
+	from := through.AddDate(0, 0, -(length - 1))
+	start := from.AddDate(0, 0, -length)
+	days := make([]ReportDay, 2*length)
+	for i := range days {
+		days[i].Day = day(start.AddDate(0, 0, i))
 	}
+	report := Report{From: day(from), Through: day(through), Before: days[:length], Days: days[length:]}
 	rows, err := s.pool.Query(ctx, `
 		select day, kind, sum(count)::int from (
 			select day, kind, count from daily_totals where day >= $1::date and day < $2::date
 			union all
 			select day, kind, count(*)::int from events where day = $2::date group by day, kind
 		) as counted group by day, kind
-	`, report.From, report.Through)
+	`, day(start), report.Through)
 	if err != nil {
 		return Report{}, fmt.Errorf("read the daily totals: %w", err)
 	}
@@ -94,7 +98,7 @@ func (s *Service) Report(ctx context.Context, now time.Time) (Report, error) {
 		if err := rows.Scan(&on, &kind, &count); err != nil {
 			return Report{}, fmt.Errorf("read a daily total: %w", err)
 		}
-		entry := &report.Days[int(on.Sub(from).Hours()/24)]
+		entry := &days[int(on.Sub(start).Hours()/24)]
 		switch kind {
 		case "visit":
 			entry.Visits = count
@@ -111,58 +115,48 @@ func (s *Service) Report(ctx context.Context, now time.Time) (Report, error) {
 	if err := rows.Err(); err != nil {
 		return Report{}, fmt.Errorf("read the daily totals: %w", err)
 	}
-	report.Previous, err = s.totalsBetween(ctx, day(from.AddDate(0, 0, -ReportDays)), day(from.AddDate(0, 0, -1)))
-	if err != nil {
-		return Report{}, err
-	}
-	works, err := s.pool.Query(ctx, `
-		select total.work_id, work.name, work.type, work.cover_media_id, work.is_nsfw,
-		       sum(total.count)::int as downloads
+	report.TopWorks, err = s.topWorks(ctx, day(start), report.From, report.Through)
+	return report, err
+}
+
+func (s *Service) topWorks(ctx context.Context, start, from, through string) ([]ReportWork, error) {
+	rows, err := s.pool.Query(ctx, `
+		select total.work_id, work.name, work.type, coalesce(owner.username, ''), work.cover_media_id, work.is_nsfw,
+		       coalesce(sum(total.count) filter (where total.day >= $2::date), 0)::int as downloads,
+		       coalesce(sum(total.count) filter (where total.day < $2::date), 0)::int
 		  from (
-			select work_id, count from daily_totals
-			 where kind = 'download' and day >= $1::date and day < $2::date
+			select day, work_id, count from daily_totals
+			 where kind = 'download' and day >= $1::date and day < $3::date
 			union all
-			select work_id, count(*)::int from events
-			 where kind = 'download' and day = $2::date group by work_id
-		  ) total join works work on work.id = total.work_id
-		 group by total.work_id, work.name, work.type, work.cover_media_id, work.is_nsfw
-		 order by downloads desc, work.name limit $3
-	`, report.From, report.Through, topWorks)
+			select day, work_id, count(*)::int from events
+			 where kind = 'download' and day = $3::date group by day, work_id
+		  ) total
+		  join works work on work.id = total.work_id
+		  left join users owner on owner.id = work.owner_id
+		 group by total.work_id, work.name, work.type, owner.username, work.cover_media_id, work.is_nsfw
+		having sum(total.count) filter (where total.day >= $2::date) > 0
+		 order by downloads desc, work.name limit $4
+	`, start, from, through, topWorks)
 	if err != nil {
-		return Report{}, fmt.Errorf("read the most downloaded works: %w", err)
+		return nil, fmt.Errorf("read the most downloaded works: %w", err)
 	}
-	defer works.Close()
-	for works.Next() {
+	works, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ReportWork, error) {
 		var top ReportWork
 		var cover *uuid.UUID
 		var nsfw *bool
-		if err := works.Scan(&top.ID, &top.Name, &top.Type, &cover, &nsfw, &top.Downloads); err != nil {
-			return Report{}, fmt.Errorf("read a most downloaded work: %w", err)
+		if err := row.Scan(&top.ID, &top.Name, &top.Type, &top.Creator, &cover, &nsfw, &top.Downloads, &top.Before); err != nil {
+			return ReportWork{}, err
 		}
 		if cover != nil {
 			address := s.works.ImageAddress(*cover, "thumb", nsfw != nil && *nsfw, false)
 			top.Cover = &address
 		}
-		report.TopWorks = append(report.TopWorks, top)
-	}
-	return report, works.Err()
-}
-
-// totalsBetween sums every kind over a run of days, both ends included
-func (s *Service) totalsBetween(ctx context.Context, from, through string) (ReportTotals, error) {
-	var totals ReportTotals
-	err := s.pool.QueryRow(ctx, `
-		select coalesce(sum(count) filter (where kind = 'visit'), 0)::int,
-		       coalesce(sum(count) filter (where kind = 'download'), 0)::int,
-		       coalesce(sum(count) filter (where kind = 'send'), 0)::int,
-		       coalesce(sum(count) filter (where kind = 'sign_up'), 0)::int,
-		       coalesce(sum(count) filter (where kind = 'publish'), 0)::int
-		  from daily_totals where day between $1::date and $2::date
-	`, from, through).Scan(&totals.Visits, &totals.Downloads, &totals.Sends, &totals.SignUps, &totals.Publishes)
+		return top, nil
+	})
 	if err != nil {
-		return ReportTotals{}, fmt.Errorf("read the totals of the days before: %w", err)
+		return nil, fmt.Errorf("read a most downloaded work: %w", err)
 	}
-	return totals, nil
+	return works, nil
 }
 
 func day(at time.Time) string {

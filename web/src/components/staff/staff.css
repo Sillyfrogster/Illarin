@@ -1,0 +1,228 @@
+/* the colors sit on the page because the phone menu opens outside .staff */
+html:has(.staff) {
+  --staff-rail: light-dark(#f3f3f4, #000000);
+  --staff-canvas: light-dark(#fafafa, #0d0d0e);
+  --rose: light-dark(#a12645, #ff9db4);
+  --rose-wash: light-dark(#ffe7ed, #3a1822);
+  --amber: light-dark(#875000, #f3bd5f);
+  --amber-wash: light-dark(#fff0d4, #35260d);
+  --violet: var(--v-accent);
+  --violet-wash: var(--v-accent-wash);
+  --blue: light-dark(#1c56a8, #86b8ff);
+  --blue-wash: light-dark(#e4efff, #13263f);
+  --green: light-dark(#1a6b38, #7fd79a);
+  --green-wash: light-dark(#dff5e6, #12301d);
+  --grey: var(--v-mute);
+  --grey-wash: var(--v-fill);
+  scrollbar-gutter: auto;
+}
+
+.staff {
+  display: flex;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--staff-canvas);
+}
+
+html:has(.staff) [data-tone] {
+  color: var(--tone);
+  background: var(--tone-wash);
+}
+
+html:has(.staff) [data-tone="rose"] {
+  --tone: var(--rose);
+  --tone-wash: var(--rose-wash);
+}
+html:has(.staff) [data-tone="amber"] {
+  --tone: var(--amber);
+  --tone-wash: var(--amber-wash);
+}
+html:has(.staff) [data-tone="violet"] {
+  --tone: var(--violet);
+  --tone-wash: var(--violet-wash);
+}
+html:has(.staff) [data-tone="blue"] {
+  --tone: var(--blue);
+  --tone-wash: var(--blue-wash);
+}
+html:has(.staff) [data-tone="green"] {
+  --tone: var(--green);
+  --tone-wash: var(--green-wash);
+}
+html:has(.staff) [data-tone="grey"] {
+  --tone: var(--grey);
+  --tone-wash: var(--grey-wash);
+}
+
+.staff-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  view-transition-name: none;
+}
+
+.staff-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--type-ui);
+}
+
+.staff-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--v-rule) 60%, transparent);
+  background: var(--v-plane);
+  font-size: var(--type-meta);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--v-mute);
+}
+
+.staff-table td {
+  height: 3.25rem;
+  padding: 0 0.75rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--v-rule) 35%, transparent);
+  color: var(--v-ink);
+}
+
+.staff-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.staff-table :is(th, td):first-child {
+  padding-left: 1rem;
+}
+
+.staff-table :is(th, td):last-child {
+  padding-right: 1rem;
+}
+
+.staff-table tbody tr[data-row] {
+  cursor: pointer;
+  transition: background-color 80ms;
+}
+
+.staff-table tbody tr[data-row]:hover {
+  background: var(--v-inset);
+}
+
+.staff-table tbody tr[data-here="true"] {
+  background: var(--v-fill);
+  box-shadow: inset 2px 0 0 var(--v-accent);
+}
+
+.staff-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.staff-table .narrow {
+  display: none;
+}
+
+/* a narrow list keeps only the columns that say what the row is */
+.staff-list {
+  container: staff-list / inline-size;
+}
+
+@container staff-list (max-width: 54rem) {
+  .staff-table .wide {
+    display: none;
+  }
+}
+
+@container staff-list (max-width: 34rem) {
+  .staff-table .mid {
+    display: none;
+  }
+
+  .staff-table .narrow {
+    display: block;
+  }
+}
+
+.staff-inspect {
+  display: flex;
+  flex-direction: column;
+  width: 27rem;
+  flex: none;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius-art);
+  background: var(--v-plane);
+}
+
+@media (max-width: 1100px) {
+  .staff-inspect {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 50;
+    width: min(27rem, 100vw);
+    border-radius: 0;
+    box-shadow: var(--shadow-popover);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .staff-inspect {
+    animation: staff-inspect 220ms var(--ease-wipe);
+  }
+}
+
+@keyframes staff-inspect {
+  from {
+    opacity: 0;
+    transform: translateX(1rem);
+  }
+}
+
+.staff-plot {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  margin-left: 3rem;
+  touch-action: pan-y;
+}
+
+.staff-plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.staff-plot-line {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px solid color-mix(in oklab, var(--v-rule) 55%, transparent);
+  font-size: var(--type-meta);
+  line-height: 1;
+  color: var(--v-mute);
+}
+
+.staff-plot-line span {
+  position: absolute;
+  right: calc(100% + 0.75rem);
+  transform: translateY(-50%);
+}
+
+.staff-keys {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.staff-plot:has(.staff-keys:focus-visible) {
+  outline: 1px solid var(--v-accent);
+  outline-offset: 0.5rem;
+  border-radius: 4px;
+}

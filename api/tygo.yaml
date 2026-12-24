@@ -193,6 +193,7 @@ packages:
     preserve_comments: "none"
     type_mappings:
       time.Time: "string"
+      uuid.UUID: "string"
     include_files:
       - "shapes.go"
   - path: "github.com/Sillyfrogster/Illarin/api/internal/image"

@@ -34,6 +34,9 @@ func (s *Service) TakeDown(ctx context.Context, id, actorID uuid.UUID, reason st
 	if err != nil {
 		return fmt.Errorf("take down work: %w", err)
 	}
+	if err := recordWork(ctx, tx, actorID, ActionTakeDown, id, takenDown.OwnerID, takenDown.PublicName, reason); err != nil {
+		return err
+	}
 	if err := tellOwner(ctx, tx, id, takenDown.OwnerID, notify.WorkTakenDown, notify.Words{
 		WorkName: takenDown.PublicName, Reason: reason,
 	}); err != nil {
@@ -45,7 +48,7 @@ func (s *Service) TakeDown(ctx context.Context, id, actorID uuid.UUID, reason st
 	return nil
 }
 
-func (s *Service) LiftTakedown(ctx context.Context, id uuid.UUID) error {
+func (s *Service) LiftTakedown(ctx context.Context, id, actorID uuid.UUID) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin lifting a takedown: %w", err)
@@ -58,6 +61,9 @@ func (s *Service) LiftTakedown(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return fmt.Errorf("lift takedown: %w", err)
 	}
+	if err := recordWork(ctx, tx, actorID, ActionRestoreWork, id, cleared.OwnerID, cleared.PublicName, ""); err != nil {
+		return err
+	}
 	if err := tellOwner(ctx, tx, id, cleared.OwnerID, notify.WorkRestored, notify.Words{
 		WorkName: cleared.PublicName,
 	}); err != nil {
@@ -67,6 +73,17 @@ func (s *Service) LiftTakedown(ctx context.Context, id uuid.UUID) error {
 		return fmt.Errorf("commit lifting the takedown: %w", err)
 	}
 	return nil
+}
+
+func recordWork(
+	ctx context.Context, tx pgx.Tx, actor uuid.UUID, action Action, work uuid.UUID, owner pgtype.UUID, name, reason string,
+) error {
+	done := deed{actor: actor, action: action, work: &work, workName: name, reason: reason}
+	if owner.Valid {
+		id := uuid.UUID(owner.Bytes)
+		done.account = &id
+	}
+	return record(ctx, tx, done)
 }
 
 // tellOwner records a staff decision for the work's owner and never names the staff member who made it.

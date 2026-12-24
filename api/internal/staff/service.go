@@ -1,4 +1,4 @@
-// Package staff holds what staff do to accounts and works, restricting profiles and taking down works
+// Package staff holds what staff see and decide about accounts and works, and the record of it
 package staff
 
 import (
@@ -13,7 +13,7 @@ import (
 var (
 	ErrProfileNotFound       = errors.New("profile does not exist")
 	ErrNotRestricted         = errors.New("profile is not restricted")
-	ErrInvalidReason         = errors.New("invalid restricted reason")
+	ErrInvalidReason         = errors.New("invalid reason")
 	ErrWorkNotFound          = errors.New("work not found")
 	ErrInvalidTakedownReason = errors.New("invalid takedown reason")
 )

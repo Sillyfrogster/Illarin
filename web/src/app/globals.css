@@ -8,6 +8,7 @@
 @import "../components/work/slices.css";
 @import "../components/browse/browse.css";
 @import "../components/profile/profile.css";
+@import "../components/staff/staff.css";
 @source "../app";
 @source "../components";
 @source "../lib";

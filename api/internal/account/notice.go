@@ -35,12 +35,22 @@ var (
 		Line:    "Your Illarin account now opens without a code. " + notYou,
 		Action:  "Open settings", Path: "/settings",
 	}
+	noticeStaffTurnedOffTwoStep = Notice{
+		Subject: "Two-step sign-in was turned off",
+		Line:    "The Illarin team turned it off on request. " + notYou,
+		Action:  "Reset password", Path: "/forgot-password",
+	}
 	noticeClosing = Notice{
 		Subject: "Your Illarin account will be deleted",
 		Line:    "Your works and profile are hidden now and deleted in 30 days. Sign in before then to keep your account.",
 		Action:  "Keep my account", Path: "/sign-in?returnTo=%2Fsettings",
 	}
 )
+
+// TellStaffTurnedOffTwoStep emails the owner after an admin turned off their two-step sign-in
+func (s *Service) TellStaffTurnedOffTwoStep(ctx context.Context, userID uuid.UUID) {
+	s.tell(ctx, userID, noticeStaffTurnedOffTwoStep)
+}
 
 func (s *Service) tell(ctx context.Context, userID uuid.UUID, notice Notice) {
 	owner, err := db.New(s.pool).TwoStepForUser(ctx, uuidValue(userID))

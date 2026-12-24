@@ -130,17 +130,24 @@ func (s *Service) TurnOffTwoStep(ctx context.Context, userID uuid.UUID, code str
 		return fmt.Errorf("begin two-step removal: %w", err)
 	}
 	defer tx.Rollback(ctx)
-	queries := db.New(tx)
+	if err := RemoveTwoStep(ctx, db.New(tx), userID); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit two-step removal: %w", err)
+	}
+	s.tell(ctx, userID, noticeTwoStepOff)
+	return nil
+}
+
+// RemoveTwoStep forgets the authenticator key and the backup codes together
+func RemoveTwoStep(ctx context.Context, queries *db.Queries, userID uuid.UUID) error {
 	if err := queries.TurnOffTwoStep(ctx, uuidValue(userID)); err != nil {
 		return fmt.Errorf("turn off two-step sign-in: %w", err)
 	}
 	if err := queries.DeleteBackupCodes(ctx, uuidValue(userID)); err != nil {
 		return fmt.Errorf("remove backup codes: %w", err)
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit two-step removal: %w", err)
-	}
-	s.tell(ctx, userID, noticeTwoStepOff)
 	return nil
 }
 

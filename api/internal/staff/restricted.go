@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
@@ -13,7 +14,17 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const restrictedReasonLimit = 500
+const reasonLimit = 500
+
+var reasonNeeded = fmt.Sprintf("Give a reason of up to %d characters.", reasonLimit)
+
+func cleanReason(raw string) (string, error) {
+	reason := strings.TrimSpace(raw)
+	if reason == "" || utf8.RuneCountInString(reason) > reasonLimit {
+		return "", ErrInvalidReason
+	}
+	return reason, nil
+}
 
 type Restricted struct {
 	Reason       string
@@ -48,9 +59,9 @@ func (s *Service) RestrictProfile(
 	admin api.Account,
 	handle, rawReason string,
 ) (Restricted, error) {
-	reason := strings.TrimSpace(rawReason)
-	if reason == "" || len([]rune(reason)) > restrictedReasonLimit {
-		return Restricted{}, ErrInvalidReason
+	reason, err := cleanReason(rawReason)
+	if err != nil {
+		return Restricted{}, err
 	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -72,7 +83,7 @@ func (s *Service) RestrictProfile(
 	if err != nil {
 		return Restricted{}, fmt.Errorf("restrict profile: %w", err)
 	}
-	if err := recordRestrictedProfileAudit(ctx, tx, admin.ID, subject, "restrict", reason); err != nil {
+	if err := record(ctx, tx, deed{actor: admin.ID, action: ActionRestrictProfile, account: &subject, reason: reason}); err != nil {
 		return Restricted{}, err
 	}
 	if err := notify.Record(ctx, tx, notify.Event{
@@ -103,7 +114,7 @@ func (s *Service) RestoreProfile(ctx context.Context, admin api.Account, handle 
 	if lifted.RowsAffected() == 0 {
 		return ErrNotRestricted
 	}
-	if err := recordRestrictedProfileAudit(ctx, tx, admin.ID, subject, "restore", ""); err != nil {
+	if err := record(ctx, tx, deed{actor: admin.ID, action: ActionRestoreProfile, account: &subject}); err != nil {
 		return err
 	}
 	if err := notify.Record(ctx, tx, notify.Event{
@@ -126,23 +137,7 @@ func lockAccountByHandle(ctx context.Context, tx pgx.Tx, handle string) (uuid.UU
 		return uuid.Nil, ErrProfileNotFound
 	}
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("lock the account being restricted: %w", err)
+		return uuid.Nil, fmt.Errorf("lock the account: %w", err)
 	}
 	return accountID, nil
-}
-
-func recordRestrictedProfileAudit(
-	ctx context.Context,
-	tx pgx.Tx,
-	actor, subject uuid.UUID,
-	action, reason string,
-) error {
-	_, err := tx.Exec(ctx, `
-		insert into restricted_profile_audits (id, actor_id, subject_id, action, reason)
-		values ($1, $2, $3, $4, $5)
-	`, uuid.New(), actor, subject, action, reason)
-	if err != nil {
-		return fmt.Errorf("record restricted profile audit: %w", err)
-	}
-	return nil
 }

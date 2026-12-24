@@ -396,38 +396,3 @@ func TestRestoringGivesBackEveryRetainedField(t *testing.T) {
 		t.Fatalf("restricted survived restoration: %d", again.Code)
 	}
 }
-
-func TestRestrictingAndRestoringBothLeaveAnAuditRecord(t *testing.T) {
-	t.Parallel()
-	stack := newRestrictedStack(t)
-	stack.restrict(t, stack.admin, ownerHandle, "Impersonating another creator.")
-	stack.restore(t, stack.admin, ownerHandle)
-	stack.restrict(t, stack.admin, ownerHandle, "Doing it again.")
-
-	rows, err := stack.pool.Query(context.Background(), `
-		select actor.username, audit.subject_id, audit.action, audit.recorded_at
-		  from restricted_profile_audits audit
-		  join users actor on actor.id = audit.actor_id
-		 order by audit.recorded_at, audit.action
-	`)
-	if err != nil {
-		t.Fatalf("read audits: %v", err)
-	}
-	defer rows.Close()
-	var actions []string
-	for rows.Next() {
-		var actor, action string
-		var subject uuid.UUID
-		var at time.Time
-		if err := rows.Scan(&actor, &subject, &action, &at); err != nil {
-			t.Fatalf("read an audit: %v", err)
-		}
-		if actor != "site.admin" || subject != stack.ownerID || at.IsZero() {
-			t.Fatalf("audit = %s %s %s %v", actor, subject, action, at)
-		}
-		actions = append(actions, action)
-	}
-	if len(actions) != 3 {
-		t.Fatalf("audits = %v, want one per action", actions)
-	}
-}

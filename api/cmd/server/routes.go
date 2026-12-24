@@ -82,7 +82,7 @@ func registerRoutes(r *gin.Engine, s services, d api.Deadlines, ready readiness)
 	connect.Register(routes, connect.NewHandlers(s.Apps, s.Sends, downloads))
 	blog.Register(routes, posts)
 	integration.Register(routes, integration.NewHandlers(s.Integrations))
-	staff.Register(routes, staff.NewHandlers(staff.NewService(s.Works)))
+	staff.Register(routes, staff.NewHandlers(staff.NewService(s.Works), s.Accounts))
 	return nil
 }
 
