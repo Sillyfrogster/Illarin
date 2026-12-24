@@ -19,11 +19,9 @@ Internet -> DNS and TLS proxy -> Illarin gateway -> web and API -> PostgreSQL
 ```
 
 The Compose stack runs PostgreSQL, the Go API, the Next.js site, an internal
-nginx gateway, Umami for page view counts, and a Datadog agent that ships
-logs and host metrics to Datadog. The agent reads Docker through a proxy that
-allows only read requests, and it replaces the client address at the start of
-each gateway log line with `[client]`. Uploaded blobs remain on the host. nginx
-may serve a blob only after the API authorizes it with `X-Accel-Redirect`.
+nginx gateway, and Umami for page view counts. Uploaded blobs remain on the
+host. nginx may serve a blob only after the API authorizes it with
+`X-Accel-Redirect`.
 
 Illarin answers at `SITE_URL`. The blog lives under `/blog` with the rest of the
 site. A hostname beginning with `blog.` is only a permanent redirect to that
@@ -41,7 +39,6 @@ The included deployment has these current integration requirements:
 - a container registry that holds `illarin-api` and `illarin-web` images tagged
   with full Git commit SHAs;
 - an SMTP relay or Microsoft Graph application credentials for account email;
-- a Datadog API key for the monitoring service in `compose.prod.yaml`;
 - an off-host, restic-compatible repository for production backups.
 
 Discord sign-in is optional. NPMPlus is also optional: `compose.npmplus.yaml`
@@ -55,7 +52,7 @@ port instead.
 - three DNS names, the site and its `blog.` and `analytics.` subdomains, and
   a TLS-terminating reverse proxy that forwards all three to the gateway;
 - a GitHub fork or another way to build and publish both application images;
-- SMTP or Microsoft 365 credentials, and a Datadog API key;
+- SMTP or Microsoft 365 credentials;
 - enough persistent storage for PostgreSQL, uploads, image replacement, and the
   configured free-space reserve.
 
@@ -161,8 +158,8 @@ The backup job writes a PostgreSQL dump first, then uploads that dump and the
 immutable blob directory to restic while blob deletion is locked. Uploaded post
 media and avatars are blobs, so they travel with it. The image cache is
 disposable and is not backed up, and the blog's social cards are composed on request
-rather than stored, so a restore has nothing to rebuild. Retention defaults to
-30 daily snapshots.
+rather than stored, so a restore has nothing to rebuild. The timer runs it every
+6 hours, and each snapshot is kept for `RESTIC_KEEP_DAYS`, 30 by default.
 
 Configure `RESTIC_REPOSITORY`, the standard `AWS_*` credentials required by an
 S3-compatible destination, and the `restic-password` secret. Then initialize,
@@ -181,6 +178,20 @@ into an isolated directory and scratch PostgreSQL instance, apply its
 blob sizes and hashes. Do not make the first restore attempt during an outage or
 write a rehearsal over production data.
 
-Monitor backup failures and age, disk space, container health, certificate
-expiry, and Microsoft application-secret expiry. A healthy deployment without
-a tested off-host restore is not recoverable.
+A healthy deployment without a tested off-host restore is not recoverable.
+
+## Alerts
+
+An admin chooses the Discord channel and email address for alerts on the staff
+pages, under "Team and alerts". Illarin posts there when an error repeats, a
+backup fails or is late, the disk is nearly full, or account emails stop
+sending. What broke and why is on the errors page for 30 days, and in the API
+container's log when the database is down.
+
+Illarin can't report its own outage, so the `Site check` workflow does it from
+GitHub every 10 minutes. It needs the repository variable `PRODUCTION_URL` and
+the repository secret `ALERT_DISCORD_WEBHOOK`. It posts when the site goes down
+and when it is back. GitHub pauses scheduled workflows in a public repository
+after 60 days without activity.
+
+Watch certificate expiry and Microsoft application-secret expiry yourself.

@@ -1,0 +1,48 @@
+name: Site check
+
+on:
+  schedule:
+    - cron: "7-59/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+
+concurrency:
+  group: site-check
+
+jobs:
+  check:
+    if: vars.PRODUCTION_URL != ''
+    name: Check that the site answers
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      SITE: ${{ vars.PRODUCTION_URL }}
+      WEBHOOK: ${{ secrets.ALERT_DISCORD_WEBHOOK }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Ask the site and its API
+        id: ask
+        run: |
+          for path in /api/readyz /browse; do
+            curl --fail --silent --show-error --output /dev/null \
+              --max-time 20 --retry 4 --retry-delay 20 --retry-all-errors "${SITE%/}$path"
+          done
+
+      - name: Tell staff when the answer changed
+        if: ${{ !cancelled() }}
+        env:
+          NOW: ${{ steps.ask.outcome }}
+        run: |
+          before="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/site-check.yml/runs?status=completed&per_page=1" \
+            --jq '.workflow_runs[0].conclusion // "success"')"
+          if [[ "$NOW" == "$before" || -z "$WEBHOOK" ]]; then
+            exit 0
+          fi
+          said="Illarin is down. $SITE did not answer for over a minute."
+          if [[ "$NOW" == "success" ]]; then
+            said="Illarin is back."
+          fi
+          jq --null-input --arg said "$said" '{content: $said}' |
+            curl --fail --silent --show-error --max-time 20 --header "Content-Type: application/json" --data @- "$WEBHOOK"

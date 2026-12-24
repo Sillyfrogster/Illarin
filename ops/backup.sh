@@ -20,28 +20,4 @@ if [[ "$action" != "run" && "$action" != "init" && "$action" != "check" ]]; then
 fi
 
 take_operation_lock
-started_at="$(date +%s)"
-
-report_result() {
-  local status="$?"
-  local success=0
-  local finished_at
-  local duration
-
-  trap - EXIT
-  if (( status == 0 )); then
-    success=1
-  fi
-  finished_at="$(date +%s)"
-  duration=$((finished_at - started_at))
-
-  printf 'illarin.backup.success:%d|g|#env:production\n' "$success" >/dev/udp/127.0.0.1/8125 || true
-  printf 'illarin.backup.duration:%d|g|#env:production\n' "$duration" >/dev/udp/127.0.0.1/8125 || true
-  exit "$status"
-}
-
-if [[ "$action" == "run" ]]; then
-  trap report_result EXIT
-fi
-
 compose --profile tools run --rm backup "$action"

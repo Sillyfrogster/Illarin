@@ -6,10 +6,6 @@ x-log-options: &log-options
     max-size: 10m
     max-file: "5"
 
-x-app-labels: &app-labels
-  com.datadoghq.tags.env: production
-  com.datadoghq.tags.version: "${ILLARIN_VERSION:?Set ILLARIN_VERSION}"
-
 services:
   db:
     image: postgres:18.6-alpine3.23
@@ -30,9 +26,6 @@ services:
     networks:
       - backend
     logging: *log-options
-    labels:
-      <<: *app-labels
-      com.datadoghq.tags.service: illarin-postgres
 
   migrate:
     image: "${ILLARIN_IMAGE_REGISTRY:?Set ILLARIN_IMAGE_REGISTRY}/illarin-api:${ILLARIN_VERSION:?Set ILLARIN_VERSION}"
@@ -58,7 +51,7 @@ services:
       BACKUP_TIMEOUT: "${BACKUP_TIMEOUT:-12h}"
       RESTIC_REPOSITORY: "${RESTIC_REPOSITORY:-}"
       RESTIC_PASSWORD_FILE: /run/secrets/restic_password
-      RESTIC_KEEP_DAILY: "${RESTIC_KEEP_DAILY:-30}"
+      RESTIC_KEEP_DAYS: "${RESTIC_KEEP_DAYS:-30}"
       AWS_ACCESS_KEY_ID: "${AWS_ACCESS_KEY_ID:-}"
       AWS_SECRET_ACCESS_KEY: "${AWS_SECRET_ACCESS_KEY:-}"
       AWS_DEFAULT_REGION: "${AWS_DEFAULT_REGION:-}"
@@ -101,9 +94,6 @@ services:
       SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
       DISCORD_CLIENT_ID: "${DISCORD_CLIENT_ID:-}"
       DISCORD_CLIENT_SECRET: "${DISCORD_CLIENT_SECRET:-}"
-      DD_ENV: production
-      DD_SERVICE: illarin-api
-      DD_VERSION: "${ILLARIN_VERSION:?Set ILLARIN_VERSION}"
     volumes:
       - "${ILLARIN_DATA_DIR:?Set ILLARIN_DATA_DIR}/uploads:/data/uploads"
     read_only: true
@@ -125,9 +115,6 @@ services:
       - backend
       - egress
     logging: *log-options
-    labels:
-      <<: *app-labels
-      com.datadoghq.tags.service: illarin-api
 
   web:
     image: "${ILLARIN_IMAGE_REGISTRY:?Set ILLARIN_IMAGE_REGISTRY}/illarin-web:${ILLARIN_VERSION:?Set ILLARIN_VERSION}"
@@ -136,9 +123,6 @@ services:
       API_URL: http://api:8080
       MEDIA_URL: http://gateway:8080
       SITE_URL: "${SITE_URL:?Set SITE_URL}"
-      DD_ENV: production
-      DD_SERVICE: illarin-web
-      DD_VERSION: "${ILLARIN_VERSION:?Set ILLARIN_VERSION}"
     read_only: true
     tmpfs:
       - /tmp:size=64m,mode=1777
@@ -158,9 +142,6 @@ services:
     networks:
       - backend
     logging: *log-options
-    labels:
-      <<: *app-labels
-      com.datadoghq.tags.service: illarin-web
 
   umami:
     image: ghcr.io/umami-software/umami:3.3.1
@@ -189,9 +170,6 @@ services:
     networks:
       - backend
     logging: *log-options
-    labels:
-      <<: *app-labels
-      com.datadoghq.tags.service: illarin-umami
 
   analytics-retention:
     image: postgres:18.6-alpine3.23
@@ -247,62 +225,6 @@ services:
       - backend
       - egress
     logging: *log-options
-    labels:
-      <<: *app-labels
-      com.datadoghq.tags.service: illarin-gateway
-      com.datadoghq.ad.logs: '[{"source":"nginx","service":"illarin-gateway","log_processing_rules":[{"type":"mask_sequences","name":"mask_client_address","replace_placeholder":"[client]","pattern":"^\\S+"}]}]'
-
-  docker-proxy:
-    image: tecnativa/docker-socket-proxy:v0.4.1
-    restart: unless-stopped
-    environment:
-      CONTAINERS: "1"
-      IMAGES: "1"
-      INFO: "1"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    read_only: true
-    tmpfs:
-      - /run
-      - /tmp
-    security_opt:
-      - no-new-privileges:true
-    networks:
-      - docker-api
-    logging: *log-options
-
-  datadog:
-    image: registry.datadoghq.com/agent:7
-    restart: unless-stopped
-    cgroup: host
-    depends_on:
-      - docker-proxy
-    environment:
-      DD_API_KEY: "${DD_API_KEY:?Set DD_API_KEY}"
-      DD_SITE: "${DD_SITE:-datadoghq.com}"
-      DD_ENV: production
-      DD_HOSTNAME: "${DD_HOSTNAME:-illarin-production}"
-      DOCKER_HOST: tcp://docker-proxy:2375
-      DD_LOGS_ENABLED: "true"
-      DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL: "true"
-      DD_PROCESS_CONFIG_PROCESS_COLLECTION_ENABLED: "false"
-      DD_USE_DOGSTATSD: "false"
-      DD_CONTAINER_EXCLUDE: name:illarin-datadog-1
-      DD_PROCFS_PATH: /host/proc
-      DD_CGROUPS_PATH: /host/sys/fs/cgroup
-    volumes:
-      - /proc:/host/proc:ro
-      - /sys/fs/cgroup:/host/sys/fs/cgroup:ro
-      - /var/lib/docker/containers:/var/lib/docker/containers:ro
-    security_opt:
-      - no-new-privileges:true
-    networks:
-      - docker-api
-      - egress
-    logging: *log-options
-    labels:
-      <<: *app-labels
-      com.datadoghq.tags.service: datadog-agent
 
 secrets:
   restic_password:
@@ -312,5 +234,3 @@ networks:
   backend:
     internal: true
   egress:
-  docker-api:
-    internal: true

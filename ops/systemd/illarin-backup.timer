@@ -1,8 +1,8 @@
 [Unit]
-Description=Run the Illarin backup every night
+Description=Run the Illarin backup every 6 hours
 
 [Timer]
-OnCalendar=*-*-* 03:20:00
+OnCalendar=*-*-* 03/6:20:00
 RandomizedDelaySec=30m
 Persistent=true
 Unit=illarin-backup.service
