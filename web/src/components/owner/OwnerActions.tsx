@@ -1,8 +1,14 @@
 "use client";
 
-import { Paintbrush, PenLine, Undo2 } from "lucide-react";
+import { Paintbrush, PenLine, Send, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
+import {
+  Line,
+  SendButton,
+  SendLine,
+  useGet,
+} from "@/app/(site)/a/[id]/[[...slug]]/Get";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -51,16 +57,27 @@ export function PublishButton({ small = false }: { small?: boolean }) {
 
 export function OwnerActions({ children }: { children: ReactNode }) {
   const { waiting } = useOwner();
+  const { link, linkable, target } = useGet();
   if (waiting === "draft")
     return (
       <div data-get="">
         <div className="flex flex-wrap items-center gap-2">
           <PublishButton />
+          {target ? (
+            <SendButton app={target} variant="secondary" />
+          ) : linkable.length ? (
+            <Button onClick={link}>
+              <Send aria-hidden="true" />
+              Send to your app
+            </Button>
+          ) : null}
           <OwnerTools />
         </div>
-        <p className="mt-2.5 min-h-6 text-meta text-mute">
-          {waitingLine(waiting)}
-        </p>
+        {target ? (
+          <SendLine app={target} otherwise={waitingLine(waiting)} />
+        ) : (
+          <Line>{waitingLine(waiting)}</Line>
+        )}
       </div>
     );
   return (

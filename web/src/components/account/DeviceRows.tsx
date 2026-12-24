@@ -3,20 +3,12 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { SignedInDevice } from "@/lib/api/shapes/account";
+import { usedAgo } from "@/lib/used-ago";
 import { Said } from "./fields";
 import { ask, type Trouble } from "./request";
 import { RowAction, SettingsRow } from "./SettingsRow";
 
 const SHOWN = 3;
-
-function used(when: string) {
-  const minutes = Math.round((Date.now() - new Date(when).getTime()) / 60000);
-  if (minutes < 60) return "Used within the hour";
-  const ago = new Intl.RelativeTimeFormat("en-US", { numeric: "auto" });
-  if (minutes < 1440)
-    return `Used ${ago.format(-Math.round(minutes / 60), "hour")}`;
-  return `Used ${ago.format(-Math.round(minutes / 1440), "day")}`;
-}
 
 export function DeviceRows({
   devices,
@@ -52,7 +44,7 @@ export function DeviceRows({
               <span className="min-w-0 flex-1">
                 {one.name || "Unknown device"}
                 <span className="block text-meta text-mute">
-                  {one.here ? "This device" : used(one.lastUsedAt)}
+                  {one.here ? "This device" : usedAgo(one.lastUsedAt)}
                 </span>
               </span>
               {one.here ? null : (

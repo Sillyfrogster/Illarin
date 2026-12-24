@@ -1,34 +1,54 @@
-import Link from "next/link";
-import { Suspense } from "react";
-import { ConnectionApproval } from "@/components/connect/ConnectionApproval";
-import { Shell } from "@/components/layout/Shell";
-import { Waiting } from "@/components/ui/waiting";
+import { cookies } from "next/headers";
+import { LinkPage } from "@/components/connect/LinkPage";
+import { fetchWork } from "@/lib/api/query";
+import { uploadCovers } from "@/lib/home";
+import { safeInternalReturnPath } from "@/lib/internal-return";
 import { pageMetadata } from "@/lib/site-metadata";
+import { TYPE_LABELS } from "@/lib/work-types";
+import { isWorkId, workHref } from "@/lib/work-url";
 
 export const metadata = pageMetadata(
   "Link an app",
-  "Review what an app is asking for before it reaches your account.",
+  "Link SillyTavern, Lumiverse or another app to your account.",
 );
 
-export default function ConnectPage() {
+async function workAt(path: string | undefined) {
+  const [, route, id] = path?.split(/[/?#]/) ?? [];
+  if (route !== "a" || !id || !isWorkId(id)) return null;
+  return fetchWork(id, (await cookies()).toString()).catch(() => null);
+}
+
+export default async function ConnectPage({
+  searchParams,
+}: PageProps<"/connect">) {
+  const query = await searchParams;
+  const request = typeof query.request === "string" ? query.request : undefined;
+  const returnTo = safeInternalReturnPath(query.returnTo);
+  const work = await workAt(returnTo);
+  const cover = work?.media.find((one) => one.isCover);
+  const here = new URLSearchParams();
+  if (request) here.set("request", request);
+  if (returnTo) here.set("returnTo", returnTo);
   return (
-    <div className="relative isolate overflow-hidden">
-      <Shell className="flex min-h-[calc(100svh-var(--header-height))] flex-col justify-center pt-10 pb-16 lg:pt-16">
-        <div className="mx-auto w-full max-w-[42rem]">
-          <Suspense fallback={<Waiting>Opening…</Waiting>}>
-            <ConnectionApproval />
-          </Suspense>
-          <p className="mt-12 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-rule pt-5 font-ui text-meta text-mute">
-            <span>Remove a linked app anytime in account settings.</span>
-            <Link
-              className="text-accent hover:underline"
-              href="/settings#connected-apps"
-            >
-              Linked apps
-            </Link>
-          </p>
-        </div>
-      </Shell>
-    </div>
+    <LinkPage
+      back={work && returnTo ? { href: returnTo, name: work.name } : undefined}
+      fromSettings={returnTo?.startsWith("/settings")}
+      covers={
+        work && cover
+          ? [
+              {
+                cover: cover.detailUrl,
+                creator: work.creator,
+                href: workHref(work.id, work.name),
+                id: work.id,
+                kind: TYPE_LABELS[work.type],
+                name: work.name,
+              },
+            ]
+          : await uploadCovers()
+      }
+      request={request}
+      returnTo={here.size ? `/connect?${here}` : "/connect"}
+    />
   );
 }

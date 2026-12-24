@@ -32,9 +32,12 @@ function steps(done: number, now: number | null, last: string): InstallStep[] {
 type Standing = Omit<InstallTrack, "app">;
 
 /** installTrack reads what the page can say about one connected app, or nothing when it has never been sent there. */
-export function installTrack(app: WorkConnectedApp): InstallTrack | null {
+export function installTrack(
+  app: WorkConnectedApp,
+  workName: string,
+): InstallTrack | null {
   const standing = app.send
-    ? sendStanding(app, app.send)
+    ? sendStanding(app, app.send, workName)
     : libraryStanding(app);
   return standing ? { app, ...standing } : null;
 }
@@ -52,7 +55,11 @@ function libraryStanding(app: WorkConnectedApp): Standing | null {
   };
 }
 
-function sendStanding(app: WorkConnectedApp, send: QueuedSend): Standing {
+function sendStanding(
+  app: WorkConnectedApp,
+  send: QueuedSend,
+  workName: string,
+): Standing {
   const here = app.name;
   const quiet = { stopped: null, live: false };
   switch (send.state) {
@@ -86,7 +93,7 @@ function sendStanding(app: WorkConnectedApp, send: QueuedSend): Standing {
         stopped:
           send.reason === "unsupported"
             ? `${here} no longer says it installs extensions.`
-            : sendFailureLine(send.reason),
+            : sendFailureLine(send.reason, workName, here),
       };
   }
 }

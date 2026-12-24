@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api/client";
 import type {
   WorkConnectedApp,
@@ -16,8 +16,10 @@ import {
   sendSetupState,
 } from "@/lib/work-send";
 
-const POLL_INTERVAL_MS = 8000;
-const POLL_LIMIT = 20;
+// an open app takes a work within seconds, so look often at first and ease off
+const nextLook = (looks: number) =>
+  looks < 12 ? 1000 : looks < 40 ? 3000 : 15000;
+const LOOKS = 100;
 
 export type Work = Pick<
   WorkDetail,
@@ -33,6 +35,7 @@ export type Work = Pick<
   | "allowedApps"
   | "installedAppVersions"
   | "media"
+  | "latestVersion"
 >;
 
 export function useGetWork({
@@ -49,7 +52,7 @@ export function useGetWork({
   const [busy, setBusy] = useState(false);
   const [enablingApp, setEnablingApp] = useState("");
   const [failure, setFailure] = useState("");
-  const polls = useRef(0);
+  const [turnedOn, setTurnedOn] = useState("");
 
   const read = useCallback(async () => {
     const { data } = await api<WorkConnectedAppList>(
@@ -57,7 +60,7 @@ export function useGetWork({
       `/v1/works/${work.id}/connected-apps`,
       { cache: "no-store" },
     );
-    setConnectedApps(data?.items ?? []);
+    if (data) setConnectedApps(data.items);
   }, [work.id]);
 
   useEffect(() => {
@@ -66,24 +69,28 @@ export function useGetWork({
       setConnectedApps([]);
       return;
     }
-    void read();
+    void read().catch(() => {});
   }, [account, sendable, read]);
 
   const waiting = connectedApps.some((one) => isWaiting(one.send));
   useEffect(() => {
-    if (!waiting) {
-      polls.current = 0;
-      return;
-    }
-    const timer = setInterval(() => {
-      polls.current += 1;
-      if (polls.current > POLL_LIMIT) {
-        clearInterval(timer);
-        return;
-      }
-      void read();
-    }, POLL_INTERVAL_MS);
-    return () => clearInterval(timer);
+    if (!waiting) return;
+    let looks = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const look = () => {
+      looks += 1;
+      if (!document.hidden) void read().catch(() => {});
+      if (looks < LOOKS) timer = setTimeout(look, nextLook(looks));
+    };
+    const back = () => {
+      if (!document.hidden) void read().catch(() => {});
+    };
+    timer = setTimeout(look, nextLook(0));
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", back);
+    };
   }, [waiting, read]);
 
   async function act(path: string, method: "POST" | "DELETE", body?: unknown) {
@@ -98,7 +105,7 @@ export function useGetWork({
             "error" in error &&
             typeof error.error === "string"
             ? error.error
-            : "Illarin could not do that. Try again in a moment.",
+            : "That didn't work. Try again.",
         );
         return false;
       }
@@ -140,10 +147,11 @@ export function useGetWork({
             "error" in error &&
             typeof error.error === "string"
             ? error.error
-            : `Illarin could not turn on receiving for ${app.name}. Try again.`,
+            : `Deliveries weren't turned on for ${app.appName}. Try again.`,
         );
         return;
       }
+      setTurnedOn(app.connectedAppId);
       await read();
     } catch {
       setFailure("Can't reach Illarin. Check your connection and try again.");
@@ -156,12 +164,10 @@ export function useGetWork({
   const formats = orderedFormats(work.downloads, forApp?.format ?? null);
   const downloads = work.hasPrivatePrompts ? [] : formats;
   const receiving = connectedApps.filter((one) => one.canReceive);
-  const original = work.isOwner ? work.original : null;
   const main = mainAction({
     connected: connectedApps,
     downloads,
     forApp,
-    hasOriginal: original !== null,
     readerApp: work.readerApp,
   });
 
@@ -184,10 +190,11 @@ export function useGetWork({
     enablingApp,
     failure,
     main,
-    original,
+    read,
     receiving,
     send,
     setup,
+    turnedOn,
     waiting,
   };
 }

@@ -8,10 +8,9 @@ import { cn } from "@/lib/cn";
 import { readableDate } from "@/lib/dates";
 import { downloadAddress } from "@/lib/work-send";
 
-/** leftOut names what a format does not carry in full, or nothing when it keeps everything. */
 export function leftOut(format: DownloadFormat): string {
   const missing = format.roles.filter((role) => role.verdict !== "carried");
-  if (missing.length === 0) return "Keeps everything";
+  if (missing.length === 0) return "";
   return `Leaves out ${missing.map((role) => role.label.toLowerCase()).join(", ")}`;
 }
 

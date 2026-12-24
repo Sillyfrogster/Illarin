@@ -21,7 +21,7 @@ export function installedVersionsLine(
           `${versions.length - NAMED_VERSION_LIMIT + 1} other versions`,
         ]
       : versions;
-  return `Installed by readers on ${app} ${joined(named)}.`;
+  return `Installed on ${app} ${joined(named)}.`;
 }
 
 function joined(items: string[]): string {

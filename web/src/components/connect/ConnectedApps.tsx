@@ -1,285 +1,167 @@
 "use client";
 
-import { RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { ItemGroup } from "@/components/ui/item";
-import { refusalMessage } from "@/lib/answer";
-import { api } from "@/lib/api/client";
-import { useAuth } from "@/lib/auth";
+import { Said } from "@/components/account/fields";
+import { ask, type Trouble } from "@/components/account/request";
+import { RowAction, SettingsRow } from "@/components/account/SettingsRow";
 import {
-  isConnectedAppList,
-  isUnusedApp,
-  type ManagedConnectedApp,
-} from "@/lib/connected-app-standing";
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import type {
+  ConnectedAppList,
+  ConnectedAppPermissions,
+  ManagedConnectedApp,
+} from "@/lib/api/shapes/connect";
+import { holding, isUnusedApp } from "@/lib/connected-app-standing";
+import { wakeLine } from "@/lib/linkable-apps";
 import type { Permission } from "@/lib/permissions";
-import { ConnectedAppRow } from "./ConnectedAppRow";
-
-type Notice = { kind: "said" | "trouble"; message: string };
-
-const UNREACHABLE = "Can't reach Illarin. Check your connection and try again.";
+import { usedAgo } from "@/lib/used-ago";
+import { PermissionSwitches } from "./PermissionSwitches";
 
 export function ConnectedApps() {
-  const { account } = useAuth();
-  const [apps, setApps] = useState<ManagedConnectedApp[] | null | undefined>(
-    undefined,
-  );
-  const [loadTrouble, setLoadTrouble] = useState("");
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const [removing, setRemoving] = useState("");
-  const [removingUnused, setRemovingUnused] = useState(false);
-  const [confirmingUnused, setConfirmingUnused] = useState(false);
-  const [saving, setSaving] = useState("");
+  const [apps, setApps] = useState<ManagedConnectedApp[]>();
+  const [asking, setAsking] = useState<ManagedConnectedApp | "unused">();
+  const [turnedOn, setTurnedOn] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [trouble, setTrouble] = useState<Trouble>();
 
   const load = useCallback(async () => {
-    setLoadTrouble("");
-    setApps(undefined);
-    try {
-      const { data, error, response } = await api<unknown>(
-        "GET",
-        "/v1/connected-apps",
-        { cache: "no-store" },
-      );
-      const answer = response.ok ? data : error;
-      if (!response.ok) {
-        setLoadTrouble(
-          refusalMessage(answer, "Illarin could not read your linked apps."),
-        );
-        setApps(null);
-        return;
-      }
-      if (!isConnectedAppList(answer)) {
-        setLoadTrouble("Illarin returned an incomplete list of linked apps.");
-        setApps(null);
-        return;
-      }
-      setApps(answer.items.filter((app) => !app.revokedAt));
-    } catch {
-      setLoadTrouble(UNREACHABLE);
-      setApps(null);
-    }
+    const answer = await ask<ConnectedAppList>("GET", "/v1/connected-apps");
+    setTrouble(answer.trouble);
+    if (!answer.trouble)
+      setApps(answer.data.items.filter((app) => !app.revokedAt));
   }, []);
 
-  useEffect(() => {
-    if (account === undefined) return;
-    if (!account) {
-      setApps([]);
-      return;
-    }
-    void load();
-  }, [account, load]);
+  useEffect(() => void load(), [load]);
 
-  if (!account) return null;
-
-  const busy = Boolean(removing || removingUnused || saving);
-  const unusedCount = (apps ?? []).filter((app) => isUnusedApp(app)).length;
-
-  async function changePermissions(
-    app: ManagedConnectedApp,
-    granted: Permission[],
-  ) {
-    if (busy) return;
-    setNotice(null);
-    setSaving(app.id);
-    const named = `${app.appName} — ${app.name}`;
-    try {
-      const { data, error, response } = await api<{
-        permissions: Permission[];
-      }>("PUT", `/v1/connected-apps/${app.id}/permissions`, {
-        body: { permissions: granted },
-      });
-      if (!response.ok || !data) {
-        setNotice({
-          kind: "trouble",
-          message: refusalMessage(
-            error,
-            `Illarin could not change what ${named} may do. Try again.`,
-          ),
-        });
-        return;
-      }
-      const shares = data.permissions.includes("library:sync");
-      setApps(
-        (current) =>
-          current?.map((one) =>
-            one.id === app.id
-              ? {
-                  ...one,
-                  permissions: data.permissions,
-                  installed: shares ? one.installed : 0,
-                  updatesAvailable: shares ? one.updatesAvailable : 0,
-                }
-              : one,
-          ) ?? current,
-      );
-      setNotice({ kind: "said", message: `Saved what ${named} may do.` });
-    } catch {
-      setNotice({ kind: "trouble", message: UNREACHABLE });
-    } finally {
-      setSaving("");
-    }
-  }
-
-  async function remove(app: ManagedConnectedApp) {
-    if (busy) return;
-    setNotice(null);
-    setRemoving(app.id);
-    const named = `${app.appName} — ${app.name}`;
-    try {
-      const { error, response } = await api<void>(
-        "DELETE",
-        `/v1/connected-apps/${app.id}`,
-      );
-      if (!response.ok) {
-        setNotice({
-          kind: "trouble",
-          message: refusalMessage(error, `${named} could not be removed.`),
-        });
-        return;
-      }
-
-      setApps(
-        (current) => current?.filter((one) => one.id !== app.id) ?? current,
-      );
-      setNotice({
-        kind: "said",
-        message: `Removed ${named}. It can no longer reach your account.`,
-      });
-    } catch {
-      setNotice({ kind: "trouble", message: UNREACHABLE });
-    } finally {
-      setRemoving("");
-    }
-  }
-
-  async function removeUnused() {
-    if (busy) return;
-    setNotice(null);
-    setRemovingUnused(true);
-    try {
-      const { data, error, response } = await api<{ removed: number }>(
-        "DELETE",
-        "/v1/connected-apps/unused",
-      );
-      if (!response.ok) {
-        setNotice({
-          kind: "trouble",
-          message: refusalMessage(
-            error,
-            "Unused linked apps could not be removed.",
-          ),
-        });
-        return;
-      }
-      setConfirmingUnused(false);
+  async function allow(app: ManagedConnectedApp, permissions: Permission[]) {
+    setBusy(true);
+    const answer = await ask<ConnectedAppPermissions>(
+      "PUT",
+      `/v1/connected-apps/${app.id}/permissions`,
+      { permissions },
+    );
+    if (answer.trouble) setTrouble(answer.trouble);
+    else {
+      const on = (list: Permission[]) => list.includes("work:receive");
+      if (on(permissions) !== on(app.permissions))
+        setTurnedOn(on(permissions) ? app.id : "");
       await load();
-      const count = data?.removed ?? 0;
-      setNotice({
-        kind: "said",
-        message:
-          count === 1
-            ? "Removed 1 unused linked app."
-            : `Removed ${count} unused linked apps.`,
-      });
-    } catch {
-      setNotice({ kind: "trouble", message: UNREACHABLE });
-    } finally {
-      setRemovingUnused(false);
     }
+    setBusy(false);
   }
 
+  async function unlink() {
+    if (!asking) return;
+    setBusy(true);
+    const which = asking === "unused" ? "unused" : asking.id;
+    const answer = await ask("DELETE", `/v1/connected-apps/${which}`);
+    setAsking(undefined);
+    if (answer.trouble) setTrouble(answer.trouble);
+    else await load();
+    setBusy(false);
+  }
+
+  if (!apps)
+    return trouble ? (
+      <SettingsRow
+        action={
+          <RowAction about="Linked apps" onClick={() => void load()}>
+            Try again
+          </RowAction>
+        }
+        label="Linked apps"
+        value="Your linked apps didn't load."
+      />
+    ) : null;
+
+  const unused = apps.filter((app) => isUnusedApp(app)).length;
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
-        <p className="min-w-0 flex-1 basis-40 text-ui text-mute">
-          {apps?.length === 0
-            ? "None yet. Start linking in your app, then enter the code it shows you."
-            : "Removing an app stops its access right away."}
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          {unusedCount > 0 ? (
-            confirmingUnused ? (
-              <>
-                <Button
+    <>
+      {apps.map((app) => (
+        <SettingsRow
+          key={app.id}
+          label={app.appName}
+          note={
+            <>
+              <p>
+                {[usedAgo(app.lastSeenAt), holding(app)]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              <div className="mt-2 mb-3">
+                <PermissionSwitches
                   disabled={busy}
-                  loading={removingUnused}
-                  onClick={() => void removeUnused()}
-                  variant="stop"
-                >
-                  {removingUnused ? "Removing" : `Remove ${unusedCount} unused`}
-                </Button>
-                <Button
-                  disabled={busy}
-                  onClick={() => setConfirmingUnused(false)}
-                  variant="ghost"
-                >
-                  Cancel
-                </Button>
-              </>
-            ) : (
-              <Button
-                disabled={busy}
-                onClick={() => setConfirmingUnused(true)}
-                variant="ghost"
+                  granted={app.permissions}
+                  onChange={(permissions) => void allow(app, permissions)}
+                />
+                {turnedOn === app.id ? (
+                  <output className="mt-1 block text-ink">
+                    {wakeLine(app.appName)}
+                  </output>
+                ) : null}
+              </div>
+            </>
+          }
+          value={
+            <>
+              <span className="min-w-0 flex-1">{app.name}</span>
+              <RowAction
+                about={`${app.appName}, ${app.name}`}
+                className="-mr-4"
+                onClick={() => setAsking(app)}
               >
-                Remove all unused
-              </Button>
-            )
-          ) : null}
-          <Button asChild className="-mr-4 text-ink" variant="ghost">
-            <Link href="/connect">Link an app</Link>
+                Unlink
+              </RowAction>
+            </>
+          }
+        />
+      ))}
+      <Said trouble={trouble} wait={0} />
+      <div className="-ml-4 flex flex-wrap sm:pl-42">
+        <Button asChild className="text-ink" variant="ghost">
+          <Link href="/connect?returnTo=/settings%23connected-apps">
+            {apps.length ? "Link another app" : "Link an app"}
+          </Link>
+        </Button>
+        {unused > 1 ? (
+          <Button onClick={() => setAsking("unused")} variant="ghost">
+            Unlink {unused} unused apps
           </Button>
-        </div>
+        ) : null}
       </div>
-
-      {notice ? (
-        <div className="mt-5">
-          {notice.kind === "trouble" ? (
-            <Alert tone="stop">{notice.message}</Alert>
-          ) : (
-            <Alert tone="done">{notice.message}</Alert>
-          )}
-        </div>
-      ) : null}
-
-      <div aria-busy={apps === undefined} className="mt-3">
-        {apps === undefined ? (
-          <p aria-live="polite" className="font-ui text-ui text-mute">
-            Loading your linked apps…
-          </p>
-        ) : apps === null ? (
-          <div className="flex flex-wrap items-center gap-4 rounded-plate bg-stop-wash px-5 py-4">
-            <RotateCcw
-              aria-hidden="true"
-              className="size-5 shrink-0 text-stop"
-              strokeWidth={1.6}
-            />
-            <p className="min-w-0 flex-1 basis-56 font-ui text-ui text-ink">
-              {loadTrouble}
-            </p>
-            <Button onClick={() => void load()} variant="secondary">
-              Try again
+      <AlertDialog
+        onOpenChange={(open) => (open ? null : setAsking(undefined))}
+        open={Boolean(asking)}
+      >
+        <AlertDialogContent>
+          <AlertDialogTitle>
+            {asking === "unused"
+              ? `Unlink ${unused} apps?`
+              : `Unlink ${asking?.appName}?`}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {asking === "unused"
+              ? "None of them has been used in the last 30 days."
+              : "Works waiting for it won't arrive. The works it already has stay there."}
+          </AlertDialogDescription>
+          <AlertDialogFooter>
+            <AlertDialogCancel asChild>
+              <Button variant="ghost">Cancel</Button>
+            </AlertDialogCancel>
+            <Button loading={busy} onClick={() => void unlink()} variant="stop">
+              Unlink
             </Button>
-          </div>
-        ) : apps.length === 0 ? null : (
-          <ItemGroup label="Linked apps">
-            {apps.map((app) => (
-              <ConnectedAppRow
-                app={app}
-                busy={busy}
-                key={app.id}
-                onPermissions={(granted) =>
-                  void changePermissions(app, granted)
-                }
-                onRemove={() => void remove(app)}
-                removing={removing === app.id}
-              />
-            ))}
-          </ItemGroup>
-        )}
-      </div>
-    </div>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

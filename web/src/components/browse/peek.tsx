@@ -16,8 +16,8 @@ import {
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import {
+  appCalled,
   downloadAddress,
-  installsInApp,
   mainAction,
   orderedFormats,
   readerAppFormat,
@@ -134,7 +134,6 @@ export function GetIt({
     connected: apps,
     downloads,
     forApp,
-    hasOriginal: false,
     readerApp: work.readerApp,
   });
   if (!main) {
@@ -154,7 +153,6 @@ export function GetIt({
       </div>
     );
   }
-  if (main.kind === "original") return null;
 
   if (main.kind === "send") {
     return (
@@ -179,12 +177,12 @@ export function GetIt({
             <Send aria-hidden="true" />
           )}
           {state === "done"
-            ? `Sent to ${main.app.name}`
-            : sendActionLabel(main.app, installsInApp(work.type))}
+            ? `Sent to ${appCalled(main.app, apps)}`
+            : sendActionLabel(main.app, appCalled(main.app, apps))}
         </Button>
         {state === "failed" ? (
           <p className="text-meta text-stop" role="alert">
-            Illarin could not send it. Try again.
+            {work.name} wasn't sent. Try again.
           </p>
         ) : null}
       </div>

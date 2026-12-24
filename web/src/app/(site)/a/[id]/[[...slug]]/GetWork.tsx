@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  Check,
-  CircleAlert,
-  Clock,
-  Download,
-  FileDown,
-  Plug,
-  Send,
-} from "lucide-react";
+import { Check, CircleAlert, Clock, Download, Plug, Send } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -70,7 +62,6 @@ export function GetWork({
     enablingApp,
     failure,
     main,
-    original,
     receiving,
     send,
     setup: needed,
@@ -98,7 +89,9 @@ export function GetWork({
 
   const versionsLine = installedVersionsLine(work);
   const tracks = installs
-    ? connectedApps.map(installTrack).filter((track) => track !== null)
+    ? connectedApps
+        .map((app) => installTrack(app, work.name))
+        .filter((track) => track !== null)
     : [];
   const standing = installs
     ? []
@@ -124,18 +117,18 @@ export function GetWork({
             ) : (
               <Send aria-hidden="true" />
             )}
-            {sendActionLabel(app, installs)}
+            {sendActionLabel(app, app.name)}
           </Button>
         ))
       : null;
   const back =
-    primary && stage.backSlot && (backFormat || original || sends)
+    primary && stage.backSlot && (backFormat || sends)
       ? createPortal(
           <FileContents
             main={backFormat}
             onCompare={downloads.length > 0 ? () => setComparing(true) : null}
             onDownload={downloadStarted}
-            original={original}
+            original={null}
             others={downloads.filter((one) => one !== backFormat)}
             sends={sends}
             workId={work.id}
@@ -194,7 +187,6 @@ export function GetWork({
               app={main.app}
               busy={busy}
               button={button}
-              installs={installs}
               onSend={send}
             />
             {backFormat ? (
@@ -219,30 +211,22 @@ export function GetWork({
             variant="primary"
           >
             <a
-              href={
-                main.kind === "download"
-                  ? downloadAddress({
-                      workId: work.id,
-                      format: main.format.format,
-                    })
-                  : `/download/${work.id}`
-              }
+              href={downloadAddress({
+                workId: work.id,
+                format: main.format.format,
+              })}
               onClick={downloadStarted}
             >
               {downloaded ? (
                 <Check aria-hidden="true" />
-              ) : main.kind === "download" ? (
-                <Download aria-hidden="true" />
               ) : (
-                <FileDown aria-hidden="true" />
+                <Download aria-hidden="true" />
               )}
               {downloaded
                 ? "Downloaded"
-                : main.kind === "download"
-                  ? main.label
-                    ? `Download for ${main.label}`
-                    : "Download"
-                  : "Original upload"}
+                : main.label
+                  ? `Download for ${main.label}`
+                  : "Download"}
             </a>
           </Button>
         )}
@@ -278,6 +262,7 @@ export function GetWork({
           busy={busy}
           key={app.connectedAppId}
           onDismiss={() => void dismiss(app)}
+          workName={work.name}
         />
       ))}
       {versionsLine ? (
@@ -395,13 +380,11 @@ function SendButton({
   app,
   busy,
   button,
-  installs,
   onSend,
 }: {
   app: WorkConnectedApp;
   busy: boolean;
   button: React.RefObject<HTMLElement | null>;
-  installs: boolean;
   onSend: (app: WorkConnectedApp) => Promise<boolean>;
 }) {
   const pending = isWaiting(app.send);
@@ -415,7 +398,7 @@ function SendButton({
       variant="primary"
     >
       {pending ? <Clock aria-hidden="true" /> : <Send aria-hidden="true" />}
-      {sendActionLabel(app, installs)}
+      {sendActionLabel(app, app.name)}
     </Button>
   );
 }
@@ -588,10 +571,12 @@ function SendStanding({
   app,
   busy,
   onDismiss,
+  workName,
 }: {
   app: WorkConnectedApp;
   busy: boolean;
   onDismiss: () => void;
+  workName: string;
 }) {
   const send = app.send;
   if (!send) return null;
@@ -613,7 +598,7 @@ function SendStanding({
         {waiting
           ? `Waiting for ${app.name} to collect it. Keep ${app.appName} open.`
           : failed
-            ? sendFailureLine(send.reason)
+            ? sendFailureLine(send.reason, workName, app.name)
             : `Delivered to ${app.name}${send.settledAt ? ` ${shortMoment(send.settledAt)}` : ""}.`}
       </p>
       <Button

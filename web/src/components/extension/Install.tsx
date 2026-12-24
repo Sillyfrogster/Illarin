@@ -17,7 +17,7 @@ export function Install() {
       <dl className="runs options">
         <Row name="From Illarin">
           {lumiverse
-            ? "Send it to your linked Lumiverse. It arrives switched off, so you can look over its permissions first. When a newer version is out, the button on this page says Update."
+            ? "Send it to your linked Lumiverse. It arrives switched off, so you can look over its permissions first. When a newer version is out, the button on this page says Send update."
             : "Send it to your linked SillyTavern, or unzip the download into the third-party extensions folder."}
         </Row>
         {repository ? (

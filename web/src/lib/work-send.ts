@@ -10,23 +10,17 @@ import type { SignedInAccount } from "@/lib/auth";
 
 const platformList = new Intl.ListFormat("en-US", { type: "disjunction" });
 
-/** canSendWork says whether the API will send this work to a connected app. */
+// a draft goes only to its owner's app
 export function canSendWork(
-  work: Pick<WorkDetail, "lifecycle" | "takedown">,
+  work: Pick<WorkDetail, "isOwner" | "lifecycle" | "takedown">,
 ): boolean {
-  return work.lifecycle === "published" && !work.takedown;
+  return !work.takedown && (work.lifecycle === "published" || work.isOwner);
 }
 
 /** isWaiting says whether a send is still on its way to the connected app. */
 export function isWaiting(send: QueuedSend | null | undefined): boolean {
   return send?.state === "queued" || send?.state === "released";
 }
-
-const FAILURES: Record<string, string> = {
-  withdrawn: "This work was withdrawn before it could be collected.",
-  unsupported: "This app accepts no format this work can be written in.",
-  abandoned: "The app kept collecting this send without installing it.",
-};
 
 /** readerAppFormat is the format written for the reader's own app, when the work offers one. */
 export function readerAppFormat(
@@ -51,21 +45,17 @@ export function orderedFormats(
 
 export type MainAction =
   | { kind: "send"; app: WorkConnectedApp }
-  | { kind: "download"; format: DownloadFormat; label: string | null }
-  | { kind: "original" };
+  | { kind: "download"; format: DownloadFormat; label: string | null };
 
-/** mainAction picks what the work page's main button does: send to a connected app, else download for the chosen app, else the recommended format, else the owner's original. */
 export function mainAction({
   connected,
   downloads,
   forApp,
-  hasOriginal,
   readerApp,
 }: {
   connected: WorkConnectedApp[];
   downloads: DownloadFormat[];
   forApp: AppFormat | null;
-  hasOriginal: boolean;
   readerApp: string | null;
 }): MainAction | null {
   const receiving = connected.filter((one) => one.canReceive);
@@ -77,8 +67,9 @@ export function mainAction({
   const format = forApp
     ? downloads.find((one) => one.format === forApp.format)
     : downloads[0];
-  if (format) return { kind: "download", format, label: forApp?.label ?? null };
-  return hasOriginal ? { kind: "original" } : null;
+  return format
+    ? { kind: "download", format, label: forApp?.label ?? null }
+    : null;
 }
 
 /** installsInApp says whether an app installs this type rather than reading it as content. */
@@ -86,36 +77,44 @@ export function installsInApp(type: string): boolean {
   return type === "extension";
 }
 
+// two linked copies of one app go by the names their owner gave them
+export function appCalled(
+  app: Pick<WorkConnectedApp, "appName" | "name">,
+  apps: Pick<WorkConnectedApp, "appName">[],
+): string {
+  return apps.filter((one) => one.appName === app.appName).length > 1
+    ? app.name
+    : app.appName;
+}
+
 export function sendActionLabel(
   app: WorkConnectedApp,
-  installs = false,
+  called: string,
+  published?: string,
 ): string {
-  if (isWaiting(app.send)) return `Sent to ${app.name}`;
-  if (installs) {
-    if (app.updateAvailable) return `Update on ${app.name}`;
-    if (app.installedVersion !== null) return `Install again on ${app.name}`;
-    return `Install on ${app.name}`;
-  }
-  if (app.updateAvailable) return `Send the update to ${app.name}`;
-  if (app.installedVersion !== null) return `Send again to ${app.name}`;
-  return `Send to ${app.name}`;
+  if (isWaiting(app.send)) return `Sending to ${called}`;
+  if (app.updateAvailable) return "Send update";
+  return hasLatest(app, published) ? "Send again" : `Send to ${called}`;
 }
 
-export function connectedAppStanding(app: WorkConnectedApp): string {
-  if (app.updateAvailable) {
-    return "Installed, and a newer version exists here.";
-  }
-  if (app.installedVersion !== null) {
-    return "Installed and up to date.";
-  }
-  if (!app.reportsLibrary) {
-    return "This app does not report installed works. Installation status is unavailable.";
-  }
-  return "Not installed here yet.";
+// without a library report, the last delivery decides
+export function hasLatest(app: WorkConnectedApp, published?: string): boolean {
+  if (app.updateAvailable) return false;
+  if (app.installedVersion !== null) return true;
+  const arrived = app.send?.state === "delivered" && app.send.settledAt;
+  return Boolean(
+    arrived && (!published || Date.parse(arrived) >= Date.parse(published)),
+  );
 }
 
-export function sendFailureLine(reason: string | null | undefined): string {
-  return FAILURES[reason ?? ""] ?? "This send did not arrive.";
+export function sendFailureLine(
+  reason: string | null | undefined,
+  name: string,
+  called: string,
+): string {
+  if (reason === "withdrawn") return `${name} was removed before it arrived.`;
+  if (reason === "unsupported") return `${called} can't open ${name}.`;
+  return `${name} didn't reach ${called}.`;
 }
 
 export type SendSetupState =

@@ -1,34 +1,22 @@
 import type { Permission } from "@/lib/api/shapes";
 export type { Permission };
 
-export type PermissionCopy = {
-  title: string;
-  detail: string;
-};
-
-const PERMISSIONS: Record<Permission, PermissionCopy> = {
+const PERMISSIONS: Record<Permission, { title: string; detail: string }> = {
   "work:receive": {
-    title: "Receive works you send it",
-    detail:
-      "You pick each work. It can't browse or take anything. Turned off, nothing you send reaches it.",
+    title: "Deliveries",
+    detail: "Works you send from Illarin arrive in this app.",
   },
   "library:sync": {
-    title: "Share its library",
+    title: "Library",
     detail:
-      "Illarin shows which works it has and when a newer version is out. Turned off, Illarin forgets the list.",
+      "Illarin sees which works this app has and tells you when one has an update.",
   },
 };
 
 export const PERMISSION_ORDER = Object.keys(PERMISSIONS) as Permission[];
 
-export function describePermission(permission: Permission): PermissionCopy {
-  return (
-    PERMISSIONS[permission] ?? {
-      title: permission,
-      detail: "This version of Illarin does not recognise this permission.",
-    }
-  );
-}
+export const describePermission = (permission: Permission) =>
+  PERMISSIONS[permission];
 
 /** withPermission turns one permission on or off, keeping the set in Illarin's order. */
 export function withPermission(

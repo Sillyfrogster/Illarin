@@ -17,6 +17,7 @@ import type {
 } from "@/lib/api/query";
 import { readCover } from "@/lib/cover-tones";
 import { BRAND_TONE } from "@/lib/dress";
+import { installedVersionsLine } from "@/lib/installed-app-versions";
 import { type Asked, startingTheme } from "@/lib/page-theme";
 import { canSendWork } from "@/lib/work-send";
 import { TYPE_LABELS } from "@/lib/work-types";
@@ -27,7 +28,6 @@ import { VersionTimeline } from "./card/VersionTimeline";
 import { FollowControl } from "./follow/FollowControl";
 import { WorkFollowProvider } from "./follow/state";
 import { Get, GetInBar, GetProvider } from "./Get";
-import { GetWork } from "./GetWork";
 import { TakedownNotice } from "./TakedownNotice";
 
 const DAY = new Intl.DateTimeFormat("en-US", {
@@ -143,13 +143,12 @@ export async function WorkPageParts({
                   <Section id="versions" title="Versions">
                     <VersionTimeline
                       download={
-                        <GetWork
-                          connectedApps={connectedApps}
-                          primary={false}
-                          sendable={sendable}
-                          typeLabel={typeName}
-                          work={light}
-                        />
+                        <>
+                          <GetInBar />
+                          <p className="mt-2 text-meta text-mute empty:hidden">
+                            {installedVersionsLine(work)}
+                          </p>
+                        </>
                       }
                       typeLabel={TYPE_LABELS[work.type]}
                       typeName={typeName}
