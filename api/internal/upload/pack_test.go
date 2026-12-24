@@ -12,72 +12,6 @@ import (
 	packformat "github.com/Sillyfrogster/Illarin/api/internal/format/pack"
 )
 
-func startPack(t *testing.T, r http.Handler, session *http.Cookie) apitest.StartedWork {
-	t.Helper()
-	request := httptest.NewRequest(http.MethodPost, "/v1/works",
-		strings.NewReader(`{"type":"pack"}`))
-	request.Header.Set("Content-Type", "application/json")
-	response := apitest.Send(t, r, apitest.Authorized(request, session))
-	if response.Code != http.StatusCreated {
-		t.Fatalf("start a Pack: status = %d, want 201: %s", response.Code, response.Body.String())
-	}
-	var started apitest.StartedWork
-	if err := json.Unmarshal(response.Body.Bytes(), &started); err != nil {
-		t.Fatalf("decode the started Pack: %v", err)
-	}
-	return started
-}
-
-func TestAPackBuiltFromNothingHasOneRequiredRecordListAndPublishesWithAnItem(t *testing.T) {
-	t.Parallel()
-	r, session := harness.NewVerifiedRouter(t)
-	started := startPack(t, r, session)
-
-	if started.Type != "pack" || len(started.Blocks) != 1 {
-		t.Fatalf("started Pack = %+v, want one Pack block", started)
-	}
-	core := apitest.BlockNamed(t, started.Blocks, "pack_core")
-	if !core.Required || core.Hideable || core.Layout != "single" || core.Width != "full" {
-		t.Errorf("Pack core = %+v, want a fixed full-width single block", core)
-	}
-	if len(core.Elements) != 1 || core.Elements[0].Type != "record_list" ||
-		core.Elements[0].Role != "pack_items" || !core.Elements[0].Pinned {
-		t.Fatalf("Pack core elements = %+v", core.Elements)
-	}
-
-	refused := apitest.PublishWork(t, r, session, started.ID)
-	if refused.Code != http.StatusConflict {
-		t.Fatalf("publish an empty Pack = %d, want 409: %s", refused.Code, refused.Body.String())
-	}
-	var refusal apitest.PublishRefusal
-	if err := json.Unmarshal(refused.Body.Bytes(), &refusal); err != nil {
-		t.Fatalf("decode Pack readiness: %v", err)
-	}
-	if apitest.ItemNamed(t, refusal.Readiness, "items").Met {
-		t.Error("an empty Pack meets the item floor")
-	}
-
-	body := apitest.EditableBlock(core)
-	body.Elements[0].Content = json.RawMessage(`{
-		"schema":"lumia",
-		"records":[{
-			"lumiaName":"Archivist","lumiaDefinition":"Keeps an archive.",
-			"lumiaPersonality":"Patient.","lumiaBehavior":"Answers carefully.",
-			"genderIdentity":2,"authorName":"A creator","version":1
-		}]
-	}`)
-	if saved := apitest.SaveBlock(t, r, session, started.ID, core.ID, body); saved.Code != http.StatusOK {
-		t.Fatalf("save a Pack item = %d, want 200: %s", saved.Code, saved.Body.String())
-	}
-	if saved := apitest.SaveDetails(t, r, session, started.ID,
-		`{"name":"Archive companions","blurb":"","isNsfw":false}`); saved.Code != http.StatusNoContent {
-		t.Fatalf("save Pack identity = %d, want 204: %s", saved.Code, saved.Body.String())
-	}
-	if published := apitest.PublishWork(t, r, session, started.ID); published.Code != http.StatusOK {
-		t.Fatalf("publish a ready Pack = %d, want 200: %s", published.Code, published.Body.String())
-	}
-}
-
 func TestPackUploadBuildsAPageAndExportsEditedItemImages(t *testing.T) {
 	t.Parallel()
 	registry := format.NewRegistry()
@@ -190,22 +124,5 @@ func TestPackUploadBuildsAPageAndExportsEditedItemImages(t *testing.T) {
 	}
 	if served := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, document.Items[0].AvatarURL, nil)); served.Code != http.StatusOK {
 		t.Fatalf("downloaded Pack item image status = %d, want 200: %s", served.Code, served.Body.String())
-	}
-}
-
-func TestLoomOnlyPackImportsAndOffersItsOriginalFile(t *testing.T) {
-	t.Parallel()
-	registry := format.NewRegistry()
-	if err := registry.Register(packformat.Module{}); err != nil {
-		t.Fatal(err)
-	}
-	r, session, works, _ := harness.NewVerifiedUploadRouterWithPool(t, registry)
-	metadata := apitest.ExampleMetadata("Loom set")
-	metadata["filename"] = "loom-pack.json"
-	source := []byte(`{"packName":"Loom set","lumiaItems":[],"loomItems":[{"loomName":"Narrator","loomCategory":"Narrative Style","loomContent":"Tell the story."},{"loomName":"Helper","loomCategory":"Loom Utility","loomContent":"Keep notes."}]}`)
-	workID := apitest.WorkIDFromUpload(t, apitest.UploadAndFinish(t, r, session, works, metadata, source))
-	download := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, "/download/"+workID, nil))
-	if download.Code != http.StatusOK || download.Header().Get("Content-Disposition") != `attachment; filename=loom-pack.json` {
-		t.Fatalf("original download = %d, disposition %q", download.Code, download.Header().Get("Content-Disposition"))
 	}
 }

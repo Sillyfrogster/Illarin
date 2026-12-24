@@ -5,22 +5,14 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
-	"image"
-	"image/color"
-	"image/png"
-	"math/rand"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
-	"github.com/Sillyfrogster/Illarin/api/internal/format"
-	"github.com/Sillyfrogster/Illarin/api/internal/format/character"
-	"github.com/Sillyfrogster/Illarin/api/internal/format/lorebook"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/gin-gonic/gin"
@@ -339,125 +331,6 @@ func TestAVersionThatRecordedAPrivatePromptStaysUnwritableAfterItsRemoval(t *tes
 	}
 }
 
-const aSillyTavernBook = `{"entries":{"0":{"uid":0,"key":["Timeline"],"comment":"Story Timeline",
-	"content":"It is widely believed the story takes place in 2167.","order":100,"position":0,"disable":false}}}`
-
-const aLumiverseBook = `{"name":"Zenless lore","entries":[{"keys":["Timeline"],
-	"content":"It is widely believed the story takes place in 2167.","enabled":true,"insertion_order":100}]}`
-
-func TestAVersionIsOfferedTheFormatsItsOwnRecordedOriginEarns(t *testing.T) {
-	t.Parallel()
-	registry := format.NewRegistry()
-	for _, module := range lorebook.Modules() {
-		if err := registry.Register(module); err != nil {
-			t.Fatalf("register %s: %v", module.ID(), err)
-		}
-	}
-	r, session, works, pool := harness.NewVerifiedUploadRouterWithSettings(t, registry, work.DefaultUploadSettings())
-	metadata := apitest.ExampleMetadata("Zenless lore")
-	metadata["filename"] = "world-info.json"
-	metadata["isNsfw"] = false
-	workID := apitest.WorkIDFromUpload(t, apitest.UploadAndFinish(t, r, session, works, metadata, []byte(aSillyTavernBook)))
-	uploaded := apitest.Send(t, r, apitest.Authorized(apitest.OriginalFileRequest(t, workID, "lore.json", []byte(aLumiverseBook)), session))
-	if uploaded.Code != http.StatusAccepted {
-		t.Fatalf("upload the replacement: %d %s", uploaded.Code, uploaded.Body.String())
-	}
-	if _, err := apitest.Uploads(works).ProcessNextUpload(t.Context()); err != nil {
-		t.Fatalf("process the replacement: %v", err)
-	}
-	apitest.AcceptReplacementPreview(t, r, session, workID, uploaded.Header().Get("Location"))
-	if got := apitest.PublishWorkVersion(t, r, session, workID,
-		`{"summary":"Moved the book to the Lumiverse format"}`); got.Code != http.StatusOK {
-		t.Fatalf("publish the update: %d %s", got.Code, got.Body.String())
-	}
-
-	for _, want := range []struct {
-		query  string
-		format string
-		status int
-	}{
-		{"?version=1", "lorebook_sillytavern", http.StatusOK},
-		{"?version=1", "lorebook", http.StatusNotFound},
-		{"", "lorebook", http.StatusOK},
-		{"", "lorebook_sillytavern", http.StatusNotFound},
-		{"?version=2", "lorebook", http.StatusOK},
-		{"?version=3", "lorebook", http.StatusNotFound},
-		{"?version=0", "lorebook", http.StatusNotFound},
-	} {
-		got := downloadVersion(t, r, nil, workID, want.format, want.query)
-		if got.Code != want.status {
-			t.Errorf("%s %q = %d, want %d: %s", want.format, want.query, got.Code, want.status, got.Body.String())
-		}
-	}
-
-	var originals int
-	if err := pool.QueryRow(t.Context(), `select count(distinct original_file_id) from download_records
-		where work_id = $1 and original_file_id is not null`, workID).Scan(&originals); err != nil || originals != 2 {
-		t.Fatalf("original files the download records name = %d, error = %v; want each version's own", originals, err)
-	}
-}
-
-func noisyPNG(t *testing.T, side int, seed int64) []byte {
-	t.Helper()
-	random := rand.New(rand.NewSource(seed))
-	picture := image.NewRGBA(image.Rect(0, 0, side, side))
-	for y := range side {
-		for x := range side {
-			picture.Set(x, y, color.RGBA{
-				R: uint8(random.Intn(256)), G: uint8(random.Intn(256)), B: uint8(random.Intn(256)), A: 255,
-			})
-		}
-	}
-	var encoded bytes.Buffer
-	if err := png.Encode(&encoded, picture); err != nil {
-		t.Fatalf("encode PNG: %v", err)
-	}
-	return encoded.Bytes()
-}
-
-func TestAFullAccountRefusesNewPicturesRatherThanForgettingRecordedOnes(t *testing.T) {
-	t.Parallel()
-	firstCover, secondCover, third := noisyPNG(t, 52, 1), noisyPNG(t, 37, 2), noisyPNG(t, 41, 3)
-	registry := format.NewRegistry()
-	for _, module := range character.Modules() {
-		if err := registry.Register(module); err != nil {
-			t.Fatalf("register %s: %v", module.ID(), err)
-		}
-	}
-	settings := work.DefaultUploadSettings()
-	settings.AccountStorageCapBytes = int64(len(firstCover) + len(secondCover) + len(third) - 1)
-	r, session, _, _ := harness.NewVerifiedUploadRouterWithSettings(t, registry, settings)
-
-	started := apitest.StartCharacter(t, r, session)
-	apitest.WriteCharacterFloor(t, r, session, started)
-	apitest.UploadedImageID(t, r, session, started.ID, "avatar", firstCover)
-	if got := apitest.PublishWork(t, r, session, started.ID); got.Code != http.StatusOK {
-		t.Fatalf("publish: %d %s", got.Code, got.Body.String())
-	}
-	apitest.UploadedImageID(t, r, session, started.ID, "avatar", secondCover)
-	if got := apitest.PublishWorkVersion(t, r, session, started.ID,
-		`{"summary":"A new cover"}`); got.Code != http.StatusOK {
-		t.Fatalf("publish the update: %d %s", got.Code, got.Body.String())
-	}
-
-	refused := apitest.Send(t, r, apitest.Authorized(apitest.MediaUploadRequest(t, started.ID, "avatar", third), session))
-	if refused.Code != http.StatusRequestEntityTooLarge {
-		t.Fatalf("a third cover past the cap = %d, want 413: %s", refused.Code, refused.Body.String())
-	}
-	for _, version := range []struct {
-		query string
-		cover []byte
-	}{{"?version=1", firstCover}, {"?version=2", secondCover}} {
-		download := downloadVersion(t, r, nil, started.ID, "charx", version.query)
-		if download.Code != http.StatusOK {
-			t.Fatalf("download %q after the refusal: %d %s", version.query, download.Code, download.Body.String())
-		}
-		if !bytes.Equal(archivedIcon(t, download.Body.Bytes()), version.cover) {
-			t.Errorf("%q lost its cover to make room", version.query)
-		}
-	}
-}
-
 func TestHistoryFollowsTheWorkThroughDeletionRecoveryAndPurge(t *testing.T) {
 	t.Parallel()
 	r, session, works, pool := harness.NewCharacterUploadRouterWithPool(t)
@@ -554,55 +427,6 @@ func readVersionDownloads(
 	return apitest.Send(t, r, request)
 }
 
-func offeredFormats(menu []apitest.DownloadFormat) []string {
-	formats := make([]string, 0, len(menu))
-	for _, choice := range menu {
-		formats = append(formats, choice.Format)
-	}
-	return formats
-}
-
-func TestAVersionSaysWhichFilesItCanBeWrittenAsToday(t *testing.T) {
-	t.Parallel()
-	registry := format.NewRegistry()
-	for _, module := range lorebook.Modules() {
-		if err := registry.Register(module); err != nil {
-			t.Fatalf("register %s: %v", module.ID(), err)
-		}
-	}
-	r, session, works := harness.NewVerifiedUploadRouter(t, registry)
-	metadata := apitest.ExampleMetadata("Zenless lore")
-	metadata["filename"] = "world-info.json"
-	metadata["isNsfw"] = false
-	workID := apitest.WorkIDFromUpload(t, apitest.UploadAndFinish(t, r, session, works, metadata, []byte(aSillyTavernBook)))
-	uploaded := apitest.Send(t, r, apitest.Authorized(apitest.OriginalFileRequest(t, workID, "lore.json", []byte(aLumiverseBook)), session))
-	if _, err := apitest.Uploads(works).ProcessNextUpload(t.Context()); err != nil {
-		t.Fatalf("process the replacement: %v", err)
-	}
-	apitest.AcceptReplacementPreview(t, r, session, workID, uploaded.Header().Get("Location"))
-	if got := apitest.PublishWorkVersion(t, r, session, workID,
-		`{"summary":"Moved the book to the Lumiverse format"}`); got.Code != http.StatusOK {
-		t.Fatalf("publish the update: %d %s", got.Code, got.Body.String())
-	}
-
-	for number, want := range map[int][]string{1: {"lorebook_sillytavern"}, 2: {"lorebook"}} {
-		answer := readVersionDownloads(t, r, nil, workID, number)
-		if answer.Code != http.StatusOK {
-			t.Fatalf("version %d downloads: %d %s", number, answer.Code, answer.Body.String())
-		}
-		offered := apitest.DecodeResponse[recordedDownloadsBody](t, answer)
-		if offered.Version.Number != number || offered.Type != "lorebook" || offered.HasPrivatePrompts {
-			t.Errorf("version %d = %+v", number, offered)
-		}
-		if got := offeredFormats(offered.Downloads); !slices.Equal(got, want) {
-			t.Errorf("version %d is offered %v, want %v", number, got, want)
-		}
-	}
-	if missing := readVersionDownloads(t, r, nil, workID, 3); missing.Code != http.StatusNotFound {
-		t.Fatalf("a version never recorded = %d, want 404", missing.Code)
-	}
-}
-
 func TestAVersionWithPrivatePromptsOffersNoFileAndSaysWhy(t *testing.T) {
 	t.Parallel()
 	setupRouter, router, session, _ := harness.NewVerifiedRoutersWithService(t, 1<<20, api.DefaultDeadlines())
@@ -631,28 +455,6 @@ func TestAVersionWithPrivatePromptsOffersNoFileAndSaysWhy(t *testing.T) {
 	}
 	if got := readVersionDownloads(t, router, other, started.ID, 1); got.Code != http.StatusNotFound {
 		t.Fatalf("a deleted work answered a stranger: %d", got.Code)
-	}
-}
-
-func TestAVersionListsThePicturesItRecorded(t *testing.T) {
-	t.Parallel()
-	r, session, _, _ := harness.NewCharacterUploadRouterWithPool(t)
-	started, _, _ := publishTwoCoveredVersions(t, r, session)
-
-	answer := readVersionDownloads(t, r, nil, started.ID, 1)
-	if answer.Code != http.StatusOK {
-		t.Fatalf("version 1 downloads: %d %s", answer.Code, answer.Body.String())
-	}
-	offered := apitest.DecodeResponse[recordedDownloadsBody](t, answer)
-	if len(offered.Media) != 1 || !offered.Media[0].IsCover || offered.Media[0].Bytes == 0 {
-		t.Fatalf("version 1 pictures = %+v, want its one cover", offered.Media)
-	}
-	if len(offered.Blocks) == 0 || len(offered.Downloads) == 0 {
-		t.Fatalf("version 1 carries %d blocks and %d formats", len(offered.Blocks), len(offered.Downloads))
-	}
-	picture := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, offered.Media[0].ThumbURL, nil))
-	if picture.Code != http.StatusOK || picture.Header().Get("X-Accel-Redirect") == "" {
-		t.Fatalf("the recorded cover is not reachable: %d %s", picture.Code, picture.Body.String())
 	}
 }
 

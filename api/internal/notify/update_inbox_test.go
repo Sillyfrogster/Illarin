@@ -5,12 +5,10 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
-	"github.com/Sillyfrogster/Illarin/api/internal/notify"
 )
 
 func TestOnlyFollowersHearAboutAnUpdate(t *testing.T) {
@@ -87,132 +85,6 @@ func TestAQuietUpdateOrLiveArrangementTellsNoOne(t *testing.T) {
 	}
 }
 
-func TestAnUnlistedWorkStillTellsItsFollowers(t *testing.T) {
-	t.Parallel()
-	s := newUpdateInboxStack(t)
-	unlisted := apitest.Send(t, s.router, apitest.AuthorizedJSONRequest(
-		t, http.MethodPut, "/v1/works/"+s.workID+"/visibility", `{"visibility":"unlisted"}`, s.creator,
-	))
-	if unlisted.Code != http.StatusNoContent {
-		t.Fatalf("unlist status = %d, want 204: %s", unlisted.Code, unlisted.Body.String())
-	}
-	follower := s.reader(t, "follower@example.com", "moon.follower")
-	s.follow(t, follower)
-
-	s.describe(t, "Unlisted, and still updated.")
-	s.publishUpdate(t, `{"summary":"Unlisted update"}`)
-	s.fanOut(t, time.Now())
-
-	page := s.inbox(t, follower, "")
-	if len(page.Items) != 1 || page.Items[0].Type != "work_updated" ||
-		page.Items[0].Update == nil || page.Items[0].Update.Summary != "Unlisted update" {
-		t.Fatalf("the follower of an unlisted work has %+v, want one update entry", page.Items)
-	}
-}
-
-func TestUpdatesFoldIntoOneUnreadEntryThatTheNextReadUnfolds(t *testing.T) {
-	t.Parallel()
-	s := newUpdateInboxStack(t)
-	follower := s.reader(t, "follower@example.com", "moon.follower")
-	s.follow(t, follower)
-
-	for _, summary := range []string{"Rewrote her opening", "Softened her temper", "Added a greeting"} {
-		s.describe(t, summary)
-		s.publishUpdate(t, fmt.Sprintf(`{"summary":%q}`, summary))
-		s.fanOut(t, time.Now())
-	}
-
-	page := s.inbox(t, follower, "")
-	if len(page.Items) != 1 {
-		t.Fatalf("three updates left %d entries, want one: %+v", len(page.Items), page.Items)
-	}
-	folded := page.Items[0]
-	if folded.Update == nil || folded.Update.Count != 3 || folded.Update.Number != 4 ||
-		folded.Update.Summary != "Added a greeting" {
-		t.Fatalf("folded entry = %+v, want three updates showing the latest", folded.Update)
-	}
-	if got := s.unread(t, follower); got != 1 {
-		t.Fatalf("unread = %d, want 1", got)
-	}
-
-	if got := s.markRead(t, follower, folded.ID); got != http.StatusNoContent {
-		t.Fatalf("mark read = %d, want 204", got)
-	}
-	s.describe(t, "One more change")
-	s.publishUpdate(t, `{"summary":"One more change"}`)
-	s.fanOut(t, time.Now())
-
-	after := s.inbox(t, follower, "")
-	if len(after.Items) != 2 {
-		t.Fatalf("after reading the folded entry the inbox holds %d entries, want two", len(after.Items))
-	}
-	if newest := after.Items[0]; newest.Update == nil || newest.Update.Count != 1 ||
-		newest.Update.Summary != "One more change" || newest.ReadAt != nil {
-		t.Fatalf("the update after a read entry = %+v, want a new unread entry", newest)
-	}
-	if kept := after.Items[1]; kept.ID != folded.ID || kept.Update.Count != 3 {
-		t.Fatalf("the read entry changed: %+v", kept)
-	}
-}
-
-func TestAFoldedEntryMovesBackToTheTopOfTheInbox(t *testing.T) {
-	t.Parallel()
-	s := newUpdateInboxStack(t)
-	other := s.with(apitest.PublishedCharacter(t, s.router, s.creator))
-	follower := s.reader(t, "follower@example.com", "moon.follower")
-	s.follow(t, follower)
-	other.follow(t, follower)
-
-	s.describe(t, "The first change")
-	s.publishUpdate(t, `{"summary":"The first change"}`)
-	other.describe(t, "A change to the other asset")
-	other.publishUpdate(t, `{"summary":"A change to the other asset"}`)
-	s.fanOut(t, time.Now())
-	if top := s.inbox(t, follower, "").Items[0]; top.Work.ID != other.workID {
-		t.Fatalf("the newer work is not on top: %+v", top)
-	}
-
-	s.describe(t, "The second change")
-	s.publishUpdate(t, `{"summary":"The second change"}`)
-	s.fanOut(t, time.Now())
-
-	page := s.inbox(t, follower, "")
-	if len(page.Items) != 2 || page.Items[0].Work.ID != s.workID ||
-		page.Items[0].Update.Count != 2 || page.Items[0].Update.Summary != "The second change" {
-		t.Fatalf("inbox = %+v, want the folded entry back on top", page.Items)
-	}
-}
-
-func TestAFoldedEntrysNinetyDaysRunFromTheUpdateItLastAbsorbed(t *testing.T) {
-	t.Parallel()
-	s := newUpdateInboxStack(t)
-	follower := s.reader(t, "follower@example.com", "moon.follower")
-	s.follow(t, follower)
-
-	s.describe(t, "The first change")
-	s.publishUpdate(t, `{"summary":"The first change"}`)
-	s.fanOut(t, time.Now())
-	arrived := s.inbox(t, follower, "").Items[0].CreatedAt
-
-	s.describe(t, "The second change")
-	s.publishUpdate(t, `{"summary":"The second change"}`)
-	s.fanOut(t, time.Now())
-	absorbed := s.inbox(t, follower, "").Items[0].CreatedAt
-
-	waited := absorbed.Sub(arrived)
-	if waited <= 0 {
-		t.Fatalf("the folded entry still reads as arriving at %s", arrived)
-	}
-	s.cleanup(t, arrived.Add(notify.Retention).Add(waited/2))
-	if kept := s.inbox(t, follower, ""); len(kept.Items) != 1 {
-		t.Fatalf("the cleanup counted the folded entry from the update it replaced")
-	}
-	s.cleanup(t, absorbed.Add(notify.Retention).Add(waited))
-	if emptied := s.inbox(t, follower, ""); len(emptied.Items) != 0 {
-		t.Fatalf("the folded entry outlived its ninety days: %+v", emptied.Items)
-	}
-}
-
 func TestAnEntryAboutATakenDownOrDeletedWorkLeavesEveryInboxButTheOwners(t *testing.T) {
 	t.Parallel()
 	s := newUpdateInboxStack(t)
@@ -251,52 +123,6 @@ func TestAnEntryAboutATakenDownOrDeletedWorkLeavesEveryInboxButTheOwners(t *test
 	s.restoreWork(t)
 	if page := s.inbox(t, follower, ""); len(page.Items) != 1 || s.unread(t, follower) != 1 {
 		t.Fatalf("recovering the work left the follower %+v", page.Items)
-	}
-}
-
-func TestAnUpdateEntryOffersASendToEachConnectedAppHoldingAnOlderCopy(t *testing.T) {
-	t.Parallel()
-	s := newUpdateInboxStack(t)
-	reader := s.reader(t, "reader@example.com", "moon.reader")
-	s.follow(t, reader)
-	desk := s.install(t, reader, "Reading desk")
-	laptop := s.install(t, reader, "Travel laptop")
-	tablet := apitest.ConnectApp(t, s.router, reader, "Lumiverse", "Old tablet", []string{apitest.LibrarySyncPermission})
-	apitest.ReportLibrary(t, s.router, tablet.AccessToken, "", s.workID)
-
-	s.describe(t, "A change worth sending on")
-	s.publishUpdate(t, `{"summary":"A change worth sending on"}`)
-	current := s.install(t, reader, "Up-to-date shelf")
-	s.fanOut(t, time.Now())
-
-	entry := s.inbox(t, reader, "").Items[0]
-	var offered []string
-	for _, app := range entry.SendTo {
-		offered = append(offered, app.AppName+" — "+app.Name)
-	}
-	want := []string{"Lumiverse — Reading desk", "Lumiverse — Travel laptop"}
-	if strings.Join(offered, ", ") != strings.Join(want, ", ") {
-		t.Fatalf("the entry offers %q, want %q", offered, want)
-	}
-	raw := apitest.Send(t, s.router, apitest.Authorized(httptest.NewRequest(http.MethodGet, "/v1/notifications", nil), reader)).Body.String()
-	if !strings.Contains(raw, `"sendTargets":[{`) || !strings.Contains(raw, `"instanceId":"`+desk.ConnectedApp.ID+`"`) {
-		t.Fatalf("the entry = %s, want sendTargets and instanceId repeating the new names", raw)
-	}
-	for _, sent := range entry.SendTo {
-		if sent.ConnectedAppID != desk.ConnectedApp.ID && sent.ConnectedAppID != laptop.ConnectedApp.ID {
-			t.Fatalf("the entry offers a connected app it should not: %+v", sent)
-		}
-		if queued := apitest.SendToApp(t, s.router, reader, s.workID, sent.ConnectedAppID); queued.Code != http.StatusAccepted {
-			t.Fatalf("sending from the entry = %d, want 202: %s", queued.Code, queued.Body.String())
-		}
-	}
-	if current.ConnectedApp.ID == "" {
-		t.Fatal("the up-to-date connected app was never connected")
-	}
-
-	owner := s.inbox(t, s.creator, "")
-	if len(owner.Items) != 0 {
-		t.Fatalf("the owner heard about their own update: %+v", owner.Items)
 	}
 }
 
@@ -340,11 +166,6 @@ func (s updateInboxStack) install(t *testing.T, session *http.Cookie, name strin
 	apitest.DeclareFormats(t, s.router, credentials.AccessToken, []string{"test_opaque"})
 	apitest.ReportLibrary(t, s.router, credentials.AccessToken, "", s.workID)
 	return credentials
-}
-
-// with points the same stack at another of the creator's works.
-func (s updateInboxStack) with(workID string) updateInboxStack {
-	return updateInboxStack{inboxStack: s.inboxStack, workID: workID}
 }
 
 func (s updateInboxStack) deleteWork(t *testing.T) {

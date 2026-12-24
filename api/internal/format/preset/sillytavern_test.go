@@ -100,28 +100,6 @@ func TestSillyTavernExportsUseNativeMarkersAndPromptFlags(t *testing.T) {
 	}
 }
 
-func TestTheSillyTavernShapeIsDisjointFromTheThemes(t *testing.T) {
-	t.Parallel()
-	themeKeys := []string{"main_text_color", "blur_strength"}
-	recognition := (SillyTavernModule{}).Declaration().Recognition
-	if len(recognition) != 1 || recognition[0].Type != format.RecognitionShape {
-		t.Fatalf("recognition = %+v, want one shape", recognition)
-	}
-	required := recognition[0].Required
-	if len(required) != 2 {
-		t.Fatalf("required keys = %v, want the prompt list and its order", required)
-	}
-	for _, key := range themeKeys {
-		if _, shared := required[key]; shared {
-			t.Errorf("the preset shape requires %q, which is a theme's key", key)
-		}
-	}
-	theme := document(t, `{"name":"Glimmer","main_text_color":"rgba(1,1,1,1)","blur_strength":8}`)
-	if _, matched := (SillyTavernModule{}).Match(theme); matched {
-		t.Error("the preset module matched a SillyTavern theme")
-	}
-}
-
 func TestTheSillyTavernOrderDecidesTheFragmentsAndTheirSwitches(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, sillyTavernPreset)

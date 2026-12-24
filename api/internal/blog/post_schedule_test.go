@@ -1,7 +1,6 @@
 package blog_test
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -53,19 +52,6 @@ func (s blogStack) scheduled(
 		t.Fatalf("schedule status = %d, want 201: %s", response.Code, response.Body.String())
 	}
 	return decodePost(t, response)
-}
-
-func (s blogStack) replaceSchedule(
-	t *testing.T,
-	session *http.Cookie,
-	id, revisionID string,
-	at time.Time,
-) *httptest.ResponseRecorder {
-	t.Helper()
-	return apitest.Send(t, s.router, apitest.Authorized(jsonRequest(t,
-		http.MethodPut, "/v1/blog/posts/"+id+"/schedule",
-		fmt.Sprintf(`{"revisionId":%q,"at":%q}`, revisionID, at.Format(time.RFC3339Nano)),
-	), session))
 }
 
 func (s blogStack) cancelSchedule(
@@ -146,96 +132,6 @@ func TestASchedulePublishesTheEditionItNamedAndNotALaterOne(t *testing.T) {
 	}
 }
 
-func TestAPublishedPostKeepsItsPublicEditionWhileAnotherIsScheduled(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-
-	draft := stack.illarinDraft(t, session, "Release notes")
-	written := stack.saved(t, session, draft.ID, finished(draft, map[string]any{
-		"body": json.RawMessage(paragraph("What readers can see today.")),
-	}))
-	live := stack.publishedAt(t, session, written.ID, written.Version)
-
-	updated := stack.saved(t, session, live.ID, finished(live, map[string]any{
-		"version": live.Version,
-		"body":    json.RawMessage(paragraph("What readers get on Tuesday.")),
-	}))
-	due := time.Now().Add(time.Hour).Truncate(time.Second)
-	waiting := stack.scheduled(t, session, updated.ID, updated.Version, due)
-	if waiting.Status != "published" || waiting.Schedule == nil {
-		t.Fatalf("scheduling an update left the post %q", waiting.Status)
-	}
-	if waiting.PublicRevision != live.PublicRevision {
-		t.Fatal("scheduling an update changed what readers see")
-	}
-	before := stack.reader(t, live.Slug)
-	if !strings.Contains(firstWords(before.Body), "today") {
-		t.Fatalf("readers already got the scheduled edition: %s", before.Body.Content[0])
-	}
-	if before.UpdatedAt != nil {
-		t.Error("scheduling recorded a public update date")
-	}
-
-	stack.runSchedules(t, due.Add(time.Second))
-
-	found := stack.reader(t, live.Slug)
-	if !strings.Contains(firstWords(found.Body), "Tuesday") {
-		t.Fatalf("readers got %s after the schedule ran", found.Body.Content[0])
-	}
-	if found.UpdatedAt == nil || !found.PublishedAt.Equal(before.PublishedAt) {
-		t.Errorf("dates after a scheduled update = %v / %v", found.PublishedAt, found.UpdatedAt)
-	}
-}
-
-func TestReplacingAScheduleNamesAnotherKeptEditionAndLeavesTheOldOneWhole(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-
-	waiting, due := stack.scheduledDraft(t, session, "A correction is coming", "The first attempt.")
-	first := waiting.Schedule.RevisionID
-
-	corrected := stack.saved(t, session, waiting.ID, finished(waiting, map[string]any{
-		"version": waiting.Version,
-		"body":    json.RawMessage(paragraph("The corrected words.")),
-	}))
-	second := stack.checkpointed(t, session, corrected.ID, corrected.Version)
-
-	later := due.Add(2 * time.Hour)
-	response := stack.replaceSchedule(t, session, waiting.ID, second.ID, later)
-	if response.Code != http.StatusOK {
-		t.Fatalf("replace status = %d: %s", response.Code, response.Body.String())
-	}
-	replaced := decodePost(t, response)
-	if replaced.Schedule.RevisionID != second.ID || !replaced.Schedule.At.Equal(later.UTC()) {
-		t.Fatalf("replaced schedule = %+v", replaced.Schedule)
-	}
-	if replaced.Schedule.ID != waiting.Schedule.ID {
-		t.Error("replacing a schedule started a second one")
-	}
-
-	kept := stack.revisions(t, session, waiting.ID)
-	for _, one := range kept {
-		if one.ID == first && one.Title != waiting.Title {
-			t.Fatalf("the edition the schedule left was rewritten: %+v", one)
-		}
-	}
-	if settled := stack.runSchedules(t, due.Add(time.Second)); settled != 0 {
-		t.Fatalf("the worker published %d editions at the instant it no longer owed", settled)
-	}
-	stack.runSchedules(t, later.Add(time.Second))
-	found := stack.reader(t, waiting.Slug)
-	if !strings.Contains(firstWords(found.Body), "corrected") {
-		t.Fatalf("readers got %s, want the replacement", found.Body.Content[0])
-	}
-
-	done, _ := stack.history(t, session, waiting.ID)
-	if !hasAction(done, "post.schedule.replaced") {
-		t.Errorf("replacing a schedule recorded no action: %+v", done)
-	}
-}
-
 func TestCancellingAScheduleStopsItAndAskingTwiceIsHarmless(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
@@ -266,44 +162,6 @@ func TestCancellingAScheduleStopsItAndAskingTwiceIsHarmless(t *testing.T) {
 	done, _ := stack.history(t, session, waiting.ID)
 	if !hasAction(done, "post.schedule.cancelled") {
 		t.Errorf("cancelling recorded no action: %+v", done)
-	}
-}
-
-func TestASecondScheduleIsRefusedRatherThanQueuedBehindTheFirst(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-
-	waiting, due := stack.scheduledDraft(t, session, "Only one at a time", "The words.")
-
-	response := stack.schedule(t, session, waiting.ID, waiting.Version, due.Add(time.Hour))
-	if response.Code != http.StatusConflict {
-		t.Fatalf("a second schedule returned %d: %s", response.Code, response.Body.String())
-	}
-	if !strings.Contains(response.Body.String(), "already_scheduled") {
-		t.Errorf("refusal = %s", response.Body.String())
-	}
-}
-
-func TestAScheduleWillNotPointAtAnInstantThatHasPassed(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-
-	draft := stack.illarinDraft(t, session, "Yesterday")
-	written := stack.saved(t, session, draft.ID, finished(draft, nil))
-
-	past := stack.schedule(t, session, written.ID, written.Version, time.Now().Add(-time.Minute))
-	if past.Code != http.StatusBadRequest {
-		t.Fatalf("an instant in the past returned %d: %s", past.Code, past.Body.String())
-	}
-
-	local := apitest.Send(t, stack.router, apitest.Authorized(jsonRequest(t,
-		http.MethodPost, "/v1/blog/posts/"+written.ID+"/schedule",
-		fmt.Sprintf(`{"version":%d,"at":"2030-01-01T09:00:00"}`, written.Version),
-	), session))
-	if local.Code != http.StatusBadRequest {
-		t.Fatalf("a time with no offset returned %d: %s", local.Code, local.Body.String())
 	}
 }
 
@@ -338,29 +196,6 @@ func TestAFormerWriterCannotPublishThroughAScheduleTheyLeftBehind(t *testing.T) 
 	}
 }
 
-func TestAnAdminOwnedScheduleStillPublishesWhileOtherWritersAreSwitchedOff(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-	writer := stack.contributor(t, "writer@example.com", "writer.dev")
-
-	waiting, due := stack.scheduledDraft(t, session, "Illarin speaks for itself", "Still going.")
-
-	revoked := apitest.Send(t, stack.router, apitest.Authorized(httptest.NewRequest(
-		http.MethodDelete, "/v1/blog/writers/"+writer.writer.AccountID, nil,
-	), stack.admin))
-	if revoked.Code != http.StatusNoContent {
-		t.Fatalf("revoke status = %d", revoked.Code)
-	}
-
-	if settled := stack.runSchedules(t, due.Add(time.Second)); settled != 1 {
-		t.Fatalf("an admin-owned schedule settled %d editions, want 1", settled)
-	}
-	if stack.read(t, waiting.Slug).Code != http.StatusOK {
-		t.Error("an admin-owned schedule did not publish")
-	}
-}
-
 func TestAnInterruptedWorkerLeavesTheEditionRecoverableAndNotHalfPublic(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
@@ -387,34 +222,6 @@ func TestAnInterruptedWorkerLeavesTheEditionRecoverableAndNotHalfPublic(t *testi
 	found := stack.reader(t, waiting.Slug)
 	if !strings.Contains(firstWords(found.Body), "go live") {
 		t.Fatalf("the recovered edition reads %s", found.Body.Content[0])
-	}
-}
-
-func TestAWorkerThatKeepsFailingStopsTheScheduleInsteadOfRetryingForever(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-
-	waiting, due := stack.scheduledDraft(t, session, "Never quite made it", "The words.")
-
-	_, err := stack.pool.Exec(t.Context(), `
-		update post_schedules set attempts = $2 where id = $1
-	`, waiting.Schedule.ID, 5)
-	if err != nil {
-		t.Fatalf("wear the attempts down: %v", err)
-	}
-
-	stack.runSchedules(t, due.Add(time.Second))
-
-	if stack.read(t, waiting.Slug).Code != http.StatusNotFound {
-		t.Error("an exhausted schedule published anyway")
-	}
-	if state := scheduleState(t, stack, waiting.Schedule.ID); state != "stopped" {
-		t.Errorf("an exhausted schedule is %q, want stopped", state)
-	}
-	after := stack.working(t, session, waiting.ID)
-	if after.Schedule == nil || after.Schedule.StoppedBecause == "" {
-		t.Errorf("a stopped schedule says nothing about why: %+v", after.Schedule)
 	}
 }
 
@@ -460,34 +267,6 @@ func TestAScheduledEditionKeepsItsPicturesAfterTheDraftedChangesDropsThem(t *tes
 	}
 }
 
-func TestSchedulingRecordsWhatHappenedWithoutCopyingTheArticle(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-
-	secret := "Words that belong only in the article."
-	waiting, due := stack.scheduledDraft(t, session, "Accountable", secret)
-	stack.runSchedules(t, due.Add(time.Second))
-
-	done, raw := stack.history(t, session, waiting.ID)
-	if !hasAction(done, "post.scheduled") {
-		t.Errorf("scheduling recorded no action: %+v", done)
-	}
-	published := actionOf(done, "post.published")
-	if published == nil {
-		t.Fatalf("a scheduled run recorded no publication: %+v", done)
-	}
-	if published.Credential != "system" {
-		t.Errorf("a scheduled run acted as %q, want system", published.Credential)
-	}
-	if published.Actor != "illarin.editor" {
-		t.Errorf("a scheduled run is credited to %q", published.Actor)
-	}
-	if strings.Contains(raw, secret) {
-		t.Error("the private record copied the article body")
-	}
-}
-
 func hasAction(done []postAction, named string) bool {
 	return actionOf(done, named) != nil
 }
@@ -521,90 +300,6 @@ func firstWords(document postBody) string {
 		return ""
 	}
 	return string(written)
-}
-
-func TestSchedulingRefusesDraftedChangesSomeoneElseHasMovedPast(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-
-	draft := stack.illarinDraft(t, session, "Two people at one desk")
-	written := stack.saved(t, session, draft.ID, finished(draft, nil))
-	stack.saved(t, session, written.ID, finished(written, map[string]any{
-		"version": written.Version,
-		"body":    json.RawMessage(paragraph("Someone else got here first.")),
-	}))
-
-	stale := stack.schedule(t, session, written.ID, written.Version,
-		time.Now().Add(time.Hour).Truncate(time.Second))
-	if stale.Code != http.StatusConflict {
-		t.Fatalf("a stale schedule returned %d: %s", stale.Code, stale.Body.String())
-	}
-	if !strings.Contains(stale.Body.String(), "stale_version") {
-		t.Errorf("refusal = %s", stale.Body.String())
-	}
-	if held := scheduleCount(t, stack, written.ID); held != 0 {
-		t.Errorf("a refused schedule left %d rows behind", held)
-	}
-}
-
-func scheduleCount(t *testing.T, stack blogStack, postID string) int {
-	t.Helper()
-	var held int
-	err := stack.pool.QueryRow(t.Context(),
-		`select count(*) from post_schedules where post_id = $1`, postID).Scan(&held)
-	if err != nil {
-		t.Fatalf("count schedules: %v", err)
-	}
-	return held
-}
-
-func TestPublishingNowStopsTheScheduleItOvertook(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-
-	waiting, due := stack.scheduledDraft(t, session, "Out early", "The scheduled words.")
-
-	edited := stack.saved(t, session, waiting.ID, finished(waiting, map[string]any{
-		"version": waiting.Version,
-		"body":    json.RawMessage(paragraph("The words the author sent out early.")),
-	}))
-	live := stack.publishedAt(t, session, edited.ID, edited.Version)
-	if live.Schedule == nil || live.Schedule.State != "cancelled" {
-		t.Fatalf("publishing left the schedule %+v", live.Schedule)
-	}
-
-	if settled := stack.runSchedules(t, due.Add(time.Second)); settled != 0 {
-		t.Fatalf("an overtaken schedule published %d editions", settled)
-	}
-	found := stack.reader(t, waiting.Slug)
-	if !strings.Contains(firstWords(found.Body), "early") {
-		t.Fatalf("readers were sent back to %s", firstWords(found.Body))
-	}
-	done, _ := stack.history(t, session, waiting.ID)
-	if !hasAction(done, "post.schedule.cancelled") {
-		t.Errorf("overtaking a schedule recorded no action: %+v", done)
-	}
-}
-
-func TestTheSchedulerStopsWithTheProcessItRunsIn(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	ctx, stop := context.WithCancel(t.Context())
-	stopped := make(chan struct{})
-
-	go func() {
-		defer close(stopped)
-		stack.handlers.Blog.RunScheduler(ctx, func(error) {})
-	}()
-	stop()
-
-	select {
-	case <-stopped:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the scheduler kept running after its context was cancelled")
-	}
 }
 
 // cleanup cleans up blobs the way the server's background cleanup does

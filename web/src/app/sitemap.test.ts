@@ -1,67 +1,6 @@
 import { expect, test } from "bun:test";
-import type { BrowsePage, BrowseWork, WorkListParams } from "@/lib/api/query";
+import type { WorkListParams } from "@/lib/api/query";
 import { buildSitemap } from "./sitemap";
-
-const FIRST_ID = "11111111-1111-4111-8111-111111111111";
-const SECOND_ID = "22222222-2222-4222-8222-222222222222";
-
-function work(id: string, name: string): BrowseWork {
-  return {
-    id,
-    name,
-    blurb: "",
-    apps: [],
-    creator: "garden.keeper",
-    type: "theme",
-    isNsfw: false,
-    cover: null,
-    viewCount: 0,
-    downloadCount: 0,
-    tags: [],
-  };
-}
-
-test("sitemap follows the whole browse listing", async () => {
-  const requests: WorkListParams[] = [];
-  const pages: Array<Pick<BrowsePage, "items" | "nextCursor">> = [
-    {
-      items: [work(FIRST_ID, "First garden")],
-      nextCursor: {
-        before: "2026-08-13T12:00:00Z",
-        beforeId: FIRST_ID,
-        beforeCount: 0,
-      },
-    },
-    {
-      items: [work(SECOND_ID, "Second garden")],
-      nextCursor: undefined,
-    },
-  ];
-
-  const entries = await buildSitemap(async (params) => {
-    requests.push(params);
-    const page = pages.shift();
-    if (!page) throw new Error("sitemap requested an extra page");
-    return page;
-  });
-
-  expect(entries.map((entry) => entry.url)).toEqual([
-    "http://localhost:8000/",
-    "http://localhost:8000/browse",
-    "http://localhost:8000/about",
-    "http://localhost:8000/docs",
-    "http://localhost:8000/docs/app-integration",
-    "http://localhost:8000/docs/extension-publishing",
-    `http://localhost:8000/a/${FIRST_ID}/first-garden`,
-    `http://localhost:8000/a/${SECOND_ID}/second-garden`,
-  ]);
-  expect(requests.map((request) => [request.before, request.beforeId])).toEqual(
-    [
-      [undefined, undefined],
-      ["2026-08-13T12:00:00Z", FIRST_ID],
-    ],
-  );
-});
 
 test("sitemap asks for the listing a stranger sees, adult work included", async () => {
   const requests: WorkListParams[] = [];

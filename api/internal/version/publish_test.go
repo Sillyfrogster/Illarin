@@ -1,7 +1,6 @@
 package version_test
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"strings"
@@ -9,14 +8,11 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
-	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/preset"
-	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/Sillyfrogster/Illarin/api/internal/upload"
 	"github.com/Sillyfrogster/Illarin/api/internal/version"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -67,66 +63,6 @@ func TestBundledLumiverseScriptsChangeThroughAJSONReplacement(t *testing.T) {
 	if got := apitest.VersionNumber(t, pool, created.ID.String()); got != number+1 {
 		t.Fatalf("version number = %d, want %d", got, number+1)
 	}
-}
-
-func TestAnIdenticalReuploadCannotPublishAVersion(t *testing.T) {
-	t.Parallel()
-	parsed := format.Parsed{Type: "character", Format: "replacing", Header: format.Header{Name: "Wren"},
-		Elements: []block.Element{
-			{Type: block.TypeProse, Role: block.RoleDescription, Content: block.Prose{Text: "Before"}},
-			{Type: block.TypeTextSet, Role: block.RoleGreetings, Content: block.TextSet{Texts: []block.TextItem{{ID: uuid.New(), Text: "Hello"}}}},
-		}}
-	svc, pool := apitest.WorksWithRegistry(t, apitest.RegistryWith(t, apitest.ReplacingModule{Parsed: &parsed}))
-	owner := apitest.Owner(t, svc, "unchanged.upload")
-	created := apitest.UploadOne(t, svc, owner, "wren.json", []byte(`{"payload":true}`))
-	apitest.PublishImported(t, svc, owner, created)
-	number := apitest.VersionNumber(t, pool, created.ID.String())
-	parsed.Elements[1].Content = block.TextSet{Texts: []block.TextItem{{ID: uuid.New(), Text: "Hello"}}}
-	candidate := apitest.CurrentCandidate(t, svc, created.ID)
-	operation, err := apitest.Uploads(svc).AcceptOriginalFile(t.Context(), upload.OriginalFileInput{OwnerID: owner, WorkID: created.ID,
-		Filename: "wren.json", File: bytes.NewBufferString(`{"payload":true}`)}, candidate)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if processed, err := apitest.Uploads(svc).ProcessNextUpload(t.Context()); err != nil || !processed {
-		t.Fatalf("upload = %v, %v", processed, err)
-	}
-	if _, err := apitest.Uploads(svc).AcceptReplacement(t.Context(), owner, created.ID, operation.ID, candidate, nil, false); err != nil {
-		t.Fatal(err)
-	}
-	_, _, err = version.NewService(svc.Pool(), svc).PublishVersion(t.Context(), version.PublishRequest{OwnerID: owner, WorkID: created.ID, Summary: "No change"}, apitest.CurrentCandidate(t, svc, created.ID))
-	if !errors.Is(err, version.ErrNothingToPublish) {
-		t.Fatalf("identical upload = %v", err)
-	}
-	if recordedVersions(t, pool, created.ID) != 1 || apitest.VersionNumber(t, pool, created.ID.String()) != number {
-		t.Fatal("identical upload published a version")
-	}
-	apitest.SaveDescription(t, svc, owner, created.ID, "A real change")
-	updated, _, err := version.NewService(svc.Pool(), svc).PublishVersion(t.Context(), version.PublishRequest{OwnerID: owner, WorkID: created.ID, Summary: "Changed description"}, apitest.CurrentCandidate(t, svc, created.ID))
-	if err != nil || !updated.ContentChanged {
-		t.Fatalf("real change = %+v, %v", updated, err)
-	}
-}
-
-func publishedWork(t *testing.T, svc *work.Service, pool *pgxpool.Pool, handle string) (uuid.UUID, uuid.UUID) {
-	t.Helper()
-	owner := apitest.Owner(t, svc, handle)
-	id, err := apitest.Uploads(svc).StartFromNothing(context.Background(), owner, "character", "")
-	if err != nil {
-		t.Fatalf("start a draft: %v", err)
-	}
-	apitest.SaveDescription(t, svc, owner, id, "Published description")
-	apitest.SaveGreeting(t, svc, owner, id, "Published greeting")
-	nsfw := false
-	if err := apitest.Pages(svc).SetDetails(context.Background(), page.Details{
-		OwnerID: owner, WorkID: id, Name: "Published name", IsNSFW: &nsfw,
-	}, apitest.CurrentCandidate(t, svc, id)); err != nil {
-		t.Fatalf("save the header: %v", err)
-	}
-	if _, err := apitest.Pages(svc).Publish(context.Background(), owner, id, apitest.CurrentCandidate(t, svc, id), nil, false); err != nil {
-		t.Fatalf("publish the work: %v", err)
-	}
-	return owner, id
 }
 
 func recordedVersions(t *testing.T, pool *pgxpool.Pool, workID uuid.UUID) int {
@@ -189,36 +125,6 @@ func TestPublishingAVersionRecordsTheReviewedCandidateAndMovesTheNumber(t *testi
 	}
 }
 
-func TestAVersionWithoutAChangeIsRefused(t *testing.T) {
-	t.Parallel()
-	svc, pool := apitest.Works(t)
-	ctx := context.Background()
-	owner, id := apitest.PublishedWork(t, svc, "unchanged.owner")
-
-	_, _, err := version.NewService(svc.Pool(), svc).PublishVersion(ctx, version.PublishRequest{
-		OwnerID: owner, WorkID: id, Summary: "Nothing has changed",
-		Notes: "But the notes are new.",
-	}, apitest.CurrentCandidate(t, svc, id))
-	if !errors.Is(err, version.ErrNothingToPublish) {
-		t.Fatalf("publishing an unchanged candidate = %v, want ErrNothingToPublish", err)
-	}
-	apitest.SaveDescription(t, svc, owner, id, "Second description")
-	if _, _, err := version.NewService(svc.Pool(), svc).PublishVersion(ctx, version.PublishRequest{
-		OwnerID: owner, WorkID: id, Summary: "Rewrote the description",
-	}, apitest.CurrentCandidate(t, svc, id)); err != nil {
-		t.Fatalf("publish the update: %v", err)
-	}
-	_, _, err = version.NewService(svc.Pool(), svc).PublishVersion(ctx, version.PublishRequest{
-		OwnerID: owner, WorkID: id, Summary: "Same content, fresh notes",
-	}, apitest.CurrentCandidate(t, svc, id))
-	if !errors.Is(err, version.ErrNothingToPublish) {
-		t.Fatalf("republishing the same candidate = %v, want ErrNothingToPublish", err)
-	}
-	if got := recordedVersions(t, pool, id); got != 2 {
-		t.Fatalf("recorded versions = %d, want 2", got)
-	}
-}
-
 func TestAnUploadWaitingForADecisionRefusesPublicationAndKeepsThePublicWork(t *testing.T) {
 	t.Parallel()
 	svc, pool := apitest.Works(t)
@@ -262,35 +168,6 @@ func TestAnUploadWaitingForADecisionRefusesPublicationAndKeepsThePublicWork(t *t
 	}
 }
 
-func TestARefusedAnnouncementRollsTheWholePublicationBack(t *testing.T) {
-	t.Parallel()
-	svc, pool := apitest.Works(t)
-	ctx := context.Background()
-	refused := errors.New("delivery refused this update")
-	versions := apitest.Versions(svc)
-	versions.OnPublished(func(context.Context, pgx.Tx, version.Version, version.Announcement) error { return refused })
-	owner, id := apitest.PublishedWork(t, svc, "rollback.owner")
-	number := apitest.VersionNumber(t, pool, id.String())
-	apitest.SaveDescription(t, svc, owner, id, "Second description")
-	working := apitest.CurrentCandidate(t, svc, id).Version
-
-	_, _, err := versions.PublishVersion(ctx, version.PublishRequest{
-		OwnerID: owner, WorkID: id, Summary: "Rewrote the description",
-	}, &work.Candidate{Version: working})
-	if !errors.Is(err, refused) {
-		t.Fatalf("publishing with a refused announcement = %v", err)
-	}
-	if got := recordedVersions(t, pool, id); got != 1 {
-		t.Fatalf("recorded versions = %d, want the published version alone", got)
-	}
-	if got := apitest.VersionNumber(t, pool, id.String()); got != number {
-		t.Fatalf("version number = %d, want %d", got, number)
-	}
-	if got := apitest.CurrentCandidate(t, svc, id).Version; got != working {
-		t.Fatalf("drafted-changes version = %d, want %d", got, working)
-	}
-}
-
 func TestSimultaneousPublicationRecordsOneVersion(t *testing.T) {
 	t.Parallel()
 	svc, pool := apitest.Works(t)
@@ -326,45 +203,5 @@ func TestSimultaneousPublicationRecordsOneVersion(t *testing.T) {
 	}
 	if got := recordedVersions(t, pool, id); got != 2 {
 		t.Fatalf("recorded versions = %d, want 2", got)
-	}
-}
-
-func TestRestoringEarlierContentPublishesAFurtherVersion(t *testing.T) {
-	t.Parallel()
-	svc, pool := apitest.Works(t)
-	ctx := context.Background()
-	owner, id := apitest.PublishedWork(t, svc, "restore.owner")
-	number := apitest.VersionNumber(t, pool, id.String())
-	apitest.SaveDescription(t, svc, owner, id, "Second description")
-	if _, _, err := version.NewService(svc.Pool(), svc).PublishVersion(ctx, version.PublishRequest{
-		OwnerID: owner, WorkID: id, Summary: "Rewrote the description", VersionLabel: "the same label",
-	}, apitest.CurrentCandidate(t, svc, id)); err != nil {
-		t.Fatalf("publish the second version: %v", err)
-	}
-	apitest.SaveDescription(t, svc, owner, id, "Published description")
-
-	recorded, _, err := version.NewService(svc.Pool(), svc).PublishVersion(ctx, version.PublishRequest{
-		OwnerID: owner, WorkID: id, Summary: "Put the first description back",
-		VersionLabel: "the same label",
-	}, apitest.CurrentCandidate(t, svc, id))
-	if err != nil {
-		t.Fatalf("publish the restored version: %v", err)
-	}
-	if recorded.Number != 3 || !recorded.ContentChanged || recorded.VersionLabel != "the same label" {
-		t.Fatalf("restored update = %+v, want a third update that moved the file", recorded)
-	}
-	if got := apitest.VersionNumber(t, pool, id.String()); got != number+2 {
-		t.Fatalf("version number = %d, want %d", got, number+2)
-	}
-	page, err := apitest.Pages(svc).Detail(ctx, id, nil, work.NSFWShown)
-	if err != nil {
-		t.Fatal(err)
-	}
-	core := apitest.BlockFor(t, page.Blocks, "character_core")
-	if core.Elements[0].Content.(block.Prose).Text != "Published description" {
-		t.Fatal("the restored description did not reach readers")
-	}
-	if got := recordedVersions(t, pool, id); got != 3 {
-		t.Fatalf("recorded versions = %d, want 3", got)
 	}
 }

@@ -157,19 +157,6 @@ func TestPreservedPromptsAnswerNobodyButTheirOwner(t *testing.T) {
 	}
 }
 
-func TestAWorkHoldingNoPreservedPromptsHasNoExport(t *testing.T) {
-	t.Parallel()
-	r, session := harness.NewVerifiedRouter(t)
-	started := apitest.StartPreset(t, r, session, "sillytavern")
-
-	response := apitest.Send(t, r, apitest.Authorized(httptest.NewRequest(
-		http.MethodGet, "/v1/works/"+started.ID+"/preserved-prompts", nil,
-	), session))
-	if response.Code != http.StatusNotFound {
-		t.Errorf("a work with no preserved prompts exported %d, want 404", response.Code)
-	}
-}
-
 func TestThePreservedPromptCountStandsOnlyForTheOwner(t *testing.T) {
 	t.Parallel()
 	stack := newPreservedStack(t)

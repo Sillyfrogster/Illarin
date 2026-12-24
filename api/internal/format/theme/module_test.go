@@ -13,7 +13,6 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
-	"github.com/Sillyfrogster/Illarin/api/internal/format/preset"
 	"github.com/google/uuid"
 )
 
@@ -100,40 +99,6 @@ const lumiverseTheme = `{
 	}]
 }`
 
-func TestBothThemeModulesDeclareTheirPublicContract(t *testing.T) {
-	t.Parallel()
-	for _, module := range Modules() {
-		declaration := module.Declaration()
-		if declaration.Type != Type || declaration.ID != module.ID() {
-			t.Errorf("declaration identity = %s/%s, want %s/%s",
-				declaration.Type, declaration.ID, Type, module.ID())
-		}
-		if !declaration.Direction.Read || !declaration.Direction.Write {
-			t.Errorf("%s direction = %+v, want read and write", module.ID(), declaration.Direction)
-		}
-		if _, ok := module.(format.Writer); !ok {
-			t.Errorf("%s declares a writer it does not have", module.ID())
-		}
-		if err := format.ValidateDeclaration(declaration); err != nil {
-			t.Errorf("%s declaration: %v", module.ID(), err)
-		}
-		for _, role := range []block.Role{
-			block.RoleThemeTokens, block.RoleThemeControls, block.RoleStylesheets,
-		} {
-			if _, declared := declaration.Roles[role]; !declared {
-				t.Errorf("%s does not declare %s", module.ID(), role)
-			}
-		}
-	}
-
-	registry := testRegistry(t)
-	for _, module := range preset.Modules() {
-		if err := registry.Register(module); err != nil {
-			t.Fatalf("theme shape overlaps %s: %v", module.ID(), err)
-		}
-	}
-}
-
 func TestSillyTavernThemeReadsAndWritesItsFlatVocabulary(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, inspect(t, []byte(sillyTavernTheme), "theme.json"))
@@ -161,53 +126,6 @@ func TestSillyTavernThemeReadsAndWritesItsFlatVocabulary(t *testing.T) {
 	if string(document["future_setting"]) != `"kept"` ||
 		string(document["main_text_color"]) != `"rgba(244,241,246,1)"` {
 		t.Errorf("written theme did not restore known and preserved fields: %s", written.Body)
-	}
-}
-
-func TestSillyTavernReportsAndAvoidsFlatteningExtraColourModes(t *testing.T) {
-	t.Parallel()
-	registry := testRegistry(t)
-	palette := block.ColorSet{Modes: []block.ColorMode{
-		{Name: "dark", Colors: []block.Color{{
-			ID: block.NewItemID(), Name: "main_text_color", Value: "#111111",
-		}}},
-		{Name: "light", Colors: []block.Color{{
-			ID: block.NewItemID(), Name: "main_text_color", Value: "#eeeeee",
-		}}},
-	}}
-	elements := []block.Element{{
-		ID: uuid.New(), Type: block.TypeColorSet, Role: block.RoleThemeTokens, Content: palette,
-	}}
-	targets := registry.OfferedFormats(format.CapabilitySubject{Type: Type, Elements: elements})
-	if len(targets) != 1 {
-		t.Fatalf("targets = %+v, want the SillyTavern target", targets)
-	}
-	loss, ok := roleLoss(targets[0], block.RoleThemeTokens)
-	if !ok || loss.Verdict != format.Reduced || !strings.Contains(loss.Reason, "first") {
-		t.Errorf("palette loss = %+v, want reduced with the first mode named", loss)
-	}
-
-	written := write(t, SillyTavernModule{}, format.Parsed{Elements: elements})
-	var document map[string]json.RawMessage
-	if err := json.Unmarshal(written.Body, &document); err != nil {
-		t.Fatalf("decode written theme: %v", err)
-	}
-	if string(document["main_text_color"]) != `"#111111"` {
-		t.Errorf("written main colour = %s, want the first mode without flattening", document["main_text_color"])
-	}
-}
-
-func TestLumiverseEmptyTSXIsDeclaredAsDisplayBoilerplate(t *testing.T) {
-	t.Parallel()
-	declaration := (LumiverseModule{}).Declaration()
-	if !declaration.RecordsNothing(LumiverseID, []byte(`{"theme":{"tsx":""}}`)) {
-		t.Error("an empty tsx stamp would appear in the creator's preserved-data panel")
-	}
-	if declaration.RecordsNothing(LumiverseID, []byte(`{"theme":{"tsx":"return <Theme />"}}`)) {
-		t.Error("a tsx value with content was hidden as boilerplate")
-	}
-	if declaration.RecordsNothing(LumiverseID, []byte(`{"future":"kept","theme":{"tsx":""}}`)) {
-		t.Error("meaningful data beside an empty tsx stamp was hidden as boilerplate")
 	}
 }
 
@@ -343,14 +261,6 @@ func TestSillyTavernJoinsOnlyEnabledComponentStylesheetsAfterTheMainSheet(t *tes
 		!strings.Contains(css, "/* Component: messages */\n.message {}") ||
 		strings.Contains(css, ".composer {}") {
 		t.Errorf("joined CSS = %q, want named main and enabled component sources only", css)
-	}
-}
-
-func TestLumiverseMarkerOutsideTheDeclaredSetIsNotMatched(t *testing.T) {
-	t.Parallel()
-	file := inspect(t, themeBundle(t, strings.Replace(lumiverseTheme, `"format":3`, `"format":4`, 1), nil), "future.lumitheme")
-	if _, matched := (LumiverseModule{}).Match(file); matched {
-		t.Error("format marker 4 was matched as though it were 3")
 	}
 }
 

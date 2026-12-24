@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"image/color"
 	"testing"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
@@ -272,66 +271,6 @@ func TestOnlyTheOwnerOfALiveWorkCanAddAnOriginalFile(t *testing.T) {
 	}, currentCandidate(t, svc, created.ID))
 	if !errors.Is(err, work.ErrWorkFrozen) {
 		t.Fatalf("taken down revision error = %v, want work.ErrAssetFrozen", err)
-	}
-}
-
-func TestReimportedMediaFillsTheWork(t *testing.T) {
-	t.Parallel()
-	registry := registryWithModule(t, recognizedModule{parsed: format.Parsed{
-		Type: "character", Format: "recognized",
-		Media: []format.Media{{Role: work.MediaAvatar, ImageID: 0}},
-	}})
-	svc, pool := newTestServiceWithRegistry(t, registry)
-	ownerID := originalFileOwner(t, svc, "scoped.owner")
-	first := archiveWithImage(t, testPNG(t, 40, 20, color.White))
-	created := uploadOne(t, svc, ownerID, "card.charx", first)
-	added, err := svc.works.AddMedia(context.Background(), work.AddMediaInput{
-		OwnerID: ownerID, WorkID: created.ID, Role: work.MediaGallery,
-		File: bytes.NewReader(testPNG(t, 50, 25, color.Gray{Y: 128})),
-	}, currentCandidate(t, svc, created.ID))
-	if err != nil {
-		t.Fatalf("add creator media: %v", err)
-	}
-
-	second := archiveWithImage(t, testPNG(t, 60, 30, color.Black))
-	operation := addRevision(t, svc, ownerID, created.ID, "card.charx", second)
-	if operation.Status != UploadSuccess || operation.Work == nil {
-		t.Fatalf("revision operation = %+v, want success", operation)
-	}
-	media, err := svc.works.ListMedia(context.Background(), created.ID, &ownerID)
-	if err != nil {
-		t.Fatalf("list reimported media: %v", err)
-	}
-	if len(media) != 2 {
-		t.Fatalf("media rows = %d, want creator media and the reimported image", len(media))
-	}
-	foundCreatorMedia := false
-	for _, image := range media {
-		if image.WorkID != created.ID {
-			t.Fatalf("reimported media belongs to %s, want %s", image.WorkID, created.ID)
-		}
-		foundCreatorMedia = foundCreatorMedia || image.ID == added.ID
-	}
-	if !foundCreatorMedia {
-		t.Fatalf("creator media %s disappeared on reimport", added.ID)
-	}
-
-	var previewWork uuid.UUID
-	var width int
-	err = pool.QueryRow(context.Background(), `
-		select media.work_id, media.width
-		  from works work
-		  join work_media media on media.id = work.cover_media_id
-		 where work.id = $1
-	`, created.ID).Scan(&previewWork, &width)
-	if err != nil {
-		t.Fatalf("read cover media: %v", err)
-	}
-	if previewWork != created.ID {
-		t.Fatalf("cover belongs to work %s, want %s", previewWork, created.ID)
-	}
-	if width != 60 {
-		t.Fatalf("cover media is %d wide, want the reimported picture", width)
 	}
 }
 

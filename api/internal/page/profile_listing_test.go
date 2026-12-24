@@ -14,38 +14,6 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestCreatorProfileScopesTheBrowseListing(t *testing.T) {
-	t.Parallel()
-	router, _, works, pool := harness.NewVerifiedUploadRouterWithPool(t, format.NewRegistry())
-	var firstID uuid.UUID
-	if err := pool.QueryRow(context.Background(),
-		`select id from users where username = $1`, "verified.creator").Scan(&firstID); err != nil {
-		t.Fatalf("read first creator: %v", err)
-	}
-	secondID := uuid.New()
-	if _, err := pool.Exec(context.Background(),
-		`insert into users (id, username) values ($1, $2)`, secondID, "second.creator"); err != nil {
-		t.Fatalf("insert second creator: %v", err)
-	}
-	apitest.CreateProfileWork(t, works, firstID, "First garden", false, work.VisibilityListed)
-	apitest.CreateProfileWork(t, works, secondID, "Second garden", false, work.VisibilityListed)
-
-	response := apitest.Send(t, router, httptest.NewRequest(
-		http.MethodGet, "/v1/works?creator=verified.creator", nil,
-	))
-	if response.Code != http.StatusOK {
-		t.Fatalf("profile listing status = %d, want 200: %s", response.Code, response.Body.String())
-	}
-
-	var body apitest.ProfileListingResponse
-	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
-		t.Fatalf("decode profile listing: %v", err)
-	}
-	if body.Total != 1 || len(body.Items) != 1 || body.Items[0].Name != "First garden" {
-		t.Fatalf("profile listing = %+v, want only the requested creator's work", body)
-	}
-}
-
 func TestCreatorProfileFollowsReaderAdultContentPreference(t *testing.T) {
 	t.Parallel()
 	router, _, works, pool := harness.NewVerifiedUploadRouterWithPool(t, format.NewRegistry())

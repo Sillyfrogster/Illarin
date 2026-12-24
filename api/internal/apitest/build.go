@@ -14,7 +14,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/testdb"
 	"github.com/Sillyfrogster/Illarin/api/internal/upload"
-	"github.com/Sillyfrogster/Illarin/api/internal/version"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -63,10 +62,6 @@ func Blocks(works *work.Service) *edit.Service {
 
 func Downloads(works *work.Service) *download.Service {
 	return download.NewService(works.Pool(), works)
-}
-
-func Versions(works *work.Service) *version.Service {
-	return version.NewService(works.Pool(), works)
 }
 
 // StartedDraft makes an owner and an empty character draft

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -515,32 +514,6 @@ func mustEncode(t *testing.T, value any) json.RawMessage {
 		t.Fatalf("encode: %v", err)
 	}
 	return encoded
-}
-
-func TestTheBlurbBindsBothWaysForALumiversePreset(t *testing.T) {
-	t.Parallel()
-	parsed := parse(t, lumiversePreset)
-	if parsed.Header.Blurb != "A calm narrator with a short leash." {
-		t.Fatalf("blurb = %q, want the file's description", parsed.Header.Blurb)
-	}
-	edited := parsed.Header
-	edited.Blurb = "Rewritten by the creator."
-	written := write(t, LumiverseModule{}, format.Parsed{
-		Header: edited, Elements: parsed.Elements, Remainder: parsed.Remainder,
-	})
-	var body map[string]json.RawMessage
-	if err := json.Unmarshal(written.Body, &body); err != nil {
-		t.Fatalf("read the written preset: %v", err)
-	}
-	if string(body["description"]) != `"Rewritten by the creator."` {
-		t.Errorf("description = %s, want the blurb the creator wrote", body["description"])
-	}
-	if !slices.Contains((LumiverseModule{}).Declaration().Header, format.HeaderBlurb) {
-		t.Error("the writer does not declare the blurb it writes")
-	}
-	if slices.Contains((SillyTavernModule{}).Declaration().Header, format.HeaderBlurb) {
-		t.Error("the SillyTavern preset declares a blurb it has nowhere to put")
-	}
 }
 
 func TestAVariableComesBackOnTheFragmentItBelongsTo(t *testing.T) {

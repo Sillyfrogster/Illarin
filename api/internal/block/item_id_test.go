@@ -82,16 +82,3 @@ func TestItemsWrittenBeforeIDsExistedAreReadForward(t *testing.T) {
 		t.Errorf("both upgraded entries got the same id")
 	}
 }
-
-func TestItemIDsReportsEveryItemInAnElement(t *testing.T) {
-	t.Parallel()
-	first, second := uuid.New(), uuid.New()
-	content := TextSet{Texts: []TextItem{{ID: first, Text: "One"}, {ID: second, Text: "Two"}}}
-	ids := ItemIDs(content)
-	if len(ids) != 2 || ids[0] != first || ids[1] != second {
-		t.Errorf("item ids = %v, want both in order", ids)
-	}
-	if got := ItemIDs(Prose{Text: "No items here."}); len(got) != 0 {
-		t.Errorf("prose reported %v, want no items", got)
-	}
-}

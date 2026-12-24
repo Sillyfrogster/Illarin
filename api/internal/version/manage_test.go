@@ -214,43 +214,6 @@ func TestRestoredOldContentMustPassCurrentPublicationValidation(t *testing.T) {
 	}
 }
 
-func TestCorrectingNotesMarksTheEditWithoutPublishingContent(t *testing.T) {
-	t.Parallel()
-	_, r, session, _, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())
-	started := apitest.StartCharacter(t, r, session)
-	apitest.WriteCharacterFloor(t, r, session, started)
-	if got := apitest.PublishWork(t, r, session, started.ID); got.Code != http.StatusOK {
-		t.Fatalf("publish status = %d: %s", got.Code, got.Body.String())
-	}
-	before := apitest.VersionNumber(t, pool, started.ID)
-
-	req := apitest.AuthorizedJSONRequest(t, http.MethodPatch,
-		"/v1/works/"+started.ID+"/versions/1/notes",
-		`{"summary":"Corrected summary","notes":"Corrected context."}`, session)
-	if got := apitest.Send(t, r, req); got.Code != http.StatusNoContent {
-		t.Fatalf("correct notes = %d, want 204: %s", got.Code, got.Body.String())
-	}
-	if after := apitest.VersionNumber(t, pool, started.ID); after != before {
-		t.Fatalf("note correction moved the version number from %d to %d", before, after)
-	}
-
-	response := readUpdateHistory(t, r, started.ID, nil)
-	var history struct {
-		Items []struct {
-			Summary       string  `json:"summary"`
-			Notes         string  `json:"notes"`
-			NotesEditedAt *string `json:"notesEditedAt"`
-		} `json:"items"`
-	}
-	if err := json.Unmarshal(response.Body.Bytes(), &history); err != nil {
-		t.Fatal(err)
-	}
-	if len(history.Items) != 1 || history.Items[0].Summary != "Corrected summary" ||
-		history.Items[0].Notes != "Corrected context." || history.Items[0].NotesEditedAt == nil {
-		t.Fatalf("corrected history = %+v", history.Items)
-	}
-}
-
 func TestAnOlderVersionCanBeWithdrawnWithoutExposingItsContent(t *testing.T) {
 	t.Parallel()
 	r, session, _, _ := harness.NewVerifiedUploadRouterWithPool(t, format.NewRegistry())

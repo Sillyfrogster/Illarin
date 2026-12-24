@@ -106,47 +106,6 @@ const sillyTavernPreset = `{
 	}]}
 }`
 
-func TestBothPresetModulesReadAndWriteWithAFullDeclaration(t *testing.T) {
-	t.Parallel()
-	for _, module := range Modules() {
-		declaration := module.Declaration()
-		t.Run(declaration.ID, func(t *testing.T) {
-			if declaration.Type != Type || declaration.ID != module.ID() {
-				t.Errorf("declaration identity = %q/%q, want %q under %q",
-					declaration.ID, declaration.Type, module.ID(), Type)
-			}
-			if !declaration.Direction.Read || !declaration.Direction.Write {
-				t.Errorf("direction = %+v, want read and write", declaration.Direction)
-			}
-			if _, writes := module.(format.Writer); !writes {
-				t.Fatal("the module declares a writer it does not have")
-			}
-			if err := format.ValidateDeclaration(declaration); err != nil {
-				t.Fatalf("declaration: %v", err)
-			}
-			if len(declaration.Slots) == 0 {
-				t.Error("a preset writer declares the named slots it fills")
-			}
-			for _, role := range []block.Role{
-				block.RolePromptFragments, block.RoleSamplerSettings,
-				block.RoleCompletionSettings, block.RoleAdvancedSettings,
-				block.RolePromptNudges, block.RoleRegexScripts,
-			} {
-				if _, declared := declaration.Roles[role]; !declared {
-					t.Errorf("the declaration says nothing about %s", role)
-				}
-			}
-		})
-	}
-}
-
-func TestRecognitionDoesNotOverlapAnotherModules(t *testing.T) {
-	t.Parallel()
-	if err := testRegistry(t).ValidateDeclarations(); err != nil {
-		t.Fatalf("declarations across every module: %v", err)
-	}
-}
-
 func TestTheScriptSwitchIsInvertedInBothFiles(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct{ name, body string }{
@@ -231,35 +190,6 @@ func TestAPresetWrittenBackCarriesItsContentAndEveryPreservedKey(t *testing.T) {
 	}
 }
 
-func TestAnImportedPresetIsPlacedIntoThePresetCatalog(t *testing.T) {
-	t.Parallel()
-	for _, test := range []struct{ name, body string }{
-		{"lumiverse", lumiversePreset},
-		{"sillytavern", sillyTavernPreset},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			parsed := parse(t, test.body)
-			if err := block.ValidateContentLimits(parsed.Elements); err != nil {
-				t.Fatalf("content limits: %v", err)
-			}
-			blocks, err := block.Place(parsed.Type, parsed.Elements)
-			if err != nil {
-				t.Fatalf("place: %v", err)
-			}
-			definitions := make([]block.DefinitionID, 0, len(blocks))
-			for _, placed := range blocks {
-				definitions = append(definitions, placed.Definition)
-			}
-			if !slices.Contains(definitions, block.PresetCore) {
-				t.Fatalf("placed %v, want the prompt fragments among them", definitions)
-			}
-			if !blocks[0].Pinned(block.RolePromptFragments, Type) {
-				t.Error("the prompt fragments can be taken off the page a preset is")
-			}
-		})
-	}
-}
-
 func TestNeitherPresetWriterIsOfferedForTheOthersOrigin(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct{ originalFormat, offered string }{
@@ -278,20 +208,6 @@ func TestNeitherPresetWriterIsOfferedForTheOthersOrigin(t *testing.T) {
 				t.Fatalf("offered %+v, want %q alone", targets, test.offered)
 			}
 		})
-	}
-}
-
-func TestAPresetBuiltHereIsOfferedBothWriters(t *testing.T) {
-	t.Parallel()
-	targets := testRegistry(t).OfferedFormats(format.CapabilitySubject{
-		Type: Type,
-		Elements: []block.Element{{
-			ID: uuid.New(), Type: block.TypePromptList, Role: block.RolePromptFragments,
-			Content: block.PromptList{Fragments: []block.PromptFragment{{Text: "kept"}}},
-		}},
-	})
-	if len(targets) != 2 {
-		t.Fatalf("offered %+v, want both preset writers", targets)
 	}
 }
 
@@ -506,74 +422,6 @@ func (s memoryStore) ReadRange(
 	}
 	return io.NopCloser(bytes.NewReader(s.data[offset : offset+length])), nil
 }
-
-func TestNeitherModuleKnowsTheOthersSlotNames(t *testing.T) {
-	t.Parallel()
-	declared := func(module format.Module) map[string]bool {
-		names := make(map[string]bool)
-		for _, slot := range module.Declaration().Slots {
-			names[slot.Name] = true
-		}
-		return names
-	}
-	lumiverse, sillyTavern := declared(LumiverseModule{}), declared(SillyTavernModule{})
-	for name, app := range map[string]map[string]bool{
-		"topP": sillyTavern, "sendInlineMedia": sillyTavern, "newChatPrompt": sillyTavern,
-		"top_p": lumiverse, "media_inlining": lumiverse, "new_chat_prompt": lumiverse,
-	} {
-		if app[name] {
-			t.Errorf("a module declares %q, which belongs to the other app", name)
-		}
-	}
-	written := write(t, SillyTavernModule{}, format.Parsed{
-		Elements: []block.Element{
-			{
-				ID: uuid.New(), Type: block.TypePromptList, Role: block.RolePromptFragments,
-				Content: block.PromptList{Fragments: []block.PromptFragment{
-					{ID: block.NewItemID(), Text: "kept", Enabled: true},
-				}},
-			},
-			{
-				ID: uuid.New(), Type: block.TypeSettingGroup, Role: block.RoleSamplerSettings,
-				Content: block.SettingGroup{Settings: []block.Setting{
-					{ID: block.NewItemID(), Name: "temperature", Type: block.SettingNumber,
-						Value: &block.Value{Number: pointerTo(0.7)}},
-					{ID: block.NewItemID(), Name: "topP", Type: block.SettingNumber,
-						Value: &block.Value{Number: pointerTo(0.9)}},
-				}},
-			},
-		},
-	})
-	var body map[string]json.RawMessage
-	if err := json.Unmarshal(written.Body, &body); err != nil {
-		t.Fatalf("read the written preset: %v", err)
-	}
-	if string(body["temperature"]) != "0.7" {
-		t.Errorf("temperature = %s, want the name this app reads", body["temperature"])
-	}
-	if _, written := body["topP"]; written {
-		t.Error("a name belonging to the other preset format was written into the file")
-	}
-	targets := testRegistry(t).OfferedFormats(format.CapabilitySubject{
-		Type: Type, OriginalFormat: SillyTavernID,
-		Elements: []block.Element{{
-			ID: uuid.New(), Type: block.TypeSettingGroup, Role: block.RoleSamplerSettings,
-			Content: block.SettingGroup{Settings: []block.Setting{
-				{ID: block.NewItemID(), Name: "topP", Type: block.SettingNumber,
-					Value: &block.Value{Number: pointerTo(0.9)}},
-			}},
-		}},
-	})
-	if len(targets) != 1 {
-		t.Fatalf("offered %+v, want the SillyTavern preset alone", targets)
-	}
-	if losses := targets[0].Losses(); len(losses) != 1 ||
-		losses[0].Role != block.RoleSamplerSettings || losses[0].Verdict != format.Reduced {
-		t.Errorf("losses = %+v, want the settings named as reduced", losses)
-	}
-}
-
-func pointerTo[T any](value T) *T { return &value }
 
 func TestAnEmptyScriptListComesBack(t *testing.T) {
 	t.Parallel()

@@ -10,7 +10,6 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
-	"github.com/Sillyfrogster/Illarin/api/internal/blog"
 	"github.com/Sillyfrogster/Illarin/api/internal/connect"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/preset"
@@ -51,10 +50,6 @@ func NewAccounts(
 
 func MediaLibrary(store storage.Store) *mediaproc.Library {
 	return mediaproc.NewLibrary(store, mediaproc.NewProcessor(mediaproc.DefaultLimits()), 1)
-}
-
-func NewBlogService(pool *pgxpool.Pool, store storage.Store) *blog.Service {
-	return blog.NewService(pool, MediaLibrary(store), NewIntegrations(pool, nil), Site)
 }
 
 // Site is the address the test stacks put in the links they write

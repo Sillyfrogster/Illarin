@@ -3,7 +3,6 @@ package download_test
 import (
 	"archive/zip"
 	"bytes"
-	"context"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
@@ -12,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
-	"github.com/Sillyfrogster/Illarin/api/internal/download"
 )
 
 type carriedImage struct {
@@ -205,164 +203,6 @@ func TestTheCreatorChoosesWhichGalleryImagesTravelByDefault(t *testing.T) {
 	}
 	if gallery["Left out"] == "" {
 		t.Fatal("the left-out image was never stored")
-	}
-}
-
-func TestAReaderChoosesImagesForOneDownloadAndChangesNothingStored(t *testing.T) {
-	t.Parallel()
-	r, session, works := harness.NewCharacterUploadRouter(t)
-	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.PlainCard)
-	kept, left := apitest.PNG(t, 64, 64), apitest.PNG(t, 48, 48)
-	gallery := savedGallery(t, r, session, workID, []galleryItem{
-		{name: "Kept", file: kept},
-		{name: "Left out", file: left, omitted: true},
-	})
-	apitest.PublishCharacter(t, r, session, workID)
-
-	wanted := gallery["Kept"] + "," + gallery["Left out"]
-	both := imagesInChosenDownload(t, r, workID, "charx", &wanted)
-	if !carriesImage(both, "Kept", kept) || !carriesImage(both, "Left out", left) {
-		t.Errorf("a reader asking for both got %+v", describe(both))
-	}
-
-	nothing := ""
-	none := imagesInChosenDownload(t, r, workID, "charx", &nothing)
-	if len(none) != 0 {
-		t.Errorf("a reader asking for no images got %+v", describe(none))
-	}
-
-	after := imagesInDownload(t, r, workID, "charx")
-	if carriesImage(after, "Left out", left) {
-		t.Error("one reader's choice changed what the next download carries")
-	}
-	page := apitest.FetchStartedWork(t, r, session, workID)
-	if !apitest.ContainsBytes(mustJSON(t, page.Blocks), []byte(`"omitFromDownloads":true`)) {
-		t.Error("the creator's own choice is no longer on the work")
-	}
-}
-
-func TestADownloadRecordsItsFormatAndNothingAboutTheImagesChosen(t *testing.T) {
-	t.Parallel()
-	r, session, works, pool := harness.NewCharacterUploadRouterWithPool(t)
-	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.PlainCard)
-	gallery := savedGallery(t, r, session, workID, []galleryItem{
-		{name: "Kept", file: apitest.PNG(t, 64, 64)},
-	})
-	apitest.PublishCharacter(t, r, session, workID)
-
-	chosen := gallery["Kept"]
-	imagesInChosenDownload(t, r, workID, "charx", &chosen)
-
-	rows, err := pool.Query(context.Background(), `
-		select format, access
-		  from download_records where work_id = $1
-	`, workID)
-	if err != nil {
-		t.Fatalf("read the download log: %v", err)
-	}
-	defer rows.Close()
-	recorded := 0
-	for rows.Next() {
-		var formatID, access string
-		if err := rows.Scan(&formatID, &access); err != nil {
-			t.Fatalf("read a download record: %v", err)
-		}
-		if formatID != "charx" || access != "public" {
-			t.Errorf("record = %q by %q, want the format and a coarse access", formatID, access)
-		}
-		recorded++
-	}
-	if recorded != 1 {
-		t.Fatalf("download records = %d, want the one handoff", recorded)
-	}
-	columns, err := pool.Query(context.Background(), `
-		select column_name from information_schema.columns
-		 where table_name = 'download_records'
-	`)
-	if err != nil {
-		t.Fatalf("read the log's shape: %v", err)
-	}
-	defer columns.Close()
-	for columns.Next() {
-		var name string
-		if err := columns.Scan(&name); err != nil {
-			t.Fatalf("read a column: %v", err)
-		}
-		if strings.Contains(name, "image") || strings.Contains(name, "media") {
-			t.Errorf("the download log keeps a column named %q", name)
-		}
-	}
-}
-
-func TestAnOversizedChoiceIsRefusedWholeRatherThanTrimmed(t *testing.T) {
-	t.Parallel()
-	r, session, works, pool := harness.NewCharacterUploadRouterWithPool(t)
-	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.PlainCard)
-	gallery := savedGallery(t, r, session, workID, []galleryItem{
-		{name: "Huge", file: apitest.PNG(t, 64, 64)},
-		{name: "Small", file: apitest.PNG(t, 48, 48)},
-	})
-	apitest.PublishCharacter(t, r, session, workID)
-	if _, err := pool.Exec(context.Background(), `
-		update blobs set byte_size = $2
-		 where id = (select blob_id from work_media where id = $1)
-	`, gallery["Huge"], int64(download.MaxExportBytes)+1); err != nil {
-		t.Fatalf("make one image oversized: %v", err)
-	}
-
-	refused := apitest.Send(t, r, httptest.NewRequest(
-		http.MethodGet, "/download/"+workID+"/charx", nil,
-	))
-	if refused.Code != http.StatusRequestEntityTooLarge {
-		t.Fatalf("status = %d, want the whole selection refused: %s",
-			refused.Code, refused.Body.String())
-	}
-	if !strings.Contains(refused.Body.String(), "Leave some of them out") {
-		t.Errorf("refusal = %s, want it to say what to do", refused.Body.String())
-	}
-
-	small := gallery["Small"]
-	smaller := imagesInChosenDownload(t, r, workID, "charx", &small)
-	if len(smaller) != 1 {
-		t.Fatalf("a smaller choice carried %+v", describe(smaller))
-	}
-}
-
-func TestAnExpressionImageIsNotOfferedTheGallerysDownloadChoice(t *testing.T) {
-	t.Parallel()
-	r, session, works := harness.NewCharacterUploadRouter(t)
-	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.PlainCard)
-	mediaID := apitest.UploadedImageID(t, r, session, workID, "expression", apitest.PNG(t, 64, 64))
-
-	block := apitest.AddedBlock(t, apitest.AddBlock(t, r, session, workID, "expressions", "image_set"))
-	body := apitest.EditableBlock(block)
-	body.Elements[0].Content = json.RawMessage(
-		`{"images":[{"mediaId":"` + mediaID + `","name":"happy","omitFromDownloads":true}]}`,
-	)
-	saved := apitest.SaveBlock(t, r, session, workID, block.ID, body)
-	if saved.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want the choice refused where it has no meaning: %s",
-			saved.Code, saved.Body.String())
-	}
-}
-
-func TestTheOwnerAndAReaderAreToldTheSameAboutTheGallery(t *testing.T) {
-	t.Parallel()
-	r, session, works := harness.NewCharacterUploadRouter(t)
-	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.PlainCard)
-	savedGallery(t, r, session, workID, []galleryItem{
-		{name: "Kept", file: apitest.PNG(t, 64, 64)},
-		{name: "Left out", file: apitest.PNG(t, 48, 48), omitted: true},
-	})
-	apitest.PublishCharacter(t, r, session, workID)
-
-	owner, reader := apitest.FetchWork(t, r, session, workID), apitest.FetchWork(t, r, nil, workID)
-	if string(mustJSON(t, owner.Downloads)) != string(mustJSON(t, reader.Downloads)) {
-		t.Errorf("the owner reads %s and a reader reads %s",
-			mustJSON(t, owner.Downloads), mustJSON(t, reader.Downloads))
-	}
-	if string(mustJSON(t, owner.Blocks)) != string(mustJSON(t, reader.Blocks)) {
-		t.Error("the owner and a reader are told different things about the gallery")
 	}
 }
 

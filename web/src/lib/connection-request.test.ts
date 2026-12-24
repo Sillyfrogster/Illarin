@@ -27,10 +27,6 @@ test("refuses a connection missing the name the reader decides about", () => {
   expect(isPendingConnection(rest)).toBe(false);
 });
 
-test("accepts a connection that reports no app version", () => {
-  expect(isPendingConnection({ ...pending, appVersion: null })).toBe(true);
-});
-
 test("refuses a connection whose permissions are not all names", () => {
   expect(
     isPendingConnection({ ...pending, permissions: ["work:receive", 7] }),

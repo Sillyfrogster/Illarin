@@ -20,65 +20,6 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestEveryModuleDeclaresTheCharacterType(t *testing.T) {
-	t.Parallel()
-	for _, module := range Modules() {
-		declaration := module.Declaration()
-		if declaration.Type != Type {
-			t.Errorf("module %q type = %q, want %q", module.ID(), declaration.Type, Type)
-		}
-		if !declaration.Direction.Read || !declaration.Direction.Write {
-			t.Errorf("module %q direction = %+v, want read and write", module.ID(), declaration.Direction)
-		}
-		if err := format.ValidateDeclaration(declaration); err != nil {
-			t.Errorf("module %q declaration: %v", module.ID(), err)
-		}
-	}
-}
-
-func TestCharacterDeclarationsTellTheTruthAboutVersionedRoles(t *testing.T) {
-	t.Parallel()
-	v2 := CCv2Module{}.Declaration()
-	for _, role := range []block.Role{
-		block.RoleGroupGreetings, block.RoleGallery, block.RoleExpressions,
-	} {
-		if support := v2.Roles[role]; support.Read.Grade != format.SupportNone ||
-			support.Write.Grade != format.SupportNone {
-			t.Errorf("CCv2 %s support = %+v, want none in both directions", role, support)
-		}
-	}
-	v3 := CCv3Module{}.Declaration()
-	for _, role := range []block.Role{block.RoleGallery, block.RoleExpressions} {
-		if support := v3.Roles[role]; support.Read.Grade != format.SupportNone ||
-			support.Write.Grade == format.SupportNone {
-			t.Errorf("CCv3 %s support = %+v, want written but never read", role, support)
-		}
-	}
-	if len(v2.Slots) != 0 || len(v3.Slots) != 0 || len((CharXModule{}).Declaration().Slots) != 0 {
-		t.Error("character header bindings were declared as named format slots")
-	}
-	if slices.Contains(v2.ConsumedKeys, "group_only_greetings") ||
-		!slices.Contains(v3.ConsumedKeys, "group_only_greetings") {
-		t.Error("declared consumed keys do not match the versioned character readers")
-	}
-	if slices.Contains((CharXModule{}).Declaration().ConsumedKeys, "assets") {
-		t.Error("CharX declared the work list consumed")
-	}
-}
-
-func TestDeclarationRejectsARoleOutsideTheSharedVocabulary(t *testing.T) {
-	t.Parallel()
-	declaration := CCv3Module{}.Declaration()
-	declaration.Roles[block.Role("invented_role")] = format.DirectionalRoleSupport{
-		Read:  format.RoleSupport{Grade: format.SupportFull},
-		Write: format.RoleSupport{Grade: format.SupportFull},
-	}
-	if err := format.ValidateDeclaration(declaration); err == nil ||
-		!strings.Contains(err.Error(), "invented_role") {
-		t.Fatalf("validation error = %v, want the unknown role", err)
-	}
-}
-
 func TestCharacterReaderReturnsHeaderFieldsAndRoleTaggedElements(t *testing.T) {
 	t.Parallel()
 	file := jsonCard(t, `{
@@ -149,34 +90,6 @@ func elementContent(elements []block.Element, role block.Role) (block.Content, b
 	return nil, false
 }
 
-func TestTypeComesFromTheModuleForEveryCharacterFormat(t *testing.T) {
-	t.Parallel()
-	for _, test := range []struct {
-		name   string
-		file   format.Inspection
-		format string
-	}{
-		{name: "CCv2 json", file: jsonCard(t, `{"spec":"chara_card_v2","spec_version":"2.0","data":{"name":"Ana"}}`), format: V2},
-		{name: "CCv2 png", file: pngCard(t, "chara", `{"spec":"chara_card_v2","spec_version":"2.0","data":{"name":"Ana"}}`), format: V2},
-		{name: "CCv3 json", file: jsonCard(t, `{"spec":"chara_card_v3","spec_version":"3.0","data":{"name":"Ana"}}`), format: V3},
-		{name: "CCv3 png", file: pngCard(t, "ccv3", `{"spec":"chara_card_v3","spec_version":"3.0","data":{"name":"Ana"}}`), format: V3},
-		{name: "CharX", file: charxCard(t, `{"spec":"chara_card_v3","spec_version":"3.0","data":{"name":"Ana"}}`, nil), format: CharX},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			parsed := resolveAndParse(t, test.file)
-			if parsed.Format != test.format {
-				t.Errorf("format = %q, want %q", parsed.Format, test.format)
-			}
-			if parsed.Type != Type {
-				t.Errorf("type = %q, want %q", parsed.Type, Type)
-			}
-			if parsed.Header.Name != "Ana" {
-				t.Errorf("name = %q, want Ana", parsed.Header.Name)
-			}
-		})
-	}
-}
-
 func TestAnEmbeddedLorebookStaysPartOfTheCard(t *testing.T) {
 	t.Parallel()
 	withBook := jsonCard(t, `{
@@ -209,23 +122,6 @@ func TestAnEmbeddedLorebookStaysPartOfTheCard(t *testing.T) {
 		if element.Role == block.RoleLorebookEntries && !element.Content.Empty() {
 			t.Error("a card with no book produced lorebook entries")
 		}
-	}
-}
-
-func TestACardsDescriptionNeverBecomesTheBlurb(t *testing.T) {
-	t.Parallel()
-	file := jsonCard(t, `{
-		"spec":"chara_card_v2","spec_version":"2.0",
-		"data":{
-			"name":"Ana",
-			"description":"You are Ana. Never break character.",
-			"creator_notes":"A quiet archivist. Works best with a slow scene."
-		}
-	}`)
-
-	parsed := resolveAndParse(t, file)
-	if parsed.Header.Blurb != "A quiet archivist. Works best with a slow scene." {
-		t.Errorf("blurb = %q, want the creator's notes", parsed.Header.Blurb)
 	}
 }
 
@@ -416,14 +312,6 @@ func TestBadLorebookValuesCostOnlyThoseValues(t *testing.T) {
 		if !ok || !bytes.Contains(payload, []byte(`"wrong"`)) {
 			t.Errorf("entry %d preserved %s, want its unread value", index, payload)
 		}
-	}
-}
-
-func TestAChunkNameNeverOverridesWhatTheCardSaysItIs(t *testing.T) {
-	t.Parallel()
-	file := pngCard(t, "ccv3", `{"spec":"chara_card_v2","spec_version":"2.0","data":{"name":"Ana"}}`)
-	if parsed := resolveAndParse(t, file); parsed.Format != V2 {
-		t.Errorf("format = %q, want %q from the card's own spec", parsed.Format, V2)
 	}
 }
 

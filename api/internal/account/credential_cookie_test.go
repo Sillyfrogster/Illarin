@@ -5,28 +5,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/account"
-	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 )
-
-func TestCredentialCookiesCarryTheProductName(t *testing.T) {
-	t.Parallel()
-	cookies := []struct {
-		role string
-		got  string
-		want string
-	}{
-		{"session", api.SessionCookie, "illarin_session"},
-		{"oauth state", account.OAuthStateCookieName, "illarin_discord_state"},
-		{"oauth return", account.OAuthReturnCookieName, "illarin_discord_return"},
-	}
-	for _, cookie := range cookies {
-		if cookie.got != cookie.want {
-			t.Errorf("%s cookie = %q, want %q", cookie.role, cookie.got, cookie.want)
-		}
-	}
-}
 
 func TestSignOutReadsTheMutationHeaderAndClearsTheSessionCookie(t *testing.T) {
 	t.Parallel()

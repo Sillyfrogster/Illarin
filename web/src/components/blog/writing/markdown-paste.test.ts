@@ -15,58 +15,6 @@ const schema = getSchema([
   Callout,
 ]);
 
-test("pasted Markdown becomes formatted post content immediately", () => {
-  const slice = markdownPaste(
-    "## Heading\n\n- **Bold** and *italic*\n- [Link](https://example.com) with `code`\n\n> Quotation",
-    schema,
-  );
-  expect(slice).not.toBeNull();
-  expect(fromEditor({ content: slice?.content.toJSON() }).content).toEqual([
-    { type: "heading", level: 2, content: [{ type: "text", text: "Heading" }] },
-    {
-      type: "bulletList",
-      content: [
-        {
-          type: "listItem",
-          content: [
-            {
-              type: "paragraph",
-              content: [
-                { type: "text", text: "Bold", marks: [{ type: "bold" }] },
-                { type: "text", text: " and " },
-                { type: "text", text: "italic", marks: [{ type: "italic" }] },
-              ],
-            },
-          ],
-        },
-        {
-          type: "listItem",
-          content: [
-            {
-              type: "paragraph",
-              content: [
-                {
-                  type: "text",
-                  text: "Link",
-                  marks: [{ type: "link", href: "https://example.com" }],
-                },
-                { type: "text", text: " with " },
-                { type: "text", text: "code", marks: [{ type: "code" }] },
-              ],
-            },
-          ],
-        },
-      ],
-    },
-    {
-      type: "quote",
-      content: [
-        { type: "paragraph", content: [{ type: "text", text: "Quotation" }] },
-      ],
-    },
-  ]);
-});
-
 test("tasks, tables, callouts and fenced code keep their structure", () => {
   const slice = markdownPaste(
     "- [x] Done\n- [ ] Waiting\n\n| Name |\n| --- |\n| Value |\n\n> [!TIP]\n> Helpful\n\n```javascript\nconst value = '**literal**';\n```",

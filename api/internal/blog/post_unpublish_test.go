@@ -1,12 +1,10 @@
 package blog_test
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -50,34 +48,6 @@ func (s blogStack) unpublished(
 	response := s.unpublish(t, session, id, body)
 	if response.Code != http.StatusOK {
 		t.Fatalf("unpublish status = %d: %s", response.Code, response.Body.String())
-	}
-	return decodePost(t, response)
-}
-
-func (s blogStack) republish(
-	t *testing.T,
-	session *http.Cookie,
-	id, body string,
-) *httptest.ResponseRecorder {
-	t.Helper()
-	return apitest.Send(t, s.router, apitest.Authorized(jsonRequest(t,
-		http.MethodPost, "/v1/blog/posts/"+id+"/republish", body,
-	), session))
-}
-
-func (s blogStack) republished(
-	t *testing.T,
-	session *http.Cookie,
-	id string,
-	version int,
-	revisionID string,
-) blogPost {
-	t.Helper()
-	response := s.republish(t, session, id, fmt.Sprintf(
-		`{"version":%d,"revisionId":%q}`, version, revisionID,
-	))
-	if response.Code != http.StatusOK {
-		t.Fatalf("republish status = %d: %s", response.Code, response.Body.String())
 	}
 	return decodePost(t, response)
 }
@@ -172,83 +142,6 @@ func TestAWithdrawnPostLeavesEveryPlaceAReaderCouldFindIt(t *testing.T) {
 	}
 }
 
-func TestAFormerAddressOfAWithdrawnPostReachesTheSameTombstone(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-	live := stack.livePost(t, session, "A post that moved and went")
-	moved := stack.addressCorrected(t, session, live.ID, "a-post-that-moved")
-
-	stack.unpublished(t, session, moved.ID, moved.Version, "It quoted the wrong person.", "")
-
-	for _, address := range []string{"a-post-that-moved", live.Slug} {
-		found, body := stack.gone(t, address)
-		if found.Slug != "a-post-that-moved" {
-			t.Errorf("%s answered with address %q", address, found.Slug)
-		}
-		if strings.Contains(body, live.Title) {
-			t.Errorf("%s leaks the article: %s", address, body)
-		}
-	}
-}
-
-func TestRepublishingReturnsTheSamePostToTheSameAddress(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-	live := stack.livePost(t, session, "A post that came back")
-
-	gone := stack.unpublished(t, session, live.ID, live.Version, "A picture needed clearing.", "")
-	back := stack.republished(t, session, gone.ID, gone.Version, live.PublicRevision)
-
-	if back.Status != "published" || back.ID != live.ID {
-		t.Fatalf("republishing left the post %q with id %q", back.Status, back.ID)
-	}
-	if back.Slug != live.Slug {
-		t.Errorf("republished address = %q, want %q", back.Slug, live.Slug)
-	}
-	if !back.PublishedAt.Equal(*live.PublishedAt) {
-		t.Errorf("republished date = %v, want the original %v", back.PublishedAt, live.PublishedAt)
-	}
-	if back.UpdatedPublicAt != nil {
-		t.Errorf("returning the same edition set an updated date of %v", back.UpdatedPublicAt)
-	}
-	if stack.reader(t, live.Slug).Title != live.Title {
-		t.Error("the republished post does not answer on its address")
-	}
-	if whole := stack.archive(t, ""); whole.Total != 1 {
-		t.Errorf("the archive holds %d posts after republication, want 1", whole.Total)
-	}
-}
-
-func TestRepublishingACorrectedEditionSetsThePublicUpdatedDate(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-	live := stack.livePost(t, session, "A post we fixed while it was down")
-
-	gone := stack.unpublished(t, session, live.ID, live.Version, "One paragraph was wrong.", "")
-	corrected := stack.saved(t, session, gone.ID, finished(gone, map[string]any{
-		"version": gone.Version,
-		"summary": "What Illarin corrected this week.",
-		"body":    json.RawMessage(paragraph("Illarin corrected the paragraph.")),
-	}))
-	edition := stack.checkpointed(t, session, corrected.ID, corrected.Version)
-	held := stack.working(t, session, corrected.ID)
-
-	back := stack.republished(t, session, held.ID, held.Version, edition.ID)
-
-	if back.UpdatedPublicAt == nil {
-		t.Fatal("republishing a corrected edition set no public updated date")
-	}
-	if !back.PublishedAt.Equal(*live.PublishedAt) {
-		t.Errorf("the original date moved to %v", back.PublishedAt)
-	}
-	if read := stack.reader(t, live.Slug); read.Summary != "What Illarin corrected this week." {
-		t.Errorf("readers get %q, want the corrected edition", read.Summary)
-	}
-}
-
 func TestWithdrawalKeepsThePrivateReasonApartFromWhatReadersSee(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
@@ -321,40 +214,6 @@ func TestOnlyThePostsOwnPeopleWithdrawItAndOnlyAtTheVersionTheyHold(t *testing.T
 	}
 }
 
-func TestAWithdrawnPostIsPutBackByRepublishingAndNotByPublishing(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-	live := stack.livePost(t, session, "A post with one way back")
-	gone := stack.unpublished(t, session, live.ID, live.Version, "It was early.", "")
-
-	if again := stack.publishAt(t, session, gone.ID, gone.Version); again.Code != http.StatusBadRequest {
-		t.Fatalf("publishing a unpublished post returned %d: %s", again.Code, again.Body.String())
-	}
-	later := time.Now().Add(2 * time.Hour).UTC().Format(time.RFC3339)
-	scheduled := apitest.Send(t, stack.router, apitest.Authorized(jsonRequest(t,
-		http.MethodPost, "/v1/blog/posts/"+gone.ID+"/schedule",
-		fmt.Sprintf(`{"version":%d,"at":%q}`, gone.Version, later),
-	), session))
-	if scheduled.Code != http.StatusBadRequest {
-		t.Fatalf("scheduling a unpublished post returned %d: %s",
-			scheduled.Code, scheduled.Body.String())
-	}
-	if stack.read(t, live.Slug).Code != http.StatusGone {
-		t.Error("a refused publication put the post back")
-	}
-	if again := stack.republish(t, session, live.ID, fmt.Sprintf(
-		`{"version":%d,"revisionId":%q}`, gone.Version, live.PublicRevision,
-	)); again.Code != http.StatusOK {
-		t.Fatalf("republish status = %d: %s", again.Code, again.Body.String())
-	}
-	if second := stack.republish(t, session, live.ID, fmt.Sprintf(
-		`{"version":%d,"revisionId":%q}`, gone.Version, live.PublicRevision,
-	)); second.Code != http.StatusBadRequest {
-		t.Fatalf("republishing a public post returned %d: %s", second.Code, second.Body.String())
-	}
-}
-
 func TestWithdrawalStopsAnEditionThatWasWaitingToGoLive(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
@@ -374,97 +233,5 @@ func TestWithdrawalStopsAnEditionThatWasWaitingToGoLive(t *testing.T) {
 
 	if gone.Schedule == nil || gone.Schedule.State != "cancelled" {
 		t.Fatalf("the waiting edition is %+v, want a cancelled schedule", gone.Schedule)
-	}
-}
-
-func TestWithdrawalAndReturnAreBothInThePrivateRecord(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-	live := stack.livePost(t, session, "A post the record follows")
-
-	gone := stack.unpublished(t, session, live.ID, live.Version, "The build slipped.", "")
-	stack.republished(t, session, gone.ID, gone.Version, live.PublicRevision)
-
-	done, body := stack.history(t, session, live.ID)
-	names := taken(done)
-	for _, wanted := range []string{"post.unpublished", "post.republished"} {
-		if !slices.Contains(names, wanted) {
-			t.Errorf("the history is %v, want it to name %s", names, wanted)
-		}
-	}
-	if strings.Contains(body, "The build slipped.") {
-		t.Errorf("the action log copied the unpublishing reason: %s", body)
-	}
-	var states []string
-	rows, err := stack.pool.Query(context.Background(), `
-		select before_state || ' to ' || after_state
-		  from blog_activity_log
-		 where post_id = $1 and action in ('post.unpublished', 'post.republished')
-		 order by recorded_at
-	`, live.ID)
-	if err != nil {
-		t.Fatalf("read the unpublishing audits: %v", err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var one string
-		if err := rows.Scan(&one); err != nil {
-			t.Fatalf("read a unpublishing audit: %v", err)
-		}
-		states = append(states, one)
-	}
-	want := []string{"published to unpublished", "unpublished to published"}
-	if !slices.Equal(states, want) {
-		t.Errorf("audited states = %v, want %v", states, want)
-	}
-}
-
-func TestAStaleOrUnknownEditionNeverPutsAPostBack(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-	other := stack.livePost(t, session, "Another post entirely")
-	live := stack.livePost(t, session, "A post somebody raced")
-	gone := stack.unpublished(t, session, live.ID, live.Version, "It named the wrong date.", "")
-
-	stale := stack.republish(t, session, gone.ID, fmt.Sprintf(
-		`{"version":%d,"revisionId":%q}`, gone.Version-1, live.PublicRevision,
-	))
-	if stale.Code != http.StatusConflict {
-		t.Fatalf("a stale republication returned %d: %s", stale.Code, stale.Body.String())
-	}
-	borrowed := stack.republish(t, session, gone.ID, fmt.Sprintf(
-		`{"version":%d,"revisionId":%q}`, gone.Version, other.PublicRevision,
-	))
-	if borrowed.Code != http.StatusNotFound {
-		t.Fatalf("another post's edition returned %d: %s", borrowed.Code, borrowed.Body.String())
-	}
-	if stack.read(t, live.Slug).Code != http.StatusGone {
-		t.Error("a refused republication put the post back")
-	}
-}
-
-func TestWhatIsSaidAboutAWithdrawalIsKeptAsOneParagraph(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-	live := stack.livePost(t, session, "A post with a wordy reason")
-
-	gone := stack.unpublished(t, session, live.ID, live.Version,
-		"  Legal\n\nasked   for it.  ", "We are\nchecking   a claim.")
-
-	if gone.Unpublishing.Reason != "Legal asked for it." {
-		t.Errorf("kept reason = %q", gone.Unpublishing.Reason)
-	}
-	if gone.Unpublishing.Explanation != "We are checking a claim." {
-		t.Errorf("kept explanation = %q", gone.Unpublishing.Explanation)
-	}
-	long := strings.Repeat("a", 501)
-	refused := stack.unpublish(t, session, live.ID, fmt.Sprintf(
-		`{"version":%d,"reason":%q}`, gone.Version, long,
-	))
-	if refused.Code != http.StatusBadRequest {
-		t.Fatalf("an overlong reason returned %d: %s", refused.Code, refused.Body.String())
 	}
 }

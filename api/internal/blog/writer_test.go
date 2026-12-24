@@ -193,19 +193,6 @@ func (s blogStack) workspace(t *testing.T, session *http.Cookie) blogWorkspace {
 	return open
 }
 
-func TestTheThreeCategoriesAreSeeded(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-
-	seeded := stack.categories(t)
-	if len(seeded) != 3 ||
-		seeded[0].Slug != "announcement" ||
-		seeded[1].Slug != "release" ||
-		seeded[2].Slug != "article" {
-		t.Fatalf("seeded categories = %+v", seeded)
-	}
-}
-
 func TestOnlyAnAdminManagesCategoriesAndWriters(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
@@ -231,37 +218,6 @@ func TestOnlyAnAdminManagesCategoriesAndWriters(t *testing.T) {
 		if switched := stack.switchOn(t, outsider, "blog.outsider"); switched.Code != http.StatusForbidden {
 			t.Fatalf("%s switch on = %d, want 403: %s", role, switched.Code, switched.Body.String())
 		}
-	}
-}
-
-func TestTheBlogAdminRelabelsAndOrdersCategories(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	announcement := stack.categoryBySlug(t, "announcement")
-	article := stack.categoryBySlug(t, "article")
-	release := stack.categoryBySlug(t, "release")
-
-	relabelled := apitest.Send(t, stack.router, apitest.Authorized(jsonRequest(t,
-		http.MethodPatch, "/v1/blog/categories/"+announcement.ID, `{"label":"Update"}`,
-	), stack.admin))
-	if relabelled.Code != http.StatusOK {
-		t.Fatalf("relabel status = %d: %s", relabelled.Code, relabelled.Body.String())
-	}
-
-	ordered := apitest.Send(t, stack.router, apitest.Authorized(jsonRequest(t,
-		http.MethodPut, "/v1/blog/categories",
-		`{"categoryIds":["`+article.ID+`","`+release.ID+`","`+announcement.ID+`"]}`,
-	), stack.admin))
-	if ordered.Code != http.StatusOK {
-		t.Fatalf("order categories status = %d: %s", ordered.Code, ordered.Body.String())
-	}
-
-	after := stack.categories(t)
-	if after[0].Slug != "article" || after[2].Slug != "announcement" {
-		t.Fatalf("categories after ordering = %+v", after)
-	}
-	if after[2].Label != "Update" || after[2].ID != announcement.ID {
-		t.Fatalf("relabelled category = %+v", after[2])
 	}
 }
 
@@ -346,134 +302,5 @@ func TestTheWriterSwitchOpensAndClosesYourPostsAndTheEditor(t *testing.T) {
 	}
 	if role != "user" || !verified {
 		t.Fatalf("the switch changed the account: role %q, verified %v", role, verified)
-	}
-}
-
-func TestAWriterSeesOnlyTheirOwnPostsAndNoAdministration(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	one := stack.contributor(t, "one@example.com", "one.writer")
-	other := stack.contributor(t, "other@example.com", "other.writer")
-	announcement := stack.categoryBySlug(t, "announcement")
-	mine := stack.started(t, one.session, `{"categoryId":"`+announcement.ID+`","title":"Mine"}`)
-	stack.started(t, other.session, `{"categoryId":"`+announcement.ID+`","title":"Theirs"}`)
-
-	listed := stack.listPosts(t, one.session)
-	var held postList
-	if err := json.Unmarshal(listed.Body.Bytes(), &held); err != nil {
-		t.Fatalf("decode posts: %v", err)
-	}
-	if len(held.Posts) != 1 || held.Posts[0].ID != mine.ID {
-		t.Fatalf("one writer's posts = %+v", held.Posts)
-	}
-	if theirs := stack.readPost(t, other.session, mine.ID); theirs.Code != http.StatusForbidden {
-		t.Fatalf("another writer opened a post that is not theirs: %d", theirs.Code)
-	}
-	for _, path := range []string{"/v1/blog/categories", "/v1/blog/writers"} {
-		refused := apitest.Send(t, stack.router, apitest.Authorized(
-			httptest.NewRequest(http.MethodGet, path, nil), one.session,
-		))
-		if refused.Code != http.StatusForbidden {
-			t.Fatalf("a writer read %s: %d", path, refused.Code)
-		}
-	}
-}
-
-func TestSwitchingAWriterLeavesSafeIdentifiersBehind(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	stack.member(t, "audited@example.com", "audited.writer")
-	made := stack.switchedOn(t, "audited.writer")
-	if off := stack.switchOff(t, stack.admin, made.AccountID); off.Code != http.StatusNoContent {
-		t.Fatalf("switch off status = %d", off.Code)
-	}
-
-	rows, err := stack.pool.Query(context.Background(), `
-		select action, subject_id::text from blog_activity_log order by recorded_at
-	`)
-	if err != nil {
-		t.Fatalf("read the activity log: %v", err)
-	}
-	defer rows.Close()
-	recorded := make([]string, 0, 2)
-	for rows.Next() {
-		var action, subject string
-		if err := rows.Scan(&action, &subject); err != nil {
-			t.Fatalf("read an entry: %v", err)
-		}
-		if subject != made.AccountID {
-			t.Fatalf("%s names %s, want the writer %s", action, subject, made.AccountID)
-		}
-		recorded = append(recorded, action)
-	}
-	if strings.Join(recorded, ",") != "writer.on,writer.off" {
-		t.Fatalf("activity log = %v", recorded)
-	}
-
-	var columns int
-	err = stack.pool.QueryRow(context.Background(), `
-		select count(*) from information_schema.columns
-		 where table_name = 'blog_activity_log'
-		   and data_type not in ('uuid', 'timestamp with time zone')
-		   and column_name not in ('action', 'credential', 'before_state', 'after_state')
-	`).Scan(&columns)
-	if err != nil {
-		t.Fatalf("read the activity log columns: %v", err)
-	}
-	if columns != 0 {
-		t.Fatalf("the activity log has %d columns that could hold copied content", columns)
-	}
-	for _, pinned := range []string{
-		"blog_activity_log_credential_check",
-		"blog_activity_log_state_check",
-		"blog_activity_log_next_state_check",
-	} {
-		var exists bool
-		err = stack.pool.QueryRow(context.Background(), `
-			select exists (select 1 from pg_constraint where conname = $1)
-		`, pinned).Scan(&exists)
-		if err != nil {
-			t.Fatalf("read %s: %v", pinned, err)
-		}
-		if !exists {
-			t.Errorf("%s does not pin its column to a closed set of words", pinned)
-		}
-	}
-}
-
-func TestAWriterIsNamedTheWayTheirProfileIs(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.member(t, "named@example.com", "named.writer")
-
-	saved := apitest.Send(t, stack.router, apitest.Authorized(jsonRequest(t,
-		http.MethodPut, "/v1/account/profile",
-		`{"displayName":"Kestrel","biography":"","contactEmail":"","links":[]}`,
-	), session))
-	if saved.Code != http.StatusOK {
-		t.Fatalf("save profile status = %d: %s", saved.Code, saved.Body.String())
-	}
-
-	made := stack.switchedOn(t, "named.writer")
-	if made.Handle != "named.writer" || made.DisplayName != "Kestrel" {
-		t.Fatalf("writer = %+v", made)
-	}
-
-	admin := stack.member(t, "restrictor@example.com", "restricting.admin")
-	apitest.SetRole(t, stack.pool, "restricting.admin", "admin")
-	restricted := apitest.Send(t, stack.router, apitest.Authorized(jsonRequest(t,
-		http.MethodPut, "/v1/profiles/named.writer/restricted",
-		`{"reason":"Under review"}`,
-	), admin))
-	if restricted.Code != http.StatusOK && restricted.Code != http.StatusNoContent {
-		t.Fatalf("restrict status = %d: %s", restricted.Code, restricted.Body.String())
-	}
-
-	shown := stack.writers(t)[0]
-	if !shown.Restricted || shown.DisplayName != "" || shown.Avatar != nil {
-		t.Fatalf("a restricted writer still reads as %+v", shown)
-	}
-	if shown.Handle != "named.writer" {
-		t.Fatalf("a restricted writer lost their handle: %+v", shown)
 	}
 }

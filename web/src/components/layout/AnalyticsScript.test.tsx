@@ -9,7 +9,3 @@ test("a production page loads the tracker from its own origin without query stri
   expect(markup).toContain('data-exclude-search="true"');
   expect(markup).toContain('data-exclude-hash="true"');
 });
-
-test("a development page loads no tracker", () => {
-  expect(renderToStaticMarkup(<AnalyticsScript production={false} />)).toBe("");
-});

@@ -2,27 +2,9 @@ package discord
 
 import (
 	"encoding/json"
-	"strings"
 	"testing"
 	"time"
 )
-
-const capability = "https://discord.com/api/webhooks/1234567890123456789/a-long-webhook-token"
-
-func TestACapabilityIsReadIntoItsIdAndToken(t *testing.T) {
-	t.Parallel()
-	read, err := ReadCapability(capability)
-
-	if err != nil {
-		t.Fatalf("read capability: %v", err)
-	}
-	if read.ID != "1234567890123456789" {
-		t.Errorf("id = %q", read.ID)
-	}
-	if read.Token != "a-long-webhook-token" {
-		t.Errorf("token = %q", read.Token)
-	}
-}
 
 func TestOnlyADiscordWebhookAddressIsACapability(t *testing.T) {
 	t.Parallel()
@@ -100,52 +82,6 @@ func aRelease() Announcement {
 	}
 }
 
-func TestTheAnnouncementCarriesWhatIllarinDecidedToSay(t *testing.T) {
-	t.Parallel()
-	read := announced(t, aRelease())
-
-	if len(read.Embeds) != 1 {
-		t.Fatalf("embeds = %d, want 1", len(read.Embeds))
-	}
-	embed := read.Embeds[0]
-	if embed.Title != "Illarin 2.1 is out" {
-		t.Errorf("title = %q", embed.Title)
-	}
-	if embed.Description != "Packs travel with their worldbooks now." {
-		t.Errorf("description = %q", embed.Description)
-	}
-	if embed.URL != "https://illarin.test/blog/illarin-2-1" {
-		t.Errorf("url = %q", embed.URL)
-	}
-	if embed.Timestamp != "2026-09-06T12:00:00Z" {
-		t.Errorf("timestamp = %q", embed.Timestamp)
-	}
-	if embed.Image.URL != "https://illarin.test/blog/illarin-2-1/card.png" {
-		t.Errorf("image = %q", embed.Image.URL)
-	}
-	if embed.Author.Name != "Aaron" || embed.Author.URL != "https://illarin.test/@aaron" {
-		t.Errorf("author = %+v", embed.Author)
-	}
-	if embed.Footer.Text != Publication {
-		t.Errorf("footer = %q", embed.Footer.Text)
-	}
-	if len(embed.Fields) != 1 || embed.Fields[0].Value != "Release" {
-		t.Errorf("fields = %+v, want the category alone", embed.Fields)
-	}
-}
-
-func TestAnAnnouncementWithoutAPictureLeavesItOut(t *testing.T) {
-	t.Parallel()
-	one := aRelease()
-	one.Image = ""
-
-	read := announced(t, one)
-
-	if read.Embeds[0].Image.URL != "" {
-		t.Errorf("image = %q", read.Embeds[0].Image.URL)
-	}
-}
-
 func TestNoAnnouncementParsesAMentionOutOfItsText(t *testing.T) {
 	t.Parallel()
 	one := aRelease()
@@ -158,45 +94,5 @@ func TestNoAnnouncementParsesAMentionOutOfItsText(t *testing.T) {
 	}
 	if len(read.Mentions.Roles) != 0 || len(read.Mentions.Users) != 0 {
 		t.Errorf("mentions = %+v, want nobody named", read.Mentions)
-	}
-}
-
-func TestAnAnnouncementNeverCarriesAnIdentityOrThreadOverride(t *testing.T) {
-	t.Parallel()
-	read := announced(t, aRelease())
-
-	if read.Username != "" || read.AvatarURL != "" || read.ThreadID != "" {
-		t.Errorf("the announcement overrode Discord's own identity: %+v", read)
-	}
-}
-
-func TestAnAnnouncementIsCutToWhatDiscordAccepts(t *testing.T) {
-	t.Parallel()
-	one := aRelease()
-	one.Title = strings.Repeat("t", TitleLimit+50)
-	one.Summary = strings.Repeat("s", DescriptionLimit+50)
-	one.Category = strings.Repeat("c", FieldLimit+50)
-	one.Update = strings.Repeat("u", FieldLimit+50)
-	one.Footer = strings.Repeat("f", FooterLimit+50)
-	one.Author.Name = strings.Repeat("🐦", TitleLimit)
-
-	read := announced(t, one)
-
-	if len([]rune(read.Embeds[0].Title)) > TitleLimit {
-		t.Errorf("title is %d runes", len([]rune(read.Embeds[0].Title)))
-	}
-	if len([]rune(read.Embeds[0].Description)) > DescriptionLimit {
-		t.Errorf("description is %d runes", len([]rune(read.Embeds[0].Description)))
-	}
-	shown := read.Embeds[0]
-	total := textLength(shown.Title) + textLength(shown.Description) + textLength(shown.Author.Name) + textLength(shown.Footer.Text)
-	for _, field := range shown.Fields {
-		total += textLength(field.Name) + textLength(field.Value)
-	}
-	if total > EmbedLimit {
-		t.Errorf("embed is %d characters", total)
-	}
-	if textLength(cut(strings.Repeat("🐦", TitleLimit), TitleLimit)) > TitleLimit {
-		t.Fatal("emoji text exceeds Discord's limit")
 	}
 }

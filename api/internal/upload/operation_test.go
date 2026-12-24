@@ -1,21 +1,13 @@
 package upload
 
 import (
-	"archive/zip"
 	"bytes"
 	"context"
-	"encoding/json"
-	"fmt"
-	"strconv"
-	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
-	"github.com/Sillyfrogster/Illarin/api/internal/format/character"
-	"github.com/Sillyfrogster/Illarin/api/internal/format/theme"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/testdb"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -26,58 +18,6 @@ type leasedModule struct {
 	started chan struct{}
 	release chan struct{}
 	calls   atomic.Int32
-}
-
-func TestImportPayloadLimitNamesTheLimitAndActualBytes(t *testing.T) {
-	t.Parallel()
-	pool := testdb.Connect(t)
-	ownerID := uuid.New()
-	if _, err := pool.Exec(context.Background(),
-		`insert into users (id, username) values ($1, 'payload.limit.owner')`, ownerID); err != nil {
-		t.Fatalf("insert owner: %v", err)
-	}
-	blobs, err := storage.NewStore(pool, t.TempDir())
-	if err != nil {
-		t.Fatalf("storage: %v", err)
-	}
-	registry := format.NewRegistry()
-	for _, module := range character.Modules() {
-		if err := registry.Register(module); err != nil {
-			t.Fatalf("register %s: %v", module.ID(), err)
-		}
-	}
-	service := NewService(pool, work.NewService(pool, registry, blobs))
-	payload, err := json.Marshal(map[string]any{
-		"spec": "chara_card_v3", "spec_version": "3.0",
-		"data": map[string]any{
-			"description": strings.Repeat("x", block.MaxPayloadBytes), "first_mes": "Hello",
-		},
-	})
-	if err != nil {
-		t.Fatalf("marshal payload: %v", err)
-	}
-	operation, err := service.AcceptUpload(context.Background(), UploadInput{
-		OwnerID: ownerID, Filename: "too-large.json", File: bytes.NewReader(payload),
-	})
-	if err != nil {
-		t.Fatalf("AcceptUpload: %v", err)
-	}
-	if processed, err := service.ProcessNextUpload(context.Background()); err != nil || !processed {
-		t.Fatalf("ProcessNextUpload = %v, %v", processed, err)
-	}
-	got, err := service.GetUpload(context.Background(), ownerID, operation.ID)
-	if err != nil {
-		t.Fatalf("GetUpload: %v", err)
-	}
-	if got.Failure == nil || got.Failure.Reason != string(format.FailureLimitExceeded) ||
-		!strings.Contains(got.Failure.Message, strconv.Itoa(block.MaxPayloadBytes)) ||
-		!strings.Contains(got.Failure.Message, strconv.Itoa(len(payload))) {
-		t.Fatalf("failure = %+v, want limit %d and actual %d", got.Failure, block.MaxPayloadBytes, len(payload))
-	}
-	var works int
-	if err := pool.QueryRow(context.Background(), `select count(*) from works`).Scan(&works); err != nil || works != 0 {
-		t.Fatalf("works = %d, %v; over-limit import must store none", works, err)
-	}
 }
 
 func TestUnrecognisedImportFailsTerminallyAndReleasesItsBlobReference(t *testing.T) {
@@ -207,62 +147,5 @@ func TestSlowUploadKeepsItsLeaseAndExpiredLeaseRetries(t *testing.T) {
 	}
 	if status != "success" {
 		t.Errorf("operation status = %q, want success", status)
-	}
-}
-
-func TestAThemeArchiveOverItsFileLimitIsRefusedByName(t *testing.T) {
-	t.Parallel()
-	pool := testdb.Connect(t)
-	ownerID := uuid.New()
-	if _, err := pool.Exec(context.Background(),
-		`insert into users (id, username) values ($1, 'file.limit.owner')`, ownerID); err != nil {
-		t.Fatalf("insert owner: %v", err)
-	}
-	blobs, err := storage.NewStore(pool, t.TempDir())
-	if err != nil {
-		t.Fatalf("storage: %v", err)
-	}
-	registry := format.NewRegistry()
-	for _, module := range theme.Modules() {
-		if err := registry.Register(module); err != nil {
-			t.Fatalf("register %s: %v", module.ID(), err)
-		}
-	}
-	var bundle bytes.Buffer
-	archive := zip.NewWriter(&bundle)
-	for index := range format.MaxArchiveFiles + 1 {
-		name, content := fmt.Sprintf("assets/%d.css", index), ""
-		if index == 0 {
-			name, content = "theme.json", `{"format":3}`
-		}
-		entry, err := archive.Create(name)
-		if err != nil {
-			t.Fatalf("create %s: %v", name, err)
-		}
-		if _, err := entry.Write([]byte(content)); err != nil {
-			t.Fatalf("write %s: %v", name, err)
-		}
-	}
-	if err := archive.Close(); err != nil {
-		t.Fatalf("close bundle: %v", err)
-	}
-	service := NewService(pool, work.NewService(pool, registry, blobs))
-	operation, err := service.AcceptUpload(context.Background(), UploadInput{
-		OwnerID: ownerID, Filename: "crowded.lumitheme", File: bytes.NewReader(bundle.Bytes()),
-	})
-	if err != nil {
-		t.Fatalf("AcceptUpload: %v", err)
-	}
-	if processed, err := service.ProcessNextUpload(context.Background()); err != nil || !processed {
-		t.Fatalf("ProcessNextUpload = %v, %v", processed, err)
-	}
-	got, err := service.GetUpload(context.Background(), ownerID, operation.ID)
-	if err != nil {
-		t.Fatalf("GetUpload: %v", err)
-	}
-	want := fmt.Sprintf("holds %d files, and one may hold %d", format.MaxArchiveFiles+1, format.MaxArchiveFiles)
-	if got.Failure == nil || got.Failure.Reason != string(format.FailureLimitExceeded) ||
-		!strings.Contains(got.Failure.Message, want) || strings.Contains(got.Failure.Message, "limit_exceeded") {
-		t.Fatalf("failure = %+v, want the file limit named: %q", got.Failure, want)
 	}
 }

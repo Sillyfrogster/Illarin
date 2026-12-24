@@ -1,13 +1,7 @@
 package upload
 
 import (
-	"archive/zip"
-	"bytes"
 	"context"
-	"image"
-	"image/color"
-	"image/png"
-	"io"
 	"testing"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
@@ -172,41 +166,4 @@ func blockFor(t *testing.T, blocks []block.Block, definition block.DefinitionID)
 
 func works(s *Service) *page.Service {
 	return page.NewService(s.pool, s.works)
-}
-
-func testPNG(t *testing.T, width, height int, fill color.Color) []byte {
-	t.Helper()
-	picture := image.NewRGBA(image.Rect(0, 0, width, height))
-	for y := range height {
-		for x := range width {
-			picture.Set(x, y, fill)
-		}
-	}
-	var encoded bytes.Buffer
-	if err := png.Encode(&encoded, picture); err != nil {
-		t.Fatalf("encode PNG: %v", err)
-	}
-	return encoded.Bytes()
-}
-
-func archiveWithImage(t *testing.T, picture []byte) []byte {
-	t.Helper()
-	var file bytes.Buffer
-	archive := zip.NewWriter(&file)
-	for _, entry := range []struct{ name, body string }{
-		{name: "card.json", body: `{"spec":"chara_card_v3"}`},
-		{name: "assets/icon/main.png", body: string(picture)},
-	} {
-		writer, err := archive.Create(entry.name)
-		if err != nil {
-			t.Fatalf("create archive entry: %v", err)
-		}
-		if _, err := io.WriteString(writer, entry.body); err != nil {
-			t.Fatalf("write archive entry: %v", err)
-		}
-	}
-	if err := archive.Close(); err != nil {
-		t.Fatalf("close archive: %v", err)
-	}
-	return file.Bytes()
 }

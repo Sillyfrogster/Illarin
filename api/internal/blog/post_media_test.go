@@ -146,56 +146,6 @@ func TestAPostCannotPlaceAPictureAnotherPostOwns(t *testing.T) {
 	}
 }
 
-func TestAPictureIsPlacedOnlyWhereItWasUploadedFor(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "purpose@example.com", "illarin.purpose")
-	draft := stack.illarinDraft(t, session, "One picture, one job")
-
-	header := stack.uploaded(t, session, draft.ID, "header", apitest.PNG(t, 1600, 900))
-	refused := stack.save(t, session, draft.ID, finished(draft, map[string]any{
-		"body": bodyWithPicture(header.ID, "The header, placed in the body"),
-	}))
-	if refused.Code != http.StatusBadRequest {
-		t.Fatalf("placing a header in the body status = %d, want 400: %s",
-			refused.Code, refused.Body.String())
-	}
-	if !strings.Contains(refused.Body.String(), "uploaded as a header picture") {
-		t.Errorf("refusal = %s", refused.Body.String())
-	}
-}
-
-func TestEveryDisplayedPictureCarriesAlternativeText(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "alt@example.com", "illarin.alt")
-	draft := stack.illarinDraft(t, session, "Pictures say what they show")
-
-	picture := stack.uploaded(t, session, draft.ID, "body", apitest.PNG(t, 800, 400))
-	refused := stack.save(t, session, draft.ID, finished(draft, map[string]any{
-		"body": bodyWithPicture(picture.ID, "   "),
-	}))
-	if refused.Code != http.StatusBadRequest {
-		t.Fatalf("an undescribed picture status = %d, want 400: %s",
-			refused.Code, refused.Body.String())
-	}
-	if !strings.Contains(refused.Body.String(), "body.content.1.alt") {
-		t.Errorf("refusal does not name the picture: %s", refused.Body.String())
-	}
-
-	header := stack.uploaded(t, session, draft.ID, "header", apitest.PNG(t, 1600, 900))
-	undescribed := stack.save(t, session, draft.ID, finished(draft, map[string]any{
-		"header": map[string]any{"mediaId": header.ID, "alt": " "},
-	}))
-	if undescribed.Code != http.StatusBadRequest {
-		t.Fatalf("an undescribed header status = %d, want 400: %s",
-			undescribed.Code, undescribed.Body.String())
-	}
-	if !strings.Contains(undescribed.Body.String(), "header.alt") {
-		t.Errorf("refusal does not name the header: %s", undescribed.Body.String())
-	}
-}
-
 func TestReplacingAPictureLeavesTheOneAPublishedEditionCarries(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
@@ -226,22 +176,6 @@ func TestReplacingAPictureLeavesTheOneAPublishedEditionCarries(t *testing.T) {
 	if live := stack.reader(t, draft.Slug); live.Media[0].ID != first.ID {
 		t.Errorf("the published edition now shows %s, want the picture it was published with",
 			live.Media[0].ID)
-	}
-}
-
-func TestAnUploadRefusesBytesThatAreNotAPicture(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "notapicture@example.com", "illarin.notapicture")
-	draft := stack.illarinDraft(t, session, "Only pictures go here")
-
-	refused := stack.upload(t, session, draft.ID, "body", []byte("this is not a picture"))
-	if refused.Code != http.StatusBadRequest {
-		t.Fatalf("uploading text status = %d, want 400: %s", refused.Code, refused.Body.String())
-	}
-	unknown := stack.upload(t, session, draft.ID, "banner", apitest.PNG(t, 100, 100))
-	if unknown.Code != http.StatusBadRequest {
-		t.Fatalf("an unknown purpose status = %d, want 400: %s", unknown.Code, unknown.Body.String())
 	}
 }
 

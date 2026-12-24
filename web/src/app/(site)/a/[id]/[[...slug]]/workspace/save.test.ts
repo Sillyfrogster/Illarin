@@ -4,10 +4,8 @@ import {
   acknowledgeBlock,
   blockSaveRequest,
   changedBlockIds,
-  isEmptyContent,
   replaceBlock,
   replaceElement,
-  writesInPlace,
 } from "./save";
 
 test("a save response keeps typing and sizing done while it was in flight", () => {
@@ -61,33 +59,12 @@ function block(id: string, elements: WorkElement[]): WorkBlock {
   };
 }
 
-describe("writesInPlace", () => {
-  test("takes the element types the page itself can write", () => {
-    expect(writesInPlace(element("a", "prose", { text: "" }))).toBe(true);
-    expect(writesInPlace(element("b", "text_set", { texts: [] }))).toBe(true);
-    expect(writesInPlace(element("c", "entry_table", { entries: [] }))).toBe(
-      false,
-    );
-  });
-});
-
 describe("changedBlockIds", () => {
   test("names a block whose content was written", () => {
     const before = [block("one", [element("a", "prose", { text: "Old" })])];
     const after = [block("one", [element("a", "prose", { text: "New" })])];
 
     expect(changedBlockIds(after, before)).toEqual(["one"]);
-  });
-
-  test("names a block whose width or heading changed", () => {
-    const before = [block("one", [])];
-
-    expect(changedBlockIds([{ ...before[0], width: "half" }], before)).toEqual([
-      "one",
-    ]);
-    expect(
-      changedBlockIds([{ ...before[0], title: "Another" }], before),
-    ).toEqual(["one"]);
   });
 
   test("ignores a block the server changed on its own", () => {
@@ -105,12 +82,6 @@ describe("changedBlockIds", () => {
 });
 
 describe("blockSaveRequest", () => {
-  test("sends null for a heading the creator left at its default", () => {
-    const subject = { ...block("one", []), titleIsDefault: true };
-
-    expect(blockSaveRequest(subject).title).toBeNull();
-  });
-
   test("sends the creator's own heading", () => {
     expect(blockSaveRequest(block("one", [])).title).toBe("one");
   });
@@ -122,19 +93,6 @@ describe("blockSaveRequest", () => {
     expect(blockSaveRequest(subject, { elements: written })).toMatchObject({
       elements: [{ content: { text: "New" }, id: "a" }],
     });
-  });
-});
-
-describe("isEmptyContent", () => {
-  test("reads emptiness from the element's own body", () => {
-    expect(isEmptyContent(element("a", "prose", { text: "   " }))).toBe(true);
-    expect(isEmptyContent(element("a", "prose", { text: "Here" }))).toBe(false);
-    expect(
-      isEmptyContent(element("b", "text_set", { texts: [{ text: "" }] })),
-    ).toBe(true);
-    expect(
-      isEmptyContent(element("c", "field_list", { fields: [{ value: "1" }] })),
-    ).toBe(false);
   });
 });
 

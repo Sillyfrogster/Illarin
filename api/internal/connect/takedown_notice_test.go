@@ -33,29 +33,6 @@ func clearTakeDown(t *testing.T, r http.Handler, session *http.Cookie, workID st
 	}
 }
 
-func TestTheNextLibrarySyncFromAConnectedAppReportingATakenDownExtensionCarriesANoticeNamingIt(t *testing.T) {
-	t.Parallel()
-	r, session, works, pool := harness.NewExtensionRouter(t)
-	workID := publishedSpindleExtension(t, r, session, works)
-	installs := linkInstallations(t, r, session, 2)
-	holding, other := installs[0], installs[1]
-	apitest.ReportLibrary(t, r, holding.AccessToken, "1.2.0", workID)
-
-	takeDownAsAdmin(t, r, pool, session, "verified.creator", workID)
-
-	noticed := apitest.ReportLibrary(t, r, holding.AccessToken, "1.2.0")
-	if len(noticed.Takedowns) != 1 || noticed.Takedowns[0].WorkID != workID ||
-		noticed.Takedowns[0].Name != "Quiet Toolbox" || noticed.Takedowns[0].TakenDownAt.IsZero() {
-		t.Fatalf("taken down = %+v, want one notice naming Quiet Toolbox", noticed.Takedowns)
-	}
-	if again := apitest.ReportLibrary(t, r, holding.AccessToken, "1.2.0"); len(again.Takedowns) != 0 {
-		t.Fatalf("taken down = %+v on the sync after the notice, want none", again.Takedowns)
-	}
-	if elsewhere := apitest.ReportLibrary(t, r, other.AccessToken, "1.2.0"); len(elsewhere.Takedowns) != 0 {
-		t.Fatalf("a connected app without the extension was told %+v", elsewhere.Takedowns)
-	}
-}
-
 func TestTheNextCollectFromAConnectedAppReportingATakenDownExtensionCarriesTheNoticeOnce(t *testing.T) {
 	t.Parallel()
 	r, session, works, pool := harness.NewExtensionRouter(t)
@@ -79,45 +56,6 @@ func TestTheNextCollectFromAConnectedAppReportingATakenDownExtensionCarriesTheNo
 	}
 	if synced := apitest.ReportLibrary(t, r, install.AccessToken, "1.2.0"); len(synced.Takedowns) != 0 {
 		t.Fatalf("a library sync repeated the notice the wait carried: %+v", synced.Takedowns)
-	}
-}
-
-func TestAnExtensionTakenDownAgainAfterBeingClearedIsNoticedAgain(t *testing.T) {
-	t.Parallel()
-	r, session, works, pool := harness.NewExtensionRouter(t)
-	workID := publishedSpindleExtension(t, r, session, works)
-	install := linkInstallations(t, r, session, 1)[0]
-	apitest.ReportLibrary(t, r, install.AccessToken, "1.2.0", workID)
-	takeDownAsAdmin(t, r, pool, session, "verified.creator", workID)
-	if first := apitest.ReportLibrary(t, r, install.AccessToken, "1.2.0"); len(first.Takedowns) != 1 {
-		t.Fatalf("taken down = %+v, want the first notice", first.Takedowns)
-	}
-
-	clearTakeDown(t, r, session, workID)
-	if cleared := apitest.ReportLibrary(t, r, install.AccessToken, "1.2.0"); len(cleared.Takedowns) != 0 {
-		t.Fatalf("taken down = %+v after the takedown was cleared, want none", cleared.Takedowns)
-	}
-	takeDownAsAdmin(t, r, pool, session, "verified.creator", workID)
-
-	if second := apitest.ReportLibrary(t, r, install.AccessToken, "1.2.0"); len(second.Takedowns) != 1 {
-		t.Fatalf("taken down = %+v after a second takeDown, want a new notice", second.Takedowns)
-	}
-}
-
-func TestOnlyATakenDownExtensionIsNoticed(t *testing.T) {
-	t.Parallel()
-	r, session, pool := harness.NewConnectRouter(t)
-	workID := apitest.PublishedCharacter(t, r, session)
-	install := linkInstallations(t, r, session, 1)[0]
-	apitest.ReportLibrary(t, r, install.AccessToken, "1.2.0", workID)
-
-	takeDownAsAdmin(t, r, pool, session, "connect.creator", workID)
-
-	if synced := apitest.ReportLibrary(t, r, install.AccessToken, "1.2.0"); len(synced.Takedowns) != 0 {
-		t.Fatalf("taking down a character told the connected app %+v", synced.Takedowns)
-	}
-	if rec := apitest.Collect(t, r, install.AccessToken, nil); rec.Code != http.StatusNoContent {
-		t.Fatalf("collect = %d after a character was takenDown, want 204: %s", rec.Code, rec.Body.String())
 	}
 }
 

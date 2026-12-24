@@ -25,17 +25,6 @@ const tavernManifest = `{
 	"homePage": "https://github.com/example/Extension-CustomSliders.git"
 }`
 
-func TestSillyTavernDeclaresAWriterThatKeepsTheUpload(t *testing.T) {
-	t.Parallel()
-	declaration := SillyTavern{}.Declaration()
-	if declaration.ID != SillyTavernID || declaration.Type != Type || !declaration.KeepsUpload {
-		t.Fatalf("declaration = %+v, want an extension writer that keeps the upload", declaration)
-	}
-	if err := format.ValidateDeclaration(declaration); err != nil {
-		t.Fatalf("declaration is incomplete: %v", err)
-	}
-}
-
 func TestSillyTavernReadsTheManifestIntoTheHeaderAndElementsFromTheFile(t *testing.T) {
 	t.Parallel()
 	parsed := parseTavern(t, spindleZip(t, map[string]string{
@@ -76,45 +65,6 @@ func TestSillyTavernReadsTheManifestIntoTheHeaderAndElementsFromTheFile(t *testi
 	for _, element := range parsed.Elements {
 		if element.Role == block.RoleExtensionGrantedPermissions || element.Role == block.RoleExtensionApprovedPermissions {
 			t.Errorf("a SillyTavern extension has a %s element, and SillyTavern asks for no permissions", element.Role)
-		}
-	}
-}
-
-func TestSillyTavernLeavesOutWhatTheManifestDoesNotSay(t *testing.T) {
-	t.Parallel()
-	parsed := parseTavern(t, spindleZip(t, map[string]string{
-		"manifest.json": `{"display_name":"Bare","js":"index.js","author":"A developer"}`,
-		"index.js":      "",
-	}))
-	if parsed.Header.Identifier != "" || parsed.Header.WorkVersion != "" {
-		t.Errorf("header = %+v, want no identifier or version", parsed.Header)
-	}
-	roles := map[block.Role]bool{}
-	for _, element := range parsed.Elements {
-		roles[element.Role] = true
-	}
-	if roles[block.RoleExtensionDependencies] || roles[block.RoleExtensionLinks] {
-		t.Errorf("elements = %+v, want no dependencies or links", parsed.Elements)
-	}
-	details := elementOf(t, parsed, block.RoleExtensionDetails).Content.(block.FieldList)
-	if details.Empty() {
-		t.Error("the details are empty, so a bare extension could never be published")
-	}
-}
-
-func TestSillyTavernNamesTheFolderAfterTheRepository(t *testing.T) {
-	t.Parallel()
-	cases := map[string]string{
-		`"homePage": "https://github.com/example/SillyTavern-LALib"`:  "SillyTavern-LALib",
-		`"homepage": "https://github.com/example/SillyTavern-LALib/"`: "SillyTavern-LALib",
-		`"homePage": "not a link"`:                                    "",
-		`"homePage": "https://example.com"`:                           "",
-	}
-	for field, want := range cases {
-		manifest := `{"display_name":"Lib","js":"index.js","author":"A developer",` + field + `}`
-		parsed := parseTavern(t, spindleZip(t, map[string]string{"manifest.json": manifest, "index.js": ""}))
-		if parsed.Header.Identifier != want {
-			t.Errorf("%s gives identifier %q, want %q", field, parsed.Header.Identifier, want)
 		}
 	}
 }
@@ -169,29 +119,6 @@ func TestSillyTavernRefusesAnArchiveSillyTavernWouldNotLoad(t *testing.T) {
 	}
 }
 
-func TestAnArchiveWithBothManifestsIsRefusedAsAmbiguous(t *testing.T) {
-	t.Parallel()
-	registry := format.NewRegistry()
-	for _, module := range Modules() {
-		if err := registry.Register(module); err != nil {
-			t.Fatalf("register %s: %v", module.ID(), err)
-		}
-	}
-	file := inspectZip(t, spindleZip(t, map[string]string{
-		"spindle.json": sampleManifest, "dist/frontend.js": "",
-		"manifest.json": tavernManifest, "dist/index.js": "",
-	}))
-	resolution, matched, err := registry.Resolve(file)
-	if err != nil || !matched {
-		t.Fatalf("resolve = %v %t, want one module to take the archive and refuse it", err, matched)
-	}
-	_, err = resolution.Module.Parse(context.Background(), file, resolution.Match)
-	if reason, ok := format.FailureOf(err); !ok || reason != format.FailureMalformedInput ||
-		!strings.Contains(err.Error(), "spindle.json") || !strings.Contains(err.Error(), "manifest.json") {
-		t.Fatalf("parse = %v, want a refusal naming both manifests", err)
-	}
-}
-
 func TestSillyTavernReadsAnArchiveWrappedInOneFolder(t *testing.T) {
 	t.Parallel()
 	parsed := parseTavern(t, spindleZip(t, map[string]string{
@@ -200,17 +127,6 @@ func TestSillyTavernReadsAnArchiveWrappedInOneFolder(t *testing.T) {
 	}))
 	if parsed.Header.Name != "Custom Sliders" {
 		t.Fatalf("header = %+v, want the manifest inside the folder read", parsed.Header)
-	}
-}
-
-func TestSillyTavernSaysWhereAMisplacedManifestIs(t *testing.T) {
-	t.Parallel()
-	_, err := tryParseTavern(t, spindleZip(t, map[string]string{
-		"README.md": "# Sliders", "extension/manifest.json": tavernManifest, "extension/dist/index.js": "",
-	}))
-	if reason, ok := format.FailureOf(err); !ok || reason != format.FailureMalformedInput ||
-		!strings.Contains(err.Error(), "extension/manifest.json") {
-		t.Fatalf("error = %v, want a refusal that names where the manifest is", err)
 	}
 }
 

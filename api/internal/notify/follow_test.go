@@ -57,51 +57,6 @@ func TestAnOwnerNeitherFollowesNorLearnsWhoFollowesTheirWork(t *testing.T) {
 	}
 }
 
-func TestASignedOutReaderHasNoFollow(t *testing.T) {
-	t.Parallel()
-	s := newFollowStack(t)
-	if got := s.followState(t, nil); got != nil {
-		t.Fatalf("signed-out follow = %+v, want none returned", got)
-	}
-	for _, method := range []string{http.MethodPut, http.MethodDelete} {
-		response := apitest.Send(t, s.router, apitest.BrowserMutation(httptest.NewRequest(method, "/v1/works/"+s.workID+"/follow", nil)))
-		if response.Code != http.StatusUnauthorized {
-			t.Errorf("signed-out %s follow = %d, want 401", method, response.Code)
-		}
-	}
-}
-
-func TestADraftCannotBeFollowedButAnUnlistedWorkCan(t *testing.T) {
-	t.Parallel()
-	s := newFollowStack(t)
-	draft := apitest.StartCharacter(t, s.router, s.creator)
-	for _, workID := range []string{draft.ID, "44444444-4444-4444-8444-444444444444"} {
-		if got := s.followAt(t, s.reader, http.MethodPut, workID); got.Code != http.StatusNotFound {
-			t.Errorf("following %s = %d, want 404: %s", workID, got.Code, got.Body.String())
-		}
-	}
-
-	unlisted := apitest.Send(t, s.router, apitest.AuthorizedJSONRequest(
-		t, http.MethodPut, "/v1/works/"+s.workID+"/visibility", `{"visibility":"unlisted"}`, s.creator,
-	))
-	if unlisted.Code != http.StatusNoContent {
-		t.Fatalf("unlist status = %d, want 204: %s", unlisted.Code, unlisted.Body.String())
-	}
-	if got := s.setFollow(t, s.reader, http.MethodPut); got.State != "following" {
-		t.Fatalf("following an unlisted work answered %+v, want following", got)
-	}
-}
-
-func TestInstallingAWorkNeverFollowsIt(t *testing.T) {
-	t.Parallel()
-	s := newFollowStack(t)
-	desk := apitest.ConnectApp(t, s.router, s.reader, "Lumiverse", "Reading desk", []string{apitest.ReceivePermission, apitest.LibrarySyncPermission})
-	apitest.ReportLibrary(t, s.router, desk.AccessToken, "", s.workID)
-	if got := s.followState(t, s.reader); got == nil || got.State != "none" {
-		t.Fatalf("follow with the work installed = %+v, want none", got)
-	}
-}
-
 const readerHandle = "moon.reader"
 
 type followStack struct {

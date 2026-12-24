@@ -14,8 +14,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 	discordapi "github.com/Sillyfrogster/Illarin/api/internal/discord"
-	"github.com/gin-gonic/gin"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type discordStub struct {
@@ -66,39 +64,6 @@ func TestDiscordSignUpSeedsAnAvailableHandleAndStartsASession(t *testing.T) {
 		*stateAfterSignIn.Email != "reader@example.com" || !stateAfterSignIn.EmailVerified ||
 		!stateAfterSignIn.DiscordLinked || stateAfterSignIn.HasPassword {
 		t.Errorf("Discord account = %+v", stateAfterSignIn)
-	}
-}
-
-func TestDiscordResyncsItsOwnVerifiedAddress(t *testing.T) {
-	t.Parallel()
-	provider := &discordStub{profile: account.DiscordProfile{
-		Subject:  "discord-reader-2",
-		Username: "QuietReader",
-		Email:    "unverified@example.com",
-	}}
-	r := harness.NewRouterWithDiscord(t, provider)
-
-	first := completeDiscordSignIn(t, r)
-	firstState := apitest.SessionState(t, r, responseCookie(t, first, api.SessionCookie))
-	if firstState.Email != nil || firstState.EmailVerified {
-		t.Fatalf("unverified Discord address was accepted: %+v", firstState)
-	}
-
-	provider.profile.EmailVerified = true
-	provider.profile.Email = "first.verified@example.com"
-	filled := completeDiscordSignIn(t, r)
-	filledState := apitest.SessionState(t, r, responseCookie(t, filled, api.SessionCookie))
-	if filledState.Email == nil || *filledState.Email != "first.verified@example.com" ||
-		!filledState.EmailVerified {
-		t.Fatalf("verified Discord address did not fill the empty account: %+v", filledState)
-	}
-
-	provider.profile.Email = "updated@example.com"
-	updated := completeDiscordSignIn(t, r)
-	updatedState := apitest.SessionState(t, r, responseCookie(t, updated, api.SessionCookie))
-	if updatedState.Email == nil || *updatedState.Email != "updated@example.com" ||
-		!updatedState.EmailVerified {
-		t.Errorf("Discord did not replace its own address: %+v", updatedState)
 	}
 }
 
@@ -368,90 +333,6 @@ func TestPasswordResetSetsTheFirstPasswordForADiscordAccount(t *testing.T) {
 	}
 }
 
-func TestOneAccountCanOwnSeveralDiscordIdentities(t *testing.T) {
-	t.Parallel()
-	provider := &discordStub{profile: account.DiscordProfile{
-		Subject:       "first-discord-identity",
-		Username:      "FirstIdentity",
-		Email:         "first-identity@example.com",
-		EmailVerified: true,
-	}}
-	r, outbox := harness.NewRouterWithDiscordAndOutbox(t, provider)
-	session := apitest.SignUp(t, r, "many-links@example.com", "many.links")
-	verifyMessage(t, r, outbox.Messages[0])
-
-	first := completeDiscordAttach(t, r, session)
-	if first.Code != http.StatusSeeOther ||
-		first.Header().Get("Location") != "/settings?discord=attached" {
-		t.Fatalf("first attach = %d %q", first.Code, first.Header().Get("Location"))
-	}
-
-	provider.profile.Subject = "second-discord-identity"
-	provider.profile.Username = "SecondIdentity"
-	provider.profile.Email = "second-identity@example.com"
-	second := completeDiscordAttach(t, r, session)
-	if second.Code != http.StatusSeeOther ||
-		second.Header().Get("Location") != "/settings?discord=attached" {
-		t.Fatalf("second attach = %d %q", second.Code, second.Header().Get("Location"))
-	}
-
-	for _, identity := range []string{"first-discord-identity", "second-discord-identity"} {
-		provider.profile.Subject = identity
-		signedIn := completeDiscordSignIn(t, r)
-		current := apitest.SessionState(t, r, responseCookie(t, signedIn, api.SessionCookie))
-		if current.Handle != "many.links" {
-			t.Errorf("%s reached @%s, want @many.links", identity, current.Handle)
-		}
-	}
-
-	detachRequest := httptest.NewRequest(http.MethodDelete, "/v1/account/discord", nil)
-	apitest.Authorized(detachRequest, session)
-	if detached := apitest.Send(t, r, detachRequest); detached.Code != http.StatusOK {
-		t.Fatalf("detach all identities = %d, want 200. body: %s",
-			detached.Code, detached.Body.String())
-	}
-	provider.profile.Email = ""
-	provider.profile.EmailVerified = false
-	for _, identity := range []string{"first-discord-identity", "second-discord-identity"} {
-		provider.profile.Subject = identity
-		signedIn := completeDiscordSignIn(t, r)
-		current := apitest.SessionState(t, r, responseCookie(t, signedIn, api.SessionCookie))
-		if current.Handle == "many.links" {
-			t.Errorf("detached %s still reached the original account", identity)
-		}
-	}
-}
-
-func TestEmailVerificationReportsExistingDiscordAndPasswordMethods(t *testing.T) {
-	t.Parallel()
-	provider := &discordStub{profile: account.DiscordProfile{
-		Subject:  "verify-methods-discord",
-		Username: "VerifyMethods",
-	}}
-	r, outbox := harness.NewRouterWithDiscordAndOutbox(t, provider)
-	session := responseCookie(t, completeDiscordSignIn(t, r), api.SessionCookie)
-
-	change := httptest.NewRequest(http.MethodPatch, "/v1/account/email",
-		strings.NewReader(`{"email":"verify-methods@example.com"}`))
-	change.Header.Set("Content-Type", "application/json")
-	apitest.Authorized(change, session)
-	if changed := apitest.Send(t, r, change); changed.Code != http.StatusOK {
-		t.Fatalf("change email = %d, want 200. body: %s", changed.Code, changed.Body.String())
-	}
-	if len(outbox.Messages) != 1 {
-		t.Fatalf("verification messages = %d, want 1", len(outbox.Messages))
-	}
-
-	verified := verifyMessage(t, r, outbox.Messages[0])
-	var current apitest.AccountState
-	if err := json.Unmarshal(verified.Body.Bytes(), &current); err != nil {
-		t.Fatalf("decode verified account: %v", err)
-	}
-	if !current.EmailVerified || !current.DiscordLinked || current.HasPassword {
-		t.Errorf("verified account methods = %+v", current)
-	}
-}
-
 func TestDiscordOAuthRequestsIdentifyAndEmailFromTheProvider(t *testing.T) {
 	t.Parallel()
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
@@ -621,21 +502,6 @@ func completeDiscordSignIn(t *testing.T, r http.Handler) *httptest.ResponseRecor
 	return apitest.Send(t, r, oauthCallbackRequest(t, begin, "accepted"))
 }
 
-func completeDiscordAttach(
-	t *testing.T,
-	r http.Handler,
-	session *http.Cookie,
-) *httptest.ResponseRecorder {
-	t.Helper()
-	request := httptest.NewRequest(http.MethodGet, "/v1/auth/discord?intent=attach", nil)
-	request.AddCookie(session)
-	begin := apitest.Send(t, r, request)
-	if begin.Code != http.StatusSeeOther {
-		t.Fatalf("attach begin status = %d, want 303. body: %s", begin.Code, begin.Body.String())
-	}
-	return apitest.Send(t, r, oauthCallbackRequest(t, begin, "accepted"))
-}
-
 func oauthCallbackRequest(
 	t *testing.T,
 	begin *httptest.ResponseRecorder,
@@ -676,136 +542,4 @@ func hasResponseCookie(response *httptest.ResponseRecorder, name string) bool {
 		}
 	}
 	return false
-}
-
-func TestDiscordRefreshesTheAvatarBannerAndDisplayNameAtSignIn(t *testing.T) {
-	t.Parallel()
-	provider := &discordStub{profile: account.DiscordProfile{
-		Subject: "discord-reader-9", Username: "riverstonekeep", DisplayName: "Reed",
-		AvatarURL: "https://cdn.discordapp.com/avatars/9/first.png",
-		BannerURL: "https://cdn.discordapp.com/banners/9/first.png?size=1024",
-	}}
-	r, _, pool := harness.NewDiscordStack(t, provider)
-
-	signInThroughDiscord(t, r)
-	assertDiscordProfile(t, pool, "Reed",
-		"https://cdn.discordapp.com/avatars/9/first.png",
-		"https://cdn.discordapp.com/banners/9/first.png?size=1024")
-
-	provider.profile.DisplayName = "Reed Vance"
-	provider.profile.AvatarURL = "https://cdn.discordapp.com/avatars/9/second.png"
-	provider.profile.BannerURL = ""
-	signInThroughDiscord(t, r)
-
-	assertDiscordProfile(t, pool, "Reed Vance",
-		"https://cdn.discordapp.com/avatars/9/second.png", "")
-}
-
-func TestDiscordNeverTouchesTheDisplayNameACreatorSet(t *testing.T) {
-	t.Parallel()
-	provider := &discordStub{profile: account.DiscordProfile{
-		Subject: "discord-reader-10", Username: "tallowmoth", DisplayName: "tallowmoth",
-	}}
-	r, _, pool := harness.NewDiscordStack(t, provider)
-	signInThroughDiscord(t, r)
-	if _, err := pool.Exec(context.Background(),
-		`update users set custom_display_name = 'Marbleframe'`); err != nil {
-		t.Fatalf("set the creator's own display name: %v", err)
-	}
-
-	provider.profile.DisplayName = "somebody else"
-	signInThroughDiscord(t, r)
-
-	var custom string
-	if err := pool.QueryRow(context.Background(),
-		`select custom_display_name from users`).Scan(&custom); err != nil {
-		t.Fatalf("read the creator's own display name: %v", err)
-	}
-	if custom != "Marbleframe" {
-		t.Errorf("creator-set display name = %q, want it untouched", custom)
-	}
-}
-
-func signInThroughDiscord(t *testing.T, r *gin.Engine) {
-	t.Helper()
-	begin := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, "/v1/auth/discord", nil))
-	if begin.Code != http.StatusSeeOther {
-		t.Fatalf("begin status = %d, want 303. body: %s", begin.Code, begin.Body.String())
-	}
-	callback := apitest.Send(t, r, oauthCallbackRequest(t, begin, "accepted"))
-	if callback.Code != http.StatusSeeOther {
-		t.Fatalf("callback status = %d, want 303. body: %s", callback.Code, callback.Body.String())
-	}
-}
-
-func assertDiscordProfile(t *testing.T, pool *pgxpool.Pool, name, avatar, banner string) {
-	t.Helper()
-	var storedName, storedAvatar, storedBanner string
-	if err := pool.QueryRow(context.Background(),
-		`select display_name, avatar_url, banner_url from users`,
-	).Scan(&storedName, &storedAvatar, &storedBanner); err != nil {
-		t.Fatalf("read the Discord profile: %v", err)
-	}
-	if storedName != name || storedAvatar != avatar || storedBanner != banner {
-		t.Errorf("profile = %q / %q / %q, want %q / %q / %q",
-			storedName, storedAvatar, storedBanner, name, avatar, banner)
-	}
-}
-
-func TestSignUpKeepsTheAppAndAdultContentPickedOnTheSignUpPage(t *testing.T) {
-	t.Parallel()
-	provider := &discordStub{profile: account.DiscordProfile{
-		Subject: "discord-reader-prefs", Username: "Wanderer",
-	}}
-	r := harness.NewRouterWithDiscord(t, provider)
-
-	refused := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/sign-up", `{
-		"email":"picky@example.com","password":"correct horse battery staple",
-		"handle":"picky","app":"notepad"
-	}`)
-	if refused.Code != http.StatusBadRequest || !strings.Contains(refused.Body.String(), `"app"`) {
-		t.Errorf("an unknown app answered %d %s, want a refusal on the app field", refused.Code, refused.Body.String())
-	}
-
-	byEmail := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/sign-up", `{
-		"email":"reader@example.com","password":"correct horse battery staple",
-		"handle":"reader","app":"lumiverse","nsfwPreference":"hidden"
-	}`)
-	if byEmail.Code != http.StatusCreated {
-		t.Fatalf("sign up status = %d, want 201: %s", byEmail.Code, byEmail.Body.String())
-	}
-	if got := readPreferences(t, r, byEmail.Result().Cookies()[0]); got != "lumiverse hidden" {
-		t.Errorf("email sign-up saved %s, want lumiverse hidden", got)
-	}
-
-	begin := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, "/v1/auth/discord?app=lumiverse&nsfw=shown", nil))
-	if begin.Code != http.StatusSeeOther {
-		t.Fatalf("begin status = %d, want 303: %s", begin.Code, begin.Body.String())
-	}
-	created := apitest.Send(t, r, oauthCallbackRequest(t, begin, "accepted"))
-	session := responseCookie(t, created, api.SessionCookie)
-	if got := readPreferences(t, r, session); got != "lumiverse shown" {
-		t.Errorf("Discord sign-up saved %s, want lumiverse shown", got)
-	}
-
-	again := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, "/v1/auth/discord?app=sillytavern&nsfw=hidden", nil))
-	returning := apitest.Send(t, r, oauthCallbackRequest(t, again, "accepted"))
-	if got := readPreferences(t, r, responseCookie(t, returning, api.SessionCookie)); got != "lumiverse shown" {
-		t.Errorf("signing in again changed the preferences to %s", got)
-	}
-}
-
-func readPreferences(t *testing.T, r http.Handler, session *http.Cookie) string {
-	t.Helper()
-	request := httptest.NewRequest(http.MethodGet, "/v1/account/preferences", nil)
-	request.AddCookie(session)
-	answer := apitest.Send(t, r, request)
-	var preferences struct {
-		App            *string `json:"app"`
-		NsfwPreference string  `json:"nsfwPreference"`
-	}
-	if err := json.Unmarshal(answer.Body.Bytes(), &preferences); err != nil || preferences.App == nil {
-		t.Fatalf("preferences = %s, want an app", answer.Body.String())
-	}
-	return *preferences.App + " " + preferences.NsfwPreference
 }

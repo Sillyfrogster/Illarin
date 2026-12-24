@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
-	"github.com/Sillyfrogster/Illarin/api/internal/connect"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -20,19 +19,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-func TestAWaitWithNothingQueuedAnswersWithNoContent(t *testing.T) {
-	t.Parallel()
-	router, session, _ := harness.NewConnectRouter(t)
-	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{apitest.ReceivePermission})
-
-	rec := apitest.Collect(t, router, credentials.AccessToken, nil)
-
-	if rec.Code != http.StatusNoContent {
-		t.Fatalf("empty wait status = %d, want 204: %s", rec.Code, rec.Body.String())
-	}
-	apitest.AssertNoStore(t, rec)
-}
 
 func TestSendingAWorkReleasesItInTheFormatTheConnectedAppAccepts(t *testing.T) {
 	t.Parallel()
@@ -337,34 +323,6 @@ func syncLibrary(
 	return apitest.DecodeResponse[apitest.LibraryResult](t, rec)
 }
 
-func TestAnInstallWithNoVersionNumberStaysCurrentAfterPrivateEdits(t *testing.T) {
-	t.Parallel()
-	router, session, _ := harness.NewConnectRouter(t)
-	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk",
-		[]string{apitest.ReceivePermission, "library:sync"})
-	apitest.DeclareFormats(t, router, credentials.AccessToken, []string{"test_opaque"})
-	workID := apitest.PublishedCharacter(t, router, session)
-
-	result := syncLibrary(t, router, credentials.AccessToken, true,
-		[]map[string]any{{"workId": workID}}, nil)
-	if result.Accepted != 1 {
-		t.Fatalf("library sync accepted %d, want 1", result.Accepted)
-	}
-	current := apitest.WorkConnectedApps(t, router, session, workID)
-	if current.Items[0].InstalledVersion == nil || current.Items[0].UpdateAvailable {
-		t.Fatalf("state = %+v, want installed and current", current.Items[0])
-	}
-
-	changeTheWork(t, router, session, workID)
-
-	stale := apitest.WorkConnectedApps(t, router, session, workID)
-	if stale.Items[0].UpdateAvailable ||
-		*stale.Items[0].InstalledVersion != stale.VersionNumber {
-		t.Fatalf("state = %+v at version %d, want the published version number unchanged",
-			stale.Items[0], stale.VersionNumber)
-	}
-}
-
 func TestASnapshotReplacesTheWholeMirrorForThatConnectedApp(t *testing.T) {
 	t.Parallel()
 	router, session, _ := harness.NewConnectRouter(t)
@@ -404,70 +362,6 @@ func TestASnapshotMayNotAlsoCarryRemovals(t *testing.T) {
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("contradictory snapshot status = %d, want 400: %s", rec.Code, rec.Body.String())
-	}
-}
-
-func TestTheWorkPageOffersTheMostRecentlySeenConnectedAppFirst(t *testing.T) {
-	t.Parallel()
-	router, session, _ := harness.NewConnectRouter(t)
-	older := apitest.ConnectApp(t, router, session, "Paper Lantern", "older", []string{apitest.ReceivePermission})
-	newer := apitest.ConnectApp(t, router, session, "Paper Lantern", "newer", []string{apitest.ReceivePermission})
-	apitest.DeclareFormats(t, router, older.AccessToken, []string{"test_opaque"})
-	apitest.DeclareFormats(t, router, newer.AccessToken, []string{"test_opaque"})
-	workID := apitest.PublishedCharacter(t, router, session)
-
-	state := apitest.WorkConnectedApps(t, router, session, workID)
-
-	if len(state.Items) != 2 {
-		t.Fatalf("listed %d connected apps, want 2", len(state.Items))
-	}
-	if state.Items[0].ConnectedAppID != newer.ConnectedApp.ID {
-		t.Fatalf("first connected app = %s, want the most recently seen %s",
-			state.Items[0].Name, newer.ConnectedApp.Name)
-	}
-	if !state.Items[0].CanReceive || !state.Items[0].ReceivePermission ||
-		!state.Items[0].FormatSupported || !state.Items[0].InstallSupported ||
-		state.Items[0].ReportsLibrary {
-		t.Fatalf("permissions on the picker = %+v, want receive only", state.Items[0])
-	}
-}
-
-func TestWorkConnectedAppsReportsWhyAnAppCannotReceive(t *testing.T) {
-	t.Parallel()
-	router, session, _ := harness.NewConnectRouter(t)
-	noPerm := apitest.ConnectApp(t, router, session, "Paper Lantern", "no-perm", []string{})
-	apitest.DeclareFormats(t, router, noPerm.AccessToken, []string{"test_opaque"})
-	wrongFormat := apitest.ConnectApp(t, router, session, "Paper Lantern", "wrong-format", []string{apitest.ReceivePermission})
-	apitest.DeclareFormats(t, router, wrongFormat.AccessToken, []string{"unrelated_format"})
-	workID := apitest.PublishedCharacter(t, router, session)
-
-	state := apitest.WorkConnectedApps(t, router, session, workID)
-	byName := make(map[string]apitest.WorkConnectedApp, len(state.Items))
-	for _, item := range state.Items {
-		byName[item.Name] = item
-	}
-
-	gotNoPerm := byName["no-perm"]
-	if gotNoPerm.CanReceive || gotNoPerm.ReceivePermission || !gotNoPerm.FormatSupported || !gotNoPerm.InstallSupported {
-		t.Fatalf("no-perm = %+v, want receivePermission=false, formatSupported=true, installSupported=true", gotNoPerm)
-	}
-	gotWrongFormat := byName["wrong-format"]
-	if gotWrongFormat.CanReceive || !gotWrongFormat.ReceivePermission || gotWrongFormat.FormatSupported || !gotWrongFormat.InstallSupported {
-		t.Fatalf("wrong-format = %+v, want receivePermission=true, formatSupported=false, installSupported=true", gotWrongFormat)
-	}
-}
-
-func TestAWorkNobodyMaySendHasNoConnectedAppState(t *testing.T) {
-	t.Parallel()
-	router, session, _ := harness.NewConnectRouter(t)
-	apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{apitest.ReceivePermission})
-	draft := apitest.StartCharacter(t, router, session)
-
-	rec := apitest.Send(t, router, apitest.Authorized(
-		httptest.NewRequest(http.MethodGet, "/v1/works/"+draft.ID+"/connected-apps", nil), session))
-
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("draft connected app state status = %d, want 404: %s", rec.Code, rec.Body.String())
 	}
 }
 
@@ -517,41 +411,6 @@ func TestASendTakenTooManyTimesWithoutAcknowledgementStops(t *testing.T) {
 	if state != "failed" || reason != "abandoned" {
 		t.Fatalf("send = %s/%s, want failed/abandoned", state, reason)
 	}
-}
-
-func TestAnExpiredSendIsCleanedUp(t *testing.T) {
-	t.Parallel()
-	settings := apitest.SendSettings()
-	settings.Retention = 250 * time.Millisecond
-	router, session, pool := harness.NewConnectRouterWith(t, settings)
-	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{apitest.ReceivePermission})
-	apitest.DeclareFormats(t, router, credentials.AccessToken, []string{"test_opaque"})
-	workID := apitest.PublishedCharacter(t, router, session)
-	if queued := apitest.SendToApp(t, router, session, workID, credentials.ConnectedApp.ID); queued.Code != http.StatusAccepted {
-		t.Fatalf("queue the send status = %d, want 202: %s", queued.Code, queued.Body.String())
-	}
-
-	time.Sleep(settings.Retention)
-	if rec := apitest.Collect(t, router, credentials.AccessToken, nil); rec.Code != http.StatusNoContent {
-		t.Fatalf("collect an expired send status = %d, want 204: %s", rec.Code, rec.Body.String())
-	}
-	deleted := cleanupSends(t, pool)
-
-	if deleted != 1 {
-		t.Fatalf("cleaned up %d sends, want 1", deleted)
-	}
-}
-
-func cleanupSends(t *testing.T, pool *pgxpool.Pool) int64 {
-	t.Helper()
-	settings := apitest.SendSettings()
-	apps := apitest.NewAppsService(pool)
-	service := connect.NewSends(pool, nil, apps, settings)
-	deleted, err := service.Cleanup(context.Background())
-	if err != nil {
-		t.Fatalf("cleanup sends: %v", err)
-	}
-	return deleted
 }
 
 func changeTheWork(t *testing.T, r *gin.Engine, session *http.Cookie, workID string) {

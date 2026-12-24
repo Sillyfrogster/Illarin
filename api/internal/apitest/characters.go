@@ -1,12 +1,9 @@
 package apitest
 
 import (
-	"bytes"
-	"context"
 	"encoding/json"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/character"
@@ -90,21 +87,6 @@ func (h Harness) NewCharacterUploadRouterWithPool(
 		}
 	}
 	return h.NewVerifiedUploadRouterWithPool(t, registry)
-}
-
-func SummaryComputedAt(t *testing.T, pool *pgxpool.Pool, workID string) time.Time {
-	t.Helper()
-	var computedAt time.Time
-	if err := pool.QueryRow(context.Background(), `
-		select export_computed_at from work_summaries where work_id = $1
-	`, workID).Scan(&computedAt); err != nil {
-		t.Fatalf("read the export projection: %v", err)
-	}
-	return computedAt
-}
-
-func ContainsBytes(haystack, needle []byte) bool {
-	return bytes.Contains(haystack, needle)
 }
 
 func UploadedCharacterID(

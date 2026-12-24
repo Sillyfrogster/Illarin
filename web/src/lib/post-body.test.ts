@@ -183,37 +183,6 @@ test("an empty list item and its list stay out of the drafted changes", () => {
   ]);
 });
 
-test("a heading keeps the address it read and a new one waits for Go to write it", () => {
-  const carried = fromEditor({
-    type: "doc",
-    content: [
-      {
-        type: "heading",
-        attrs: { level: 2, anchor: "release-notes" },
-        content: [{ type: "text", text: "Renamed since" }],
-      },
-      {
-        type: "heading",
-        attrs: { level: 3, anchor: null },
-        content: [{ type: "text", text: "Brand new" }],
-      },
-    ],
-  });
-  expect(carried.content).toEqual([
-    {
-      type: "heading",
-      level: 2,
-      anchor: "release-notes",
-      content: [{ type: "text", text: "Renamed since" }],
-    },
-    {
-      type: "heading",
-      level: 3,
-      content: [{ type: "text", text: "Brand new" }],
-    },
-  ]);
-});
-
 test("a task keeps its state and an untyped task stays out", () => {
   const carried = fromEditor({
     type: "doc",

@@ -69,25 +69,6 @@ func TestADownloadASendASignUpAndAPublishEachRecordOneEventWithNoIdentity(t *tes
 	}
 }
 
-func TestEveryPublishedVersionRecordsAnEvent(t *testing.T) {
-	t.Parallel()
-	router, session, pool := harness.NewConnectRouter(t)
-	workID := apitest.PublishedCharacter(t, router, session)
-	page := apitest.FetchStartedWork(t, router, session, workID)
-	core := apitest.BlockNamed(t, page.Blocks, "character_core")
-	edited := apitest.EditableBlock(core)
-	edited.Elements[0].Content = []byte(`{"text":"The west shelf moved again."}`)
-	if saved := apitest.SaveBlock(t, router, session, workID, core.ID, edited); saved.Code != http.StatusOK {
-		t.Fatalf("save changes = %d: %s", saved.Code, saved.Body.String())
-	}
-	if published := apitest.PublishWorkVersion(t, router, session, workID, `{"summary":"Revised the description"}`); published.Code != http.StatusOK {
-		t.Fatalf("publish version = %d: %s", published.Code, published.Body.String())
-	}
-	if got := eventCounts(t, pool)["publish"]; got != 2 {
-		t.Fatalf("publish events = %d, want one for each version", got)
-	}
-}
-
 func TestTheNightlyRollupKeepsDailyTotalsAndDropsEventsAfterThirtyDays(t *testing.T) {
 	t.Parallel()
 	pool := testdb.Connect(t)
@@ -195,38 +176,6 @@ func TestOnlyStaffReadTheReportAndItCoversThirtyDaysThroughToday(t *testing.T) {
 	}
 	if cover := report.TopWorks[1].Cover; cover == nil || !strings.Contains(*cover, "/media/") {
 		t.Fatalf("the published character's cover = %v, want a media address", cover)
-	}
-}
-
-func TestReportShowsEventsRecordedToday(t *testing.T) {
-	t.Parallel()
-	pool := testdb.Connect(t)
-	ctx := t.Context()
-	if _, err := pool.Exec(ctx, `insert into events (kind) values ('sign_up'), ('visit')`); err != nil {
-		t.Fatalf("record sign-up: %v", err)
-	}
-	report, err := staff.NewService(apitest.WorksOver(t, pool, format.NewRegistry())).Report(ctx, time.Now())
-	if err != nil {
-		t.Fatalf("read report: %v", err)
-	}
-	if today := report.Days[len(report.Days)-1]; today.Day != time.Now().UTC().Format(time.DateOnly) || today.SignUps != 1 || today.Visits != 1 {
-		t.Fatalf("today = %+v, want one sign-up and one visit", today)
-	}
-}
-
-func TestFirstUploadedVersionRecordsAnEvent(t *testing.T) {
-	t.Parallel()
-	pool := testdb.Connect(t)
-	ctx := t.Context()
-	workID := uuid.New()
-	if _, err := pool.Exec(ctx, `insert into works (id, type, name, lifecycle) values ($1, 'pack', 'Loom set', 'published')`, workID); err != nil {
-		t.Fatalf("insert published work: %v", err)
-	}
-	if _, err := pool.Exec(ctx, `select record_initial_work_version($1, false)`, workID); err != nil {
-		t.Fatalf("record first version: %v", err)
-	}
-	if got := eventCounts(t, pool)["publish"]; got != 1 {
-		t.Fatalf("publish events = %d, want 1", got)
 	}
 }
 

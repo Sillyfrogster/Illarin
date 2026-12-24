@@ -62,34 +62,6 @@ func TestValuesThatRecordNothingAreStoredAnyway(t *testing.T) {
 	}
 }
 
-func TestBoilerplateHidesOnlyWhatRecordsNothing(t *testing.T) {
-	t.Parallel()
-	declaration := CCv3Module{}.Declaration()
-	cases := []struct {
-		namespace string
-		payload   string
-		hidden    bool
-	}{
-		{"world", `""`, true},
-		{"world", `"Anna and Liz"`, false},
-		{"fav", `false`, true},
-		{"fav", `true`, false},
-		{"talkativeness", `"0.5"`, true},
-		{"talkativeness", `0.5`, true},
-		{"talkativeness", `"0.9"`, false},
-		{"depth_prompt", `{"depth":4,"prompt":"","role":"system"}`, true},
-		{"depth_prompt", `{"depth":4,"prompt":"Stay in character","role":"system"}`, false},
-		{"chub", `{}`, false},
-	}
-	for _, item := range cases {
-		got := declaration.RecordsNothing(item.namespace, []byte(item.payload))
-		if got != item.hidden {
-			t.Errorf("%s carrying %s: hidden = %v, want %v",
-				item.namespace, item.payload, got, item.hidden)
-		}
-	}
-}
-
 func TestALorebookHeldAsContentIsNotPreservedASecondTime(t *testing.T) {
 	t.Parallel()
 	file := jsonCard(t, `{

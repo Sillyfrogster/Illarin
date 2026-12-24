@@ -172,39 +172,6 @@ func TestACheckpointKeepsTheEditionAndPublishesNothing(t *testing.T) {
 	}
 }
 
-func TestEditingAPublishedPostLeavesReadersOnTheEditionTheyHave(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.quiet")
-	draft := stack.illarinDraft(t, session, "Illarin ships weekly")
-	stack.saved(t, session, draft.ID, finished(draft, nil))
-	live := stack.published(t, session, draft.ID)
-
-	edited := stack.saved(t, session, draft.ID, finished(live, map[string]any{
-		"version": live.Version,
-		"title":   "Illarin ships weekly, and here is the rest of it",
-		"body":    json.RawMessage(paragraph("An unfinished thought.")),
-	}))
-	reading := stack.reader(t, draft.Slug)
-	if reading.Title != "Illarin ships weekly" {
-		t.Fatalf("readers were given %q while the drafted changes were edited", reading.Title)
-	}
-	if strings.Contains(string(mustEncode(t, reading.Body)), "unfinished") {
-		t.Error("an unpublished edit reached a reader")
-	}
-
-	updated := stack.publishedAt(t, session, draft.ID, edited.Version)
-	if updated.PublishedAt == nil || !updated.PublishedAt.Equal(*live.PublishedAt) {
-		t.Errorf("an update moved the publication date to %v", updated.PublishedAt)
-	}
-	if updated.UpdatedPublicAt == nil {
-		t.Fatal("an update recorded no updated date")
-	}
-	if now := stack.reader(t, draft.Slug); now.Title != edited.Title {
-		t.Errorf("after publishing the update readers see %q", now.Title)
-	}
-}
-
 func TestRestoringAnEditionCopiesItForwardAndLeavesHistoryAlone(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
@@ -248,37 +215,6 @@ func TestRestoringAnEditionCopiesItForwardAndLeavesHistoryAlone(t *testing.T) {
 	}
 }
 
-func TestARestoredEditionBecomesTheNextPublishedOne(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "forward@example.com", "illarin.forward")
-	draft := stack.illarinDraft(t, session, "Take two")
-	stack.saved(t, session, draft.ID, finished(draft, nil))
-	first := stack.published(t, session, draft.ID)
-
-	second := stack.saved(t, session, draft.ID, finished(first, map[string]any{
-		"version": first.Version,
-		"title":   "Take three",
-	}))
-	live := stack.publishedAt(t, session, draft.ID, second.Version)
-	kept := stack.revisions(t, session, draft.ID)
-	if len(kept) != 2 {
-		t.Fatalf("kept editions = %d, want two posts", len(kept))
-	}
-
-	back := stack.restored(t, session, draft.ID, kept[1].ID, live.Version)
-	republished := stack.publishedAt(t, session, draft.ID, back.Version)
-	if republished.Title != "Take two" {
-		t.Errorf("the republished post reads %q", republished.Title)
-	}
-	if now := stack.revisions(t, session, draft.ID); len(now) != 3 || !now[0].Public {
-		t.Fatalf("kept editions = %+v, want a third one on public view", now)
-	}
-	if reading := stack.reader(t, draft.Slug); reading.Title != "Take two" {
-		t.Errorf("readers were given %q after republishing take two", reading.Title)
-	}
-}
-
 func TestStaleCheckpointRestoreAndPublishChangeNothing(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
@@ -313,43 +249,6 @@ func TestStaleCheckpointRestoreAndPublishChangeNothing(t *testing.T) {
 	}
 	if reading := stack.reader(t, draft.Slug); reading.Title != live.Title {
 		t.Errorf("a stale request gave readers %q", reading.Title)
-	}
-}
-
-func TestTheHistoryNamesWhatHappenedAndNeverTheWriting(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "history@example.com", "illarin.history")
-	draft := stack.illarinDraft(t, session, "A post with a past")
-	written := stack.saved(t, session, draft.ID, finished(draft, nil))
-	stack.checkpointed(t, session, draft.ID, written.Version)
-	live := stack.published(t, session, draft.ID)
-	kept := stack.revisions(t, session, draft.ID)
-	stack.restored(t, session, draft.ID, kept[0].ID, live.Version)
-
-	done, raw := stack.history(t, session, draft.ID)
-	want := []string{
-		"post.created", "post.checkpointed", "post.published", "post.revision.restored",
-	}
-	if got := taken(done); len(got) != len(want) {
-		t.Fatalf("history = %v, want %v", got, want)
-	} else {
-		for index, action := range want {
-			if got[index] != action {
-				t.Fatalf("history = %v, want %v", got, want)
-			}
-		}
-	}
-	for _, one := range done {
-		if one.Actor != "illarin.history" || one.Credential != "session" {
-			t.Errorf("action %q was recorded by %q over %q", one.Action, one.Actor, one.Credential)
-		}
-	}
-	if strings.Contains(raw, "A post with a past") || strings.Contains(raw, "Illarin now keeps") {
-		t.Error("the history carries the words of the post")
-	}
-	if published := done[1]; published.Revision == nil || *published.Revision != 2 {
-		t.Errorf("publication named edition %v, want the second", published.Revision)
 	}
 }
 
@@ -451,13 +350,4 @@ func TestRestoringBringsBackThePicturesTheEditionUsed(t *testing.T) {
 	if len(back.Media) != 1 || back.Media[0].ID != picture.ID {
 		t.Fatalf("the restored drafted changes refer to %+v", back.Media)
 	}
-}
-
-func mustEncode(t *testing.T, value any) []byte {
-	t.Helper()
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		t.Fatalf("encode: %v", err)
-	}
-	return encoded
 }

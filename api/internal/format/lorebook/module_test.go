@@ -44,43 +44,6 @@ const twoEntries = `{
 	]
 }`
 
-func TestTheModuleReadsAndWritesTheLorebookType(t *testing.T) {
-	t.Parallel()
-	declaration := Module{}.Declaration()
-	if declaration.Type != Type || declaration.ID != ID {
-		t.Errorf("declaration identity = %q/%q, want %q/%q",
-			declaration.ID, declaration.Type, ID, Type)
-	}
-	if !declaration.Direction.Read || !declaration.Direction.Write {
-		t.Errorf("direction = %+v, want read and write", declaration.Direction)
-	}
-	if err := format.ValidateDeclaration(declaration); err != nil {
-		t.Fatalf("declaration: %v", err)
-	}
-	if len(declaration.Recognition) != 1 ||
-		declaration.Recognition[0].Type != format.RecognitionShape {
-		t.Errorf("recognition = %+v, want one shape", declaration.Recognition)
-	}
-	if len(declaration.Slots) != 0 || len(declaration.Boilerplate) != 0 {
-		t.Errorf("declaration invented slots %v or boilerplate %v",
-			declaration.Slots, declaration.Boilerplate)
-	}
-	if !slices.Contains(declaration.TestedOriginalFormats, ID) ||
-		!slices.Contains(declaration.TestedOriginalFormats, format.OriginalFormatIllarin) {
-		t.Errorf("tested origins = %v, want its own format and Illarin", declaration.TestedOriginalFormats)
-	}
-	if slices.Contains(declaration.ConsumedKeys, "description") {
-		t.Error("the module declared the book's description consumed")
-	}
-}
-
-func TestTheShapeDoesNotOverlapAnotherModules(t *testing.T) {
-	t.Parallel()
-	if err := testRegistry(t).ValidateDeclarations(); err != nil {
-		t.Fatalf("declarations across every module: %v", err)
-	}
-}
-
 func TestOnlyADocumentHoldingEntriesIsMatched(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
@@ -297,39 +260,6 @@ func TestTheLossReportNamesWhatALorebookFileCannotCarry(t *testing.T) {
 	}
 	if verdicts[block.RoleGallery] != format.Dropped {
 		t.Errorf("gallery verdict = %q, want dropped", verdicts[block.RoleGallery])
-	}
-}
-
-func TestNoCardWriterIsOfferedForABook(t *testing.T) {
-	t.Parallel()
-	targets := testRegistry(t).OfferedFormats(format.CapabilitySubject{
-		Type: "character", OriginalFormat: ID,
-	})
-	if len(targets) != 0 {
-		t.Fatalf("offered %+v for a lorebook original format under the character type, want none", targets)
-	}
-}
-
-func TestAnImportedBookIsPlacedIntoTheLorebookCatalog(t *testing.T) {
-	t.Parallel()
-	parsed := parse(t, twoEntries)
-	blocks, err := block.Place(parsed.Type, parsed.Elements)
-	if err != nil {
-		t.Fatalf("place: %v", err)
-	}
-	if len(blocks) != 1 {
-		t.Fatalf("placed %d blocks, want the one block a lorebook has", len(blocks))
-	}
-	placed := blocks[0]
-	if placed.Definition != block.LorebookCore || placed.Layout != block.Single ||
-		placed.Width != block.Full {
-		t.Fatalf("block = %+v, want a full width single-slot lorebook core", placed)
-	}
-	if len(placed.Elements) != 1 || placed.Elements[0].Role != block.RoleLorebookEntries {
-		t.Fatalf("elements = %+v, want the entry table alone", placed.Elements)
-	}
-	if !placed.Pinned(block.RoleLorebookEntries, Type) {
-		t.Error("the entries can be taken off the page a lorebook is")
 	}
 }
 

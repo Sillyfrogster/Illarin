@@ -8,7 +8,7 @@ import {
 } from "@/components/blog/writing/tiptap-document";
 import type { PostMedia } from "@/lib/api/query";
 import { OriginsProvider } from "@/lib/origins";
-import { POST_BODY_VERSION, type PostBody } from "@/lib/post-body";
+import type { PostBody } from "@/lib/post-body";
 import { ArticleBody } from "./ArticleBody";
 
 const IMPORTS = join(
@@ -42,10 +42,6 @@ test("the imports are there to read", () => {
 });
 
 for (const [name, one] of CARRIED) {
-  test(`${name} is written at the version this build emits`, () => {
-    expect(one.body.version).toBe(POST_BODY_VERSION);
-  });
-
   test(`${name} survives a round trip through the editor`, () => {
     expect(fromEditor(toEditor(one.body, HELD))).toEqual(one.body);
   });

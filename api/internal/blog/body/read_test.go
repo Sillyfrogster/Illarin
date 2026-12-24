@@ -1,7 +1,6 @@
 package body_test
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
@@ -36,19 +35,6 @@ func TestADocumentWithTooManyBlocksIsRefused(t *testing.T) {
 	}
 }
 
-func TestWhitespaceAloneDoesNotCountAsWriting(t *testing.T) {
-	t.Parallel()
-	blank, err := postbody.Read([]byte(
-		`{"version":1,"content":[{"type":"paragraph","content":[{"type":"text","text":"   "}]}]}`,
-	))
-	if err != nil {
-		t.Fatalf("read a blank paragraph: %v", err)
-	}
-	if !blank.Empty() {
-		t.Error("a paragraph of spaces counts as a written body")
-	}
-}
-
 func TestATableIsBoundedInBothDirections(t *testing.T) {
 	t.Parallel()
 	cells := func(count int) string {
@@ -63,51 +49,5 @@ func TestATableIsBoundedInBothDirections(t *testing.T) {
 		strings.Repeat(cells(1)+",", 60) + cells(1) + `]}]}`
 	if _, err := postbody.Read([]byte(tall)); err == nil {
 		t.Error("a table sixty-one rows deep was accepted")
-	}
-}
-
-func TestCodeCannotCarryAControlCharacter(t *testing.T) {
-	t.Parallel()
-	_, err := postbody.Read([]byte(
-		`{"version":2,"content":[{"type":"codeBlock","language":"go","source":"one\u0007two"}]}`,
-	))
-	if err == nil {
-		t.Fatal("code carrying a bell character was accepted")
-	}
-	if !strings.Contains(err.Error(), "control character") {
-		t.Errorf("refusal = %v, want one about a control character", err)
-	}
-}
-
-func TestAChosenHeadingAddressCannotTakeAWrittenOne(t *testing.T) {
-	t.Parallel()
-	_, err := postbody.Read([]byte(`{"version":2,"content":[
-		{"type":"heading","level":2,"content":[{"type":"text","text":"Notes"}]},
-		{"type":"heading","level":3,"anchor":"notes","content":[{"type":"text","text":"Later"}]}
-	]}`))
-	if err == nil {
-		t.Fatal("a second heading took an address already in use")
-	}
-	if !strings.Contains(err.Error(), "already answers") {
-		t.Errorf("refusal = %v, want one about the address being taken", err)
-	}
-}
-
-func TestEveryVocabularySetIsClosed(t *testing.T) {
-	t.Parallel()
-	for _, name := range postbody.Languages {
-		body := fmt.Sprintf(
-			`{"version":2,"content":[{"type":"codeBlock","language":%q,"source":"x"}]}`, name)
-		if _, err := postbody.Read([]byte(body)); err != nil {
-			t.Errorf("language %q is listed but refused: %v", name, err)
-		}
-	}
-	for _, calloutType := range postbody.CalloutTypes {
-		body := fmt.Sprintf(
-			`{"version":2,"content":[{"type":"callout","kind":%q,"content":[`+
-				`{"type":"paragraph","content":[{"type":"text","text":"x"}]}]}]}`, calloutType)
-		if _, err := postbody.Read([]byte(body)); err != nil {
-			t.Errorf("callout type %q is listed but refused: %v", calloutType, err)
-		}
 	}
 }

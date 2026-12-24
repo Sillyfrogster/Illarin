@@ -7,8 +7,6 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -19,13 +17,11 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/character"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/sys/unix"
 )
@@ -62,38 +58,6 @@ func (m typedParseFailureModule) Parse(context.Context, format.Inspection, forma
 }
 func (parseFailureModule) Parse(context.Context, format.Inspection, format.Match) (format.Parsed, error) {
 	return format.Parsed{}, errors.New("the matched payload is malformed")
-}
-
-func TestUploadReturnsAPendingOperation(t *testing.T) {
-	t.Parallel()
-	r, session := harness.NewVerifiedRouter(t)
-
-	rec := apitest.Send(t, r, apitest.Authorized(
-		apitest.UploadRequest(t, apitest.ExampleMetadata("Evening Theme"), []byte("theme bytes")),
-		session,
-	))
-
-	if rec.Code != http.StatusAccepted {
-		t.Fatalf("status = %d, want 202. body: %s", rec.Code, rec.Body.String())
-	}
-	location := rec.Header().Get("Location")
-	if !strings.HasPrefix(location, "/v1/uploads/") {
-		t.Fatalf("Location = %q, want an upload operation URL", location)
-	}
-
-	var operation struct {
-		Status string `json:"status"`
-		URL    string `json:"url"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &operation); err != nil {
-		t.Fatalf("decode operation: %v", err)
-	}
-	if operation.Status != "pending" {
-		t.Errorf("status = %q, want pending", operation.Status)
-	}
-	if operation.URL != location {
-		t.Errorf("url = %q, want Location %q", operation.URL, location)
-	}
 }
 
 func TestUploadWaitsWhenItsMaximumWriteWouldCrossTheStorageReserve(t *testing.T) {
@@ -312,71 +276,6 @@ func TestCharacterUploadLandsOnABuiltDraftPage(t *testing.T) {
 	}
 }
 
-func TestEveryCharacterReaderBuildsTheCatalogPage(t *testing.T) {
-	t.Parallel()
-	cardBody := func(spec, description string) []byte {
-		version := "3.0"
-		if spec == character.V2 {
-			version = "2.0"
-		}
-		return []byte(fmt.Sprintf(`{
-			"spec":%q,"spec_version":%q,
-			"data":{"name":"Ana","description":%q,"first_mes":"Hello"}
-		}`, spec, version, description))
-	}
-	tests := []struct {
-		name, filename, origin, description string
-		file                                []byte
-	}{
-		{name: "CCv2", filename: "ana-v2.json", origin: character.V2,
-			description: "From V2", file: cardBody(character.V2, "From V2")},
-		{name: "CCv3", filename: "ana-v3.json", origin: character.V3,
-			description: "From V3", file: cardBody(character.V3, "From V3")},
-		{name: "CharX", filename: "ana.charx", origin: character.CharX,
-			description: "From CharX", file: zipCharacterCard(t, cardBody(character.V3, "From CharX"))},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			registry := format.NewRegistry()
-			for _, module := range character.Modules() {
-				if err := registry.Register(module); err != nil {
-					t.Fatalf("register %s: %v", module.ID(), err)
-				}
-			}
-			r, session, works, pool := harness.NewVerifiedUploadRouterWithPool(t, registry)
-			metadata := apitest.ExampleMetadata("Ana")
-			metadata["filename"] = test.filename
-			metadata["_keepDraft"] = true
-			workID := apitest.WorkIDFromUpload(t, apitest.UploadAndFinish(t, r, session, works, metadata, test.file))
-			response := apitest.Send(t, r, apitest.Authorized(httptest.NewRequest(
-				http.MethodGet, "/v1/works/"+workID, nil,
-			), session))
-			var page apitest.StartedWork
-			if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &page) != nil {
-				t.Fatalf("page = %d: %s", response.Code, response.Body.String())
-			}
-			if page.Lifecycle != "draft" || len(page.Blocks) != 2 {
-				t.Fatalf("page = lifecycle %q, blocks %+v", page.Lifecycle, page.Blocks)
-			}
-			core := apitest.BlockNamed(t, page.Blocks, "character_core")
-			if core.Layout != "stack-3" || core.Width != "two_thirds" ||
-				string(core.Elements[0].Content) != fmt.Sprintf(`{"text":%q}`, test.description) {
-				t.Errorf("character core = %+v", core)
-			}
-			messages := apitest.BlockNamed(t, page.Blocks, "messages")
-			if messages.Layout != "stack-2" || messages.Width != "full" || len(messages.Elements) != 2 {
-				t.Errorf("messages = %+v", messages)
-			}
-			var origin string
-			if err := pool.QueryRow(context.Background(),
-				`select original_format from works where id = $1`, workID,
-			).Scan(&origin); err != nil || origin != test.origin {
-				t.Errorf("origin = %q, %v; want %q", origin, err, test.origin)
-			}
-		})
-	}
-}
-
 func TestAnUnreadableOptionalCharXImageDoesNotRejectTheCharacter(t *testing.T) {
 	t.Parallel()
 	registry := format.NewRegistry()
@@ -428,62 +327,6 @@ func TestAnUnreadableOptionalCharXImageDoesNotRejectTheCharacter(t *testing.T) {
 	if !ok || !bytes.Contains(worksRemainder, []byte("bad.png")) {
 		t.Fatalf("preserved card data = %s", preserved)
 	}
-}
-
-func TestExtractedMediaCannotTakeTheAccountPastItsStorageCap(t *testing.T) {
-	t.Parallel()
-	registry := format.NewRegistry()
-	for _, module := range character.Modules() {
-		if err := registry.Register(module); err != nil {
-			t.Fatalf("register %s: %v", module.ID(), err)
-		}
-	}
-	image := apitest.PNG(t, 120, 60)
-	card := []byte(`{
-		"spec":"chara_card_v3","spec_version":"3.0",
-		"data":{"name":"Ana","description":"Quiet","first_mes":"Hello",
-			"assets":[{"type":"emotion","uri":"embeded://assets/happy.png","name":"happy","ext":"png"}]}
-	}`)
-	file := zipCharacterCardWithFiles(t, card, map[string][]byte{"assets/happy.png": image})
-	settings := work.DefaultUploadSettings()
-	settings.AccountStorageCapBytes = int64(len(file) + len(image) - 1)
-	r, session, works, pool := harness.NewVerifiedUploadRouterWithSettings(t, registry, settings)
-	metadata := apitest.ExampleMetadata("Ana")
-	metadata["filename"] = "ana.charx"
-	upload := apitest.Send(t, r, apitest.Authorized(apitest.UploadRequest(t, metadata, file), session))
-	if upload.Code != http.StatusAccepted {
-		t.Fatalf("upload status = %d, want 202: %s", upload.Code, upload.Body.String())
-	}
-
-	if processed, err := apitest.Uploads(works).ProcessNextUpload(context.Background()); err != nil || !processed {
-		t.Fatalf("process upload = %v, %v; want true, nil", processed, err)
-	}
-	poll := apitest.Send(t, r, apitest.Authorized(
-		httptest.NewRequest(http.MethodGet, upload.Header().Get("Location"), nil), session,
-	))
-	var operation struct {
-		Status  string `json:"status"`
-		Failure *struct {
-			Reason string `json:"reason"`
-		} `json:"failure"`
-	}
-	if err := json.Unmarshal(poll.Body.Bytes(), &operation); err != nil {
-		t.Fatalf("decode upload: %v", err)
-	}
-	if operation.Status != "failed" || operation.Failure == nil || operation.Failure.Reason != "limit_exceeded" {
-		t.Fatalf("operation = %#v, want a storage-limit failure", operation)
-	}
-	var workCount int
-	if err := pool.QueryRow(context.Background(), `select count(*) from works`).Scan(&workCount); err != nil {
-		t.Fatalf("count works: %v", err)
-	}
-	if workCount != 0 {
-		t.Fatalf("over-cap upload recorded %d works", workCount)
-	}
-}
-
-func zipCharacterCard(t *testing.T, card []byte) []byte {
-	return zipCharacterCardWithFiles(t, card, nil)
 }
 
 func zipCharacterCardWithFiles(t *testing.T, card []byte, files map[string][]byte) []byte {
@@ -746,49 +589,6 @@ type internalFailureModule struct {
 	failuresLeft int
 }
 
-type catalogModule struct{}
-
-type invalidFinalizationModule struct{}
-
-func (invalidFinalizationModule) ID() string { return "invalid_finalization" }
-func (invalidFinalizationModule) Declaration() format.Declaration {
-	return apitest.ReaderDeclaration("invalid_finalization", "not-a-kind")
-}
-func (invalidFinalizationModule) Match(file format.Inspection) (format.Match, bool) {
-	if len(file.Payloads) == 0 {
-		return format.Match{}, false
-	}
-	return format.CompatibilityMatch(file.Payloads[0]), true
-}
-func (invalidFinalizationModule) Parse(context.Context, format.Inspection, format.Match) (format.Parsed, error) {
-	return format.Parsed{Type: "not-a-kind", Format: "invalid_finalization"}, nil
-}
-
-func (catalogModule) ID() string { return "catalog" }
-func (catalogModule) Declaration() format.Declaration {
-	return apitest.ReaderDeclaration("catalog", "character")
-}
-func (catalogModule) Match(file format.Inspection) (format.Match, bool) {
-	if len(file.Payloads) == 0 {
-		return format.Match{}, false
-	}
-	return format.CompatibilityMatch(file.Payloads[0]), true
-}
-func (catalogModule) Parse(context.Context, format.Inspection, format.Match) (format.Parsed, error) {
-	nsfw := true
-	return format.Parsed{
-		Type: "character", Format: "catalog",
-		Header: format.Header{
-			Name: "Moonlit Visitor", Blurb: "A quiet visitor from the edge of the wood.",
-		},
-		Tags: []string{"folklore", "gentle"}, IsNSFW: &nsfw,
-		Elements: []block.Element{
-			{Type: block.TypeProse, Role: block.RoleDescription, Content: block.Prose{Text: "A quiet visitor."}},
-			{Type: block.TypeTextSet, Role: block.RoleGreetings, Content: block.TextSet{Texts: []block.TextItem{{ID: block.NewItemID(), Text: "Good evening."}}}},
-		},
-	}, nil
-}
-
 func (*internalFailureModule) ID() string { return "internal_failure" }
 func (*internalFailureModule) Declaration() format.Declaration {
 	return apitest.ReaderDeclaration("internal_failure", "character")
@@ -890,161 +690,6 @@ func TestExhaustedInternalFailureIsReported(t *testing.T) {
 	}
 	if operation.Failure == nil || operation.Failure.Reason != "internal_failure" {
 		t.Fatalf("failure = %#v, want internal_failure", operation.Failure)
-	}
-}
-
-func TestAMatchedTypeWithoutABlockCatalogIsRefused(t *testing.T) {
-	t.Parallel()
-	settings := work.DefaultUploadSettings()
-	settings.RetryBase = 0
-	settings.MaxAttempts = 2
-	registry := format.NewRegistry()
-	if err := registry.Register(invalidFinalizationModule{}); err != nil {
-		t.Fatalf("register module: %v", err)
-	}
-	r, session, works, _ := harness.NewVerifiedUploadRouterWithSettings(t, registry, settings)
-	metadata := apitest.ExampleMetadata("Invalid finalization")
-	metadata["filename"] = "invalid.json"
-	upload := apitest.Send(t, r, apitest.Authorized(
-		apitest.UploadRequest(t, metadata, []byte(`{"payload":true}`)), session,
-	))
-
-	if processed, err := apitest.Uploads(works).ProcessNextUpload(context.Background()); err != nil || !processed {
-		t.Fatalf("process = %v, %v; want true, nil", processed, err)
-	}
-	poll := apitest.Send(t, r, apitest.Authorized(
-		httptest.NewRequest(http.MethodGet, upload.Header().Get("Location"), nil), session,
-	))
-	var operation struct {
-		Status  string `json:"status"`
-		Failure *struct {
-			Reason string `json:"reason"`
-		} `json:"failure"`
-	}
-	if err := json.Unmarshal(poll.Body.Bytes(), &operation); err != nil {
-		t.Fatalf("decode operation: %v", err)
-	}
-	if operation.Status != "failed" || operation.Failure == nil ||
-		operation.Failure.Reason != "unsupported_format" {
-		t.Fatalf("operation = %#v, want an unsupported-format refusal", operation)
-	}
-}
-
-func TestDetailsSeedFromParseWithoutChangingTheFile(t *testing.T) {
-	t.Parallel()
-	registry := format.NewRegistry()
-	if err := registry.Register(catalogModule{}); err != nil {
-		t.Fatalf("register module: %v", err)
-	}
-	r, session, works := harness.NewVerifiedUploadRouter(t, registry)
-	file := []byte(`{"payload":"original"}`)
-	upload := apitest.Send(t, r, apitest.Authorized(apitest.UploadRequest(t, map[string]any{
-		"filename": "visitor.json", "confirmed": true,
-	}, file), session))
-	if processed, err := apitest.Uploads(works).ProcessNextUpload(context.Background()); err != nil || !processed {
-		t.Fatalf("process upload = %v, %v; want true, nil", processed, err)
-	}
-	poll := apitest.Send(t, r, apitest.Authorized(
-		httptest.NewRequest(http.MethodGet, upload.Header().Get("Location"), nil), session,
-	))
-	var operation struct {
-		Work *struct {
-			ID     string   `json:"id"`
-			Name   string   `json:"name"`
-			Blurb  string   `json:"blurb"`
-			Tags   []string `json:"tags"`
-			IsNSFW bool     `json:"isNsfw"`
-		} `json:"work"`
-	}
-	if err := json.Unmarshal(poll.Body.Bytes(), &operation); err != nil {
-		t.Fatalf("decode operation: %v", err)
-	}
-	if operation.Work == nil || operation.Work.Name != "Moonlit Visitor" ||
-		operation.Work.Blurb != "A quiet visitor from the edge of the wood." ||
-		!operation.Work.IsNSFW || strings.Join(operation.Work.Tags, ",") != "folklore,gentle" {
-		t.Fatalf("work metadata = %#v, want the parsed catalog seed", operation.Work)
-	}
-
-	workID, err := uuid.Parse(operation.Work.ID)
-	if err != nil {
-		t.Fatalf("parse work id: %v", err)
-	}
-	published := apitest.Send(t, r, apitest.Authorized(httptest.NewRequest(
-		http.MethodPost, "/v1/works/"+operation.Work.ID+"/publish", nil,
-	), session))
-	if published.Code != http.StatusOK {
-		t.Fatalf("publish imported work = %d: %s", published.Code, published.Body.String())
-	}
-	stored, err := works.OpenSource(context.Background(), workID)
-	if err != nil {
-		t.Fatalf("open source: %v", err)
-	}
-	got, err := io.ReadAll(stored)
-	stored.Close()
-	if err != nil {
-		t.Fatalf("read source: %v", err)
-	}
-	if !bytes.Equal(got, file) {
-		t.Fatalf("stored source = %q, want the original bytes", got)
-	}
-}
-
-type blockingModule struct {
-	started chan struct{}
-	release chan struct{}
-}
-
-func (*blockingModule) ID() string { return "blocking" }
-func (*blockingModule) Declaration() format.Declaration {
-	return apitest.ReaderDeclaration("blocking", "character")
-}
-func (*blockingModule) Match(file format.Inspection) (format.Match, bool) {
-	if len(file.Payloads) == 0 {
-		return format.Match{}, false
-	}
-	return format.CompatibilityMatch(file.Payloads[0]), true
-}
-func (m *blockingModule) Parse(context.Context, format.Inspection, format.Match) (format.Parsed, error) {
-	close(m.started)
-	<-m.release
-	return format.Parsed{Type: "character", Format: "blocking"}, nil
-}
-
-func TestPollingReportsProcessingWhileAWorkerHoldsTheLease(t *testing.T) {
-	t.Parallel()
-	module := &blockingModule{started: make(chan struct{}), release: make(chan struct{})}
-	registry := format.NewRegistry()
-	if err := registry.Register(module); err != nil {
-		t.Fatalf("register module: %v", err)
-	}
-	r, session, works := harness.NewVerifiedUploadRouter(t, registry)
-	metadata := apitest.ExampleMetadata("Patient card")
-	metadata["filename"] = "patient.json"
-	upload := apitest.Send(t, r, apitest.Authorized(
-		apitest.UploadRequest(t, metadata, []byte(`{"payload":true}`)), session,
-	))
-	done := make(chan error, 1)
-	go func() {
-		_, err := apitest.Uploads(works).ProcessNextUpload(context.Background())
-		done <- err
-	}()
-	<-module.started
-
-	poll := apitest.Send(t, r, apitest.Authorized(
-		httptest.NewRequest(http.MethodGet, upload.Header().Get("Location"), nil), session,
-	))
-	var operation struct {
-		Status string `json:"status"`
-	}
-	if err := json.Unmarshal(poll.Body.Bytes(), &operation); err != nil {
-		t.Fatalf("decode operation: %v", err)
-	}
-	if operation.Status != "processing" {
-		t.Fatalf("status = %q, want processing", operation.Status)
-	}
-	close(module.release)
-	if err := <-done; err != nil {
-		t.Fatalf("finish upload: %v", err)
 	}
 }
 

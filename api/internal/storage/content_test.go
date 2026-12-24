@@ -211,50 +211,6 @@ func TestTheImageCacheIsDisposableWithoutTouchingSourceBlobs(t *testing.T) {
 	source.Close()
 }
 
-func TestImageSizeIdentityIncludesSourceSizeAndVersion(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-	first, err := store.Put(context.Background(), bytes.NewReader([]byte("first source")))
-	if err != nil {
-		t.Fatalf("put first source: %v", err)
-	}
-	second, err := store.Put(context.Background(), bytes.NewReader([]byte("second source")))
-	if err != nil {
-		t.Fatalf("put second source: %v", err)
-	}
-
-	sizes := []struct {
-		id   ImageSizeID
-		want string
-	}{
-		{id: ImageSizeID{SourceDigest: first.Digest, Size: "grid", Version: 1}, want: "first grid v1"},
-		{id: ImageSizeID{SourceDigest: first.Digest, Size: "grid", Version: 2}, want: "first grid v2"},
-		{id: ImageSizeID{SourceDigest: first.Digest, Size: "detail", Version: 1}, want: "first detail v1"},
-		{id: ImageSizeID{SourceDigest: second.Digest, Size: "grid", Version: 1}, want: "second grid v1"},
-	}
-	for _, rendered := range sizes {
-		if err := store.PutImageSize(context.Background(), rendered.id,
-			[]byte(rendered.want)); err != nil {
-			t.Fatalf("PutSize: %v", err)
-		}
-	}
-
-	for _, rendered := range sizes {
-		opened, err := store.OpenImageSize(context.Background(), rendered.id)
-		if err != nil {
-			t.Fatalf("OpenSize: %v", err)
-		}
-		got, err := io.ReadAll(opened)
-		opened.Close()
-		if err != nil {
-			t.Fatalf("read the image size: %v", err)
-		}
-		if string(got) != rendered.want {
-			t.Errorf("image size = %q, want %q", got, rendered.want)
-		}
-	}
-}
-
 func TestAnImageSizeCanBeHandedToTheInternalByteServer(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)

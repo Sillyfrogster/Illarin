@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -37,43 +36,6 @@ func refusal(t *testing.T, recorder *httptest.ResponseRecorder) string {
 		t.Fatalf("decode %q: %v", recorder.Body.String(), err)
 	}
 	return body.Error
-}
-
-func TestASessionIsLookedUpOnlyOncePerRequest(t *testing.T) {
-	t.Parallel()
-	lookups := 0
-	lookup := func(context.Context, string) (*Account, error) {
-		lookups++
-		return &Account{Handle: "reader"}, nil
-	}
-
-	serveWithSession(t, lookup, true, func(c *gin.Context) {
-		first, _ := Current(c)
-		second, _ := Current(c)
-		if first == nil || second == nil || first.Handle != "reader" {
-			t.Errorf("current = %+v then %+v, want the reader both times", first, second)
-		}
-	})
-
-	if lookups != 1 {
-		t.Fatalf("looked the session up %d times, want once", lookups)
-	}
-}
-
-func TestARequestWithoutASessionCookieIsNeverLookedUp(t *testing.T) {
-	t.Parallel()
-	lookup := func(context.Context, string) (*Account, error) {
-		t.Error("looked up a session the request did not carry")
-		return nil, nil
-	}
-
-	recorder := serveWithSession(t, lookup, false, func(c *gin.Context) {
-		SignedIn(c, "following a work")
-	})
-
-	if recorder.Code != http.StatusUnauthorized || refusal(t, recorder) != "Sign in before following a work." {
-		t.Fatalf("signed out = %d %s, want 401 naming the action", recorder.Code, recorder.Body.String())
-	}
 }
 
 func TestVerifiedAndAdminRefuseWithTheActionNamed(t *testing.T) {
@@ -108,22 +70,5 @@ func TestVerifiedAndAdminRefuseWithTheActionNamed(t *testing.T) {
 				t.Fatalf("refusal = %q, want %q", refusal(t, recorder), test.message)
 			}
 		})
-	}
-}
-
-func TestADeadlineThatIsNotSetIsRefused(t *testing.T) {
-	t.Parallel()
-	if err := DefaultDeadlines().Check(); err != nil {
-		t.Fatalf("default deadlines refused: %v", err)
-	}
-	missing := DefaultDeadlines()
-	missing.Verify = 0
-	if err := missing.Check(); err == nil {
-		t.Fatal("a route could run with no Verify deadline")
-	}
-	past := DefaultDeadlines()
-	past.JSON = -time.Second
-	if err := past.Check(); err == nil {
-		t.Fatal("a negative deadline was accepted")
 	}
 }

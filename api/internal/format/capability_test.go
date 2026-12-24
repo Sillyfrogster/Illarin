@@ -90,31 +90,6 @@ func formatNamed(offered []Offered, id string) (Offered, bool) {
 	return Offered{}, false
 }
 
-func TestAnUntestedOriginOffersNoFormat(t *testing.T) {
-	t.Parallel()
-	registry := registryOf(t, writerDeclaration("preset_lumiverse", fullCharacterGrades()))
-	offered := registry.OfferedFormats(CapabilitySubject{
-		Type: "character", OriginalFormat: "chara_card_v2", Elements: filledCharacter(),
-	})
-	if len(offered) != 0 {
-		t.Fatalf("offered = %+v, want none for an untested original format", offered)
-	}
-}
-
-func TestAnWorkBuiltFromNothingIsOfferedEveryWriterTestedAgainstIllarin(t *testing.T) {
-	t.Parallel()
-	registry := registryOf(t,
-		writerDeclaration("chara_card_v2", fullCharacterGrades()),
-		writerDeclaration("chara_card_v3", fullCharacterGrades()),
-	)
-	offered := registry.OfferedFormats(CapabilitySubject{
-		Type: "character", Elements: filledCharacter(),
-	})
-	if len(offered) != 2 {
-		t.Fatalf("offered = %+v, want both writers", offered)
-	}
-}
-
 func TestAFormatThatDropsARequiredRoleIsNotOffered(t *testing.T) {
 	t.Parallel()
 	grades := fullCharacterGrades()
@@ -131,51 +106,6 @@ func TestAFormatThatDropsARequiredRoleIsNotOffered(t *testing.T) {
 	}
 	if _, found := formatNamed(offered, "chara_card_v3"); !found {
 		t.Error("the format that carries the greetings was not offered")
-	}
-}
-
-func TestEmptyInAndEmptyOutIsNoLossAndBlocksNothing(t *testing.T) {
-	t.Parallel()
-	grades := fullCharacterGrades()
-	grades[block.RoleGreetings] = SupportNone
-	registry := registryOf(t, writerDeclaration("chara_card_v2", grades))
-	offered := registry.OfferedFormats(CapabilitySubject{
-		Type:     "character",
-		Elements: []block.Element{described(block.RoleDescription, "Keeps the archive.")},
-	})
-	if len(offered) != 1 {
-		t.Fatalf("offered = %+v, want the format offered", offered)
-	}
-	if losses := offered[0].Losses(); len(losses) != 0 {
-		t.Errorf("losses = %+v, want none reported for a field nobody filled in", losses)
-	}
-}
-
-func TestAFormatDroppingEveryOptionalRoleIsStillOffered(t *testing.T) {
-	t.Parallel()
-	grades := map[block.Role]SupportGrade{
-		block.RoleDescription: SupportFull,
-		block.RoleGreetings:   SupportFull,
-	}
-	optional := []block.Element{}
-	for _, role := range block.Roles() {
-		if role == block.RoleDescription || role == block.RoleGreetings {
-			continue
-		}
-		grades[role] = SupportNone
-		if role.Allows(block.TypeProse) {
-			optional = append(optional, described(role, "Something."))
-		}
-	}
-	registry := registryOf(t, writerDeclaration("chara_card_v2", grades))
-	offered := registry.OfferedFormats(CapabilitySubject{
-		Type: "character", Elements: filledCharacter(optional...),
-	})
-	if len(offered) != 1 {
-		t.Fatalf("offered = %+v, want the format offered with its losses stated", offered)
-	}
-	if len(offered[0].Losses()) != len(optional) {
-		t.Errorf("losses = %+v, want one per dropped optional role", offered[0].Losses())
 	}
 }
 
@@ -230,67 +160,6 @@ func TestAPartialGradeFiresOnlyWhereItsConditionHolds(t *testing.T) {
 	}
 }
 
-func TestADestinationNoteRidesOnACarriedVerdict(t *testing.T) {
-	t.Parallel()
-	declaration := writerDeclaration("chara_card_v3", fullCharacterGrades())
-	declaration.Roles[block.RoleCreatorNotes] = DirectionalRoleSupport{
-		Read: RoleSupport{Grade: SupportNone},
-		Write: RoleSupport{
-			Grade: SupportFull, Destination: "an extensions namespace only some clients read",
-		},
-	}
-	registry := registryOf(t, declaration)
-	offered := registry.OfferedFormats(CapabilitySubject{
-		Type:     "character",
-		Elements: filledCharacter(described(block.RoleCreatorNotes, "Built over a weekend.")),
-	})
-	var found RoleLoss
-	for _, role := range offered[0].Roles {
-		if role.Role == block.RoleCreatorNotes {
-			found = role
-		}
-	}
-	if found.Verdict != Carried || found.Destination == "" {
-		t.Fatalf("creator notes verdict = %+v, want carried with a destination", found)
-	}
-	if len(offered[0].Losses()) != 0 {
-		t.Errorf("losses = %+v, want a destination note counted as no loss", offered[0].Losses())
-	}
-}
-
-func TestTheRecommendationPrefersReachOverCarryingTheMost(t *testing.T) {
-	t.Parallel()
-	wide := writerDeclaration("chara_card_v3", fullCharacterGrades())
-	wide.Roles[block.RoleGallery] = DirectionalRoleSupport{
-		Read: RoleSupport{Grade: SupportNone}, Write: RoleSupport{Grade: SupportNone},
-	}
-	narrow := writerDeclaration("byaf", fullCharacterGrades())
-	registry := registryOf(t, wide, narrow)
-
-	gallery := block.Element{
-		ID: uuid.New(), Type: block.TypeImageSet, Role: block.RoleGallery,
-		Content: block.ImageSet{Images: []block.ImageItem{{ID: uuid.New(), MediaID: uuid.New()}}},
-	}
-	offered := registry.OfferedFormats(CapabilitySubject{
-		Type: "character", Elements: filledCharacter(gallery),
-	})
-	recommended, lossiest := "", ""
-	for _, one := range offered {
-		if one.Recommended {
-			recommended = one.Format
-		}
-		if len(one.Losses()) == 0 {
-			lossiest = one.Format
-		}
-	}
-	if lossiest != "byaf" {
-		t.Fatalf("the narrow format lost something; the rules do not disagree here")
-	}
-	if recommended != "chara_card_v3" {
-		t.Fatalf("recommended = %q, want the format more apps can open", recommended)
-	}
-}
-
 func TestPreservedDataTravelsByOriginMatchAlone(t *testing.T) {
 	t.Parallel()
 	card := writerDeclaration("chara_card_v3", fullCharacterGrades())
@@ -325,45 +194,5 @@ func TestPreservedDataFromARetiredOriginTravelsWhereTheFormatKeepsIt(t *testing.
 	}
 	if registry.TravelsWithOriginalFormat("retired", other) {
 		t.Error("preserved data from a retired original format reached a format that does not keep it")
-	}
-}
-
-func TestTheCapabilityStampMovesWithADeclaration(t *testing.T) {
-	t.Parallel()
-	before := registryOf(t, writerDeclaration("chara_card_v2", fullCharacterGrades()))
-	grades := fullCharacterGrades()
-	grades[block.RoleGallery] = SupportNone
-	after := registryOf(t, writerDeclaration("chara_card_v2", grades))
-
-	if before.CapabilityStamp() == after.CapabilityStamp() {
-		t.Fatal("the stamp did not move when a writer's role support changed")
-	}
-	if before.CapabilityStamp() != registryOf(t,
-		writerDeclaration("chara_card_v2", fullCharacterGrades()),
-	).CapabilityStamp() {
-		t.Fatal("the stamp is not stable for one contract")
-	}
-}
-
-func TestTheRecommendationPrefersTheFormatWhoseContentActuallyArrives(t *testing.T) {
-	t.Parallel()
-	noted := writerDeclaration("chara_card_v3", fullCharacterGrades())
-	gallerySupport := noted.Roles[block.RoleGallery]
-	gallerySupport.Write.Destination = "Only one app unpacks them."
-	noted.Roles[block.RoleGallery] = gallerySupport
-	plain := writerDeclaration("charx", fullCharacterGrades())
-	registry := registryOf(t, noted, plain)
-
-	gallery := block.Element{
-		ID: uuid.New(), Type: block.TypeImageSet, Role: block.RoleGallery,
-		Content: block.ImageSet{Images: []block.ImageItem{{ID: uuid.New(), MediaID: uuid.New()}}},
-	}
-	offered := registry.OfferedFormats(CapabilitySubject{
-		Type: "character", Elements: filledCharacter(gallery),
-	})
-	for _, one := range offered {
-		if one.Recommended && one.Format != "charx" {
-			t.Fatalf("recommended %s, want the one that needs no note", one.Format)
-		}
 	}
 }

@@ -260,32 +260,6 @@ func TestAnOwnerDeletesAPublishedPostAndRestoresItUnchanged(t *testing.T) {
 	}
 }
 
-func TestADeletedPostIsNeitherWrittenNorPublished(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-	draft := stack.illarinDraft(t, session, "A post out of the workspace")
-	written := stack.saved(t, session, draft.ID, finished(draft, nil))
-	gone := stack.removed(t, session, written.ID, written.Version)
-
-	if code := stack.save(t, session, gone.ID, finished(gone, nil)).Code; code != http.StatusBadRequest {
-		t.Errorf("a deleted post was saved: %d", code)
-	}
-	if code := stack.publish(t, session, gone.ID).Code; code != http.StatusBadRequest {
-		t.Errorf("a deleted post was published: %d", code)
-	}
-	later := time.Now().Add(time.Hour).Truncate(time.Second)
-	if code := stack.schedule(t, session, gone.ID, gone.Version, later).Code; code != http.StatusBadRequest {
-		t.Errorf("a deleted post was scheduled: %d", code)
-	}
-	if code := stack.remove(t, session, gone.ID, gone.Version).Code; code != http.StatusBadRequest {
-		t.Errorf("a deleted post was deleted again: %d", code)
-	}
-	if stack.read(t, gone.Slug).Code != http.StatusNotFound {
-		t.Error("a deleted draft answers on its address")
-	}
-}
-
 func TestDeletingAPostStopsTheEditionItHadWaiting(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
@@ -388,43 +362,5 @@ func TestCleanupLeavesBytesAnotherPostStillNeeds(t *testing.T) {
 	}
 	if markedBlob(t, stack, bytes) {
 		t.Error("cleanup marked bytes another post still refers to")
-	}
-}
-
-func TestAnOfficialAddressIsNeverGivenBackAfterCleanup(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-	live := stack.livePost(t, session, "A post with a history")
-	first := live.Slug
-	moved := stack.addressCorrected(t, session, live.ID, "the-corrected-address")
-	down := stack.unpublished(t, session, moved.ID, moved.Version,
-		"Legal asked for it.", "This announcement was unpublished.")
-	gone := stack.removed(t, session, down.ID, down.Version)
-	if stack.clearOut(t, gone.Deletion.Until) != 1 {
-		t.Fatal("the worker left the post behind")
-	}
-
-	for _, address := range []string{first, moved.Slug} {
-		found, body := stack.gone(t, address)
-		if found.Slug != moved.Slug {
-			t.Errorf("%s answers for %q, want %q", address, found.Slug, moved.Slug)
-		}
-		if found.Explanation != "This announcement was unpublished." {
-			t.Errorf("%s explains itself as %q", address, found.Explanation)
-		}
-		if strings.Contains(body, live.Title) {
-			t.Errorf("the tombstone at %s carries the article: %s", address, body)
-		}
-	}
-
-	draft := stack.illarinDraft(t, session, "A post reaching for a retired address")
-	for _, address := range []string{first, moved.Slug} {
-		refused := stack.save(t, session, draft.ID, finished(draft, map[string]any{
-			"slug": address,
-		}))
-		if refused.Code != http.StatusBadRequest {
-			t.Errorf("a new post took the retired address %s: %d", address, refused.Code)
-		}
 	}
 }

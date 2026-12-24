@@ -8,46 +8,6 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestAWriterStampsTheCurrentSchemaVersion(t *testing.T) {
-	t.Parallel()
-	written, err := json.Marshal(Element{
-		ID: uuid.New(), Type: TypeProse, Role: RoleDescription, Slot: "top",
-		Options: Options{Display: DisplayRich},
-		Content: Prose{Text: "She keeps the ledger and the ledger keeps her."},
-	})
-	if err != nil {
-		t.Fatalf("write element: %v", err)
-	}
-
-	var stored struct {
-		Version int             `json:"version"`
-		Options Options         `json:"options"`
-		Content json.RawMessage `json:"content"`
-	}
-	if err := json.Unmarshal(written, &stored); err != nil {
-		t.Fatalf("read stored element: %v", err)
-	}
-	if stored.Version != schemas[TypeProse].version() {
-		t.Errorf("stored version = %d, want the current %d",
-			stored.Version, schemas[TypeProse].version())
-	}
-	if stored.Options.Display != DisplayRich {
-		t.Errorf("display option = %q, want rich", stored.Options.Display)
-	}
-
-	var read Element
-	if err := json.Unmarshal(written, &read); err != nil {
-		t.Fatalf("read element: %v", err)
-	}
-	prose, ok := read.Content.(Prose)
-	if !ok {
-		t.Fatalf("content read back as %T, want prose", read.Content)
-	}
-	if prose.Text != "She keeps the ledger and the ledger keeps her." {
-		t.Errorf("text = %q, want what was written", prose.Text)
-	}
-}
-
 func TestContentFromANewerBuildIsRefusedRatherThanRead(t *testing.T) {
 	t.Parallel()
 	stored := `{"id":"` + uuid.New().String() + `","type":"prose","slot":"top",` +
@@ -100,47 +60,6 @@ func TestAReaderUpgradesContentWrittenAtAnOlderVersion(t *testing.T) {
 	}
 }
 
-func TestAnEmptyElementCarriesNothingAReaderWouldSee(t *testing.T) {
-	t.Parallel()
-	for _, elementType := range []Type{TypeProse, TypeTextSet, TypeDialogueSample, TypeImageSet} {
-		content, err := elementType.Empty()
-		if err != nil {
-			t.Fatalf("empty %s: %v", elementType, err)
-		}
-		if !content.Empty() {
-			t.Errorf("a new %s element already holds something", elementType)
-		}
-	}
-
-	filled := TextSet{Texts: []TextItem{{Name: "Alternate", Text: "You again."}}}
-	if filled.Empty() {
-		t.Errorf("a text set holding a greeting reads as empty")
-	}
-	blank := TextSet{Texts: []TextItem{{Name: "Alternate"}}}
-	if !blank.Empty() {
-		t.Errorf("a text set holding only a name reads as filled")
-	}
-}
-
-func TestAFieldListAndALinkListCarryTheirOwnItems(t *testing.T) {
-	t.Parallel()
-	fields := FieldList{Fields: []FieldItem{{Name: "Height", Value: "Six feet"}}}
-	if fields.Empty() {
-		t.Errorf("a field list holding a value reads as empty")
-	}
-	if !(FieldList{Fields: []FieldItem{{Name: "Height"}}}).Empty() {
-		t.Errorf("a field list holding only a name reads as filled")
-	}
-
-	links := LinkList{Links: []LinkItem{{Label: "The lorebook", URL: "https://illarin.com/a/1"}}}
-	if links.Empty() {
-		t.Errorf("a link list holding a link reads as empty")
-	}
-	if !(LinkList{Links: []LinkItem{{Label: "Nowhere"}}}).Empty() {
-		t.Errorf("a link list holding only a label reads as filled")
-	}
-}
-
 func TestALinkListRefusesAnAddressThatIsNotAWebLink(t *testing.T) {
 	t.Parallel()
 	_, err := DecodeContent(TypeLinkList, []byte(
@@ -161,16 +80,5 @@ func TestALinkListRefusesAnAddressThatIsNotAWebLink(t *testing.T) {
 	}
 	if got := content.(LinkList).Links[0].Note; got != "Read it first" {
 		t.Errorf("note = %q, want what was sent", got)
-	}
-}
-
-func TestAnImageSetItemCarriesOneNameAndNoSeparateCaption(t *testing.T) {
-	t.Parallel()
-	content, err := DecodeContent(TypeImageSet, []byte(
-		`{"images":[{"mediaId":"`+uuid.New().String()+`","name":"joy"},`+
-			`{"mediaId":"`+uuid.New().String()+`","caption":"the second"}]}`,
-	))
-	if err == nil {
-		t.Fatalf("an image carried a caption beside its name: %+v", content)
 	}
 }

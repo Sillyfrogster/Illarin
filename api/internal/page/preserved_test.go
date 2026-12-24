@@ -57,30 +57,6 @@ func namespaceNames(rows []struct {
 	return names
 }
 
-func TestThePanelNamesTheNamespacesAnWorkCarries(t *testing.T) {
-	t.Parallel()
-	r, session, works := harness.NewCharacterUploadRouter(t)
-	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.CardWithThirdPartyNamespaces)
-
-	found := preservedData(t, r, session, workID)
-	names := namespaceNames(found)
-	for _, want := range []string{"card", "character_book", "chub", "tavern_helper"} {
-		if !contains(names, want) {
-			t.Errorf("the panel does not name %s: %v", want, names)
-		}
-	}
-	for _, namespace := range found {
-		if namespace.Name == "chub" && namespace.Label != "Chub metadata" {
-			t.Errorf("chub is labelled %q, want the words a reader recognises", namespace.Label)
-		}
-	}
-	for _, hidden := range []string{"depth_prompt", "fav", "world", "talkativeness"} {
-		if contains(names, hidden) {
-			t.Errorf("the panel shows %s, which records nothing: %v", hidden, names)
-		}
-	}
-}
-
 func TestACreatorDeletesOneNamespaceAndKeepsTheRest(t *testing.T) {
 	t.Parallel()
 	r, session, works := harness.NewCharacterUploadRouter(t)

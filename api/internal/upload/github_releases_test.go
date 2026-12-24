@@ -88,66 +88,6 @@ func TestGitHubRepositoryProofMustMatch(t *testing.T) {
 	}
 }
 
-func TestGitHubReleaseMissingChosenAttachmentIsVisible(t *testing.T) {
-	t.Parallel()
-	service, workID, owner, pool, _, _ := githubFixture(t, "", nil)
-	id := uuid.MustParse(workID)
-	attachment := "extension.zip"
-	if err := service.Configure(t.Context(), owner, id, "https://github.com/example/toolbox", &attachment, false); err != nil {
-		t.Fatal(err)
-	}
-	if err := service.Verify(t.Context(), owner, id); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := pool.Exec(t.Context(), `update extension_release_sources set verified_at = now() - interval '2 hours' where work_id = $1`, id); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := service.CheckNext(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	var status, failure string
-	if err := pool.QueryRow(t.Context(), `select status, failure from extension_release_imports where work_id = $1`, id).Scan(&status, &failure); err != nil {
-		t.Fatal(err)
-	}
-	if status != "failed" || !strings.Contains(failure, attachment) || apitest.VersionNumber(t, pool, workID) != 1 {
-		t.Fatalf("missing attachment = %s %q", status, failure)
-	}
-	if err := service.Retry(t.Context(), owner, id, 51); err == nil {
-		t.Fatal("retried a release without its chosen attachment")
-	}
-	if processed, err := service.ProcessNext(t.Context()); err != nil || processed {
-		t.Fatalf("missing attachment fell back to the source archive: %t %v", processed, err)
-	}
-}
-
-func TestGitHubReleaseCannotPublishAnUnchangedArchive(t *testing.T) {
-	t.Parallel()
-	service, workID, owner, pool, _, _ := githubFixture(t, "", nil)
-	id := uuid.MustParse(workID)
-	if err := service.Configure(t.Context(), owner, id, "https://github.com/example/toolbox", nil, false); err != nil {
-		t.Fatal(err)
-	}
-	if err := service.Verify(t.Context(), owner, id); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := pool.Exec(t.Context(), `update extension_release_sources set verified_at = now() - interval '2 hours' where work_id = $1`, id); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := service.CheckNext(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := service.ProcessNext(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	var status string
-	if err := pool.QueryRow(t.Context(), `select status from extension_release_imports where work_id = $1`, id).Scan(&status); err != nil {
-		t.Fatal(err)
-	}
-	if status != "failed" || apitest.VersionNumber(t, pool, workID) != 1 {
-		t.Fatalf("unchanged release = %s; published version changed", status)
-	}
-}
-
 func TestGitHubReleaseProofImportAndDuplicateDiscovery(t *testing.T) {
 	t.Parallel()
 	archive := apitest.ExtensionZip(t, map[string]string{

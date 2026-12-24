@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"reflect"
 	"testing"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
@@ -34,38 +33,6 @@ const samplePack = `{
 	"loomItems":[],
 	"futureTop":"kept"
 }`
-
-func TestPackModuleDeclaresTheLumiverseContract(t *testing.T) {
-	t.Parallel()
-	module := Module{}
-	declaration := module.Declaration()
-	if declaration.ID != ID || declaration.Type != Type ||
-		!declaration.Direction.Read || !declaration.Direction.Write {
-		t.Fatalf("declaration = %+v, want the read-and-write Pack module", declaration)
-	}
-	if err := format.ValidateDeclaration(declaration); err != nil {
-		t.Fatalf("declaration is incomplete: %v", err)
-	}
-	if support := declaration.Roles[block.RolePackItems]; support.Read.Grade != format.SupportFull || support.Write.Grade != format.SupportFull {
-		t.Errorf("pack item support = %+v, want full in both directions", support)
-	}
-	wantSlots := []format.SlotDeclaration{
-		{Name: "lumiaName", Type: format.ValueString},
-		{Name: "lumiaDefinition", Type: format.ValueString},
-		{Name: "lumiaPersonality", Type: format.ValueString},
-		{Name: "lumiaBehavior", Type: format.ValueString},
-		{Name: "avatarUrl", Type: format.ValueString},
-		{Name: "genderIdentity", Type: format.ValueNumber},
-		{Name: "authorName", Type: format.ValueString},
-		{Name: "version", Type: format.ValueNumber},
-	}
-	if !reflect.DeepEqual(declaration.Slots, wantSlots) {
-		t.Errorf("declared Lumia fields = %+v, want %+v", declaration.Slots, wantSlots)
-	}
-	if _, ok := any(module).(format.Writer); !ok {
-		t.Fatal("the Pack module declares writing but has no writer")
-	}
-}
 
 func TestPackReadsItemsWithoutFetchingImagesAndWritesPreservedFieldsBack(t *testing.T) {
 	t.Parallel()

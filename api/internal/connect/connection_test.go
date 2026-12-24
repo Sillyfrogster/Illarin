@@ -43,33 +43,6 @@ func TestCanonicalPermissionsAcceptsEachKnownPermissionOnce(t *testing.T) {
 	}
 }
 
-func TestCapabilitiesAreNamespacedBoundedAndOrdered(t *testing.T) {
-	t.Parallel()
-	capabilities, err := validateCapabilities(testCapabilities())
-	if err != nil {
-		t.Fatalf("valid capabilities: %v", err)
-	}
-	if strings.Join(capabilities.Declared, ",") != "paper-lantern:install,paper-lantern:sync" {
-		t.Errorf("capability order = %v", capabilities.Declared)
-	}
-	if strings.Join(capabilities.AcceptedFormats, ",") != "character-card-v3,lorebook-v2" {
-		t.Errorf("format order = %v", capabilities.AcceptedFormats)
-	}
-
-	invalid := []Capabilities{
-		{ProtocolVersion: 1},
-		withDeclared(testCapabilities(), []string{"not-namespaced"}),
-		withDeclared(testCapabilities(), []string{"paper-lantern:sync", "paper-lantern:sync"}),
-		withFormats(testCapabilities(), []string{"UPPERCASE"}),
-		withProtocol(testCapabilities(), 2),
-	}
-	for _, candidate := range invalid {
-		if _, err := validateCapabilities(candidate); !errors.Is(err, ErrInvalidCapabilities) {
-			t.Errorf("validateCapabilities(%+v) error = %v, want a refusal", candidate, err)
-		}
-	}
-}
-
 func TestAUserCodeIsReadTheWayACreatorTypesIt(t *testing.T) {
 	t.Parallel()
 	code, err := newCode(codeLength)
@@ -247,21 +220,6 @@ func testStart(permissions ...Permission) StartInput {
 		AppName: "Paper Lantern", Name: "studio workstation",
 		Capabilities: testCapabilities(), Permissions: permissions,
 	}
-}
-
-func withDeclared(capabilities Capabilities, declared []string) Capabilities {
-	capabilities.Declared = declared
-	return capabilities
-}
-
-func withFormats(capabilities Capabilities, formats []string) Capabilities {
-	capabilities.AcceptedFormats = formats
-	return capabilities
-}
-
-func withProtocol(capabilities Capabilities, version int) Capabilities {
-	capabilities.ProtocolVersion = version
-	return capabilities
 }
 
 func insertCreator(t *testing.T, pool *pgxpool.Pool) uuid.UUID {

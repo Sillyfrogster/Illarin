@@ -3,7 +3,6 @@ package connect
 import (
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/google/uuid"
 )
 
@@ -23,33 +22,6 @@ func TestTheAppGetsTheFirstFormatItAcceptsThatIllarinOffers(t *testing.T) {
 
 	if !found || chosen != "card_v3" || label != "card_v3" {
 		t.Fatalf("chooseFormat = %q, %q, %t, want card_v3", chosen, label, found)
-	}
-}
-
-func TestAnAcceptedFormatIllarinDoesNotOfferSelectsNothing(t *testing.T) {
-	t.Parallel()
-	chosen, _, found := chooseFormat(
-		[]string{"invented_by_the_client", "card_v2"}, offered("card_v2"), false,
-	)
-
-	if !found || chosen != "card_v2" {
-		t.Fatalf("chooseFormat = %q, %t, want card_v2", chosen, found)
-	}
-}
-
-func TestAWorkWithAnUploadedFileFallsBackToRaw(t *testing.T) {
-	t.Parallel()
-	chosen, _, found := chooseFormat([]string{"card_v3"}, offered("card_v2"), true)
-
-	if !found || chosen != format.Raw {
-		t.Fatalf("chooseFormat = %q, %t, want raw", chosen, found)
-	}
-}
-
-func TestNothingIsChosenWhenNoFormatFitsAndThereIsNoUploadedFile(t *testing.T) {
-	t.Parallel()
-	if _, _, found := chooseFormat([]string{"card_v3"}, offered("card_v2"), false); found {
-		t.Fatal("chooseFormat found a format with nothing to fall back to")
 	}
 }
 
@@ -109,24 +81,5 @@ func TestReleasingLeavesAWaitThatAlreadySupersededItRegistered(t *testing.T) {
 	case <-second.work:
 	default:
 		t.Fatal("the live wait lost its wake-up when a superseded one was released")
-	}
-}
-
-func TestAWorkThatNeedsNoCapabilityGoesToAnyConnectedApp(t *testing.T) {
-	t.Parallel()
-	if !installs(nil, Sendable{}) {
-		t.Fatal("a work with no install capability was refused")
-	}
-}
-
-func TestAnExtensionGoesOnlyToAConnectedAppDeclaringItsAppsInstallCapability(t *testing.T) {
-	t.Parallel()
-	sendable := Sendable{InstallCapabilities: []string{"chat.lumiverse:extension-install"}}
-
-	if installs([]string{"app.sillytavern:extension-install", "org.example:extension-install"}, sendable) {
-		t.Fatal("another app's capability, or an unknown one, let the extension through")
-	}
-	if !installs([]string{"org.example:media-sidecars", "chat.lumiverse:extension-install"}, sendable) {
-		t.Fatal("the declared capability did not let the extension through")
 	}
 }

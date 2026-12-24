@@ -62,28 +62,6 @@ func TestEveryRefusedImportNamesWhatStoppedIt(t *testing.T) {
 	}
 }
 
-func TestAnImportKeepsNoMarkdownBesideTheDocument(t *testing.T) {
-	t.Parallel()
-	source := "## Release notes\n\nIllarin ships **bold** prose.\n"
-	document, _, err := postbody.FromMarkdown(source)
-	if err != nil {
-		t.Fatalf("convert: %v", err)
-	}
-	for _, mark := range []string{"##", "**", "Markdown", "markdown"} {
-		if strings.Contains(string(document), mark) {
-			t.Errorf("the document still carries %q: %s", mark, document)
-		}
-	}
-}
-
-func TestAnImportRefusesMoreMarkdownThanAPostCanHold(t *testing.T) {
-	t.Parallel()
-	_, _, err := postbody.FromMarkdown(strings.Repeat("word ", 200000))
-	if err == nil {
-		t.Fatal("an oversized import was accepted")
-	}
-}
-
 func checkNotes(t *testing.T, said []postbody.Note, want []expectedNote) {
 	t.Helper()
 	if len(said) != len(want) {

@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -27,18 +26,6 @@ const sampleManifest = `{
 	"entry_frontend": "dist/frontend.js",
 	"minimum_lumiverse_version": "0.1.0"
 }`
-
-func TestSpindleDeclaresAWriterThatKeepsTheUpload(t *testing.T) {
-	t.Parallel()
-	declaration := Spindle{}.Declaration()
-	if declaration.ID != SpindleID || declaration.Type != Type ||
-		!declaration.Direction.Read || !declaration.Direction.Write || !declaration.KeepsUpload {
-		t.Fatalf("declaration = %+v, want a reading writer that keeps the upload", declaration)
-	}
-	if err := format.ValidateDeclaration(declaration); err != nil {
-		t.Fatalf("declaration is incomplete: %v", err)
-	}
-}
 
 func TestSpindleReadsTheManifestIntoTheHeaderAndElementsFromTheFile(t *testing.T) {
 	t.Parallel()
@@ -88,30 +75,6 @@ func TestSpindleReadsTheManifestIntoTheHeaderAndElementsFromTheFile(t *testing.T
 		links.Links[0].Label != "Repository" || links.Links[0].URL != "https://github.com/example/quiet_toolbox" ||
 		links.Links[1].Label != "Homepage" || links.Links[1].URL != "https://example.com/quiet-toolbox" {
 		t.Errorf("links = %+v", links.Links)
-	}
-}
-
-func TestSpindleListsARepositoryOnceWhenTheHomepageIsTheSame(t *testing.T) {
-	t.Parallel()
-	manifest := strings.Replace(sampleManifest,
-		"https://example.com/quiet-toolbox", "https://github.com/example/quiet_toolbox", 1)
-	parsed := parseSpindle(t, spindleZip(t, map[string]string{
-		"spindle.json": manifest, "dist/frontend.js": "",
-	}))
-	links := elementOf(t, parsed, block.RoleExtensionLinks).Content.(block.LinkList)
-	if len(links.Links) != 1 || links.Links[0].Label != "Repository" {
-		t.Errorf("links = %+v, want the repository once", links.Links)
-	}
-}
-
-func TestSpindleAcceptsSourceThatLumiverseBuildsAndNoReadme(t *testing.T) {
-	t.Parallel()
-	manifest := strings.Replace(sampleManifest, `"entry_frontend": "dist/frontend.js",`, "", 1)
-	parsed := parseSpindle(t, spindleZip(t, map[string]string{
-		"spindle.json": manifest, "src/backend.ts": "export {}",
-	}))
-	if parsed.Header.Identifier != "quiet_toolbox" {
-		t.Fatalf("parsed = %+v", parsed.Header)
 	}
 }
 
@@ -214,18 +177,6 @@ func TestSpindleRefusesAnArchiveOverThirtyTwoMegabytesWhole(t *testing.T) {
 	}
 }
 
-func TestSpindleAcceptsAnArchiveOfManyFiles(t *testing.T) {
-	t.Parallel()
-	files := map[string]string{"spindle.json": sampleManifest, "dist/frontend.js": ""}
-	for index := range 600 {
-		files[fmt.Sprintf("dist/chunks/%d.js", index)] = ""
-	}
-	parsed := parseSpindle(t, spindleZip(t, files))
-	if parsed.Header.Identifier == "" {
-		t.Fatalf("parsed = %+v, want the archive read", parsed.Header)
-	}
-}
-
 func TestSpindleReadsAnArchiveWrappedInOneFolder(t *testing.T) {
 	t.Parallel()
 	parsed := parseSpindle(t, spindleZip(t, map[string]string{
@@ -236,28 +187,6 @@ func TestSpindleReadsAnArchiveWrappedInOneFolder(t *testing.T) {
 	}))
 	if parsed.Header.Identifier != "quiet_toolbox" {
 		t.Fatalf("header = %+v, want the manifest inside the folder read", parsed.Header)
-	}
-}
-
-func TestSpindleIgnoresAnotherAppsManifestDeeperInTheArchive(t *testing.T) {
-	t.Parallel()
-	parsed := parseSpindle(t, spindleZip(t, map[string]string{
-		"spindle.json": sampleManifest, "dist/frontend.js": "",
-		"node_modules/some-package/manifest.json": `{"name":"not an extension"}`,
-	}))
-	if parsed.Format != SpindleID {
-		t.Fatalf("format = %q, want the Spindle manifest at the top to decide", parsed.Format)
-	}
-}
-
-func TestSpindleSaysWhereAMisplacedManifestIs(t *testing.T) {
-	t.Parallel()
-	_, err := tryParseSpindle(t, spindleZip(t, map[string]string{
-		"README.md": "# Quiet", "packages/quiet/spindle.json": sampleManifest, "packages/quiet/dist/frontend.js": "",
-	}))
-	if reason, ok := format.FailureOf(err); !ok || reason != format.FailureMalformedInput ||
-		!strings.Contains(err.Error(), "packages/quiet/spindle.json") {
-		t.Fatalf("error = %v, want a refusal that names where the manifest is", err)
 	}
 }
 

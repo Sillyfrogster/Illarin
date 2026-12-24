@@ -3,7 +3,6 @@ package apitest
 import (
 	"context"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 )
 
@@ -32,26 +31,4 @@ func (module RecognizedModule) Parse(context.Context, format.Inspection, format.
 type ReplacingModule struct {
 	MatchesFirstPayload
 	Parsed *format.Parsed
-}
-
-func (ReplacingModule) ID() string { return "replacing" }
-func (ReplacingModule) Declaration() format.Declaration {
-	declaration := ReaderDeclaration("replacing", "character")
-	declaration.Label = "Replacing format"
-	declaration.Direction.Write = true
-	declaration.Header = []format.HeaderField{format.HeaderName, format.HeaderWorkVersion}
-	declaration.TestedOriginalFormats = append(declaration.TestedOriginalFormats, format.OriginalFormatIllarin)
-	declaration.Roles = map[block.Role]format.DirectionalRoleSupport{
-		block.RoleDescription: {
-			Read:  format.RoleSupport{Grade: format.SupportFull},
-			Write: format.RoleSupport{Grade: format.SupportFull},
-		},
-	}
-	return declaration
-}
-func (module ReplacingModule) Parse(context.Context, format.Inspection, format.Match) (format.Parsed, error) {
-	return *module.Parsed, nil
-}
-func (ReplacingModule) Write(context.Context, format.ExportWork) (format.MainFile, error) {
-	return format.MainFile{MediaType: "text/plain", Extension: ".txt"}, nil
 }

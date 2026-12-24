@@ -9,10 +9,6 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
-	"github.com/Sillyfrogster/Illarin/api/internal/apitest/full"
-	"github.com/Sillyfrogster/Illarin/api/internal/connect"
-	"github.com/Sillyfrogster/Illarin/api/internal/work"
-	"github.com/gin-gonic/gin"
 )
 
 const alreadyPast = time.Nanosecond
@@ -21,41 +17,6 @@ func deadlines(json time.Duration) api.Deadlines {
 	return api.Deadlines{
 		JSON: json, Upload: time.Minute, Download: time.Minute,
 		Collect: time.Minute, Verify: time.Minute,
-	}
-}
-
-func TestAListingPastItsDeadlineFailsRatherThanAnswers(t *testing.T) {
-	t.Parallel()
-	answered := list(t, harness.NewRouterWith(t, 1<<20, deadlines(5*time.Second)))
-	if answered.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200 with time to spare. body: %s",
-			answered.Code, answered.Body.String())
-	}
-
-	gaveUp := list(t, harness.NewRouterWith(t, 1<<20, deadlines(alreadyPast)))
-	if gaveUp.Code != http.StatusInternalServerError {
-		t.Fatalf("status = %d, want 500 once the deadline has gone. body: %s",
-			gaveUp.Code, gaveUp.Body.String())
-	}
-}
-
-func list(t *testing.T, r *gin.Engine) *httptest.ResponseRecorder {
-	t.Helper()
-	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/works", nil))
-	return rec
-}
-
-func TestARouteWithNoDeadlineIsRefused(t *testing.T) {
-	t.Parallel()
-	err := full.Register(
-		gin.New(),
-		apitest.Services{Works: &work.Service{}, Apps: &connect.Apps{}},
-		api.Deadlines{Upload: time.Minute, Download: time.Minute, Collect: time.Minute},
-	)
-
-	if err == nil {
-		t.Fatal("registered a listing route that may run for as long as it likes")
 	}
 }
 

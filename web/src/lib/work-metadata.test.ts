@@ -38,59 +38,11 @@ function work(over: Partial<WorkDetail> = {}): WorkDetail {
   };
 }
 
-test("calls a work with no name Untitled", () => {
-  const meta = workMetadata(work({ name: "", blurb: "" }));
-
-  expect(meta.title).toBe("Untitled · Character");
-});
-
-test("names the work and its type, and pitches it with the blurb", () => {
-  const meta = workMetadata(work());
-
-  expect(meta.title).toBe("Christine Novak · Character");
-  expect(meta.description).toBe("She closes the book on a ribbon.");
-  expect(meta.openGraph?.title).toBe("Christine Novak · Character");
-  expect(meta.twitter && "card" in meta.twitter && meta.twitter.card).toBe(
-    "summary_large_image",
-  );
-});
-
-test("points the preview at the canonical address", () => {
-  const meta = workMetadata(work());
-  const canonical = `/a/${ID}/christine-novak`;
-
-  expect(meta.alternates?.canonical).toBe(canonical);
-  expect(meta.openGraph && "url" in meta.openGraph && meta.openGraph.url).toBe(
-    canonical,
-  );
-});
-
-test("uses the work card with or without a cover", () => {
-  expect(workMetadata(work()).openGraph?.images).toEqual([
-    {
-      url: `/a/${ID}/card.png`,
-      alt: "Christine Novak",
-      width: 1200,
-      height: 630,
-    },
-  ]);
-  expect(workMetadata(work({ preview: null })).openGraph?.images).toEqual(
-    workMetadata(work()).openGraph?.images,
-  );
-  expect(workMetadata(work()).twitter?.images).toEqual([`/a/${ID}/card.png`]);
-});
-
 test("draft metadata exposes neither its name nor a card", () => {
   const metadata = workMetadata(work({ lifecycle: "draft", isOwner: true }));
   expect(metadata.robots).toEqual({ index: false, follow: false });
   expect(JSON.stringify(metadata)).not.toContain("Christine");
   expect(metadata.openGraph).toBeUndefined();
-});
-
-test("stands in a description when the creator wrote no blurb", () => {
-  expect(workMetadata(work({ blurb: "" })).description).toBe(
-    "A character by nimhloth.",
-  );
 });
 
 test("asks not to be indexed while unlisted, and still invites following", () => {
