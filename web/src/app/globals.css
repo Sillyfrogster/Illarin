@@ -51,7 +51,8 @@
   --color-on-accent: var(--v-on-accent);
   --color-accent-wash: var(--v-accent-wash);
   --color-stop: var(--v-stop);
-  --color-on-stop: var(--v-on-stop);
+  --color-stop-action: var(--v-stop-action);
+  --color-stop-action-hover: var(--v-stop-action-hover);
   --color-stop-wash: var(--v-stop-wash);
   --color-over: var(--v-over);
   --color-over-mute: var(--v-over-mute);
@@ -60,7 +61,6 @@
   --color-fill: var(--v-fill);
   --color-fill-hover: var(--v-fill-hover);
   --color-action-hover: var(--v-action-hover);
-  --color-stop-hover: var(--v-stop-hover);
   --color-off: var(--v-off);
   --color-off-hover: var(--v-off-hover);
   --color-scrim: var(--v-scrim);
@@ -198,7 +198,8 @@
   --v-on-accent: #ffffff;
   --v-accent-wash: light-dark(#f1eaff, #302044);
   --v-stop: light-dark(#a12645, #ffa6bc);
-  --v-on-stop: light-dark(#ffffff, #2b0f18);
+  --v-stop-action: light-dark(#a12645, #b8315a);
+  --v-stop-action-hover: light-dark(#8c1f3b, #c93c68);
   --v-stop-wash: light-dark(#ffeaf0, #3a1b24);
   --v-over: #ffffff;
   --v-over-mute: #d5dbe2;
@@ -206,7 +207,6 @@
   --v-fill: light-dark(#efefef, #1c1c1c);
   --v-fill-hover: light-dark(#e5e5e5, #262626);
   --v-action-hover: light-dark(#5b21b6, #8447ef);
-  --v-stop-hover: light-dark(#8c1f3b, #ffbccc);
   --v-off: light-dark(#c4c4c4, #444444);
   --v-off-hover: light-dark(#adadad, #555555);
   --v-scrim: light-dark(rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.7));

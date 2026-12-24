@@ -16,7 +16,7 @@ const buttonVariants = cva(
         secondary: `bg-fill text-ink hover:bg-fill-hover hover:text-ink opened:bg-fill-hover ${FILLED_FOCUS}`,
         ghost:
           "text-mute hover:bg-fill hover:text-ink opened:bg-fill opened:text-ink",
-        stop: `bg-stop text-on-stop hover:bg-stop-hover hover:text-on-stop ${FILLED_FOCUS}`,
+        stop: `bg-stop-action text-on-accent hover:bg-stop-action-hover hover:text-on-accent ${FILLED_FOCUS}`,
         link: "text-accent underline-offset-4 hover:text-accent hover:underline",
       },
       size: {
