@@ -172,7 +172,7 @@ func (h *Handlers) DownloadSendFile(c *gin.Context) {
 	}
 	c.Header("Cache-Control", "private, no-store")
 	pathStart := strings.TrimSuffix(c.FullPath(), ":id/export")
-	workID, chosenFormat, err := h.sends.MainFile(
+	file, err := h.sends.MainFile(
 		c.Request.Context(), pathStart, id, params.Expires, params.Signature,
 	)
 	if errors.Is(err, ErrMainFileNotFound) {
@@ -183,7 +183,7 @@ func (h *Handlers) DownloadSendFile(c *gin.Context) {
 		api.Refuse(c, http.StatusInternalServerError, "could not read the file")
 		return
 	}
-	h.files.ServeSendFile(c, workID, chosenFormat)
+	h.files.ServeSendFile(c, file)
 }
 
 func (h *Handlers) sendError(c *gin.Context, err error) {
@@ -197,17 +197,17 @@ func (h *Handlers) sendError(c *gin.Context, err error) {
 		c.Header("Retry-After", strconv.Itoa(collectorsBusySeconds))
 		api.Refuse(c, http.StatusServiceUnavailable, "Too many apps are waiting for work. Try again shortly.")
 	case errors.Is(err, ErrNoAppOfYours):
-		api.Refuse(c, http.StatusNotFound, "No live connected app of yours has that id.")
+		api.Refuse(c, http.StatusNotFound, "That app is no longer linked.")
 	case errors.Is(err, ErrMissingPermission):
-		api.Refuse(c, http.StatusForbidden, "That connected app cannot receive works.")
+		api.Refuse(c, http.StatusForbidden, "Deliveries are off for that app.")
 	case errors.Is(err, ErrWorkNotFound), errors.Is(err, ErrWorkNotSendable):
 		api.Refuse(c, http.StatusNotFound, "No work that can be sent has that id.")
 	case errors.Is(err, ErrNoFormat):
-		api.Refuse(c, http.StatusConflict, "That connected app accepts no format this work can be written in.")
+		api.Refuse(c, http.StatusConflict, "That app can't open this work.")
 	case errors.Is(err, ErrCannotInstall):
-		api.Refuse(c, http.StatusConflict, "That connected app does not install extensions from Illarin.")
+		api.Refuse(c, http.StatusConflict, "That app can't install extensions from Illarin.")
 	case errors.Is(err, ErrQueueFull):
-		api.Refuse(c, http.StatusConflict, "That connected app already has as many sends waiting as it may hold.")
+		api.Refuse(c, http.StatusConflict, "Too many works are already waiting for that app. Open it, then try again.")
 	case errors.Is(err, ErrSendNotFound):
 		api.Refuse(c, http.StatusNotFound, "No send of yours has that id.")
 	case errors.Is(err, ErrLibraryTooLarge):

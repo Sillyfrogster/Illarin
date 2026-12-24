@@ -136,8 +136,8 @@ type ConnectionAuthorization struct {
 	RedeemedAt            pgtype.Timestamptz
 	CreatedAt             pgtype.Timestamptz
 	ExpiresAt             pgtype.Timestamptz
-	UserCodeHash          []byte
 	GrantedPermissions    []string
+	ReplacesAppID         pgtype.UUID
 }
 
 type ConnectionRateLimit struct {
@@ -169,6 +169,7 @@ type ConnectionRequest struct {
 	ExpiresAt           pgtype.Timestamptz
 	PollIntervalSeconds int32
 	GrantedPermissions  []string
+	ReplacesAppID       pgtype.UUID
 }
 
 type CountedSend struct {

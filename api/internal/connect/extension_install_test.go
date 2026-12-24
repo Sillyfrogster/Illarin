@@ -34,7 +34,7 @@ func TestAnExtensionGoesOnlyToAConnectedAppDeclaringItsAppsInstallCapability(t *
 			t.Errorf("%s: the page offers the extension to the connected app", name)
 		}
 		refused := apitest.SendToApp(t, r, session, workID, credentials.ConnectedApp.ID)
-		if refused.Code != http.StatusConflict || !strings.Contains(refused.Body.String(), "does not install extensions") {
+		if refused.Code != http.StatusConflict || !strings.Contains(refused.Body.String(), "can't install extensions") {
 			t.Errorf("%s: send = %d %s, want 409 naming the missing capability", name, refused.Code, refused.Body.String())
 		}
 	}

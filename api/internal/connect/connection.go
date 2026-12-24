@@ -80,6 +80,13 @@ type Pending struct {
 	StartInput
 	ExpiresAt     time.Time
 	ApprovalToken string
+	Linked        []LinkedBefore
+}
+
+type LinkedBefore struct {
+	ID          uuid.UUID
+	ConnectedAt time.Time
+	LastSeenAt  *time.Time
 }
 
 type Redirect struct {

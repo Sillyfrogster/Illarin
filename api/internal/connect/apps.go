@@ -31,6 +31,8 @@ const (
 
 	codeAttemptLimit = 5
 	cleanupBatch     = 100
+
+	actionWrongCode = "user-code"
 )
 
 type PollDelayError struct {
@@ -120,6 +122,7 @@ func (s *Apps) Start(ctx context.Context, source string, input StartInput) (Requ
 	return Request{}, errors.New("could not allocate a connection code")
 }
 
+// Lumiverse 1.3.0 refuses to link without a user code, though the page never asks for it
 func (s *Apps) StartAuthorization(
 	ctx context.Context,
 	source string,
@@ -140,58 +143,64 @@ func (s *Apps) StartAuthorization(
 		return Authorization{}, err
 	}
 	expiresAt := time.Now().Add(authorizationLifetime)
-	for attempt := 0; attempt < 8; attempt++ {
-		requestCode, requestHash, err := newOpaqueCode()
-		if err != nil {
-			return Authorization{}, err
-		}
-		userCode, err := newCode(codeLength)
-		if err != nil {
-			return Authorization{}, err
-		}
-		err = queries.InsertConnectionAuthorization(ctx, db.InsertConnectionAuthorizationParams{
-			RequestHash: requestHash, UserCodeHash: s.digest("user-code", userCode),
-			RedirectUri: in.RedirectURI,
-			State:       in.State, CodeChallenge: in.CodeChallenge,
-			AppName: in.AppName, Name: in.Name,
-			AppVersion:      optionalText(in.AppVersion),
-			ProtocolVersion: int32(in.ProtocolVersion),
-			Capabilities:    in.Declared, AcceptedFormats: in.AcceptedFormats,
-			Permissions: permissionStrings(in.Permissions), ExpiresAt: timestamptz(expiresAt),
-		})
-		if err == nil {
-			return Authorization{
-				URL:       s.siteURL + "/connect?request=" + url.QueryEscape(requestCode),
-				UserCode:  FormatUserCode(userCode),
-				ExpiresAt: expiresAt,
-			}, nil
-		}
-		if !isUniqueViolation(err) {
-			return Authorization{}, fmt.Errorf("store browser authorization: %w", err)
-		}
+	requestCode, requestHash, err := newOpaqueCode()
+	if err != nil {
+		return Authorization{}, err
 	}
-	return Authorization{}, errors.New("could not allocate an authorization request")
+	userCode, err := newCode(codeLength)
+	if err != nil {
+		return Authorization{}, err
+	}
+	if err := queries.InsertConnectionAuthorization(ctx, db.InsertConnectionAuthorizationParams{
+		RequestHash: requestHash, RedirectUri: in.RedirectURI,
+		State: in.State, CodeChallenge: in.CodeChallenge,
+		AppName: in.AppName, Name: in.Name,
+		AppVersion:      optionalText(in.AppVersion),
+		ProtocolVersion: int32(in.ProtocolVersion),
+		Capabilities:    in.Declared, AcceptedFormats: in.AcceptedFormats,
+		Permissions: permissionStrings(in.Permissions), ExpiresAt: timestamptz(expiresAt),
+	}); err != nil {
+		return Authorization{}, fmt.Errorf("store browser authorization: %w", err)
+	}
+	return Authorization{
+		URL:       s.siteURL + "/connect?request=" + url.QueryEscape(requestCode),
+		UserCode:  FormatUserCode(userCode),
+		ExpiresAt: expiresAt,
+	}, nil
 }
 
 func (s *Apps) Pending(ctx context.Context, userID uuid.UUID, rawCode string) (Pending, error) {
-	if err := s.takeRate(ctx, "user-code", userID.String(), codeAttemptLimit, time.Hour); err != nil {
-		return Pending{}, ErrTooManyCodes
-	}
 	code, ok := normalizeUserCode(rawCode)
 	if !ok {
 		return Pending{}, ErrRequestNotFound
 	}
-	row, err := db.New(s.pool).ReviewConnectionRequest(ctx, db.ReviewConnectionRequestParams{
+	queries := db.New(s.pool)
+	wrong, err := queries.ConnectionAttempts(ctx, db.ConnectionAttemptsParams{
+		KeyHash: s.digest("rate:"+actionWrongCode, userID.String()), Action: actionWrongCode,
+		WindowCutoff: timestamptz(time.Now().Add(-time.Hour)),
+	})
+	if err != nil {
+		return Pending{}, fmt.Errorf("count wrong connection codes: %w", err)
+	}
+	if wrong >= codeAttemptLimit {
+		return Pending{}, ErrTooManyCodes
+	}
+	row, err := queries.ReviewConnectionRequest(ctx, db.ReviewConnectionRequestParams{
 		ReviewedBy:   uuidValue(userID),
 		UserCodeHash: s.digest("user-code", code),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
+		if err := s.takeRate(ctx, actionWrongCode, userID.String(), codeAttemptLimit, time.Hour); err != nil {
+			return Pending{}, ErrTooManyCodes
+		}
 		return Pending{}, ErrRequestNotFound
 	}
 	if err != nil {
 		return Pending{}, fmt.Errorf("review device request: %w", err)
 	}
-	return pendingFromDeviceReview(row, s.approvalProof("device-approval", userID, code)), nil
+	pending := pendingFromDeviceReview(row, s.approvalProof("device-approval", userID, code))
+	pending.Linked, err = s.linkedUnderTheSameName(ctx, userID, pending.StartInput)
+	return pending, err
 }
 
 func (s *Apps) Approve(
@@ -200,6 +209,7 @@ func (s *Apps) Approve(
 	rawCode string,
 	approvalToken string,
 	permissions []Permission,
+	replaces *uuid.UUID,
 ) (Pending, error) {
 	granted, err := canonicalPermissions(permissions)
 	if err != nil {
@@ -214,6 +224,7 @@ func (s *Apps) Approve(
 		ReviewedBy: uuidValue(userID), ReviewTokenHash: tokenHash,
 		UserCodeHash:       s.digest("user-code", code),
 		GrantedPermissions: permissionStrings(granted),
+		ReplacesAppID:      optionalUUID(replaces),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Pending{}, ErrRequestNotFound
@@ -248,24 +259,18 @@ func (s *Apps) Deny(
 	return nil
 }
 
-// PendingAuthorization shows a browser authorization once the creator enters the code its app shows, sharing the device flow's guess limit
+// the approval needs no typed code, since it is only ever sent to the approver's own computer
 func (s *Apps) PendingAuthorization(
 	ctx context.Context,
 	userID uuid.UUID,
 	requestCode string,
-	rawCode string,
 ) (Pending, error) {
-	if err := s.takeRate(ctx, "user-code", userID.String(), codeAttemptLimit, time.Hour); err != nil {
-		return Pending{}, ErrTooManyCodes
-	}
 	hash, ok := opaqueCodeHash(requestCode)
-	code, codeOK := normalizeUserCode(rawCode)
-	if !ok || !codeOK {
+	if !ok {
 		return Pending{}, ErrRequestNotFound
 	}
 	row, err := db.New(s.pool).ReviewConnectionAuthorization(ctx, db.ReviewConnectionAuthorizationParams{
 		ReviewedBy: uuidValue(userID), RequestHash: hash,
-		UserCodeHash: s.digest("user-code", code),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Pending{}, ErrRequestNotFound
@@ -273,14 +278,37 @@ func (s *Apps) PendingAuthorization(
 	if err != nil {
 		return Pending{}, fmt.Errorf("review browser authorization: %w", err)
 	}
-	return Pending{
+	pending := Pending{
 		StartInput: startFrom(
 			row.AppName, row.Name, row.AppVersion, row.ProtocolVersion,
 			row.Capabilities, row.AcceptedFormats, row.Permissions,
 		),
 		ExpiresAt:     row.ExpiresAt.Time,
 		ApprovalToken: s.approvalProof("authorization-approval", userID, requestCode),
-	}, nil
+	}
+	pending.Linked, err = s.linkedUnderTheSameName(ctx, userID, pending.StartInput)
+	return pending, err
+}
+
+func (s *Apps) linkedUnderTheSameName(
+	ctx context.Context,
+	userID uuid.UUID,
+	start StartInput,
+) ([]LinkedBefore, error) {
+	rows, err := db.New(s.pool).LinkedUnderTheSameName(ctx, db.LinkedUnderTheSameNameParams{
+		UserID: uuidValue(userID), AppName: start.AppName, Name: start.Name,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("find earlier links of the same app: %w", err)
+	}
+	linked := make([]LinkedBefore, 0, len(rows))
+	for _, row := range rows {
+		linked = append(linked, LinkedBefore{
+			ID: uuid.UUID(row.ID.Bytes), ConnectedAt: row.ConnectedAt.Time,
+			LastSeenAt: optionalTime(row.LastSeenAt),
+		})
+	}
+	return linked, nil
 }
 
 func (s *Apps) ApproveAuthorization(
@@ -289,6 +317,7 @@ func (s *Apps) ApproveAuthorization(
 	requestCode string,
 	approvalToken string,
 	permissions []Permission,
+	replaces *uuid.UUID,
 ) (Redirect, error) {
 	granted, err := canonicalPermissions(permissions)
 	if err != nil {
@@ -306,6 +335,7 @@ func (s *Apps) ApproveAuthorization(
 	row, err := db.New(s.pool).ApproveConnectionAuthorization(ctx, db.ApproveConnectionAuthorizationParams{
 		AuthorizationCodeHash: codeHash, ReviewedBy: uuidValue(userID),
 		RequestHash: requestHash, GrantedPermissions: permissionStrings(granted),
+		ReplacesAppID: optionalUUID(replaces),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Redirect{}, ErrRequestNotFound
@@ -405,7 +435,7 @@ func (s *Apps) Poll(
 	issued, err := issueCredentials(ctx, queries, request.ApprovedBy, startFrom(
 		request.AppName, request.Name, request.AppVersion, request.ProtocolVersion,
 		request.Capabilities, request.AcceptedFormats, request.GrantedPermissions,
-	))
+	), request.ReplacesAppID)
 	if err != nil {
 		return Credentials{}, false, err
 	}
@@ -458,7 +488,7 @@ func (s *Apps) Exchange(
 	issued, err := issueCredentials(ctx, queries, request.ApprovedBy, startFrom(
 		request.AppName, request.Name, request.AppVersion, request.ProtocolVersion,
 		request.Capabilities, request.AcceptedFormats, request.GrantedPermissions,
-	))
+	), request.ReplacesAppID)
 	if err != nil {
 		return Credentials{}, err
 	}
@@ -715,6 +745,13 @@ func textFrom(value pgtype.Text) string {
 
 func optionalText(value string) pgtype.Text {
 	return pgtype.Text{String: value, Valid: value != ""}
+}
+
+func optionalUUID(value *uuid.UUID) pgtype.UUID {
+	if value == nil {
+		return pgtype.UUID{}
+	}
+	return uuidValue(*value)
 }
 
 func uuidValue(value uuid.UUID) pgtype.UUID {

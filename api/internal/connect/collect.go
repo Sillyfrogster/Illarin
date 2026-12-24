@@ -137,7 +137,7 @@ func (s *Sends) release(
 	queries := db.New(tx)
 	sendID := uuid.UUID(row.ID.Bytes)
 	workID := uuid.UUID(row.WorkID.Bytes)
-	sendable, err := s.works.SendableWork(ctx, tx, workID)
+	sendable, err := s.works.SendableWork(ctx, tx, workID, app.UserID)
 	if errors.Is(err, ErrNotSendable) || errors.Is(err, pgx.ErrNoRows) {
 		return nil, stop(ctx, queries, row.ID, ReasonWithdrawn)
 	}

@@ -367,13 +367,18 @@ func TestConnectedAppsOfOneAppStayIndependentThroughUpdateAndRevocation(t *testi
 	}
 }
 
-func TestRemoveAllUnusedClearsNeverSeenAndStaleAppsOnly(t *testing.T) {
+func TestRemoveAllUnusedClearsAppsIdleForAMonthButNotOneJustLinked(t *testing.T) {
 	t.Parallel()
 	r, session, pool := harness.NewConnectRouter(t)
 	neverSeen := apitest.ConnectApp(t, r, session, "Lumiverse", "never-seen", []string{"work:receive"})
 	stale := apitest.ConnectApp(t, r, session, "Lumiverse", "old-laptop", []string{"work:receive"})
 	active := apitest.ConnectApp(t, r, session, "Lumiverse", "desk", []string{"work:receive"})
+	justLinked := apitest.ConnectApp(t, r, session, "Lumiverse", "new-laptop", []string{"work:receive"})
 
+	if _, err := pool.Exec(context.Background(),
+		`update connected_apps set connected_at = now() - interval '31 days' where id = $1`, neverSeen.ConnectedApp.ID); err != nil {
+		t.Fatalf("age never-seen app: %v", err)
+	}
 	if _, err := pool.Exec(context.Background(),
 		`update connected_apps set last_seen_at = now() - interval '31 days' where id = $1`, stale.ConnectedApp.ID); err != nil {
 		t.Fatalf("age stale app: %v", err)
@@ -395,9 +400,11 @@ func TestRemoveAllUnusedClearsNeverSeenAndStaleAppsOnly(t *testing.T) {
 	}
 
 	items := listConnectedApps(t, r, session)
-	if len(items) != 1 || items[0].ID != active.ConnectedApp.ID {
-		t.Fatalf("remaining apps = %+v, want only active %s", items, active.ConnectedApp.ID)
+	if len(items) != 2 {
+		t.Fatalf("remaining apps = %+v, want the active and the just-linked one", items)
 	}
+	connectedAppByID(t, items, active.ConnectedApp.ID)
+	connectedAppByID(t, items, justLinked.ConnectedApp.ID)
 	if rec := apitest.Send(t, r, apitest.AsApp(t, http.MethodGet, "/v1/connected-apps/me", neverSeen.AccessToken, nil)); rec.Code != http.StatusUnauthorized {
 		t.Errorf("never-seen app token still worked: %d", rec.Code)
 	}
@@ -482,31 +489,34 @@ func TestConnectBodiesStopAtFourKiBAndResponsesAreNotStored(t *testing.T) {
 	}
 }
 
-func TestFiveCodeReviewsCannotBeResetByAValidCode(t *testing.T) {
+func TestOnlyWrongCodesCountTowardTheLimit(t *testing.T) {
 	t.Parallel()
 	r, session, _ := harness.NewConnectRouter(t)
 	started, _ := apitest.StartConnection(t, r,
 		apitest.ConnectionStartBody("Example client", "attempt test", []string{"work:receive"}))
-
-	for attempt := 1; attempt <= 4; attempt++ {
-		req := httptest.NewRequest(http.MethodGet, "/v1/connect/requests/BBBB-CCCC", nil)
-		rec := apitest.Send(t, r, apitest.Authorized(req, session))
-		apitest.AssertNoStore(t, rec)
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("wrong-code review %d status = %d, want 404", attempt, rec.Code)
-		}
-	}
-	valid, pending := apitest.ReviewConnectionRequest(t, r, session, started.UserCode)
-	if valid.Code != http.StatusOK || pending.ApprovalToken == "" {
-		t.Fatalf("fifth, valid review = %d, approval token %q", valid.Code, pending.ApprovalToken)
-	}
-
-	for _, code := range []string{"BBBB-CCCC", started.UserCode} {
+	review := func(code string) int {
 		req := httptest.NewRequest(http.MethodGet, "/v1/connect/requests/"+code, nil)
 		rec := apitest.Send(t, r, apitest.Authorized(req, session))
 		apitest.AssertNoStore(t, rec)
-		if rec.Code != http.StatusTooManyRequests {
-			t.Errorf("review after five total attempts for %q = %d, want 429", code, rec.Code)
+		return rec.Code
+	}
+
+	for range 4 {
+		if got := review("BBBB-CCCC"); got != http.StatusNotFound {
+			t.Fatalf("wrong code = %d, want 404", got)
+		}
+	}
+	for range 3 {
+		if got := review(started.UserCode); got != http.StatusOK {
+			t.Fatalf("right code = %d, want 200", got)
+		}
+	}
+	if got := review("BBBB-CCCC"); got != http.StatusNotFound {
+		t.Fatalf("fifth wrong code = %d, want 404", got)
+	}
+	for _, code := range []string{"BBBB-CCCC", started.UserCode} {
+		if got := review(code); got != http.StatusTooManyRequests {
+			t.Errorf("%q after five wrong codes = %d, want 429", code, got)
 		}
 	}
 }

@@ -15,7 +15,7 @@ import (
 )
 
 type Works interface {
-	SendableWork(ctx context.Context, q db.DBTX, workID uuid.UUID) (Sendable, error)
+	SendableWork(ctx context.Context, q db.DBTX, workID, receiverID uuid.UUID) (Sendable, error)
 	SignedURL(path string) string
 	ValidSignature(path, expires, signature string) bool
 }
@@ -106,7 +106,7 @@ func (s *Sends) Queue(
 	if !app.Grants(PermissionReceiveWorks) {
 		return Send{}, ErrMissingPermission
 	}
-	sendable, err := s.works.SendableWork(ctx, s.pool, workID)
+	sendable, err := s.works.SendableWork(ctx, s.pool, workID, userID)
 	if errors.Is(err, ErrNotSendable) {
 		return Send{}, ErrWorkNotSendable
 	}
@@ -187,14 +187,7 @@ func (s *Sends) WorkApps(
 	workID uuid.UUID,
 ) (WorkApps, error) {
 	queries := db.New(s.pool)
-	number, err := queries.SendableWorkVersion(ctx, uuidValue(workID))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return WorkApps{}, ErrWorkNotFound
-	}
-	if err != nil {
-		return WorkApps{}, fmt.Errorf("read the work to send: %w", err)
-	}
-	sendable, err := s.works.SendableWork(ctx, s.pool, workID)
+	sendable, err := s.works.SendableWork(ctx, s.pool, workID, userID)
 	if errors.Is(err, ErrNotSendable) {
 		return WorkApps{}, ErrWorkNotFound
 	}
@@ -207,7 +200,7 @@ func (s *Sends) WorkApps(
 	if err != nil {
 		return WorkApps{}, fmt.Errorf("read connected app state for a work: %w", err)
 	}
-	found := WorkApps{VersionNumber: int(number), Items: []AppState{}}
+	found := WorkApps{VersionNumber: sendable.VersionNumber, Items: []AppState{}}
 	for _, row := range rows {
 		_, _, hasFormat := chooseFormat(
 			row.AcceptedFormats, sendable.Formats, sendable.HasOriginal,

@@ -5,12 +5,11 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 )
 
 // Files hands a connected app the main file it was sent
 type Files interface {
-	ServeSendFile(c *gin.Context, workID uuid.UUID, format string)
+	ServeSendFile(c *gin.Context, file MainFile)
 }
 
 type Handlers struct {

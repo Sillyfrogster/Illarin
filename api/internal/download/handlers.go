@@ -11,6 +11,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/connect"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/Sillyfrogster/Illarin/api/internal/readerkey"
@@ -238,9 +239,9 @@ func (h *Handlers) GetFormatTable(c *gin.Context) {
 }
 
 // ServeSendFile hands a connected app the file it was sent
-func (h *Handlers) ServeSendFile(c *gin.Context, workID uuid.UUID, formatID string) {
-	if formatID == format.Raw {
-		download, err := h.downloads.SourceForSend(c.Request.Context(), workID)
+func (h *Handlers) ServeSendFile(c *gin.Context, file connect.MainFile) {
+	if file.Format == format.Raw {
+		download, err := h.downloads.SourceForSend(c.Request.Context(), file.WorkID)
 		if err != nil {
 			Refuse(c, err)
 			return
@@ -248,7 +249,8 @@ func (h *Handlers) ServeSendFile(c *gin.Context, workID uuid.UUID, formatID stri
 		h.HandOffSource(c, download)
 		return
 	}
-	download, err := h.downloads.OpenExportForSend(c.Request.Context(), workID, formatID)
+	download, err := h.downloads.OpenExportForSend(
+		c.Request.Context(), file.WorkID, file.ReceiverID, file.Format)
 	if err != nil {
 		Refuse(c, err)
 		return

@@ -136,9 +136,11 @@ func (subject exportSubject) versionName() string {
 	return fmt.Sprintf("version %d", subject.recorded.Number)
 }
 
+// a receiver who owns the work gets their latest edits, and anyone else gets what is published
 func (s *Service) OpenExportForSend(
 	ctx context.Context,
 	workID uuid.UUID,
+	receiverID uuid.UUID,
 	formatID string,
 ) (Export, error) {
 	tx, err := s.works.BeginReadSnapshot(ctx)
@@ -147,7 +149,16 @@ func (s *Service) OpenExportForSend(
 	}
 	defer tx.Rollback(ctx)
 
-	subject, err := s.exportSubject(ctx, tx, workID, nil)
+	owned, err := work.OwnsWork(ctx, tx, workID, receiverID)
+	if err != nil {
+		return Export{}, err
+	}
+	if owned {
+		if _, err := tx.Exec(ctx, `set local search_path = public`); err != nil {
+			return Export{}, fmt.Errorf("read the owner's latest edits: %w", err)
+		}
+	}
+	subject, err := s.exportSubject(ctx, tx, workID, &receiverID)
 	if err != nil {
 		return Export{}, err
 	}
@@ -158,7 +169,7 @@ func (s *Service) OpenExportForSend(
 	if len(apps) > 0 && !private.AllowsFormat(s.reg, apps, formatID) {
 		return Export{}, ErrFormatNotOffered
 	}
-	if len(apps) == 0 {
+	if len(apps) == 0 && !owned {
 		if err := private.ApplyPublishedPolicy(ctx, tx, workID, subject.blocks); err != nil {
 			return Export{}, err
 		}

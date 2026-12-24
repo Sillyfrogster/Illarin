@@ -186,7 +186,7 @@ func TestAConnectedAppIsRefusedAPermissionItWasNotGranted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("review: %v", err)
 	}
-	if _, err := service.Approve(ctx, creator, started.UserCode, pending.ApprovalToken, []Permission{PermissionReceiveWorks}); err != nil {
+	if _, err := service.Approve(ctx, creator, started.UserCode, pending.ApprovalToken, []Permission{PermissionReceiveWorks}, nil); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
 	credentials, connected, err := service.Poll(ctx, "127.0.0.1", started.DeviceCode)

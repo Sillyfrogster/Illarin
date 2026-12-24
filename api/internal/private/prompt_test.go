@@ -57,7 +57,7 @@ func TestAPrivatePromptLeavesOnlyThroughAnAllowedConnectedApp(t *testing.T) {
 		t.Fatalf("create export store: %v", err)
 	}
 	linkedExport, err := download.NewService(pool, work.NewService(pool, apitest.Registry(t), store)).OpenExportForSend(
-		context.Background(), uuid.MustParse(started.ID), "preset_lumiverse",
+		context.Background(), uuid.MustParse(started.ID), uuid.New(), "preset_lumiverse",
 	)
 	if err != nil {
 		t.Fatalf("write send export: %v", err)

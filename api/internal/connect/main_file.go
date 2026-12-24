@@ -12,23 +12,32 @@ import (
 
 var ErrMainFileNotFound = errors.New("no such main file")
 
+type MainFile struct {
+	WorkID     uuid.UUID
+	ReceiverID uuid.UUID
+	Format     string
+}
+
 func (s *Sends) MainFile(
 	ctx context.Context,
 	pathStart string,
 	sendID uuid.UUID,
 	expires string,
 	signature string,
-) (uuid.UUID, string, error) {
+) (MainFile, error) {
 	path := pathStart + sendID.String() + "/export"
 	if !s.works.ValidSignature(path, expires, signature) {
-		return uuid.Nil, "", ErrMainFileNotFound
+		return MainFile{}, ErrMainFileNotFound
 	}
 	row, err := db.New(s.pool).SendForMainFile(ctx, uuidValue(sendID))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, "", ErrMainFileNotFound
+		return MainFile{}, ErrMainFileNotFound
 	}
 	if err != nil {
-		return uuid.Nil, "", fmt.Errorf("read the main file of a send: %w", err)
+		return MainFile{}, fmt.Errorf("read the main file of a send: %w", err)
 	}
-	return uuid.UUID(row.WorkID.Bytes), row.ChosenFormat.String, nil
+	return MainFile{
+		WorkID: uuid.UUID(row.WorkID.Bytes), ReceiverID: uuid.UUID(row.UserID.Bytes),
+		Format: row.ChosenFormat.String,
+	}, nil
 }

@@ -830,6 +830,13 @@ on conflict (key_hash, action) do update
        end
 returning rate.attempts, rate.window_start;
 
+-- name: ConnectionAttempts :one
+select coalesce(max(attempts), 0)::integer
+  from connection_rate_limits
+ where key_hash = sqlc.arg('key_hash')
+   and action = sqlc.arg('action')
+   and window_start > sqlc.arg('window_cutoff');
+
 -- name: InsertConnectionRequest :exec
 insert into connection_requests (
     device_code_hash, user_code_hash,
@@ -861,7 +868,8 @@ update connection_requests
        reviewed_by = sqlc.arg('reviewed_by'),
        approved_by = sqlc.arg('reviewed_by'),
        approved_at = now(),
-       granted_permissions = sqlc.arg('granted_permissions')
+       granted_permissions = sqlc.arg('granted_permissions'),
+       replaces_app_id = sqlc.narg('replaces_app_id')
  where user_code_hash = sqlc.arg('user_code_hash')
    and (reviewed_by is null or reviewed_by = sqlc.arg('reviewed_by'))
    and expires_at > now()
@@ -887,7 +895,8 @@ update connection_requests
 -- name: LockConnectionRequest :one
 select approved_by, denied_at, redeemed_at, last_polled_at, poll_interval_seconds,
        app_name, name, app_version, protocol_version,
-       capabilities, accepted_formats, granted_permissions, expires_at
+       capabilities, accepted_formats, granted_permissions, expires_at,
+       replaces_app_id
   from connection_requests
  where device_code_hash = sqlc.arg('device_code_hash')
  for update;
@@ -916,12 +925,12 @@ update connection_requests
 
 -- name: InsertConnectionAuthorization :exec
 insert into connection_authorizations (
-    request_hash, user_code_hash, redirect_uri, state, code_challenge,
+    request_hash, redirect_uri, state, code_challenge,
     app_name, name, app_version, protocol_version,
     capabilities, accepted_formats, permissions, expires_at
 )
 values (
-    sqlc.arg('request_hash'), sqlc.arg('user_code_hash'), sqlc.arg('redirect_uri'), sqlc.arg('state'),
+    sqlc.arg('request_hash'), sqlc.arg('redirect_uri'), sqlc.arg('state'),
     sqlc.arg('code_challenge'), sqlc.arg('app_name'),
     sqlc.arg('name'), sqlc.narg('app_version'),
     sqlc.arg('protocol_version'), sqlc.arg('capabilities'),
@@ -934,7 +943,6 @@ select redirect_uri, state, app_name, name,
        accepted_formats, permissions, expires_at
   from connection_authorizations
  where request_hash = sqlc.arg('request_hash')
-   and user_code_hash = sqlc.arg('user_code_hash')
    and expires_at > now()
    and (reviewed_by is null or reviewed_by = sqlc.arg('reviewed_by'))
    and approved_at is null
@@ -947,7 +955,8 @@ update connection_authorizations
        authorization_code_hash = sqlc.arg('authorization_code_hash'),
        approved_by = sqlc.arg('reviewed_by'),
        approved_at = now(),
-       granted_permissions = sqlc.arg('granted_permissions')
+       granted_permissions = sqlc.arg('granted_permissions'),
+       replaces_app_id = sqlc.narg('replaces_app_id')
  where request_hash = sqlc.arg('request_hash')
    and (reviewed_by is null or reviewed_by = sqlc.arg('reviewed_by'))
    and expires_at > now()
@@ -972,7 +981,8 @@ returning redirect_uri, state;
 -- name: LockConnectionAuthorization :one
 select approved_by, denied_at, redeemed_at, redirect_uri, state, code_challenge,
        app_name, name, app_version, protocol_version,
-       capabilities, accepted_formats, granted_permissions, expires_at
+       capabilities, accepted_formats, granted_permissions, expires_at,
+       replaces_app_id
  from connection_authorizations
  where authorization_code_hash = sqlc.arg('authorization_code_hash')
  for update;
@@ -1002,6 +1012,27 @@ values (
 returning id, app_name, name, app_version,
           protocol_version, capabilities, accepted_formats,
           refresh_token_prefix, permissions, connected_at, last_seen_at, revoked_at;
+
+-- name: LinkedUnderTheSameName :many
+select id, connected_at, last_seen_at
+  from connected_apps
+ where user_id = sqlc.arg('user_id')
+   and app_name = sqlc.arg('app_name')
+   and name = sqlc.arg('name')
+   and revoked_at is null
+ order by coalesce(last_seen_at, connected_at) desc;
+
+-- name: MoveSendsToApp :exec
+update sends
+   set connected_app_id = sqlc.arg('new_app_id'),
+       state = 'queued', lease_expires_at = null
+ where connected_app_id = sqlc.arg('old_app_id')
+   and state in ('queued', 'released');
+
+-- name: MoveLibraryToApp :exec
+update app_library_entries
+   set connected_app_id = sqlc.arg('new_app_id')
+ where connected_app_id = sqlc.arg('old_app_id');
 
 -- name: InsertAppAccessToken :one
 with live_app as (
@@ -1139,7 +1170,7 @@ with revoked as (
            revoked_at = now()
      where app.user_id = sqlc.arg('user_id')
        and app.revoked_at is null
-       and (app.last_seen_at is null or app.last_seen_at < sqlc.arg('stale_before'))
+       and coalesce(app.last_seen_at, app.connected_at) < sqlc.arg('stale_before')
     returning app.id
 ), deleted_access as (
     delete from app_access_tokens as token
@@ -1287,7 +1318,7 @@ delete from sends as send
    and app.user_id = sqlc.arg('user_id');
 
 -- name: SendForMainFile :one
-select send.work_id, send.chosen_format, app.id as connected_app_id
+select send.work_id, send.chosen_format, app.user_id
   from sends as send
   join connected_apps as app on app.id = send.connected_app_id
  where send.id = sqlc.arg('send_id')
@@ -1310,15 +1341,6 @@ with expired as (
 delete from sends as send
  using expired
  where send.id = expired.id;
-
--- name: SendableWorkVersion :one
-select version.number
-  from works work
-  join work_versions version on version.id = work.published_version_id
- where work.id = sqlc.arg('work_id')
-   and deleted_at is null
-   and taken_down_at is null
-   and lifecycle = 'published';
 
 -- name: WorkConnectedAppStates :many
 select app.id, app.app_name, app.name,

@@ -102,11 +102,17 @@ func (h *Handlers) GetConnectionRequest(c *gin.Context) {
 
 func (h *Handlers) showPendingCode(c *gin.Context, pending Pending) {
 	shown := toAPIPendingConnection(pending)
+	linked := make([]LinkedApp, 0, len(pending.Linked))
+	for _, one := range pending.Linked {
+		linked = append(linked, LinkedApp{
+			Id: one.ID, ConnectedAt: one.ConnectedAt, LastSeenAt: one.LastSeenAt,
+		})
+	}
 	c.JSON(http.StatusOK, PendingCodeConnection{
 		AppName: shown.AppName, Name: shown.Name, AppVersion: shown.AppVersion,
 		ProtocolVersion: shown.ProtocolVersion, Capabilities: shown.Capabilities,
 		AcceptedFormats: shown.AcceptedFormats, Permissions: shown.Permissions,
-		ExpiresAt: shown.ExpiresAt, ApprovalToken: pending.ApprovalToken,
+		ExpiresAt: shown.ExpiresAt, ApprovalToken: pending.ApprovalToken, Linked: linked,
 	})
 }
 
@@ -124,7 +130,8 @@ func (h *Handlers) ApproveConnectionRequest(c *gin.Context) {
 		return
 	}
 	approved, err := h.apps.Approve(
-		c.Request.Context(), creator.ID, c.Param("userCode"), decision.ApprovalToken, decision.Permissions,
+		c.Request.Context(), creator.ID, c.Param("userCode"), decision.ApprovalToken,
+		decision.Permissions, decision.Replaces,
 	)
 	if err != nil {
 		h.connectionError(c, err)
@@ -162,7 +169,7 @@ func (h *Handlers) GetConnectionAuthorization(c *gin.Context) {
 		return
 	}
 	pending, err := h.apps.PendingAuthorization(
-		c.Request.Context(), creator.ID, c.Param("requestCode"), c.Query("userCode"),
+		c.Request.Context(), creator.ID, c.Param("requestCode"),
 	)
 	if err != nil {
 		h.connectionError(c, err)
@@ -185,7 +192,8 @@ func (h *Handlers) ApproveConnectionAuthorization(c *gin.Context) {
 		return
 	}
 	redirect, err := h.apps.ApproveAuthorization(
-		c.Request.Context(), creator.ID, c.Param("requestCode"), decision.ApprovalToken, decision.Permissions,
+		c.Request.Context(), creator.ID, c.Param("requestCode"), decision.ApprovalToken,
+		decision.Permissions, decision.Replaces,
 	)
 	if err != nil {
 		h.connectionError(c, err)
@@ -415,7 +423,7 @@ func (h *Handlers) connectionError(c *gin.Context, err error) {
 	case errors.Is(err, ErrRequestExpired):
 		api.Refuse(c, http.StatusBadRequest, "expired_token")
 	case errors.Is(err, ErrRequestNotFound):
-		api.Refuse(c, http.StatusNotFound, "No pending connection request matches that code.")
+		api.Refuse(c, http.StatusNotFound, "That code doesn't match. Check it, or start linking again in your app.")
 	case errors.Is(err, ErrRefreshReuse):
 		api.Refuse(c, http.StatusUnauthorized, "This connected app was revoked because a replaced refresh token was reused.")
 	case errors.Is(err, ErrNotLive):

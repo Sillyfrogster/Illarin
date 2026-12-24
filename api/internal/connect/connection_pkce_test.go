@@ -35,8 +35,7 @@ type pendingAuthorization struct {
 	ApprovalToken   string    `json:"approvalToken"`
 }
 
-// startAuthorization starts a browser authorization and returns its request code from the link and the code the app shows
-func startAuthorization(t *testing.T, r http.Handler, name string) (string, string) {
+func startAuthorization(t *testing.T, r http.Handler, name string) string {
 	t.Helper()
 	digest := sha256.Sum256([]byte(strings.Repeat("A", 43)))
 	body := apitest.ConnectionStartBody("Example browser client", name, []string{"work:receive"})
@@ -53,13 +52,13 @@ func startAuthorization(t *testing.T, r http.Handler, name string) (string, stri
 	if err != nil || link.Query().Get("request") == "" || started.UserCode == "" {
 		t.Fatalf("started authorization = %+v", started)
 	}
-	return link.Query().Get("request"), started.UserCode
+	return link.Query().Get("request")
 }
 
-func reviewAuthorization(t *testing.T, r http.Handler, session *http.Cookie, requestCode, userCode string) *httptest.ResponseRecorder {
+func reviewAuthorization(t *testing.T, r http.Handler, session *http.Cookie, requestCode string) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet,
-		"/v1/connect/authorizations/"+requestCode+"?userCode="+url.QueryEscape(userCode), nil)
+		"/v1/connect/authorizations/"+requestCode, nil)
 	return apitest.Send(t, r, apitest.Authorized(req, session))
 }
 
@@ -99,7 +98,7 @@ func TestLoopbackPKCEReviewApprovalAndOneUseExchange(t *testing.T) {
 		t.Fatalf("authorization code %q is missing or in the link %q", started.UserCode, started.AuthorizationURL)
 	}
 
-	reviewRec := reviewAuthorization(t, r, session, requestCode, started.UserCode)
+	reviewRec := reviewAuthorization(t, r, session, requestCode)
 	apitest.AssertNoStore(t, reviewRec)
 	if reviewRec.Code != http.StatusOK {
 		t.Fatalf("review authorization status = %d, want 200. body: %s", reviewRec.Code, reviewRec.Body.String())
@@ -210,11 +209,11 @@ func TestBrowserAuthorizationReviewsAreReadOnlyAndTheFirstDecisionBindsTheUser(t
 	secondSession := apitest.AddVerifiedUser(
 		t, r, pool, "second.browser@example.com", "second.browser",
 	)
-	requestCode, userCode := startAuthorization(t, r, "review test")
+	requestCode := startAuthorization(t, r, "review test")
 
 	tokens := map[*http.Cookie]string{}
 	for index, session := range []*http.Cookie{firstSession, firstSession, secondSession} {
-		rec := reviewAuthorization(t, r, session, requestCode, userCode)
+		rec := reviewAuthorization(t, r, session, requestCode)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("review %d status = %d, want 200. body: %s", index+1, rec.Code, rec.Body.String())
 		}
@@ -260,27 +259,19 @@ func TestBrowserAuthorizationReviewsAreReadOnlyAndTheFirstDecisionBindsTheUser(t
 	}
 }
 
-func TestBrowserApprovalNeedsTheAppsCodeEnteredForThatRequest(t *testing.T) {
+func TestABrowserDecisionNeedsTheProofReviewedForThatRequestAndAccount(t *testing.T) {
 	t.Parallel()
 	r, session, pool := harness.NewConnectRouter(t)
 	other := apitest.AddVerifiedUser(t, r, pool, "other.browser@example.com", "other.browser")
-	requestCode, userCode := startAuthorization(t, r, "first request")
-	otherRequest, otherCode := startAuthorization(t, r, "second request")
+	requestCode := startAuthorization(t, r, "first request")
+	otherRequest := startAuthorization(t, r, "second request")
 
-	for _, test := range []struct{ name, code string }{
-		{"no code", ""},
-		{"another request's code", otherCode},
-	} {
-		if rec := reviewAuthorization(t, r, session, requestCode, test.code); rec.Code != http.StatusNotFound {
-			t.Errorf("review with %s = %d, want 404. body: %s", test.name, rec.Code, rec.Body.String())
-		}
-	}
-	reviewed := reviewAuthorization(t, r, session, otherRequest, otherCode)
+	reviewed := reviewAuthorization(t, r, session, otherRequest)
 	if reviewed.Code != http.StatusOK {
 		t.Fatalf("review the second request = %d. body: %s", reviewed.Code, reviewed.Body.String())
 	}
 	otherToken := apitest.DecodeResponse[pendingAuthorization](t, reviewed).ApprovalToken
-	reviewed = reviewAuthorization(t, r, other, requestCode, userCode)
+	reviewed = reviewAuthorization(t, r, other, requestCode)
 	if reviewed.Code != http.StatusOK {
 		t.Fatalf("review by another account = %d. body: %s", reviewed.Code, reviewed.Body.String())
 	}
@@ -311,7 +302,7 @@ func TestBrowserApprovalNeedsTheAppsCodeEnteredForThatRequest(t *testing.T) {
 		t.Fatalf("read the first request: %v", err)
 	}
 	if !undecided {
-		t.Fatal("a decision without code-entry proof changed the request")
+		t.Fatal("a decision without proof changed the request")
 	}
 }
 

@@ -88,6 +88,13 @@ type PendingCodeConnection struct {
 	Permissions     []Permission `json:"permissions"`
 	ExpiresAt       time.Time    `json:"expiresAt"`
 	ApprovalToken   string       `json:"approvalToken"`
+	Linked          []LinkedApp  `json:"linked"`
+}
+
+type LinkedApp struct {
+	Id          uuid.UUID  `json:"id"`
+	ConnectedAt time.Time  `json:"connectedAt"`
+	LastSeenAt  *time.Time `json:"lastSeenAt"`
 }
 
 type ConnectionDecision struct {
@@ -98,6 +105,7 @@ type ConnectionDecision struct {
 type ConnectionApproval struct {
 	ApprovalToken string       `json:"approvalToken"`
 	Permissions   []Permission `json:"permissions"`
+	Replaces      *uuid.UUID   `json:"replaces,omitempty"`
 }
 
 type ConnectionRedirect struct {

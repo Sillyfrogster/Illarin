@@ -214,20 +214,17 @@ Content-Type: application/json
 ```
 
 The response contains `authorizationUrl`, a short `userCode` such as
-`BCDF-2345`, and `expiresAt`. The request expires in five minutes. Show the
-`userCode` in the app, then open `authorizationUrl` in the system browser. Do
-not fetch it in an embedded web view and do not log it; the URL contains a
-one-use request secret.
+`BCDF-2345`, and `expiresAt`. The request expires in five minutes. Open
+`authorizationUrl` in the system browser. Do not fetch it in an embedded web
+view and do not log it; the URL contains a one-use request secret.
 
-The owner must type the `userCode` on that page before Illarin shows the
-request's permissions or lets them approve it. The URL never carries the code,
-and there is no way to prefill it. Keep the code on screen until the callback
-arrives.
+The owner signs in, chooses the permissions and approves. They type nothing:
+the answer only goes to a loopback address on their own computer, and only your
+verifier can use it.
 
-**Change on 22 September 2026:** browser authorization now needs the app to show
-`userCode`. An app that opens `authorizationUrl` without showing it cannot
-complete a new connection, including through the old `/api/v1/link/` paths.
-Existing connections and their credentials are unaffected.
+**Change on 23 December 2026:** the page no longer asks for `userCode`. The
+response still carries one so that existing apps keep working. New apps can
+ignore it, and there is no need to show it.
 
 ### 3. Validate the loopback callback
 
@@ -502,6 +499,10 @@ Rules for a conforming client:
 An acknowledged send stays on record as delivered for a week, so the owner sees
 on the work's page that it arrived.
 
+Someone who sends their own work gets their latest edits, published or not, under
+the published version number. A draft arrives as version 1. Always install the
+file you were sent, even when the number matches the copy you have.
+
 ### Install extensions
 
 An extension is sent only to a connected app that declares the capability of
@@ -673,7 +674,7 @@ installation names, not by token prefix alone.
 Before calling an integration complete, verify all of these:
 
 - Browser authorization uses the system browser, S256 PKCE, random state, and an
-  exact literal loopback callback, and shows the `userCode` the owner types.
+  exact literal loopback callback.
 - The callback rejects a wrong state, wrong path, missing code, denial, timeout,
   and duplicate callback.
 - Device fallback is manual, shows no prefilled link, obeys the persistent

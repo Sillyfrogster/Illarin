@@ -170,6 +170,7 @@ func issueCredentials(
 	queries *db.Queries,
 	userID pgtype.UUID,
 	start StartInput,
+	replaces pgtype.UUID,
 ) (Credentials, error) {
 	accessToken, _, accessHash, err := newCredential(accessTokenType)
 	if err != nil {
@@ -194,6 +195,11 @@ func issueCredentials(
 	if err != nil {
 		return Credentials{}, fmt.Errorf("create a connected app: %w", err)
 	}
+	if replaces.Valid {
+		if err := replaceApp(ctx, queries, userID, replaces, uuidValue(appID)); err != nil {
+			return Credentials{}, err
+		}
+	}
 	expiresAt := time.Now().Add(accessTokenLifetime)
 	if _, err := queries.InsertAppAccessToken(ctx, db.InsertAppAccessTokenParams{
 		TokenHash: accessHash, ConnectedAppID: uuidValue(appID),
@@ -212,4 +218,30 @@ func issueCredentials(
 		AccessToken: accessToken, AccessTokenExpiresAt: expiresAt,
 		RefreshToken: refreshToken,
 	}, nil
+}
+
+func replaceApp(ctx context.Context, queries *db.Queries, userID, oldID, newID pgtype.UUID) error {
+	_, err := queries.LiveConnectedApp(ctx, db.LiveConnectedAppParams{
+		ConnectedAppID: oldID, UserID: userID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read the link being replaced: %w", err)
+	}
+	if err := queries.MoveSendsToApp(ctx, db.MoveSendsToAppParams{
+		NewAppID: newID, OldAppID: oldID,
+	}); err != nil {
+		return fmt.Errorf("move waiting works to the new link: %w", err)
+	}
+	if err := queries.MoveLibraryToApp(ctx, db.MoveLibraryToAppParams{
+		NewAppID: newID, OldAppID: oldID,
+	}); err != nil {
+		return fmt.Errorf("move the library to the new link: %w", err)
+	}
+	if _, err := queries.RevokeConnectedAppByID(ctx, oldID); err != nil {
+		return fmt.Errorf("end the replaced link: %w", err)
+	}
+	return nil
 }

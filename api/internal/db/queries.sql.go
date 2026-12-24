@@ -121,8 +121,9 @@ update connection_authorizations
        authorization_code_hash = $2,
        approved_by = $1,
        approved_at = now(),
-       granted_permissions = $3
- where request_hash = $4
+       granted_permissions = $3,
+       replaces_app_id = $4
+ where request_hash = $5
    and (reviewed_by is null or reviewed_by = $1)
    and expires_at > now()
    and approved_at is null
@@ -135,6 +136,7 @@ type ApproveConnectionAuthorizationParams struct {
 	ReviewedBy            pgtype.UUID
 	AuthorizationCodeHash []byte
 	GrantedPermissions    []string
+	ReplacesAppID         pgtype.UUID
 	RequestHash           []byte
 }
 
@@ -149,6 +151,7 @@ func (q *Queries) ApproveConnectionAuthorization(ctx context.Context, arg Approv
 		arg.ReviewedBy,
 		arg.AuthorizationCodeHash,
 		arg.GrantedPermissions,
+		arg.ReplacesAppID,
 		arg.RequestHash,
 	)
 	var i ApproveConnectionAuthorizationRow
@@ -162,8 +165,9 @@ update connection_requests
        reviewed_by = $2,
        approved_by = $2,
        approved_at = now(),
-       granted_permissions = $3
- where user_code_hash = $4
+       granted_permissions = $3,
+       replaces_app_id = $4
+ where user_code_hash = $5
    and (reviewed_by is null or reviewed_by = $2)
    and expires_at > now()
    and approved_at is null
@@ -177,6 +181,7 @@ type ApproveConnectionRequestParams struct {
 	ReviewTokenHash    []byte
 	ReviewedBy         pgtype.UUID
 	GrantedPermissions []string
+	ReplacesAppID      pgtype.UUID
 	UserCodeHash       []byte
 }
 
@@ -196,6 +201,7 @@ func (q *Queries) ApproveConnectionRequest(ctx context.Context, arg ApproveConne
 		arg.ReviewTokenHash,
 		arg.ReviewedBy,
 		arg.GrantedPermissions,
+		arg.ReplacesAppID,
 		arg.UserCodeHash,
 	)
 	var i ApproveConnectionRequestRow
@@ -653,6 +659,27 @@ func (q *Queries) ConnectedAppForUsedRefreshToken(ctx context.Context, refreshTo
 	var i ConnectedAppForUsedRefreshTokenRow
 	err := row.Scan(&i.ConnectedAppID, &i.UserID)
 	return i, err
+}
+
+const connectionAttempts = `-- name: ConnectionAttempts :one
+select coalesce(max(attempts), 0)::integer
+  from connection_rate_limits
+ where key_hash = $1
+   and action = $2
+   and window_start > $3
+`
+
+type ConnectionAttemptsParams struct {
+	KeyHash      []byte
+	Action       string
+	WindowCutoff pgtype.Timestamptz
+}
+
+func (q *Queries) ConnectionAttempts(ctx context.Context, arg ConnectionAttemptsParams) (int32, error) {
+	row := q.db.QueryRow(ctx, connectionAttempts, arg.KeyHash, arg.Action, arg.WindowCutoff)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const countLiveSends = `-- name: CountLiveSends :one
@@ -1319,22 +1346,21 @@ func (q *Queries) InsertConnectedApp(ctx context.Context, arg InsertConnectedApp
 
 const insertConnectionAuthorization = `-- name: InsertConnectionAuthorization :exec
 insert into connection_authorizations (
-    request_hash, user_code_hash, redirect_uri, state, code_challenge,
+    request_hash, redirect_uri, state, code_challenge,
     app_name, name, app_version, protocol_version,
     capabilities, accepted_formats, permissions, expires_at
 )
 values (
-    $1, $2, $3, $4,
-    $5, $6,
-    $7, $8,
-    $9, $10,
-    $11, $12, $13
+    $1, $2, $3,
+    $4, $5,
+    $6, $7,
+    $8, $9,
+    $10, $11, $12
 )
 `
 
 type InsertConnectionAuthorizationParams struct {
 	RequestHash     []byte
-	UserCodeHash    []byte
 	RedirectUri     string
 	State           string
 	CodeChallenge   string
@@ -1351,7 +1377,6 @@ type InsertConnectionAuthorizationParams struct {
 func (q *Queries) InsertConnectionAuthorization(ctx context.Context, arg InsertConnectionAuthorizationParams) error {
 	_, err := q.db.Exec(ctx, insertConnectionAuthorization,
 		arg.RequestHash,
-		arg.UserCodeHash,
 		arg.RedirectUri,
 		arg.State,
 		arg.CodeChallenge,
@@ -1855,6 +1880,48 @@ func (q *Queries) LiftTakedown(ctx context.Context, id pgtype.UUID) (LiftTakedow
 	return i, err
 }
 
+const linkedUnderTheSameName = `-- name: LinkedUnderTheSameName :many
+select id, connected_at, last_seen_at
+  from connected_apps
+ where user_id = $1
+   and app_name = $2
+   and name = $3
+   and revoked_at is null
+ order by coalesce(last_seen_at, connected_at) desc
+`
+
+type LinkedUnderTheSameNameParams struct {
+	UserID  pgtype.UUID
+	AppName string
+	Name    string
+}
+
+type LinkedUnderTheSameNameRow struct {
+	ID          pgtype.UUID
+	ConnectedAt pgtype.Timestamptz
+	LastSeenAt  pgtype.Timestamptz
+}
+
+func (q *Queries) LinkedUnderTheSameName(ctx context.Context, arg LinkedUnderTheSameNameParams) ([]LinkedUnderTheSameNameRow, error) {
+	rows, err := q.db.Query(ctx, linkedUnderTheSameName, arg.UserID, arg.AppName, arg.Name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LinkedUnderTheSameNameRow
+	for rows.Next() {
+		var i LinkedUnderTheSameNameRow
+		if err := rows.Scan(&i.ID, &i.ConnectedAt, &i.LastSeenAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listConnectedApps = `-- name: ListConnectedApps :many
 select id, app_name, name, app_version,
        protocol_version, capabilities, accepted_formats,
@@ -2159,7 +2226,8 @@ func (q *Queries) LockConnectedAppByRefreshToken(ctx context.Context, refreshTok
 const lockConnectionAuthorization = `-- name: LockConnectionAuthorization :one
 select approved_by, denied_at, redeemed_at, redirect_uri, state, code_challenge,
        app_name, name, app_version, protocol_version,
-       capabilities, accepted_formats, granted_permissions, expires_at
+       capabilities, accepted_formats, granted_permissions, expires_at,
+       replaces_app_id
  from connection_authorizations
  where authorization_code_hash = $1
  for update
@@ -2180,6 +2248,7 @@ type LockConnectionAuthorizationRow struct {
 	AcceptedFormats    []string
 	GrantedPermissions []string
 	ExpiresAt          pgtype.Timestamptz
+	ReplacesAppID      pgtype.UUID
 }
 
 func (q *Queries) LockConnectionAuthorization(ctx context.Context, authorizationCodeHash []byte) (LockConnectionAuthorizationRow, error) {
@@ -2200,6 +2269,7 @@ func (q *Queries) LockConnectionAuthorization(ctx context.Context, authorization
 		&i.AcceptedFormats,
 		&i.GrantedPermissions,
 		&i.ExpiresAt,
+		&i.ReplacesAppID,
 	)
 	return i, err
 }
@@ -2207,7 +2277,8 @@ func (q *Queries) LockConnectionAuthorization(ctx context.Context, authorization
 const lockConnectionRequest = `-- name: LockConnectionRequest :one
 select approved_by, denied_at, redeemed_at, last_polled_at, poll_interval_seconds,
        app_name, name, app_version, protocol_version,
-       capabilities, accepted_formats, granted_permissions, expires_at
+       capabilities, accepted_formats, granted_permissions, expires_at,
+       replaces_app_id
   from connection_requests
  where device_code_hash = $1
  for update
@@ -2227,6 +2298,7 @@ type LockConnectionRequestRow struct {
 	AcceptedFormats     []string
 	GrantedPermissions  []string
 	ExpiresAt           pgtype.Timestamptz
+	ReplacesAppID       pgtype.UUID
 }
 
 func (q *Queries) LockConnectionRequest(ctx context.Context, deviceCodeHash []byte) (LockConnectionRequestRow, error) {
@@ -2246,6 +2318,7 @@ func (q *Queries) LockConnectionRequest(ctx context.Context, deviceCodeHash []by
 		&i.AcceptedFormats,
 		&i.GrantedPermissions,
 		&i.ExpiresAt,
+		&i.ReplacesAppID,
 	)
 	return i, err
 }
@@ -2306,6 +2379,40 @@ func (q *Queries) LockOAuthUser(ctx context.Context, userID pgtype.UUID) (int32,
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const moveLibraryToApp = `-- name: MoveLibraryToApp :exec
+update app_library_entries
+   set connected_app_id = $1
+ where connected_app_id = $2
+`
+
+type MoveLibraryToAppParams struct {
+	NewAppID pgtype.UUID
+	OldAppID pgtype.UUID
+}
+
+func (q *Queries) MoveLibraryToApp(ctx context.Context, arg MoveLibraryToAppParams) error {
+	_, err := q.db.Exec(ctx, moveLibraryToApp, arg.NewAppID, arg.OldAppID)
+	return err
+}
+
+const moveSendsToApp = `-- name: MoveSendsToApp :exec
+update sends
+   set connected_app_id = $1,
+       state = 'queued', lease_expires_at = null
+ where connected_app_id = $2
+   and state in ('queued', 'released')
+`
+
+type MoveSendsToAppParams struct {
+	NewAppID pgtype.UUID
+	OldAppID pgtype.UUID
+}
+
+func (q *Queries) MoveSendsToApp(ctx context.Context, arg MoveSendsToAppParams) error {
+	_, err := q.db.Exec(ctx, moveSendsToApp, arg.NewAppID, arg.OldAppID)
+	return err
 }
 
 const nSFWPreferenceBySessionHash = `-- name: NSFWPreferenceBySessionHash :one
@@ -2801,18 +2908,16 @@ select redirect_uri, state, app_name, name,
        accepted_formats, permissions, expires_at
   from connection_authorizations
  where request_hash = $1
-   and user_code_hash = $2
    and expires_at > now()
-   and (reviewed_by is null or reviewed_by = $3)
+   and (reviewed_by is null or reviewed_by = $2)
    and approved_at is null
    and denied_at is null
    and redeemed_at is null
 `
 
 type ReviewConnectionAuthorizationParams struct {
-	RequestHash  []byte
-	UserCodeHash []byte
-	ReviewedBy   pgtype.UUID
+	RequestHash []byte
+	ReviewedBy  pgtype.UUID
 }
 
 type ReviewConnectionAuthorizationRow struct {
@@ -2829,7 +2934,7 @@ type ReviewConnectionAuthorizationRow struct {
 }
 
 func (q *Queries) ReviewConnectionAuthorization(ctx context.Context, arg ReviewConnectionAuthorizationParams) (ReviewConnectionAuthorizationRow, error) {
-	row := q.db.QueryRow(ctx, reviewConnectionAuthorization, arg.RequestHash, arg.UserCodeHash, arg.ReviewedBy)
+	row := q.db.QueryRow(ctx, reviewConnectionAuthorization, arg.RequestHash, arg.ReviewedBy)
 	var i ReviewConnectionAuthorizationRow
 	err := row.Scan(
 		&i.RedirectUri,
@@ -2973,7 +3078,7 @@ with revoked as (
            revoked_at = now()
      where app.user_id = $1
        and app.revoked_at is null
-       and (app.last_seen_at is null or app.last_seen_at < $2)
+       and coalesce(app.last_seen_at, app.connected_at) < $2
     returning app.id
 ), deleted_access as (
     delete from app_access_tokens as token
@@ -3050,7 +3155,7 @@ func (q *Queries) SecondStepUser(ctx context.Context, tokenHash []byte) (pgtype.
 }
 
 const sendForMainFile = `-- name: SendForMainFile :one
-select send.work_id, send.chosen_format, app.id as connected_app_id
+select send.work_id, send.chosen_format, app.user_id
   from sends as send
   join connected_apps as app on app.id = send.connected_app_id
  where send.id = $1
@@ -3063,33 +3168,16 @@ select send.work_id, send.chosen_format, app.id as connected_app_id
 `
 
 type SendForMainFileRow struct {
-	WorkID         pgtype.UUID
-	ChosenFormat   pgtype.Text
-	ConnectedAppID pgtype.UUID
+	WorkID       pgtype.UUID
+	ChosenFormat pgtype.Text
+	UserID       pgtype.UUID
 }
 
 func (q *Queries) SendForMainFile(ctx context.Context, sendID pgtype.UUID) (SendForMainFileRow, error) {
 	row := q.db.QueryRow(ctx, sendForMainFile, sendID)
 	var i SendForMainFileRow
-	err := row.Scan(&i.WorkID, &i.ChosenFormat, &i.ConnectedAppID)
+	err := row.Scan(&i.WorkID, &i.ChosenFormat, &i.UserID)
 	return i, err
-}
-
-const sendableWorkVersion = `-- name: SendableWorkVersion :one
-select version.number
-  from works work
-  join work_versions version on version.id = work.published_version_id
- where work.id = $1
-   and deleted_at is null
-   and taken_down_at is null
-   and lifecycle = 'published'
-`
-
-func (q *Queries) SendableWorkVersion(ctx context.Context, workID pgtype.UUID) (int32, error) {
-	row := q.db.QueryRow(ctx, sendableWorkVersion, workID)
-	var number int32
-	err := row.Scan(&number)
-	return number, err
 }
 
 const sessionsForUser = `-- name: SessionsForUser :many
