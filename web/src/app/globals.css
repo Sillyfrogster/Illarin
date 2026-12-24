@@ -476,10 +476,10 @@ img {
   }
 }
 
-/* Moving between Browse and a work: the next page wipes across while the last one steps back, and the cover morphs between them */
+/* opening a work: the old page goes at once, the cover alone travels, and the new page follows */
 ::view-transition-group(.morph) {
   z-index: 10;
-  animation-duration: 560ms;
+  animation-duration: 440ms;
   animation-timing-function: var(--ease-wipe);
 }
 
@@ -488,6 +488,17 @@ img {
   height: 100%;
   object-fit: cover;
   object-position: top;
+  overflow: clip;
+  mix-blend-mode: normal;
+}
+
+/* the old picture stays until the new one covers it, so there is never a hole or a second face */
+::view-transition-old(.morph) {
+  animation: 40ms linear 70ms both leave;
+}
+
+::view-transition-new(.morph) {
+  animation: 70ms linear both fade;
 }
 
 /* The page's group takes the new page's place, so the leaving page is lifted by how far it was scrolled to stay where it was */
@@ -495,38 +506,18 @@ html:active-view-transition-type(nav-forward, nav-back)::view-transition-old(
     .page
   ) {
   translate: 0 calc(-1 * var(--leave-scroll, 0px));
-  transform-origin: 50% calc(var(--leave-scroll, 0px) + 50vh);
-  animation: 560ms var(--ease-wipe) both page-step-back;
+  animation: 120ms linear both leave;
 }
 
-html:active-view-transition-type(nav-back)::view-transition-old(.page) {
-  --step: 48px;
+html:active-view-transition-type(nav-forward, nav-back)::view-transition-new(
+    .page
+  ) {
+  animation: 300ms var(--ease-wipe) 80ms both page-in;
 }
 
-html:active-view-transition-type(nav-forward)::view-transition-new(.page) {
-  --wipe-from: inset(0 0 0 100%);
-  animation: 560ms var(--ease-wipe) both page-wipe;
-}
-
-html:active-view-transition-type(nav-back)::view-transition-new(.page) {
-  --wipe-from: inset(0 100% 0 0);
-  animation: 560ms var(--ease-wipe) both page-wipe;
-}
-
-@keyframes page-step-back {
-  to {
-    opacity: 0.25;
-    filter: blur(2px);
-    transform: translateX(var(--step, -48px)) scale(0.98);
-  }
-}
-
-@keyframes page-wipe {
+@keyframes page-in {
   from {
-    clip-path: var(--wipe-from);
-  }
-  to {
-    clip-path: inset(0);
+    opacity: 0;
   }
 }
 

@@ -1,5 +1,7 @@
+import { useState } from "react";
 import type { BrowseType, BrowseWork, NsfwPreference } from "@/lib/api/query";
 import { cn } from "@/lib/cn";
+import { cameBack } from "@/lib/cover-return";
 import { BrowseCard } from "./BrowseCard";
 import { Listing, Screen } from "./Listing";
 
@@ -33,10 +35,12 @@ export function WorkList({
   type?: BrowseType;
   works: BrowseWork[];
 }) {
+  const [back] = useState(cameBack);
   const form = type ? FORMS[type] : "listings";
   return (
     <ul
       className={cn("work-list m-0 grid list-none p-0", FORM_GRIDS[form])}
+      data-back={back}
       data-form={form}
     >
       {works.map((work, index) => {

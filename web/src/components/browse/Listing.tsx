@@ -2,13 +2,14 @@
 
 import { Download, EyeOff } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useState, ViewTransition } from "react";
 import type { BrowseWork, NsfwPreference } from "@/lib/api/query";
 import { appOnly } from "@/lib/one-app";
 import { workDisplayName } from "@/lib/work-name";
 import { workHref } from "@/lib/work-url";
 import { fill, shortName } from "@/lib/work-view";
 import { BareCover } from "./BareCover";
+import { useOpening } from "./use-opening";
 
 const COMPACT = new Intl.NumberFormat("en-US", {
   notation: "compact",
@@ -27,28 +28,37 @@ export function Listing({
   const [failed, setFailed] = useState(false);
   const about = fill(work.blurb, shortName(work.name)).trim();
   const app = appOnly(work);
+  const { box, open, opening, travels } = useOpening(work.id);
   return (
-    <li className="group/card relative flex min-w-0 gap-4 sm:gap-5">
-      <div className="relative size-28 shrink-0 overflow-hidden rounded-control bg-inset sm:size-36">
-        {work.cover && !failed ? (
-          // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.
-          <img
-            alt=""
-            className="size-full object-cover object-top transition-transform duration-500 ease-(--ease-wipe) group-hover/card:scale-[1.04] motion-reduce:transition-none"
-            height={work.cover.height}
-            loading={eager ? "eager" : "lazy"}
-            onError={() => setFailed(true)}
-            src={work.cover.url}
-            width={work.cover.width}
-          />
-        ) : (
-          <BareCover type={work.type} />
-        )}
-        {work.isNsfw && preference !== "shown" ? <AdultMark /> : null}
-      </div>
+    <li
+      className="group/card relative flex min-w-0 gap-4 has-[[data-returning]]:z-60 sm:gap-5"
+      data-opening={opening}
+    >
+      <ViewTransition {...travels}>
+        <div
+          ref={box}
+          className="relative size-28 shrink-0 overflow-hidden rounded-control bg-inset sm:size-36"
+        >
+          {work.cover && !failed ? (
+            // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.
+            <img
+              alt=""
+              className="size-full object-cover object-top transition-transform duration-500 ease-(--ease-wipe) group-hover/card:scale-[1.04] motion-reduce:transition-none"
+              height={work.cover.height}
+              loading={eager ? "eager" : "lazy"}
+              onError={() => setFailed(true)}
+              src={work.cover.url}
+              width={work.cover.width}
+            />
+          ) : (
+            <BareCover type={work.type} />
+          )}
+          {work.isNsfw && preference !== "shown" ? <AdultMark /> : null}
+        </div>
+      </ViewTransition>
       <div className="flex min-w-0 flex-1 flex-col py-0.5">
         <h3 className="line-clamp-2 text-article leading-snug font-semibold text-balance [overflow-wrap:anywhere]">
-          <Name work={work} />
+          <Name open={open} work={work} />
         </h3>
         {about.length > 8 ? (
           <p className="mt-1.5 line-clamp-3 text-ui leading-normal text-ink/75">
@@ -63,8 +73,12 @@ export function Listing({
 
 export function Screen({ eager, work }: { eager: boolean; work: BrowseWork }) {
   const at = `/app-pictures/${work.id}/chat`;
+  const { open, opening } = useOpening(work.id);
   return (
-    <li className="group/card relative flex min-w-0 flex-col">
+    <li
+      className="group/card relative flex min-w-0 flex-col"
+      data-opening={opening}
+    >
       <div className="relative">
         {/* biome-ignore lint/performance/noImgElement: The pictures are stored in the sizes used here. */}
         <img
@@ -90,7 +104,7 @@ export function Screen({ eager, work }: { eager: boolean; work: BrowseWork }) {
       </div>
       <div className="flex min-w-0 flex-1 flex-col pt-3.5">
         <h3 className="line-clamp-1 text-article leading-snug font-semibold [overflow-wrap:anywhere]">
-          <Name work={work} />
+          <Name open={open} work={work} />
         </h3>
         <Foot app={appOnly(work)} work={work} />
       </div>
@@ -98,11 +112,18 @@ export function Screen({ eager, work }: { eager: boolean; work: BrowseWork }) {
   );
 }
 
-function Name({ work }: { work: BrowseWork }): ReactNode {
+function Name({
+  open,
+  work,
+}: {
+  open: () => void;
+  work: BrowseWork;
+}): ReactNode {
   return (
     <Link
       className="text-ink outline-none group-hover/card:text-accent before:absolute before:inset-0 before:z-1 before:rounded-control focus-visible:before:ring-2 focus-visible:before:ring-accent"
       href={workHref(work.id, work.name)}
+      onNavigate={open}
       transitionTypes={["nav-forward"]}
     >
       {workDisplayName(work.name)}

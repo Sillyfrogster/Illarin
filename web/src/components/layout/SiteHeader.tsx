@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useMotionValueEvent, useScroll } from "framer-motion";
+import { useMotionValueEvent, useScroll } from "framer-motion";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -9,7 +9,6 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { Button } from "@/components/ui/button";
 import { cn, navLink } from "@/lib/cn";
-import { timing } from "@/lib/timing";
 import { AccountMenu } from "./AccountMenu";
 import { BROWSE, UPLOAD } from "./destinations";
 import { HeaderSearch } from "./HeaderSearch";
@@ -44,22 +43,29 @@ export function SiteHeader() {
       setHidden(true);
   });
 
+  const shownFor = useRef(pathname);
+  const arrived = shownFor.current !== pathname;
+  const away = hidden && !arrived;
   useEffect(() => {
-    if (pathname) setHidden(false);
+    shownFor.current = pathname;
+    setHidden(false);
   }, [pathname]);
 
   useEffect(() => setScrolled(scrollY.get() > 0), [scrollY]);
 
   return (
-    <motion.header
-      animate={{ y: hidden ? -160 : 0 }}
-      className="sticky top-0 z-80 border-b border-transparent transition-colors duration-240 [view-transition-name:site-header] data-[scrolled=true]:border-rule data-[scrolled=true]:bg-field"
+    <header
+      className={cn(
+        "sticky top-0 z-80 border-b border-transparent ease-(--ease-wipe) [view-transition-name:site-header] data-[scrolled=true]:border-rule data-[scrolled=true]:bg-field",
+        arrived
+          ? "transition-none"
+          : "transition-[translate,background-color,border-color] duration-240",
+        away && "-translate-y-40",
+      )}
       data-scrolled={scrolled}
-      data-site-header-hidden={hidden}
-      initial={false}
+      data-site-header-hidden={away}
       onFocusCapture={() => setHidden(false)}
       ref={header}
-      transition={timing.settle}
     >
       <div className={cn(shellClasses, ROW)}>
         <Link
@@ -96,6 +102,6 @@ export function SiteHeader() {
           <AccountMenu />
         </div>
       </div>
-    </motion.header>
+    </header>
   );
 }

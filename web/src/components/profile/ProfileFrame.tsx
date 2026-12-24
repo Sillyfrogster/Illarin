@@ -292,9 +292,7 @@ function Actions() {
       {profile.isOwner ? (
         <Customize className="px-3 font-semibold" />
       ) : (
-        <div className="w-26">
-          <Follow />
-        </div>
+        <Follow />
       )}
       {profile.isOwner ? (
         <CopyButton label="Copy this profile's address" text={address} />
@@ -367,11 +365,5 @@ function Others() {
 
 function BarAction() {
   const { profile } = useProfile();
-  return profile.isOwner ? (
-    <Customize />
-  ) : (
-    <div className="w-32">
-      <Follow />
-    </div>
-  );
+  return profile.isOwner ? <Customize /> : <Follow />;
 }

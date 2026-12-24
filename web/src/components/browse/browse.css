@@ -24,9 +24,18 @@
   }
 }
 
+/* the pressed cover stays lit while its page is fetched */
+.work-list > li {
+  transition: opacity 200ms;
+}
+
+.work-list:has([data-opening="true"]) > li:not([data-opening="true"]) {
+  opacity: 0.3;
+}
+
 /* a new list settles upward, the first works a moment before the rest */
 @media (prefers-reduced-motion: no-preference) {
-  .work-list > li {
+  .work-list:not([data-back="true"]) > li {
     animation: work-settle 420ms var(--ease-wipe) backwards;
     animation-delay: calc(min(var(--at, 0), 9) * 26ms);
   }

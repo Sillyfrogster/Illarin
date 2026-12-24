@@ -261,7 +261,7 @@ const groups: [string, RegExp][] = [
   ],
   [
     "Notifications and following",
-    /(?:\/notifications\/|\/notify\/|notification-inbox|work-follow|\/follow\/)/,
+    /(?:\/notifications\/|\/notify\/|notification-inbox|\/follow\/)/,
   ],
   [
     "Landing and browse",

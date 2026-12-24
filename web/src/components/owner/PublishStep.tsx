@@ -1,7 +1,9 @@
 "use client";
 
 import { Globe, Link2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { CoverWings } from "@/components/brand/CoverWings";
+import { carry, coverPicture, shownCover } from "@/components/brand/carry";
 import { Wings } from "@/components/brand/Wings";
 import { ChangeList } from "@/components/changes/ChangeList";
 import { Button } from "@/components/ui/button";
@@ -63,6 +65,8 @@ export function PublishStep({
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [trouble, setTrouble] = useState("");
+  const [picture] = useState(coverPicture);
+  const wings = useRef<HTMLDivElement>(null);
   const [missing, setMissing] = useState<ReadinessItem[]>(
     (work.readiness ?? []).filter(
       (item) => !item.met && item.id !== "adult_content",
@@ -109,19 +113,50 @@ export function PublishStep({
     setMissing(answer.readiness?.filter((item) => !item.met) ?? []);
   }
 
+  // the butterfly takes the cover back to the page behind, where the work now is
+  function finish() {
+    const from = wings.current?.getBoundingClientRect();
+    const cover = shownCover();
+    onClose();
+    if (from && picture)
+      carry({
+        from,
+        onLand: () =>
+          cover?.animate(
+            [
+              { filter: "none", scale: 1 },
+              { filter: "brightness(1.25)", offset: 0.3, scale: 1.025 },
+              { filter: "none", scale: 1 },
+            ],
+            { duration: 560, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+          ),
+        picture,
+        to: cover?.getBoundingClientRect(),
+      });
+  }
+
   const title = first ? `Publish this ${kind}` : `Publish version ${next}`;
   const address = `${location.origin}${workHref(work.id, words.name)}`;
   return (
-    <Dialog onOpenChange={(open) => !open && !busy && onClose()} open>
+    <Dialog
+      onOpenChange={(open) => {
+        if (!open && !busy) (done ? finish : onClose)();
+      }}
+      open
+    >
       <DialogContent className="max-w-lg">
         {done ? (
           <div className="grid justify-items-center gap-6 px-6 pt-12 pb-8 text-center sm:px-10">
-            <Wings className="size-20 text-accent" motion="open" />
+            {picture ? (
+              <CoverWings className="w-60" picture={picture} ref={wings} />
+            ) : (
+              <Wings className="size-20 text-accent" motion="open" />
+            )}
             <DialogTitle className="text-title font-semibold text-balance">
               {first ? `${words.name} is published` : `Version ${next} is out`}
             </DialogTitle>
             <InputCopy className="w-full" value={address} />
-            <Button className="w-full" onClick={onClose} variant="primary">
+            <Button className="w-full" onClick={finish} variant="primary">
               Done
             </Button>
           </div>

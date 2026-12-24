@@ -34,10 +34,8 @@ import {
 import { workHref } from "@/lib/work-url";
 import { CompareFormats } from "./CompareFormats";
 import { FileContents } from "./card/FileContents";
-import { flyInto, lift } from "./card/fly";
 import { useCardStage } from "./card/stage";
 import { versionName } from "./card/WorkCard";
-import { FollowOffer } from "./follow/FollowOffer";
 import { InstallProgress } from "./InstallProgress";
 import { useGetWork, type Work } from "./use-get-work";
 
@@ -74,12 +72,11 @@ export function GetWork({
     main,
     original,
     receiving,
-    send: queue,
+    send,
     setup: needed,
     waiting,
   } = useGetWork({ connectedApps: initialApps, sendable, work });
   const setup = primary ? needed : null;
-  const [offering, setOffering] = useState(false);
   const [comparing, setComparing] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
   const installs = installsInApp(work.type);
@@ -97,23 +94,7 @@ export function GetWork({
     return () => clearTimeout(timer);
   }, [downloaded]);
 
-  const picture = work.media.find((image) => image.isCover)?.thumbUrl;
-
-  function takeOff() {
-    lift(stage.card.current);
-    flyInto(stage.card.current, button.current, picture);
-  }
-
-  function downloadStarted() {
-    takeOff();
-    setDownloaded(true);
-    setOffering(true);
-  }
-
-  async function send(app: WorkConnectedApp) {
-    takeOff();
-    if (await queue(app)) setOffering(true);
-  }
+  const downloadStarted = () => setDownloaded(true);
 
   const versionsLine = installedVersionsLine(work);
   const tracks = installs
@@ -153,7 +134,7 @@ export function GetWork({
           <FileContents
             main={backFormat}
             onCompare={downloads.length > 0 ? () => setComparing(true) : null}
-            onDownload={() => setOffering(true)}
+            onDownload={downloadStarted}
             original={original}
             others={downloads.filter((one) => one !== backFormat)}
             sends={sends}
@@ -223,7 +204,6 @@ export function GetWork({
                     workId: work.id,
                     format: backFormat.format,
                   })}
-                  onClick={() => setOffering(true)}
                 >
                   <Download aria-hidden="true" />
                   Download
@@ -300,7 +280,6 @@ export function GetWork({
           onDismiss={() => void dismiss(app)}
         />
       ))}
-      {offering ? <FollowOffer /> : null}
       {versionsLine ? (
         <p className="mt-4 max-w-[42ch] text-meta break-words text-mute">
           {versionsLine}
@@ -423,7 +402,7 @@ function SendButton({
   busy: boolean;
   button: React.RefObject<HTMLElement | null>;
   installs: boolean;
-  onSend: (app: WorkConnectedApp) => Promise<void>;
+  onSend: (app: WorkConnectedApp) => Promise<boolean>;
 }) {
   const pending = isWaiting(app.send);
   return (

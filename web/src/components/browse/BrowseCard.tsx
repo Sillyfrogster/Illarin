@@ -14,7 +14,6 @@ import { CreatorHover } from "@/components/profile/CreatorCard";
 import type { BrowseWork, NsfwPreference, WorkDetail } from "@/lib/api/query";
 import { cn } from "@/lib/cn";
 import { appOnly } from "@/lib/one-app";
-import { holdScroll, workCoverTransition } from "@/lib/view-transitions";
 import { workDisplayName } from "@/lib/work-name";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
@@ -31,6 +30,7 @@ import {
 } from "@/lib/work-view";
 import { BareCover } from "./BareCover";
 import { usePeek, usePrefetchPeek } from "./peek";
+import { useOpening } from "./use-opening";
 
 const REST = 220;
 const DAY = new Intl.DateTimeFormat("en-US", {
@@ -67,7 +67,7 @@ export function BrowseCard({
 }) {
   const [resting, setResting] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [leaving, setLeaving] = useState(false);
+  const { box, open, opening, travels } = useOpening(work.id);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const prefetch = usePrefetchPeek();
   const blurred = work.isNsfw === true && preference !== "shown";
@@ -92,16 +92,15 @@ export function BrowseCard({
 
   return (
     <li
-      className="group/card relative flex min-w-0 flex-col"
+      className="group/card relative flex min-w-0 flex-col has-[[data-returning]]:z-60"
+      data-opening={opening}
       onBlur={leave}
       onFocus={rest}
       onPointerEnter={(event) => event.pointerType === "mouse" && rest()}
       onPointerLeave={leave}
     >
-      <div className="relative">
-        <ViewTransition
-          {...(leaving ? workCoverTransition(work.id) : { default: "none" })}
-        >
+      <div className="relative data-returning:z-3" ref={box}>
+        <ViewTransition {...travels}>
           <div className="relative aspect-3/4 overflow-hidden rounded-control bg-inset">
             {work.cover && !failed ? (
               // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.
@@ -144,10 +143,7 @@ export function BrowseCard({
           <Link
             className="text-ink outline-none group-hover/card:text-accent before:absolute before:inset-0 before:z-1 before:rounded-control focus-visible:before:ring-2 focus-visible:before:ring-accent"
             href={workHref(work.id, work.name)}
-            onClick={() => {
-              holdScroll();
-              setLeaving(true);
-            }}
+            onNavigate={open}
             transitionTypes={["nav-forward"]}
           >
             {name}

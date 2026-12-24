@@ -1,10 +1,9 @@
 import { flushSync } from "react-dom";
+import { still } from "@/lib/still";
 
 export type From = { x: number; y: number };
 
 let latest = 0;
-
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // "move" slides each part to its new place, "paint" spreads the new look out from a point
 export function glide(

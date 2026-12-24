@@ -47,7 +47,7 @@ export function NotificationBell() {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="icon" className="relative text-ink">
-          <Bell aria-hidden="true" />
+          <Bell aria-hidden="true" data-inbox-bell="" />
           <AnimatePresence initial={false}>
             {badge ? (
               <motion.span

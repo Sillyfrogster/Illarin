@@ -58,8 +58,9 @@ export function Slices({
                   if (!on) {
                     event.preventDefault();
                     setWanted(work.id);
-                    return;
                   }
+                }}
+                onNavigate={() => {
                   holdScroll();
                   setLeaving(work.id);
                 }}

@@ -95,15 +95,13 @@ function CreatorCard({ handle, start }: { handle: string; start?: Profile }) {
             picture={profile?.avatar}
           />
           {profile && !profile.isOwner ? (
-            <div className="w-32">
-              <FollowButton
-                following={profile.following ?? false}
-                handle={handle}
-                onChange={(following, followers) =>
-                  setChanged({ following, followers })
-                }
-              />
-            </div>
+            <FollowButton
+              following={profile.following ?? false}
+              handle={handle}
+              onChange={(following, followers) =>
+                setChanged({ following, followers })
+              }
+            />
           ) : null}
         </div>
         <Link

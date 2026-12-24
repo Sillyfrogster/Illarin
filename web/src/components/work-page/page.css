@@ -750,15 +750,15 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .name-word > span {
-    animation: name-in 0.85s var(--ease-wipe) backwards;
-    animation-delay: calc(120ms + var(--at) * 70ms);
+    animation: name-in 0.42s var(--ease-wipe) backwards;
+    animation-delay: calc(40ms + min(var(--at), 5) * 25ms);
   }
   .follow-in {
-    animation: follow-in 0.7s var(--ease-wipe) backwards;
-    animation-delay: calc(140ms + var(--at, 1) * 70ms);
+    animation: follow-in 0.36s var(--ease-wipe) backwards;
+    animation-delay: calc(60ms + var(--at, 1) * 25ms);
   }
   .facts {
-    animation: facts-in 0.9s var(--ease-wipe) 380ms backwards;
+    animation: facts-in 0.4s var(--ease-wipe) 160ms backwards;
   }
   .swap {
     animation: swap 0.38s var(--ease-wipe) both;
@@ -768,8 +768,8 @@
     animation-delay: calc(var(--w) * 5ms);
   }
   .deal[data-seen="true"] > * {
-    animation: deal-in 0.75s var(--ease-wipe) backwards;
-    animation-delay: calc(min(var(--n, 0), 8) * 65ms);
+    animation: deal-in 0.45s var(--ease-wipe) backwards;
+    animation-delay: calc(min(var(--n, 0), 8) * 40ms);
   }
   .deal[data-seen="false"] > * {
     opacity: 0;

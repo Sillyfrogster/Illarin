@@ -1,6 +1,5 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
 import {
   ChevronDown,
   CircleAlert,
@@ -18,6 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { carry, coverPicture } from "@/components/brand/carry";
 import { Wings } from "@/components/brand/Wings";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,9 +25,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Roll } from "@/components/ui/roll";
 import { Spinner } from "@/components/ui/spinner";
 import type { WorkConnectedApp } from "@/lib/api/query";
 import { cn, focusRing } from "@/lib/cn";
+import { ring } from "@/lib/ring";
 import {
   downloadAddress,
   isWaiting,
@@ -37,10 +39,9 @@ import {
 import { workHref } from "@/lib/work-url";
 import { CompareFormats } from "./CompareFormats";
 import { leftOut } from "./card/FileContents";
-import { flyInto } from "./card/fly";
 import { useCardStage } from "./card/stage";
 import { versionName } from "./card/WorkCard";
-import { FollowOffer } from "./follow/FollowOffer";
+import { useWorkFollowing } from "./follow/state";
 import { OlderButton, SendSetupBox, useOlderDownload } from "./GetWork";
 import { useGetWork, type Work } from "./use-get-work";
 
@@ -97,31 +98,11 @@ export function GetProvider({
   );
 }
 
-function takeOff(target: HTMLElement | null, work: Work) {
-  const art = [...document.querySelectorAll<HTMLElement>("[data-card-art]")]
-    .filter((one) => one.checkVisibility({ opacityProperty: true }))
-    .find((one) => one.getBoundingClientRect().bottom > 0);
-  const cover = work.media.find((one) => one.isCover)?.thumbUrl;
-  if (art) flyInto(art, target, cover);
-}
-
-function Roll({ children, id }: { children: ReactNode; id: string }) {
-  return (
-    <span className="grid overflow-clip [clip-path:inset(-2px)]">
-      <AnimatePresence initial={false}>
-        <motion.span
-          animate={{ y: 0, opacity: 1 }}
-          className="col-start-1 row-start-1 inline-flex items-center justify-center gap-2"
-          exit={{ y: "-110%", opacity: 0 }}
-          initial={{ y: "110%", opacity: 0 }}
-          key={id}
-          transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-        >
-          {children}
-        </motion.span>
-      </AnimatePresence>
-    </span>
-  );
+// the cover leaves from the button that was pressed, so the eye never has to look for it
+function takeOff(button: HTMLElement | null) {
+  const icon = button?.querySelector("svg") ?? button;
+  if (icon)
+    carry({ from: icon.getBoundingClientRect(), picture: coverPicture() });
 }
 
 function MainButton({ small = false }: { small?: boolean }) {
@@ -143,14 +124,22 @@ function MainButton({ small = false }: { small?: boolean }) {
         className={joined}
         onClick={async () => {
           if (pending || busy) return;
-          takeOff(button.current, work);
+          takeOff(button.current);
           if (await send(app)) got();
         }}
         ref={button}
         size={size}
         variant="primary"
       >
-        <Roll id={pending ? "sent" : "send"}>
+        <Roll
+          id={pending ? "sent" : "send"}
+          widest={
+            <>
+              <Send />
+              {small ? "Send again" : `Sending to ${app.name}`}
+            </>
+          }
+        >
           {pending ? <Spinner /> : <Send aria-hidden="true" />}
           {small
             ? pending
@@ -175,11 +164,21 @@ function MainButton({ small = false }: { small?: boolean }) {
       <a
         href={downloadAddress({ workId: work.id, format: main.format.format })}
         onClick={() => {
-          takeOff(button.current, work);
+          takeOff(button.current);
           got();
         }}
       >
-        <Roll id={done ? "done" : "get"}>
+        <Roll
+          id={done ? "done" : "get"}
+          widest={
+            <>
+              <span className="size-5" />
+              {main.label && !small
+                ? `Download for ${main.label}`
+                : "Downloaded"}
+            </>
+          }
+        >
           {done ? (
             <Wings className="size-5!" motion="open" />
           ) : (
@@ -208,8 +207,7 @@ function standing(app: WorkConnectedApp): string {
 }
 
 function AppRow({ app }: { app: WorkConnectedApp }) {
-  const { busy, dismiss, enableReceive, enablingApp, got, send, work } =
-    useGet();
+  const { busy, dismiss, enableReceive, enablingApp, got, send } = useGet();
   const button = useRef<HTMLButtonElement>(null);
   const waiting = isWaiting(app.send);
   const fits = app.formatSupported && app.installSupported;
@@ -242,7 +240,7 @@ function AppRow({ app }: { app: WorkConnectedApp }) {
         <Button
           disabled={busy}
           onClick={async () => {
-            takeOff(button.current, work);
+            takeOff(button.current);
             if (await send(app)) got();
           }}
           ref={button}
@@ -398,6 +396,11 @@ export function Get({ aside }: { aside?: ReactNode }) {
   const { viewing } = useCardStage();
   const older = useOlderDownload(work.id, viewing?.number ?? null);
   const button = useRef<HTMLElement>(null);
+  const unasked = useWorkFollowing()?.follow.state === "none";
+  useEffect(() => {
+    if (taken && unasked)
+      ring(document.querySelector("[data-follow] svg"), 900);
+  }, [taken, unasked]);
   if (!main) {
     if (!setup || setup.kind === "loading") return aside;
     return (
@@ -424,18 +427,20 @@ export function Get({ aside }: { aside?: ReactNode }) {
       : [];
   const line = viewing
     ? "An older version."
-    : app
-      ? waiting
-        ? `Keep ${app.appName} open and it arrives on its own.`
-        : [app.appName, standing(app)].filter(Boolean).join(" · ")
-      : main.kind === "download"
-        ? [
-            main.format.label,
-            readers.length ? `works in ${names.format(readers)}` : "",
-          ]
-            .filter(Boolean)
-            .join(" · ")
-        : "";
+    : taken && !app && unasked
+      ? `Follow to hear when this ${typeLabel} updates.`
+      : app
+        ? waiting
+          ? `Keep ${app.appName} open and it arrives on its own.`
+          : [app.appName, standing(app)].filter(Boolean).join(" · ")
+        : main.kind === "download"
+          ? [
+              main.format.label,
+              readers.length ? `works in ${names.format(readers)}` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : "";
   return (
     <div data-get="">
       <div className="flex flex-wrap items-center gap-2">
@@ -479,7 +484,6 @@ export function Get({ aside }: { aside?: ReactNode }) {
           </button>
         ) : null}
       </div>
-      {taken ? <FollowOffer /> : null}
     </div>
   );
 }

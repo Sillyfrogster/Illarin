@@ -1,6 +1,5 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import {
   followWork,
@@ -8,16 +7,11 @@ import {
   type WorkFollow,
 } from "@/lib/api/notifications";
 import { useAuth } from "@/lib/auth";
-import { rememberNotNow, saidNotNow } from "@/lib/work-follow";
 
 export type WorkFollowing = {
+  change: (start: boolean) => Promise<string | undefined>;
   follow: WorkFollow;
   typeName: string;
-  pending: boolean;
-  failure: string | null;
-  change: (start: boolean) => void;
-  notNow: boolean;
-  sayNotNow: () => void;
 };
 
 type Changed = { from: WorkFollow | undefined; to: WorkFollow };
@@ -38,26 +32,24 @@ export function WorkFollowProvider({
 }) {
   const { account } = useAuth();
   const [changed, setChanged] = useState<Changed | null>(null);
-  const [declined, setDeclined] = useState(false);
-  const mutation = useMutation({
-    mutationFn: (start: boolean) =>
-      start ? followWork(workId) : stopFollowingWork(workId),
-    onSuccess: (to) => setChanged({ from: initial, to }),
-  });
   const follow = changed && changed.from === initial ? changed.to : initial;
   const value: WorkFollowing | null =
     follow && account !== null
       ? {
+          change: async (start) => {
+            try {
+              const to = await (start
+                ? followWork(workId)
+                : stopFollowingWork(workId));
+              setChanged({ from: initial, to });
+            } catch (error) {
+              return error instanceof Error
+                ? error.message
+                : "That didn’t work. Try again.";
+            }
+          },
           follow,
           typeName,
-          pending: mutation.isPending,
-          failure: mutation.error ? mutation.error.message : null,
-          change: (start) => mutation.mutate(start),
-          notNow: declined || saidNotNow(workId),
-          sayNotNow: () => {
-            rememberNotNow(workId);
-            setDeclined(true);
-          },
         }
       : null;
   return (

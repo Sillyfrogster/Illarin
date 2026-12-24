@@ -5,12 +5,14 @@ import { Eye, Move } from "lucide-react";
 import {
   type CSSProperties,
   type PointerEvent,
+  useEffect,
   useRef,
   ViewTransition,
 } from "react";
 import { Button } from "@/components/ui/button";
 import { ImageZoom } from "@/components/ui/image-zoom";
 import { cn } from "@/lib/cn";
+import { leaveCover, onGoingBack } from "@/lib/cover-return";
 import type { PageTheme } from "@/lib/page-theme";
 import { workCoverTransition } from "@/lib/view-transitions";
 import type { FrameView, Picture } from "@/lib/work-view";
@@ -46,6 +48,11 @@ export function Art({ shown }: { shown: Picture }) {
   const { art, clear, editing, picture, show, source, theme, view } = usePage();
   const now = picture(art) ?? shown;
   const over = now === shown ? undefined : now;
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(
+    () => onGoingBack(() => leaveCover(view.id, box.current)),
+    [view.id],
+  );
   return (
     <div
       className="top-art glides"
@@ -55,7 +62,7 @@ export function Art({ shown }: { shown: Picture }) {
       style={{ "--part": "top-art" } as CSSProperties}
     >
       <ViewTransition {...workCoverTransition(view.id)}>
-        <div className="top-art-picture" data-card-art="">
+        <div className="top-art-picture" data-card-art="" ref={box}>
           <ImageZoom
             alt={view.name}
             className="size-full [&_[data-rmiz-content]]:size-full [&_[data-rmiz]]:size-full"
