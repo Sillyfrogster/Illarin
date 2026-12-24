@@ -34,6 +34,7 @@ func Register(routes api.Routes, h *Handlers) {
 	routes.Handle(http.MethodGet, "/v1/formats", d.JSON, h.GetFormatTable)
 	routes.Handle(http.MethodGet, "/download/:id", d.Download, h.DownloadSource)
 	routes.Handle(http.MethodGet, "/download/:id/:format", d.Download, h.DownloadExport)
+	routes.Handle(http.MethodGet, "/v1/account/copy", d.Download, h.DownloadAccountCopy)
 	registerAliases(routes, h)
 }
 
