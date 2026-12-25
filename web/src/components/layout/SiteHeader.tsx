@@ -59,10 +59,10 @@ export function SiteHeader() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-80 border-b border-transparent ease-(--ease-wipe) [view-transition-name:site-header] data-[scrolled=true]:border-rule data-[scrolled=true]:bg-field",
+        "bar-fade sticky top-0 z-80 ease-(--ease-wipe) [view-transition-name:site-header] data-[scrolled=true]:bg-field",
         arrived
           ? "transition-none"
-          : "transition-[translate,background-color,border-color] duration-240",
+          : "transition-[translate,background-color] duration-240",
         away && "-translate-y-40",
       )}
       data-scrolled={scrolled}

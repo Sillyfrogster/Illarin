@@ -130,7 +130,7 @@ export function Customize({
   return (
     <aside
       aria-label="Customize page"
-      className="dock fixed right-0 bottom-0 z-75 flex w-full flex-col border-l border-rule bg-plane text-ink shadow-popover max-lg:h-[56svh] max-lg:rounded-t-card max-lg:border-t lg:border-t lg:w-(--panel-width)"
+      className="dock fixed right-0 bottom-0 z-75 flex w-full flex-col border-l border-rule bg-plane text-ink shadow-popover max-lg:h-[56svh] max-lg:rounded-t-card max-lg:border-t lg:w-(--panel-width)"
       style={themeStyle({})}
     >
       <div className="border-b border-rule px-5 py-3">

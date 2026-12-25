@@ -1037,6 +1037,9 @@ html[data-glide] main {
   :root:has([data-site-header-hidden="true"]) .dock {
     top: 0;
   }
+  :root:has(.dock) header.bar-fade::after {
+    right: 24rem;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

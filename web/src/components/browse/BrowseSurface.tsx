@@ -153,7 +153,10 @@ export function BrowseSurface({
       ) : null}
 
       <div className="scroll-mt-(--header-height)" ref={top} />
-      <div className="sticky top-(--site-header-offset) z-20 -mx-(--gutter) flex flex-wrap items-center justify-between gap-x-6 gap-y-1 bg-field px-(--gutter) py-2 transition-[top] duration-240 ease-(--ease-wipe) max-lg:flex-col max-lg:flex-nowrap max-lg:items-stretch">
+      <div
+        data-under-header
+        className="bar-fade sticky top-(--site-header-offset) z-20 -mx-(--gutter) flex flex-wrap items-center justify-between gap-x-6 gap-y-1 bg-field px-(--gutter) py-2 transition-[top] duration-240 ease-(--ease-wipe) max-lg:flex-col max-lg:flex-nowrap max-lg:items-stretch"
+      >
         <Kinds filters={filters} navigate={navigate} overview={overview} />
         <FilterLine
           adultOpen={adultOpen}

@@ -59,8 +59,9 @@ export function Bar({
 
   return (
     <div
-      className="bar border-b border-rule bg-field"
+      className="bar bar-fade bg-field"
       data-shown={shown}
+      data-under-header={shown || undefined}
       inert={!shown}
     >
       <div className={cn(shellClasses, "flex h-14 items-center gap-5")}>
@@ -96,7 +97,7 @@ export function Bar({
               {one.label}
               {one.id === here ? (
                 <motion.span
-                  className="absolute inset-x-0 bottom-0 h-0.5 bg-accent"
+                  className="absolute inset-x-0 bottom-2.5 h-0.5 rounded-full bg-accent"
                   layoutId="here"
                   transition={timing.settle}
                 />

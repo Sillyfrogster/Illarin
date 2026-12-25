@@ -287,6 +287,25 @@ body {
   text-wrap: pretty;
 }
 
+/* the page fades out as it goes under a bar that stays at the top */
+.bar-fade::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 1.25rem;
+  background: linear-gradient(var(--v-field), transparent);
+  pointer-events: none;
+  transition: opacity 240ms;
+}
+
+/* the lowest bar is the only one that fades, or the header would dim the one under it */
+[data-scrolled="false"].bar-fade::after,
+:root:has([data-under-header]) header.bar-fade::after {
+  opacity: 0;
+}
+
 /* A grey fill on a raised panel steps up once so it still reads against the panel in dark mode */
 .bg-plane {
   --v-fill: light-dark(#efefef, #262626);

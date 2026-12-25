@@ -12,7 +12,10 @@ export function BlogMasthead({ categories }: { categories: BlogCategory[] }) {
     pathname === BLOG_HOME || pathname.startsWith(`${BLOG_HOME}/page/`);
 
   return (
-    <div className="sticky top-[var(--site-header-offset)] z-70 border-b border-rule bg-field">
+    <div
+      className="bar-fade sticky top-[var(--site-header-offset)] z-70 bg-field"
+      data-under-header
+    >
       <div className="mx-auto flex w-full max-w-[var(--shell)] flex-wrap items-center justify-between gap-x-6 px-[var(--gutter)] py-2 sm:min-h-14 sm:flex-nowrap sm:py-0">
         <div className="flex min-w-0 items-center">
           <Link
