@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import { Welcome } from "@/components/account/Welcome";
 import { fetchApps } from "@/lib/api/query";
-import { uploadCovers } from "@/lib/home";
 import { safeInternalReturnPath } from "@/lib/internal-return";
 import { ownSession } from "@/lib/own-session";
+import { uploadCovers } from "@/lib/popular-works";
 
 export const metadata = { title: "Welcome" };
 

@@ -1,67 +1,26 @@
 import "server-only";
 import { join } from "node:path";
 import image from "sharp";
-import {
-  type BrowseType,
-  type BrowseWork,
-  fetchWork,
-  fetchWorks,
-} from "@/lib/api/query";
+import { type BrowseWork, fetchWork } from "@/lib/api/query";
 import { appPictures } from "./app-pictures";
 import { readCover } from "./cover-tones";
-import type { HomeLook, HomeWork, HomeWorks } from "./home-works";
+import type { HomeLook, HomeWorks } from "./home-works";
+import {
+  ADULT,
+  fromManyCreators,
+  popular,
+  sharp,
+  shown,
+} from "./popular-works";
 import { workDisplayName } from "./work-name";
-import { TYPE_LABELS } from "./work-types";
 import { workHref } from "./work-url";
 import { fill, shortName, spokenLines } from "./work-view";
 
 const WALL = 36;
 const EXAMPLES = 4;
 const LOOKS = 4;
-const SHARPEST = 480;
-const BROADEST = 1.2;
 const PER_CREATOR = 2;
 const TRIED = 6;
-const ADULT =
-  /\b(nsfw|adult|smut|erotic\w*|sex\w*|lewd|porn\w*|hentai|fetish|kink\w*)\b/i;
-
-// Home is the same for everyone, so it never follows the reader's own adult setting
-function fitForHome(work: BrowseWork) {
-  const said = [work.name, work.blurb, ...work.tags.map((tag) => tag.value)];
-  return !work.isNsfw && !ADULT.test(said.join(" "));
-}
-
-const popular = (type: BrowseType) =>
-  fetchWorks({ limit: 24, nsfw: "hidden", sort: "downloads", type }, "")
-    .then((page) => page.items.filter(fitForHome))
-    .catch((): BrowseWork[] => []);
-
-function sharp({ cover }: BrowseWork) {
-  return (
-    cover && cover.width >= SHARPEST && cover.width / cover.height < BROADEST
-  );
-}
-
-function shown(work: BrowseWork): HomeWork {
-  return {
-    cover: work.cover?.url ?? "",
-    creator: work.creator,
-    href: workHref(work.id, work.name),
-    id: work.id,
-    kind: TYPE_LABELS[work.type],
-    name: workDisplayName(work.name),
-  };
-}
-
-function fromManyCreators(works: BrowseWork[], each: number) {
-  const seen = new Map<string, number>();
-  return works.filter((work) => {
-    const already = seen.get(work.creator) ?? 0;
-    seen.set(work.creator, already + 1);
-    return already < each;
-  });
-}
-
 // two characters, then a theme, two more, then a preset, so no kind crowds together
 function wallOf(
   characters: BrowseWork[],
@@ -148,20 +107,6 @@ async function madeOf(characters: BrowseWork[]): Promise<HomeWorks["made"]> {
         work: shown(work),
       };
   }
-}
-
-// the creator's own covers, or popular characters until they have a sharp one of their own
-export async function uploadCovers(handle?: string): Promise<HomeWork[]> {
-  const own = handle
-    ? await fetchWorks({ creator: handle, limit: 12, nsfw: "hidden" }, "")
-        .then((page) =>
-          page.items.filter((one) => fitForHome(one) && sharp(one)),
-        )
-        .catch((): BrowseWork[] => [])
-    : [];
-  if (own.length) return own.map(shown);
-  const characters = (await popular("character")).filter(sharp);
-  return fromManyCreators(characters, 1).slice(0, 8).map(shown);
 }
 
 export async function homeWorks(): Promise<HomeWorks> {

@@ -1,6 +1,6 @@
 import { SignUp } from "@/components/account/SignUp";
-import { uploadCovers } from "@/lib/home";
 import { safeInternalReturnPath } from "@/lib/internal-return";
+import { uploadCovers } from "@/lib/popular-works";
 
 export const metadata = { title: "Create an account" };
 

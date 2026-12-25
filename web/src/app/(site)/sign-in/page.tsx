@@ -1,6 +1,6 @@
 import { SignIn } from "@/components/account/SignIn";
-import { uploadCovers } from "@/lib/home";
 import { safeInternalReturnPath } from "@/lib/internal-return";
+import { uploadCovers } from "@/lib/popular-works";
 
 const DISCORD_ERRORS: Record<string, string> = {
   barred:

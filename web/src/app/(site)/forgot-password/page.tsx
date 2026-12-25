@@ -1,5 +1,5 @@
 import { ForgotPassword } from "@/components/account/ForgotPassword";
-import { uploadCovers } from "@/lib/home";
+import { uploadCovers } from "@/lib/popular-works";
 
 export const metadata = { title: "Reset your password" };
 

@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { api } from "@/lib/api/client";
 import type { SessionState } from "@/lib/api/shapes";
-import { uploadCovers } from "@/lib/home";
+import { uploadCovers } from "@/lib/popular-works";
 import { pageMetadata } from "@/lib/site-metadata";
 import { UploadFlow } from "./UploadFlow";
 

@@ -1,8 +1,8 @@
 import { cookies } from "next/headers";
 import { LinkPage } from "@/components/connect/LinkPage";
 import { fetchWork } from "@/lib/api/query";
-import { uploadCovers } from "@/lib/home";
 import { safeInternalReturnPath } from "@/lib/internal-return";
+import { uploadCovers } from "@/lib/popular-works";
 import { pageMetadata } from "@/lib/site-metadata";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { isWorkId, workHref } from "@/lib/work-url";

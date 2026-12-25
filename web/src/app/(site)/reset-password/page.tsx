@@ -1,5 +1,5 @@
 import { NewPassword } from "@/components/account/NewPassword";
-import { uploadCovers } from "@/lib/home";
+import { uploadCovers } from "@/lib/popular-works";
 
 export const metadata = { title: "Choose a new password" };
 
