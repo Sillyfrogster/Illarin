@@ -50,25 +50,3 @@ export function pickedColor(picked: string, before: string): string {
   const alpha = before.split(/[\s,/]+/)[3]?.replace(")", "");
   return alpha ? `rgba(${r}, ${g}, ${b}, ${alpha})` : `rgb(${r}, ${g}, ${b})`;
 }
-
-export function themeAccent(
-  text: string | undefined,
-): { css: string; label: string } | null {
-  if (!text) return null;
-  try {
-    const value = JSON.parse(text) as { h?: unknown; s?: unknown; l?: unknown };
-    if (
-      typeof value.h !== "number" ||
-      typeof value.s !== "number" ||
-      typeof value.l !== "number"
-    ) {
-      return null;
-    }
-    return {
-      css: `hsl(${value.h} ${value.s}% ${value.l}%)`,
-      label: `${value.h}° · ${value.s}% · ${value.l}%`,
-    };
-  } catch {
-    return null;
-  }
-}

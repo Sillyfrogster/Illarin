@@ -9,29 +9,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import type { WorkElement } from "@/lib/api/query";
-
-export function promptsMadePublic(
-  previous: WorkElement,
-  next: WorkElement,
-): string[] {
-  if (
-    previous.type !== "prompt_list" ||
-    next.type !== "prompt_list" ||
-    !("fragments" in previous.content) ||
-    !("fragments" in next.content)
-  ) {
-    return [];
-  }
-  const wasPrivate = new Set(
-    previous.content.fragments
-      .filter((fragment) => fragment.private)
-      .map((fragment) => fragment.id),
-  );
-  return next.content.fragments
-    .filter((fragment) => wasPrivate.has(fragment.id) && !fragment.private)
-    .map((fragment) => fragment.name || "an untitled prompt");
-}
 
 export function MakePublicConfirmation({
   prompts,

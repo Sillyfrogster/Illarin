@@ -119,7 +119,6 @@
 
   --animate-pulse: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   --animate-sweep: sweep 1.4s var(--ease-wipe) infinite;
-  --animate-cell-in: cell-in 240ms var(--ease-wipe) both;
   --animate-trace: trace 1.4s linear infinite;
   --animate-pop: pop 120ms var(--ease-wipe);
   --animate-fade: fade 120ms var(--ease-wipe);
@@ -127,11 +126,9 @@
   --animate-slide-in: slide 200ms var(--ease-wipe);
   --animate-slide-out: slide-out 120ms ease-in forwards;
 
-  --shadow-cover: 0 20px 45px -20px rgb(0 0 0 / 0.5);
   --shadow-card:
     inset 0 1px 0 var(--v-card-light), 0 22px 44px -17px var(--v-card-drop);
   --shadow-popover: 0 16px 60px -12px rgb(0 0 0 / 0.35);
-  --shadow-contents: 0 8px 15px -15px rgb(0 0 0 / 0.5);
 
   @keyframes pulse {
     50% {
@@ -175,12 +172,6 @@
   @keyframes trace {
     to {
       stroke-dashoffset: -100;
-    }
-  }
-  @keyframes cell-in {
-    from {
-      opacity: 0;
-      transform: scaleY(0.3);
     }
   }
 }
@@ -230,8 +221,6 @@
   --shell: 86rem;
   --gutter: 20px;
   --header-height: 56px;
-
-  --rail-inset: calc(max(0px, (100% - var(--shell)) / 2) + var(--gutter));
 
   --ease-wipe: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -359,32 +348,6 @@ body {
 
 body:has([data-site-header-hidden="true"]) {
   --site-header-offset: 0px;
-}
-
-/* Moving between writing and the arrange map: each block grows or shrinks into its other size, cropped from its top */
-::view-transition-group(.edit-block) {
-  animation-duration: 460ms;
-  animation-timing-function: var(--ease-wipe);
-}
-
-::view-transition-old(.edit-block),
-::view-transition-new(.edit-block) {
-  height: 100%;
-  object-fit: cover;
-  object-position: top;
-}
-
-/* While a block is held or its edge is dragged, the whole page keeps that cursor and no text gets selected */
-body[data-lifting],
-body[data-lifting] * {
-  cursor: grabbing;
-  user-select: none;
-}
-
-body[data-stretching],
-body[data-stretching] * {
-  cursor: ew-resize;
-  user-select: none;
 }
 
 main {

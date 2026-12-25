@@ -110,55 +110,6 @@ function raiseHeadings(blocks: RichBlock[], by: number): RichBlock[] {
   });
 }
 
-export function formattingWasRemoved(texts: readonly string[]): boolean {
-  return texts.some((text) => readRichText(text).formattingRemoved);
-}
-
-export function richTextsOf(element: {
-  type: string;
-  display?: string;
-  content: unknown;
-}): string[] {
-  if (!element.content || typeof element.content !== "object") return [];
-  const content = element.content as Record<string, unknown>;
-  const verbatim = element.display === "verbatim";
-  switch (element.type) {
-    case "prose":
-      return verbatim ? [] : texts([content], "text");
-    case "text_set":
-      return verbatim ? [] : texts(items(content.texts), "text");
-    case "dialogue_sample":
-      return texts(items(content.turns), "text");
-    case "entry_table":
-      return texts(items(content.entries), "text");
-    case "field_list":
-      return texts(items(content.fields), "value");
-    case "link_list":
-      return texts(items(content.links), "note");
-    case "prompt_list":
-      return texts(items(content.fragments), "text");
-    case "variable_schema":
-      return texts(items(content.variables), "description");
-    case "record_list":
-      return texts(items(content.records), "lumiaDefinition");
-    default:
-      return [];
-  }
-}
-
-function items(value: unknown): Record<string, unknown>[] {
-  return Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
-}
-
-function texts(entries: Record<string, unknown>[], key: string): string[] {
-  const found: string[] = [];
-  for (const entry of entries) {
-    const value = entry?.[key];
-    if (typeof value === "string" && value.trim() !== "") found.push(value);
-  }
-  return found;
-}
-
 const DISABLED = {
   disable: { null: ["codeIndented", "htmlFlow", "htmlText"] },
 };

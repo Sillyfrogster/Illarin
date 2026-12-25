@@ -241,19 +241,3 @@ export function nameSlot(key: string): NamedSlot {
     rank: entry.lead ? "lead" : "supporting",
   };
 }
-
-const RANK_ORDER: Record<SlotRank, number> = {
-  lead: 0,
-  supporting: 1,
-  unrecognised: 2,
-};
-
-export function orderSettings<T extends { name: string }>(
-  settings: readonly T[],
-): Array<T & { slot: NamedSlot }> {
-  return settings
-    .map((setting) => ({ ...setting, slot: nameSlot(setting.name) }))
-    .sort(
-      (one, other) => RANK_ORDER[one.slot.rank] - RANK_ORDER[other.slot.rank],
-    );
-}

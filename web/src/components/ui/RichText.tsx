@@ -29,15 +29,6 @@ export const RichText = memo(function RichText({
   );
 });
 
-export function FormattingNotice() {
-  return (
-    <small className="block text-meta opacity-70">
-      Unsupported formatting is hidden here. The original text is preserved in
-      downloads.
-    </small>
-  );
-}
-
 function Blocks({ blocks }: { blocks: RichBlock[] }) {
   return (
     <>

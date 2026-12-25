@@ -6,12 +6,10 @@ import {
 } from "@/lib/drafted-changes";
 import { api } from "./client";
 import type {
-  AddableBlock,
   AddMediaRequest,
   AppFormat,
   AppList,
   AppName,
-  ArrangeWorkBlocksRequest,
   BlogCategory,
   BlogCategoryList,
   BlogWorkspace,
@@ -32,7 +30,6 @@ import type {
   ListWorksParams,
   NsfwPreferenceRequest,
   OriginalUpload,
-  PlacedImport,
   Post,
   PostAction,
   PostArchive,
@@ -45,11 +42,8 @@ import type {
   PostSummary,
   PostUnpublishing,
   PreservedData,
-  PrivatePromptMismatch,
-  PrivatePromptMismatchList,
   Profile,
   ProfileLink,
-  PromptCorrespondenceRequest,
   PromptListContent,
   PublicPost,
   PublishWorkRequest,
@@ -68,9 +62,6 @@ import type {
   ScriptListContent,
   SearchSuggestions,
   SettingGroupContent,
-  Shelf,
-  ShelfImport,
-  ShelfPiece,
   StylesheetSetContent,
   SuggestedCreator,
   TextSetContent,
@@ -96,11 +87,9 @@ import type {
   WriterResponse,
 } from "./shapes";
 export type {
-  AddableBlock,
   AppName,
   ReaderPreferences,
   AppFormat,
-  ArrangeWorkBlocksRequest,
   WorkBlock,
   WorkDetail,
   WorkElement,
@@ -144,9 +133,7 @@ export type {
   ProfileLink,
   RecentVersion,
   RestrictedProfile,
-  PromptCorrespondenceRequest,
   PromptListContent,
-  PrivatePromptMismatch,
   PublicPost,
   BlogCategory,
   BlogWorkspace,
@@ -166,9 +153,6 @@ export type {
   SuggestedCreator,
   TypedValue,
   VariableSchemaContent,
-  PlacedImport,
-  ShelfImport,
-  ShelfPiece,
   VersionChange,
   VersionChangeGroup,
   VersionComparison,
@@ -473,172 +457,12 @@ export async function addWorkImage(
   return added.id;
 }
 
-export async function arrangeWorkBlocks(
-  candidate: Candidate,
-  workId: string,
-  arrangement: ArrangeWorkBlocksRequest,
-): Promise<WorkBlock[]> {
-  const { data, error } = await api<WorkBlock[]>(
-    "PUT",
-    `/v1/works/${workId}/blocks`,
-    {
-      candidate,
-      body: arrangement,
-    },
-  );
-  if (error || !data) {
-    throw writeRefusal(error, "The block order could not be saved. Try again.");
-  }
-  return data;
-}
-
-/** The sections and pictures waiting on a work's shelf, grouped by import. */
-export async function fetchShelf(workId: string): Promise<ShelfImport[]> {
-  const { data, error } = await api<Shelf>("GET", `/v1/works/${workId}/shelf`);
-  if (error || !data) {
-    throw new Error("Illarin could not read the shelf. Try again.");
-  }
-  return data.imports;
-}
-
-/** Splits Markdown at its headings and puts every piece on the shelf, leaving the page alone. */
-export async function addMarkdownToShelf(
-  workId: string,
-  markdown: string,
-): Promise<ShelfImport[]> {
-  const { data, error } = await api<Shelf>(
-    "POST",
-    `/v1/works/${workId}/shelf`,
-    { body: { markdown } },
-  );
-  if (error || !data) {
-    throw writeRefusal(error, "Illarin could not add the Markdown. Try again.");
-  }
-  return data.imports;
-}
-
 /** Where a piece goes. A section takes a position or an element, and a picture takes an uploaded copy or nothing. */
 export type ShelfPlacement = {
   mediaId?: string;
   position?: number;
   elementId?: string;
 };
-
-export async function placeShelfPiece(
-  candidate: Candidate,
-  workId: string,
-  pieceId: string,
-  placement: ShelfPlacement = {},
-): Promise<WorkBlock[]> {
-  const { data, error } = await api<WorkBlock[]>(
-    "POST",
-    `/v1/works/${workId}/shelf/pieces/${pieceId}/place`,
-    { candidate, body: placement },
-  );
-  if (error || !data) {
-    throw writeRefusal(error, "Illarin could not place the piece. Try again.");
-  }
-  return data;
-}
-
-/** Makes every waiting section of an import its own block at the end of the page, in order. */
-export async function placeShelfImport(
-  candidate: Candidate,
-  workId: string,
-  importId: string,
-): Promise<PlacedImport> {
-  const { data, error } = await api<PlacedImport>(
-    "POST",
-    `/v1/works/${workId}/shelf/imports/${importId}/place`,
-    { candidate },
-  );
-  if (error || !data) {
-    throw writeRefusal(error, "Illarin could not place the import. Try again.");
-  }
-  return data;
-}
-
-/** Takes back placements newest first, refusing all of them when any block changed since. */
-export async function undoShelfPlacements(
-  candidate: Candidate,
-  workId: string,
-  pieceIds: string[],
-): Promise<WorkBlock[]> {
-  const { data, error } = await api<WorkBlock[]>(
-    "POST",
-    `/v1/works/${workId}/shelf/undo`,
-    { candidate, body: { pieceIds } },
-  );
-  if (error || !data) {
-    throw writeRefusal(error, "Illarin could not undo that. Try again.");
-  }
-  return data;
-}
-
-export async function letGoOfShelfPiece(
-  candidate: Candidate,
-  workId: string,
-  pieceId: string,
-) {
-  const { error } = await api<void>(
-    "DELETE",
-    `/v1/works/${workId}/shelf/pieces/${pieceId}`,
-    { candidate },
-  );
-  if (error) {
-    throw writeRefusal(error, "Illarin could not delete that. Try again.");
-  }
-}
-
-export async function letGoOfShelfImport(
-  candidate: Candidate,
-  workId: string,
-  importId: string,
-) {
-  const { error } = await api<void>(
-    "DELETE",
-    `/v1/works/${workId}/shelf/imports/${importId}`,
-    { candidate },
-  );
-  if (error) {
-    throw writeRefusal(error, "Illarin could not delete that. Try again.");
-  }
-}
-
-export async function removeWorkBlock(
-  candidate: Candidate,
-  workId: string,
-  blockId: string,
-) {
-  const { error } = await api<void>(
-    "DELETE",
-    `/v1/works/${workId}/blocks/${blockId}`,
-    { candidate },
-  );
-  if (error) {
-    throw writeRefusal(error, "The block could not be removed. Try again.");
-  }
-}
-
-export async function moveWorkBlockContent(
-  candidate: Candidate,
-  workId: string,
-  blockId: string,
-  destinationBlockId: string,
-): Promise<WorkBlock[]> {
-  const { data, error } = await api<WorkBlock[]>(
-    "POST",
-    `/v1/works/${workId}/blocks/${blockId}/move-and-remove`,
-    {
-      candidate,
-      body: { destinationBlockId },
-    },
-  );
-  if (error || !data) {
-    throw writeRefusal(error, "The content could not be moved. Try again.");
-  }
-  return data;
-}
 
 export async function saveWorkDetails(
   candidate: Candidate,
@@ -942,36 +766,6 @@ export async function compareWorkVersions(
     };
   }
   return unreadable;
-}
-
-export async function fetchPrivatePromptMismatches(
-  id: string,
-): Promise<PrivatePromptMismatch[]> {
-  const { data } = await api<PrivatePromptMismatchList>(
-    "GET",
-    `/v1/works/${id}/versions/private-prompts`,
-  );
-  return data?.items ?? [];
-}
-
-export async function resolvePromptCorrespondence(
-  id: string,
-  number: number,
-  matches: PromptCorrespondenceRequest["matches"],
-) {
-  const { error } = await api<void>(
-    "PUT",
-    `/v1/works/${id}/versions/${number}/private-prompts`,
-    { body: { matches } },
-  );
-  if (error) {
-    const refusal = error as { error?: unknown } | undefined;
-    throw new Error(
-      typeof refusal?.error === "string"
-        ? refusal.error
-        : "The prompt matches could not be saved. Try again.",
-    );
-  }
 }
 
 export async function deletePreservedData(
