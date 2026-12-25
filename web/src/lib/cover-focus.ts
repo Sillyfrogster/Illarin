@@ -6,21 +6,18 @@ const WIDE = 48;
 const REACH = 6;
 
 // where a face most likely is: skin beside dark lines, high in the picture and near its middle
-export async function coverFocus(image: Sharp): Promise<Focus> {
-  const { data, info } = await image
-    .clone()
-    .resize(WIDE)
-    .removeAlpha()
-    .toColourspace("srgb")
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  const { height, width } = info;
+function focusOf(
+  data: ArrayLike<number>,
+  width: number,
+  height: number,
+  step: number,
+): Focus {
   const light = (x: number, y: number) => {
-    const at = (y * width + x) * 3;
+    const at = (y * width + x) * step;
     return (data[at] * 0.3 + data[at + 1] * 0.59 + data[at + 2] * 0.11) / 255;
   };
   const skin = (x: number, y: number) => {
-    const at = (y * width + x) * 3;
+    const at = (y * width + x) * step;
     const [r, g, b] = [data[at], data[at + 1], data[at + 2]];
     return r > 95 && r > g && g >= b - 12 && r - b > 14 && r - g < 95 ? 1 : 0;
   };
@@ -49,4 +46,30 @@ export async function coverFocus(image: Sharp): Promise<Focus> {
       if (score > best.score) best = { x: x / width, y: y / height, score };
     }
   return { x: Math.round(best.x * 100), y: Math.round(best.y * 100) };
+}
+
+export async function coverFocus(image: Sharp): Promise<Focus> {
+  const { data, info } = await image
+    .clone()
+    .resize(WIDE)
+    .removeAlpha()
+    .toColourspace("srgb")
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return focusOf(data, info.width, info.height, 3);
+}
+
+export function shownFocus(image: HTMLImageElement): Focus | undefined {
+  const canvas = document.createElement("canvas");
+  canvas.width = WIDE;
+  canvas.height = Math.round((WIDE * image.naturalHeight) / image.naturalWidth);
+  const draw = canvas.getContext("2d");
+  if (!draw || !canvas.height) return;
+  try {
+    draw.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const { data } = draw.getImageData(0, 0, canvas.width, canvas.height);
+    return focusOf(data, canvas.width, canvas.height, 4);
+  } catch {
+    return;
+  }
 }

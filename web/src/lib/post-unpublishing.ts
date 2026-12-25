@@ -3,7 +3,7 @@ import { api } from "@/lib/api/client";
 import type { PublicPost, UnpublishedPost } from "@/lib/api/shapes";
 export type { UnpublishedPost };
 
-export const UNPUBLISHED_MESSAGE = "Illarin took this post out of public view.";
+export const UNPUBLISHED_MESSAGE = "This post isn’t on the blog anymore.";
 
 export const UNPUBLISHED_HEADER = "x-unpublished-post";
 

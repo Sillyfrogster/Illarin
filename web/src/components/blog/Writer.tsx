@@ -5,7 +5,7 @@ import type { PostByline } from "@/lib/api/query";
 import { bylineName, bylineProfilePath } from "@/lib/byline";
 import { readableDate } from "@/lib/dates";
 
-export function Writer({ byline, day }: { byline: PostByline; day: string }) {
+export function Writer({ byline, day }: { byline: PostByline; day?: string }) {
   const profile = bylineProfilePath(byline);
   const name = bylineName(byline);
   return (
@@ -32,9 +32,13 @@ export function Writer({ byline, day }: { byline: PostByline; day: string }) {
             {name}
           </span>
         )}
-        <time className="text-meta text-mute" dateTime={day}>
-          {readableDate(day)}
-        </time>
+        {day ? (
+          <time className="text-meta text-mute" dateTime={day}>
+            {readableDate(day)}
+          </time>
+        ) : (
+          <span className="text-meta text-mute">Not published yet</span>
+        )}
       </div>
     </div>
   );

@@ -32,6 +32,13 @@ export function worksOf(block: RichBlock, site: string): string[] {
   return found;
 }
 
+// the ids in raw text, or none when it holds anything besides work addresses
+export function workAddresses(text: string, site: string): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const ids = words.flatMap((one) => workAt(one, site) ?? []);
+  return ids.length === words.length ? ids : [];
+}
+
 export const worksIn = (body: string, site: string) => [
   ...new Set(readRichText(body).blocks.flatMap((one) => worksOf(one, site))),
 ];

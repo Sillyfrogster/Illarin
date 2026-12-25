@@ -205,3 +205,288 @@
   border-radius: 2px;
   background: var(--v-accent);
 }
+
+.post-picture:has(> .post-notch-top) {
+  border-top-right-radius: 0;
+}
+
+.post-notch-top {
+  inset: 0 0 auto auto;
+  padding: 0 0 0.375rem 0.5rem;
+  border-radius: 0 0 0 var(--cut);
+}
+
+.post-notch-top::before,
+.post-notch-top::after {
+  background: radial-gradient(
+    circle at 0 100%,
+    transparent calc(var(--cut) - 0.5px),
+    var(--v-field) var(--cut)
+  );
+}
+
+.post-notch-top::before {
+  inset: 0 100% auto auto;
+}
+
+.post-notch-top::after {
+  inset: 100% 0 auto auto;
+}
+
+.editor-bar {
+  position: sticky;
+  top: var(--site-header-offset);
+  z-index: 20;
+  display: grid;
+  min-height: 3.75rem;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 1.5rem;
+  margin-inline: calc(var(--gutter) * -1);
+  padding-inline: var(--gutter);
+  background: var(--v-field);
+  transition: top 240ms var(--ease-wipe);
+}
+
+.editor-tools {
+  min-width: 0;
+}
+
+.editor-tools > .writer-bar {
+  position: static;
+  margin: 0;
+}
+
+.editor-acts {
+  display: flex;
+  grid-column: 3;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+/* on a narrow window the tools get their own row, and only that row stays while reading down */
+@media (max-width: 1023px) {
+  .editor-bar {
+    top: calc(var(--site-header-offset) - 3.75rem);
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 3.75rem auto;
+  }
+
+  .editor-acts {
+    grid-column: 2;
+  }
+
+  .editor-tools {
+    grid-area: 2 / 1 / 3 / 3;
+    padding-block: 0.375rem;
+  }
+}
+
+/* what is being written stands at the size readers get it */
+.post-body.writer .w-heading-1 {
+  font-size: var(--text-title);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.post-body.writer .w-heading-2 {
+  font-size: var(--text-section);
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+
+.post-body.writer .w-heading-3 {
+  font-size: var(--type-article);
+}
+
+/* every copy of a post stands on one line, oldest first */
+.time-bar {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.time-strip {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  overflow-x: auto;
+  padding: 0 0 0.25rem;
+  list-style: none;
+  mask-image: linear-gradient(90deg, transparent, #000 2rem);
+  scrollbar-width: none;
+}
+
+.time-strip > li {
+  position: relative;
+  flex-shrink: 0;
+  padding-top: 1.75rem;
+}
+
+.time-strip > li:first-child {
+  margin-left: 1.5rem;
+}
+
+.time-strip > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 0.8125rem;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--v-rule);
+}
+
+.time-stop {
+  display: block;
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 0.125rem 2.5rem 0.25rem 0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.time-stop::after {
+  content: "";
+  position: absolute;
+  top: 0.4375rem;
+  left: 0;
+  width: 0.8125rem;
+  height: 0.8125rem;
+  border: 2px solid var(--v-mute);
+  border-radius: 50%;
+  background: var(--v-field);
+  transition:
+    background-color 160ms,
+    border-color 160ms,
+    scale 240ms var(--ease-wipe);
+}
+
+.time-stop:hover::after {
+  border-color: var(--v-ink);
+}
+
+.time-stop[aria-pressed="true"]::after {
+  scale: 1.25;
+  border-color: var(--v-accent);
+  background: var(--v-accent);
+}
+
+.time-note {
+  max-width: 11rem;
+  padding-right: 2rem;
+  color: var(--v-mute);
+  font-size: var(--type-meta);
+  line-height: 1.4;
+}
+
+.time-note::after {
+  content: "";
+  position: absolute;
+  top: 0.5625rem;
+  left: 0;
+  width: 1px;
+  height: 0.5rem;
+  background: var(--v-mute);
+}
+
+.time-page {
+  animation: time-page 260ms var(--ease-wipe);
+}
+
+@keyframes time-page {
+  from {
+    opacity: 0.35;
+  }
+}
+
+@media (max-width: 767px) {
+  .time-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+  }
+}
+
+/* unfinished posts, each as big as there is room for */
+.desk-open {
+  display: grid;
+  gap: 2.25rem 1.75rem;
+}
+
+.desk-open .post-picture {
+  aspect-ratio: 16 / 10;
+  border-bottom-left-radius: 0;
+}
+
+@media (min-width: 768px) {
+  .desk-open:not([data-many="1"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .desk-open[data-many="1"] .post-picture {
+    aspect-ratio: 21 / 9;
+  }
+}
+
+@media (min-width: 1280px) {
+  .desk-open:not([data-many="1"], [data-many="2"]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* a post with no picture shows its first words, running out under the notch */
+.desk-words {
+  height: 100%;
+  overflow: hidden;
+  background: var(--v-plane);
+  padding: 1.5rem 1.75rem;
+  color: var(--v-ink);
+  font-size: clamp(1.125rem, 1.7vw, 1.5rem);
+  line-height: 1.5;
+  mask-image: linear-gradient(#000 45%, transparent 92%);
+}
+
+.desk-line {
+  position: relative;
+  display: grid;
+  min-height: 5rem;
+  grid-template-columns: minmax(0, 1fr) 8rem auto;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.desk-line .post-picture {
+  aspect-ratio: 16 / 10;
+  grid-column: 2;
+  border-radius: 12px;
+}
+
+.desk-line > :last-child {
+  grid-column: 3;
+}
+
+@media (max-width: 639px) {
+  .desk-line {
+    grid-template-columns: minmax(0, 1fr) 5.5rem auto;
+    gap: 0.875rem;
+  }
+}
+
+.desk-link::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+}
+
+.staff-posts {
+  --v-field: var(--v-plane);
+}
+
+.staff-posts .desk-words {
+  background: var(--v-fill);
+}

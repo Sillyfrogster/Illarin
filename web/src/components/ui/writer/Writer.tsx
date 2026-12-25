@@ -11,9 +11,12 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "@/components/ui/toast";
+import type { BrowseWork } from "@/lib/api/query";
 import { cn } from "@/lib/cn";
 import { useOrigins } from "@/lib/origins";
+import { workAddresses } from "@/lib/post-works";
 import { type FindPicture, pictureAt } from "../written-picture";
 import {
   dropShape,
@@ -52,7 +55,11 @@ type Props = {
   // where the caret starts, and how far down the window that place was
   start?: { at: number; y?: number };
   toolbar?: "above" | "over";
+  // where the tools stand, when it isn’t above the text
+  bar?: HTMLElement | null;
   value: string;
+  // draws a line that holds only a work’s address as that work
+  works?: (id: string) => Promise<BrowseWork | undefined>;
 };
 
 const MARKS: Mark[] = ["strong", "emphasis", "delete", "inlineCode", "link"];
@@ -83,6 +90,7 @@ export function scrolls(box: HTMLElement): Element | null {
 // Writer never changes what was typed, and only draws it the way visitors read it
 export function Writer({
   autoFocus,
+  bar,
   className,
   end,
   kit,
@@ -95,6 +103,7 @@ export function Writer({
   start,
   toolbar = "above",
   value,
+  works,
 }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<EditorView>();
@@ -216,7 +225,16 @@ export function Writer({
   useLayoutEffect(() => {
     const parent = box.current;
     if (!parent) return;
+    const read = new Map<string, Promise<BrowseWork | undefined>>();
     const acts: PictureActs = {
+      works: works && {
+        idsIn: (text) => workAddresses(text, site),
+        read: (id) => {
+          const found = read.get(id) ?? works(id).catch(() => undefined);
+          read.set(id, found);
+          return found;
+        },
+      },
       copy: pictures ? (address) => void copy(made, address) : undefined,
       find: (id) => latest.current.pictures?.find(id),
       idOf: (address) => pictureAt(address, site),
@@ -326,23 +344,27 @@ export function Writer({
     });
   }, [value, view]);
 
+  const tools = (
+    <Toolbar
+      busy={busy}
+      end={end}
+      kit={kit}
+      lit={lit}
+      onFiles={(files) => view && void take(view, files)}
+      onPicked={setPicked}
+      picked={picked}
+      pictures={Boolean(pictures)}
+      view={view}
+      works={Boolean(works)}
+    />
+  );
   return (
     <div
       className={cn("writer", className)}
       data-over={over || undefined}
       data-toolbar={toolbar}
     >
-      <Toolbar
-        busy={busy}
-        end={end}
-        kit={kit}
-        lit={lit}
-        onFiles={(files) => view && void take(view, files)}
-        onPicked={setPicked}
-        picked={picked}
-        pictures={Boolean(pictures)}
-        view={view}
-      />
+      {bar === undefined ? tools : bar && createPortal(tools, bar)}
       <div ref={box} />
     </div>
   );

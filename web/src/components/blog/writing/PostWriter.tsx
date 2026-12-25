@@ -1,507 +1,428 @@
 "use client";
 
-import { AnimatePresence } from "framer-motion";
-import {
-  ArrowLeft,
-  BookOpen,
-  History,
-  PencilLine,
-  SlidersHorizontal,
-} from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, History as Clock, Eye, PencilLine } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { shellClasses } from "@/components/layout/Shell";
 import { Button } from "@/components/ui/button";
 import { Gate } from "@/components/ui/gate";
+import { toast } from "@/components/ui/toast";
 import { PageWaiting } from "@/components/ui/waiting";
+import { useWriterPictures } from "@/components/ui/writer/use-writer-pictures";
+import { Writer as TextWriter } from "@/components/ui/writer/Writer";
 import { WrittenPictures } from "@/components/ui/written-picture";
-import {
-  Dock,
-  DockAction,
-  type DockState,
-  DockTool,
-} from "@/components/workspace/Dock";
-import { WorkspaceRail } from "@/components/workspace/WorkspaceRail";
 import { readWorkspace } from "@/lib/api/blog";
 import {
   keepPostVersion,
   readPost,
-  saveDraftedChanges,
-  uploadPostMedia,
+  recoverPost,
+  republishPost,
 } from "@/lib/api/posts";
-import type {
-  BlogCategory,
-  Post,
-  PostMedia,
-  PostMediaPurpose,
-} from "@/lib/api/query";
+import { fetchProfile, type Post, type PostByline } from "@/lib/api/query";
 import { useAuth } from "@/lib/auth";
-import { readableDate } from "@/lib/dates";
-import { useOrigins } from "@/lib/origins";
-import {
-  type Draft,
-  draftFromPost,
-  mergedMedia,
-  publishLabel,
-  type Saving,
-  savingWords,
-  writerStanding,
-} from "@/lib/post-writing";
-import { ArticleBody, heldIn } from "../ArticleBody";
-import { ArticleIdentity } from "../ArticleIdentity";
-import { DetailsRail } from "./DetailsRail";
-import { GrowingText } from "./GrowingText";
-import { HistoryRail } from "./HistoryRail";
-import { PostNotices } from "./PostNotices";
-import { PostOwnerMenu } from "./PostOwnerMenu";
-import { PublishRail } from "./PublishRail";
-import { WritingSurface } from "./WritingSurface";
+import { postPath } from "@/lib/blog-paths";
+import { cn, focusRing } from "@/lib/cn";
+import { nearMoment } from "@/lib/dates";
+import { remainingDeletionWindow } from "@/lib/deletion-window";
+import { waitingSchedule } from "@/lib/post-standing";
+import { readPostWorks } from "@/lib/post-works";
+import { heldIn } from "../ArticleBody";
+import { Writer } from "../Writer";
+import { History } from "./History";
+import { Outline } from "./Outline";
+import { PostMenu } from "./PostMenu";
+import { PostTopEditor } from "./PostTopEditor";
+import { PublishDialog } from "./PublishDialog";
+import { Shown } from "./Shown";
+import { useDraft, type Writing } from "./use-draft";
 
-const AUTOSAVE_PAUSE = 1200;
+type Mode = "write" | "read" | "history";
 
-type Rail = "details" | "history" | "publish" | null;
+const readWork = async (id: string) => (await readPostWorks([id])).works[0];
 
 export function PostWriter({ id }: { id: string }) {
   const { account } = useAuth();
-  const { site } = useOrigins();
-  const router = useRouter();
-  const [post, setPost] = useState<Post | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [media, setMedia] = useState<PostMedia[]>([]);
-  const [categories, setCategories] = useState<BlogCategory[]>([]);
-  const [admin, setAdmin] = useState(false);
-  const [state, setState] = useState<Saving>("clean");
-  const [refusal, setRefusal] = useState("");
-  const [failure, setFailure] = useState("");
-  const [reading, setReading] = useState(false);
-  const [rail, setRail] = useState<Rail>(null);
-  const [keeping, setKeeping] = useState(false);
-  const [said, setSaid] = useState("");
-  const [edition, setEdition] = useState(0);
-  const [arriving, setArriving] = useState(false);
-  const version = useRef(0);
-  const writing = useRef<HTMLElement | null>(null);
-  const place = useRef(0);
-
-  const settle = useCallback((written: Post, rewrite: boolean) => {
-    setPost(written);
-    version.current = written.version;
-    setRefusal("");
-    setState("clean");
-    if (!rewrite) return;
-    setDraft(draftFromPost(written));
-    setMedia(written.media);
-    setEdition((count) => count + 1);
-  }, []);
-
-  const load = useCallback(async () => {
-    const answer = await readPost(id);
-    if (answer.error || !answer.value) {
-      setFailure(answer.error ?? "");
-      return;
-    }
-    setFailure("");
-    settle(answer.value, true);
-  }, [id, settle]);
-
+  const writing = useDraft(id);
+  const { load, post, trouble } = writing;
+  const signedIn = Boolean(account);
   useEffect(() => {
-    if (!account) return;
-    void load();
-    void readWorkspace().then((answer) => {
-      if (!answer.value) return;
-      setCategories(answer.value.categories);
-      setAdmin(answer.value.admin);
-    });
-  }, [account, load]);
+    if (signedIn) void load();
+  }, [load, signedIn]);
 
-  const save = useCallback(async () => {
-    if (!draft) return version.current;
-    setState("saving");
-    const answer = await saveDraftedChanges(id, {
-      version: version.current,
-      ...draft,
-    });
-    const written = answer.value;
-    if (written) {
-      version.current = written.version;
-      setPost(written);
-      setMedia((held) => mergedMedia(held, written.media));
-      setRefusal("");
-      setState("saved");
-      return written.version;
-    }
-    setRefusal(answer.error ?? "");
-    setState(answer.refusal?.version !== undefined ? "conflict" : "refused");
-    return version.current;
-  }, [draft, id]);
-
-  useEffect(() => {
-    if (state !== "dirty") return;
-    const timer = setTimeout(() => void save(), AUTOSAVE_PAUSE);
-    return () => clearTimeout(timer);
-  }, [state, save]);
-
-  const upload = useCallback(
-    async (purpose: PostMediaPurpose, file: File) => {
-      const answer = await uploadPostMedia(id, purpose, file);
-      const added = answer.value;
-      if (!added) {
-        setRefusal(answer.error ?? "That picture could not be uploaded.");
-        return null;
-      }
-      setMedia((held) => [...held, added]);
-      return added;
-    },
-    [id],
-  );
-
-  function change(patch: Partial<Draft>) {
-    setDraft((current) => (current ? { ...current, ...patch } : current));
-    setState("dirty");
-  }
-
-  function look(atReading: boolean) {
-    if (atReading && !reading) place.current = window.scrollY;
-    setReading(atReading);
-    if (!atReading && reading) {
-      requestAnimationFrame(() => {
-        window.scrollTo({ top: place.current });
-        writing.current?.focus({ preventScroll: true });
-      });
-    }
-  }
-
-  async function keep() {
-    setKeeping(true);
-    const at =
-      state === "dirty" || state === "refused" ? await save() : version.current;
-    const answer = await keepPostVersion(id, at);
-    setKeeping(false);
-    if (answer.error || !answer.value) {
-      setRefusal(
-        answer.error ?? "The checkpoint could not be saved. Try again.",
-      );
-      return;
-    }
-    setRefusal("");
-    setSaid(`Saved as revision ${answer.value.number}.`);
-  }
-
-  if (account === undefined) {
+  if (account === undefined)
     return <PageWaiting>Checking your account…</PageWaiting>;
-  }
-
-  if (!account) {
+  if (!account)
     return (
-      <div className={`${shellClasses} pt-14`}>
+      <div className={cn(shellClasses, "pt-14")}>
         <Gate
           action="Sign in"
           heading="Sign in to write"
           href="/sign-in"
-          line="Sign in with an account that has publishing access."
+          line="Only admins and the people they choose write for the blog."
         />
       </div>
     );
+  if (!post) return <PageWaiting>{trouble || "Opening the post…"}</PageWaiting>;
+  return (
+    <Page admin={account.role === "admin"} post={post} writing={writing} />
+  );
+}
+
+function Page({
+  admin,
+  post,
+  writing,
+}: {
+  admin: boolean;
+  post: Post;
+  writing: Writing;
+}) {
+  const router = useRouter();
+  const { change, draft, flush, load, media, opened, saving, take, trouble } =
+    writing;
+  const [mode, setMode] = useState<Mode>("write");
+  const [sheet, setSheet] = useState<"publish" | "settings">();
+  const [tools, setTools] = useState<HTMLElement | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const handle = post.byline?.handle ?? post.author.handle;
+  const { data: profile } = useQuery({
+    enabled: !post.byline,
+    queryFn: () => fetchProfile(handle),
+    queryKey: ["post-author", handle],
+    retry: false,
+  });
+  const { data: workspace } = useQuery({
+    queryFn: async () => (await readWorkspace()).value ?? null,
+    queryKey: ["blog", "workspace"],
+  });
+  if (!draft) return null;
+
+  const byline: PostByline = post.byline ?? {
+    avatar: profile?.avatar,
+    contactEmail: "",
+    displayName: profile?.displayName ?? "",
+    handle,
+    historical: false,
+  };
+  const desk = admin ? "/staff/blog" : "/posts";
+  const deleted = Boolean(post.deletion);
+  const shown = deleted ? "read" : mode;
+  const pending = saving !== "saved";
+  const waiting = waitingSchedule(post);
+  const changed = post.changed || pending;
+
+  async function back() {
+    setBusy(true);
+    const answer = await recoverPost(post.id, post.version);
+    setBusy(false);
+    if (answer.value) take(answer.value, true);
+    else toast.error(answer.error ?? "The post wasn’t restored.");
   }
 
-  if (!post || !draft) {
-    return <PageWaiting>{failure || "Opening the post…"}</PageWaiting>;
+  async function publishAgain() {
+    setBusy(true);
+    const saved = (await flush()) && (await readPost(post.id)).value;
+    let revision = saved ? saved.publicRevisionId : undefined;
+    let error: string | undefined;
+    if (saved && (saved.changed || !revision)) {
+      const kept = await keepPostVersion(post.id, saved.version);
+      revision = kept.value?.id;
+      error = kept.error;
+    }
+    if (saved && revision) {
+      const done = await republishPost(post.id, saved.version, revision);
+      error = done.error;
+      if (done.value) {
+        take(done.value);
+        toast.success("The post is back on the blog.");
+      }
+    }
+    setBusy(false);
+    if (!saved || !revision || error)
+      toast.error(error ?? "The post wasn’t published. Try again.");
   }
 
-  const category =
-    categories.find((one) => one.id === draft.categoryId) ?? post.category;
-  const deleted = writerStanding(post) === "deleted";
-  const showingReader = reading || deleted;
+  const main = deleted ? (
+    <Button loading={busy} onClick={() => void back()} variant="primary">
+      Restore
+    </Button>
+  ) : post.status === "unpublished" ? (
+    <Button
+      disabled={adding}
+      loading={busy}
+      onClick={() => void publishAgain()}
+      variant="primary"
+    >
+      Publish again
+    </Button>
+  ) : post.status === "published" && !changed && !waiting ? (
+    <Button asChild>
+      <Link href={postPath(post.slug)}>Open on the blog</Link>
+    </Button>
+  ) : (
+    <Button
+      disabled={adding || saving === "conflict"}
+      onClick={() => setSheet("publish")}
+      variant="primary"
+    >
+      {waiting
+        ? "Change schedule"
+        : post.status === "published"
+          ? "Publish changes"
+          : "Publish"}
+    </Button>
+  );
+
+  const toggle = (next: Mode, Icon: typeof Eye, label: string) => {
+    const on = mode === next;
+    const Shape = on ? PencilLine : Icon;
+    return (
+      <Button
+        aria-label={on ? "Back to writing" : label}
+        className="max-sm:px-3"
+        onClick={() => {
+          setMode(on ? "write" : next);
+          scrollTo({ top: 0, behavior: "instant" });
+        }}
+        variant="ghost"
+      >
+        <Shape aria-hidden="true" />
+        <span className="max-sm:sr-only">{on ? "Write" : label}</span>
+      </Button>
+    );
+  };
 
   return (
-    <div className={`${shellClasses} pt-6 pb-40`}>
-      <h1 className="sr-only">Edit post</h1>
-      <div className="mx-auto max-w-[64rem]">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className={cn(shellClasses, "pb-chapter")}>
+      <div className="editor-bar bar-fade" data-under-header="">
+        <div className="flex min-w-0 items-center gap-4">
           <Link
-            className="inline-flex min-h-control items-center gap-2 font-ui text-meta text-mute outline-offset-3 hover:text-ink"
-            href="/posts"
+            className={cn(
+              "-ml-1 inline-flex min-h-control shrink-0 items-center gap-2 rounded-chip px-1 text-ui font-medium text-mute hover:text-ink",
+              focusRing,
+            )}
+            href={desk}
           >
             <ArrowLeft aria-hidden="true" className="size-4" />
-            Your posts
+            <span className="max-sm:sr-only">Posts</span>
           </Link>
-          <PostOwnerMenu
-            post={post}
-            onEdit={() => setReading(false)}
-            onSaveFirst={async () =>
-              state === "dirty" || state === "refused"
-                ? await save()
-                : version.current
-            }
-            onChanged={(next) => {
-              if (next.deletion) router.push("/posts?deleted=true");
-              else settle(next, false);
-            }}
-          />
-          {said ? (
-            <output
-              aria-live="polite"
-              className="font-prose text-meta text-accent"
-            >
-              {said}
-            </output>
-          ) : null}
-        </div>
-
-        <PostNotices onOpenPublish={() => setRail("publish")} post={post} />
-
-        {showingReader ? (
-          <article className="mt-group">
-            <ArticleIdentity
-              byline={post.byline ?? null}
-              category={category.label}
-              header={draft.header}
-              media={media}
-              publishedAt={post.publishedAt ?? null}
-              standing={
-                deleted
-                  ? "This post is deleted. Restore it to continue editing."
-                  : "Preview. Your byline is added at first publication."
-              }
-              summary={draft.summary}
-              title={draft.title}
-              updatedAt={post.updatedPublicAt ?? null}
-            />
-            <div className="mt-group max-w-[70ch]">
-              <ArticleBody body={draft.body} media={media} site={site} />
-            </div>
-          </article>
-        ) : null}
-
-        {deleted ? null : (
-          <div
-            className="mt-group"
-            hidden={showingReader}
-            onFocusCapture={(event) => {
-              const held = writingUnder(event.target);
-              if (held) writing.current = held;
-            }}
+          <p
+            aria-live="polite"
+            className={cn(
+              "min-w-0 truncate text-meta max-sm:sr-only",
+              saving === "refused" || saving === "conflict"
+                ? "text-stop"
+                : "text-mute",
+            )}
           >
-            <label className="sr-only" htmlFor="post-title">
-              Title
-            </label>
-            <GrowingText
-              className="w-full min-h-11 resize-none border-0 bg-transparent p-0 font-display text-[clamp(2.1rem,4.3vw,3.4rem)]/[1.08] font-medium tracking-[-0.03em] break-words text-ink outline-offset-4 placeholder:text-mute/60"
-              id="post-title"
-              maxLength={160}
-              onChange={(title) => change({ title })}
-              placeholder="Title"
-              shown={!showingReader}
-              value={draft.title}
-            />
-            <label className="sr-only" htmlFor="post-summary">
-              Summary
-            </label>
-            <GrowingText
-              className="mt-6 min-h-11 w-full max-w-[54ch] resize-none border-0 bg-transparent p-0 font-prose text-lede text-mute outline-offset-4 placeholder:text-mute/60"
-              id="post-summary"
-              maxLength={320}
-              onChange={(summary) => change({ summary })}
-              placeholder="One or two sentences a reader sees before the article."
-              shown={!showingReader}
-              value={draft.summary}
-            />
-            <div className="max-w-[70ch]">
-              <WrittenPictures held={heldIn(media)} key={edition}>
-                <WritingSurface
+            {saidOf(writing, post)}
+          </p>
+        </div>
+        <div
+          className="editor-tools"
+          hidden={shown !== "write"}
+          ref={setTools}
+        />
+        <div className="editor-acts">
+          {deleted ? null : (
+            <>
+              {toggle("history", Clock, "History")}
+              {toggle("read", Eye, "Preview")}
+              <PostMenu
+                editing
+                onChanged={(next) => {
+                  if (next.deletion) router.push(desk);
+                  else take(next);
+                }}
+                onSettings={() => setSheet("settings")}
+                post={post}
+                ready={async () =>
+                  (await flush()) ? writing.version() : undefined
+                }
+              />
+            </>
+          )}
+          <span className="ml-1">{main}</span>
+        </div>
+      </div>
+
+      {saving === "conflict" ? (
+        <Notice
+          action="Open the newer copy"
+          onAct={() => void load()}
+          tone="stop"
+        >
+          This post was saved somewhere else, so what you typed here isn’t
+          saved. Copy anything you want to keep first.
+        </Notice>
+      ) : saving === "refused" ? (
+        <Notice action="Try again" onAct={() => void flush()} tone="stop">
+          Not saved. {trouble}
+        </Notice>
+      ) : null}
+      {post.deletion ? (
+        <Notice>
+          @{post.deletion.by} deleted this post.{" "}
+          {remainingDeletionWindow(post.deletion.until)} to restore it.
+        </Notice>
+      ) : post.unpublishing && post.status === "unpublished" ? (
+        <Notice>
+          @{post.unpublishing.by} took this off the blog{" "}
+          {nearMoment(post.unpublishing.at)}.
+          {post.unpublishing.explanation
+            ? ` Readers see: “${post.unpublishing.explanation}”`
+            : ""}
+          {post.unpublishing.reason
+            ? ` Private note: “${post.unpublishing.reason}”`
+            : ""}
+        </Notice>
+      ) : post.schedule?.state === "stopped" ? (
+        <Notice tone="stop">
+          This was meant to go live {nearMoment(post.schedule.at)} and didn’t.{" "}
+          {post.schedule.stoppedBecause}
+        </Notice>
+      ) : waiting && (waiting.behind || pending) ? (
+        <Notice action="Use the new writing" onAct={() => setSheet("publish")}>
+          You changed the post after you scheduled it. It still goes live the
+          way it was.
+        </Notice>
+      ) : null}
+
+      {shown === "write" ? null : shown === "history" ? (
+        <History
+          byline={byline}
+          onClose={() => setMode("write")}
+          post={post}
+          writing={writing}
+        />
+      ) : (
+        <div className="pt-5">
+          <Shown
+            body={draft.body}
+            byline={byline}
+            contents
+            header={draft.header}
+            id={post.id}
+            media={media}
+            publishedAt={post.publishedAt}
+            slug={post.slug}
+            summary={draft.summary}
+            title={draft.title}
+          />
+        </div>
+      )}
+
+      {deleted ? null : (
+        <div className="pt-5" hidden={shown !== "write"}>
+          <PostTopEditor
+            writer={<Writer byline={byline} day={post.publishedAt} />}
+            writing={writing}
+          />
+          <div className="post-columns mt-8 items-start">
+            <div className="min-w-0" id="post-words">
+              <WrittenPictures held={heldIn(media)} key={opened}>
+                <Words
+                  bar={tools}
                   body={draft.body}
-                  onBusy={setArriving}
-                  onChange={(body) => change({ body })}
-                  onUpload={(file) => upload("body", file)}
+                  onBusy={setAdding}
+                  onText={(body) => change({ body })}
+                  upload={writing.upload}
                 />
               </WrittenPictures>
             </div>
+            <aside className="max-lg:hidden lg:sticky lg:top-[calc(var(--site-header-offset)+5.5rem)]">
+              <Outline body={draft.body} />
+            </aside>
           </div>
-        )}
-      </div>
-
-      <Dock
-        actions={
-          <>
-            {deleted ? null : (
-              <DockAction
-                disabled={
-                  state === "saving" || state === "clean" || state === "saved"
-                }
-                onClick={() => void save()}
-              >
-                {state === "saving" ? "Saving…" : "Save"}
-              </DockAction>
-            )}
-            <DockAction
-              disabled={arriving}
-              onClick={() =>
-                setRail((open) => (open === "publish" ? null : "publish"))
-              }
-              strong
-            >
-              {publishLabel(post)}
-            </DockAction>
-          </>
-        }
-        detail={detail(state, post, refusal)}
-        railOpen={rail !== null}
-        state={lightOf(state, post)}
-        tools={
-          <>
-            {deleted ? null : (
-              <DockTool
-                active={reading}
-                icon={reading ? PencilLine : BookOpen}
-                label={reading ? "Continue editing" : "Preview"}
-                onClick={() => look(!reading)}
-              />
-            )}
-            {deleted ? null : (
-              <DockTool
-                active={rail === "details"}
-                icon={SlidersHorizontal}
-                label="Details"
-                onClick={() =>
-                  setRail((open) => (open === "details" ? null : "details"))
-                }
-              />
-            )}
-            <DockTool
-              active={rail === "history"}
-              icon={History}
-              label="Editorial history"
-              onClick={() =>
-                setRail((open) => (open === "history" ? null : "history"))
-              }
-            />
-          </>
-        }
-        words={savingWords(state, post)}
-      />
-
-      <AnimatePresence>
-        {state === "conflict" ? (
-          <WorkspaceRail
-            description={refusal || "This post was saved somewhere else."}
-            key="conflict"
-            title="A newer copy of this post exists"
-            tone="stop"
-          >
-            <div className="flex flex-col gap-5">
-              <p className="font-prose text-ui text-mute">
-                Your writing is still on the page. Copy anything worth keeping,
-                then open the newer copy to work from it.
-              </p>
-              <Button
-                className="self-start"
-                onClick={() => void load()}
-                variant="primary"
-              >
-                Open the newer copy
-              </Button>
-            </div>
-          </WorkspaceRail>
-        ) : null}
-
-        {rail === "details" && state !== "conflict" ? (
-          <WorkspaceRail
-            description="Everything about the post that is not the writing itself."
-            key="details"
-            onClose={() => setRail(null)}
-            title="Details"
-          >
-            <DetailsRail
-              admin={admin}
-              categories={categories.length > 0 ? categories : [post.category]}
-              draft={draft}
-              locked={post.publishedAt !== undefined}
-              media={media}
-              onChange={change}
-              onCorrected={(corrected) => {
-                settle(corrected, false);
-                setDraft((current) =>
-                  current ? { ...current, slug: corrected.slug } : current,
-                );
-              }}
-              onUpload={upload}
-              post={post}
-            />
-          </WorkspaceRail>
-        ) : null}
-
-        {rail === "history" && state !== "conflict" ? (
-          <WorkspaceRail
-            description="Save checkpoints and restore earlier revisions to your drafted changes."
-            key="history"
-            onClose={() => setRail(null)}
-            title="Editorial history"
-          >
-            <HistoryRail
-              handle={account.handle}
-              keeping={keeping}
-              onFailure={setRefusal}
-              onKeep={() => void keep()}
-              onRestored={(restored) => {
-                settle(restored, true);
-                setSaid("");
-              }}
-              post={post}
-            />
-          </WorkspaceRail>
-        ) : null}
-
-        {rail === "publish" && state !== "conflict" ? (
-          <WorkspaceRail
-            key="publish"
-            onClose={() => setRail(null)}
-            title="Publishing"
-          >
-            <PublishRail
-              onFailure={setRefusal}
-              onSaveFirst={async () =>
-                state === "dirty" || state === "refused"
-                  ? await save()
-                  : version.current
-              }
-              onSettled={(settled) => {
-                settle(settled, false);
-                setSaid("");
-              }}
-              post={post}
-            />
-          </WorkspaceRail>
-        ) : null}
-      </AnimatePresence>
+        </div>
+      )}
+      {sheet ? (
+        <PublishDialog
+          admin={admin}
+          categories={workspace?.categories ?? [post.category]}
+          onClose={() => setSheet(undefined)}
+          post={post}
+          settingsOnly={sheet === "settings"}
+          writing={writing}
+        />
+      ) : null}
     </div>
   );
 }
 
-function lightOf(state: Saving, post: Post): DockState {
-  if (state === "conflict" || state === "refused") return "failed";
-  if (state === "dirty") return "unsaved";
-  if (state === "saving") return "saving";
-  return writerStanding(post) === "published" ? "published" : "private";
+function Words({
+  bar,
+  body,
+  onBusy,
+  onText,
+  upload,
+}: {
+  bar: HTMLElement | null;
+  body: string;
+  onBusy: (busy: boolean) => void;
+  onText: (body: string) => void;
+  upload: Writing["upload"];
+}) {
+  const pictures = useWriterPictures(
+    async (file) => (await upload("body", file)).id,
+  );
+  return (
+    <TextWriter
+      bar={bar}
+      className="post-body text-ink/90 [--writer-height:40svh]"
+      kit="page"
+      label="Post"
+      onBusy={onBusy}
+      onText={onText}
+      pictures={pictures}
+      placeholder="Write the post, or paste it"
+      value={body}
+      works={readWork}
+    />
+  );
 }
 
-function detail(state: Saving, post: Post, refusal: string): string {
-  if (state === "conflict") return "Open the newer copy to carry on.";
-  if (state === "refused")
-    return refusal || "Your writing is still on this page. Try saving again.";
-  const standing = writerStanding(post);
-  if (standing === "deleted") return "Restore the post to continue editing.";
-  if (standing === "unpublished")
-    return "The post is unpublished from public view.";
-  if (standing !== "published") return "Only you can open this post.";
-  if (state === "dirty" || state === "saved") {
-    return "Readers do not have your changes yet.";
-  }
-  const at = post.updatedPublicAt ?? post.publishedAt;
-  return at ? `Published ${readableDate(at)}.` : "All changes are published.";
+function Notice({
+  action,
+  children,
+  onAct,
+  tone = "plain",
+}: {
+  action?: string;
+  children: ReactNode;
+  onAct?: () => void;
+  tone?: "plain" | "stop";
+}) {
+  return (
+    <div
+      className={cn(
+        "mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-control px-4 py-2.5 text-ui",
+        tone === "stop" ? "bg-stop-wash text-stop" : "bg-fill text-ink",
+      )}
+      role={tone === "stop" ? "alert" : undefined}
+    >
+      <p className="min-w-0 flex-1 basis-80 [overflow-wrap:anywhere]">
+        {children}
+      </p>
+      {action ? (
+        <Button onClick={onAct} size="compact">
+          {action}
+        </Button>
+      ) : null}
+    </div>
+  );
 }
 
-function writingUnder(target: EventTarget): HTMLElement | null {
-  if (!(target instanceof HTMLElement)) return null;
-  return target.closest("textarea, .cm-content");
+function saidOf({ saving }: Writing, post: Post): string {
+  if (saving === "conflict" || saving === "refused") return "Not saved";
+  if (saving !== "saved") return "Saving…";
+  if (post.deletion) return "Deleted";
+  const waiting = waitingSchedule(post);
+  if (waiting) return `Goes live ${nearMoment(waiting.at)}`;
+  if (post.status === "published")
+    return post.changed ? "Saved, not on the blog yet" : "On the blog";
+  return "Saved";
 }

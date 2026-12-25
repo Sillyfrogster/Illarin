@@ -37,10 +37,10 @@ import { PageWaiting } from "@/components/ui/waiting";
 import { readPeople } from "@/lib/api/staff";
 import { useAuth } from "@/lib/auth";
 import { cn, focusRing } from "@/lib/cn";
+import { useLate } from "@/lib/use-late";
 import { useOpenErrors } from "./Errors";
 import { HeldProvider, useHeld } from "./held";
 import { useOpenCases } from "./reports-table";
-import { useLate } from "./use-late";
 
 type Place = {
   admin?: boolean;
@@ -67,7 +67,7 @@ const PLACES: { name: string; places: Place[] }[] = [
     places: [
       { href: "/staff/activity", icon: Activity, label: "Activity" },
       { admin: true, href: "/staff/errors", icon: Bug, label: "Errors" },
-      { admin: true, href: "/admin/blog", icon: Newspaper, label: "Blog" },
+      { admin: true, href: "/staff/blog", icon: Newspaper, label: "Blog" },
       {
         admin: true,
         href: "/staff/team",

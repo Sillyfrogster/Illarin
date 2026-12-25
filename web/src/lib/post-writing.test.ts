@@ -32,12 +32,19 @@ describe("draftFromPost", () => {
       categoryId: "cat-1",
       title: "A title",
       summary: "A summary",
-      slug: "a-title",
+      slug: "",
       body: "Words",
       header: { mediaId: "m1", alt: "A picture", caption: "" },
       linkCardMediaId: "m2",
     });
   });
+});
+
+test("an address chosen by hand stays, and one from the title follows it", () => {
+  const slugOf = (shape: Partial<Post>) => draftFromPost(post(shape)).slug;
+  expect(slugOf({ slug: "a-title-2" })).toBe("");
+  expect(slugOf({ slug: "something-else" })).toBe("something-else");
+  expect(slugOf({ publishedAt: "2026-09-02T09:00:00Z" })).toBe("a-title");
 });
 
 describe("mergedMedia", () => {

@@ -6,6 +6,7 @@ import {
   Bold,
   Code,
   FileText,
+  GalleryVertical,
   Heading,
   Heading2,
   ImagePlus,
@@ -48,6 +49,7 @@ import {
 } from "./commands";
 import { SIZE } from "./looks";
 import { around, each, type Mark, rangeOf, treeOf } from "./syntax";
+import { WorkPanel } from "./WorkPanel";
 
 // page allows everything, file only what every app can show, and short a few lines about someone
 export type Kit = "page" | "file" | "short";
@@ -110,6 +112,7 @@ export function Toolbar({
   picked,
   pictures,
   view,
+  works,
 }: {
   busy: boolean;
   end?: ReactNode;
@@ -120,7 +123,9 @@ export function Toolbar({
   picked?: number;
   pictures: boolean;
   view?: EditorView;
+  works: boolean;
 }) {
+  const [finding, setFinding] = useState(false);
   const [linking, setLinking] = useState(false);
   const images = useRef<HTMLInputElement>(null);
   const pages = useRef<HTMLInputElement>(null);
@@ -171,6 +176,22 @@ export function Toolbar({
             label="Picture"
             onClick={() => images.current?.click()}
           />
+        ) : null}
+        {works ? (
+          <Popover onOpenChange={setFinding} open={finding}>
+            <PopoverAnchor asChild>
+              <span className="flex">
+                <ToolButton
+                  Icon={GalleryVertical}
+                  label="A work from Illarin"
+                  onClick={() => setFinding(true)}
+                />
+              </span>
+            </PopoverAnchor>
+            {finding && view ? (
+              <WorkPanel onClose={() => setFinding(false)} view={view} />
+            ) : null}
+          </Popover>
         ) : null}
         {kit === "short" || !view ? null : (
           <More

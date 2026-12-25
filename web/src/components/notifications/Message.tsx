@@ -8,6 +8,7 @@ import {
   Flag,
   LockKeyhole,
   type LucideIcon,
+  Newspaper,
   RotateCcw,
   Unplug,
   UserRound,
@@ -31,6 +32,7 @@ import {
 } from "@/lib/api/notifications";
 import { followCreator, stopFollowingCreator } from "@/lib/api/profile";
 import type { BrowseType } from "@/lib/api/query";
+import { postPath } from "@/lib/blog-paths";
 import { cn, focusRing } from "@/lib/cn";
 import { readableMoment } from "@/lib/dates";
 import { arrivedAgo } from "@/lib/notification-inbox";
@@ -125,6 +127,17 @@ function said(entry: Notification, count: number): Said {
             {by} recommends {work}
           </>
         ),
+      };
+    case "post_published":
+      return {
+        href: entry.post && postPath(entry.post.slug),
+        icon: Newspaper,
+        says: (
+          <>
+            New on the blog: <Name>{entry.post?.title}</Name>
+          </>
+        ),
+        tone: GOOD,
       };
     case "delivery_failed":
       return {
@@ -247,7 +260,14 @@ export function Message({
   const { by, sendTo, update, work } = entry;
   return (
     <article className="relative flex gap-4 rounded-art p-3 transition-colors duration-80 group-has-[a[data-whole]:hover]/message:bg-fill">
-      <Pictured by={by} icon={icon} many={many} tone={tone} work={work} />
+      <Pictured
+        by={by}
+        icon={icon}
+        many={many}
+        post={entry.post}
+        tone={tone}
+        work={work}
+      />
       <div className="min-w-0 flex-1 pt-0.5">
         <p className="pr-7 text-ui leading-snug text-ink/75 wrap-anywhere">
           {href ? (
@@ -311,11 +331,29 @@ function Pictured({
   by,
   icon: Icon,
   many,
+  post,
   tone,
   work,
-}: Pick<Notification, "by" | "work"> &
+}: Pick<Notification, "by" | "post" | "work"> &
   Pick<Said, "icon" | "tone"> & { many: boolean }) {
   if (many && by) return <Portrait className="size-13 rounded-art" of={by} />;
+  if (post?.picture)
+    return (
+      <span className="relative h-fit shrink-0">
+        {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
+        <img
+          alt=""
+          className="size-13 rounded-art object-cover"
+          src={post.picture}
+        />
+        {by ? (
+          <Portrait
+            className="absolute -right-2 -bottom-2 size-7 rounded-full text-label ring-3 ring-plane"
+            of={by}
+          />
+        ) : null}
+      </span>
+    );
   if (!work && Icon)
     return (
       <span
@@ -483,11 +521,14 @@ function turnsOff({ by, type, work }: Notification) {
       done: `You unfollowed ${workDisplayName(work.name)}`,
       label: `Unfollow ${workDisplayName(work.name)}`,
     };
-  if (type === "work_recommended")
+  if (type === "work_recommended" || type === "post_published")
     return {
       change: async (on: boolean) =>
-        !(await stopNotifications("work_recommended", !on)).error,
-      done: "You won’t hear about recommendations",
+        !(await stopNotifications(type, !on)).error,
+      done:
+        type === "post_published"
+          ? "You won’t hear about blog posts"
+          : "You won’t hear about recommendations",
       label: "Stop these",
     };
 }

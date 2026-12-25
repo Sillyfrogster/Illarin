@@ -1,25 +1,34 @@
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { Shell } from "@/components/layout/Shell";
 import { BLOG_HOME } from "@/lib/blog-paths";
+import { cn, focusRing } from "@/lib/cn";
 import { UNPUBLISHED_MESSAGE } from "@/lib/post-unpublishing";
+import { titleClasses } from "./post-title";
 
 export function Unpublished({ explanation }: { explanation: string }) {
   return (
-    <section className="mx-auto grid min-h-[calc(100svh-var(--header-height))] w-full max-w-[76rem] content-center justify-items-start px-[var(--gutter)] py-section">
-      <p aria-hidden="true" className="mb-5 text-meta font-medium text-accent">
-        Post unpublished
-      </p>
-      <h1 className="max-w-[21ch] font-display text-display font-medium tracking-[-0.03em] break-words text-balance">
+    <Shell className="pt-3 pb-chapter">
+      <Link
+        className={cn(
+          "-ml-1 inline-flex min-h-control items-center gap-2 rounded-chip px-1 text-ui font-medium text-mute hover:text-ink",
+          focusRing,
+        )}
+        href={BLOG_HOME}
+      >
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        Blog
+      </Link>
+      <h1
+        className={cn(titleClasses(UNPUBLISHED_MESSAGE), "mt-10 max-w-[18ch]")}
+      >
         {UNPUBLISHED_MESSAGE}
       </h1>
       {explanation ? (
-        <p className="mt-7 max-w-[46ch] font-prose text-lede text-mute text-pretty">
+        <p className="mt-6 max-w-[44rem] text-lede leading-relaxed text-pretty text-ink/80 [overflow-wrap:anywhere]">
           {explanation}
         </p>
       ) : null}
-      <Button asChild className="mt-10" variant="primary">
-        <Link href={BLOG_HOME}>All posts</Link>
-      </Button>
-    </section>
+    </Shell>
   );
 }

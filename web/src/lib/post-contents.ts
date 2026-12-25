@@ -42,6 +42,17 @@ export function postHeadings(blocks: RichBlock[]) {
   return found;
 }
 
+// the first words of a post, for when it has no picture to show
+export function openingWords(body: string, most = 260): string {
+  const said = readRichText(body)
+    .blocks.flatMap((one) =>
+      one.kind === "paragraph" ? words(one.children).trim() : [],
+    )
+    .filter((one) => one && !/^https?:\S+$/.test(one))
+    .join(" ");
+  return said.length > most ? `${said.slice(0, most).trimEnd()}…` : said;
+}
+
 export function postContents(body: string): PostContentsEntry[] {
   const entries = [...postHeadings(readRichText(body).blocks).values()].filter(
     ({ label, level }) => label && level <= CONTENTS_DEPTH,

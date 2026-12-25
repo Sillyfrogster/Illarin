@@ -19,6 +19,7 @@ import {
   type TakedownShow,
 } from "@/lib/api/staff";
 import { useAuth } from "@/lib/auth";
+import { useLate } from "@/lib/use-late";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
 import { Erase, whereShared } from "./Erase";
@@ -41,7 +42,6 @@ import {
   Waiting,
 } from "./parts";
 import { Deed, Deeds } from "./Reason";
-import { useLate } from "./use-late";
 import { useOpen } from "./use-open";
 
 const STEPS: Record<Takedown["step"], { label: string; tone: Tone }> = {

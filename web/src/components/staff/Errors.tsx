@@ -11,6 +11,7 @@ import {
   sendFixed,
 } from "@/lib/api/staff";
 import { useAuth } from "@/lib/auth";
+import { useLate } from "@/lib/use-late";
 import { DayBars } from "./charts";
 import { useHeld } from "./held";
 import {
@@ -28,7 +29,6 @@ import {
   Waiting,
 } from "./parts";
 import { Deed, Deeds } from "./Reason";
-import { useLate } from "./use-late";
 import { useOpen } from "./use-open";
 
 const total = (one: Failure) => one.days.reduce((all, day) => all + day, 0);

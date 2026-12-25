@@ -1,6 +1,8 @@
 import { type EditorView, WidgetType } from "@codemirror/view";
 import type { PhrasingContent, Table as TableNode } from "mdast";
+import type { BrowseWork } from "@/lib/api/query";
 import { parseMarkdown } from "@/lib/rich-text";
+import { workDisplayName } from "@/lib/work-name";
 import { type FindPicture, hostOf } from "../written-picture";
 
 export type Copies = Record<string, "copying" | "failed">;
@@ -10,6 +12,10 @@ export type PictureActs = {
   find: FindPicture;
   idOf: (address: string) => string | undefined;
   open: (at: number) => void;
+  works?: {
+    idsIn: (text: string) => string[];
+    read: (id: string) => Promise<BrowseWork | undefined>;
+  };
 };
 
 function made<Tag extends keyof HTMLElementTagNameMap>(
@@ -188,6 +194,53 @@ export class Picture extends WidgetType {
       copy.addEventListener("click", () => this.acts?.copy?.(address));
       box.append(copy);
     }
+    return box;
+  }
+  ignoreEvent() {
+    return true;
+  }
+}
+
+export class Works extends WidgetType {
+  constructor(
+    readonly ids: string[],
+    readonly acts?: PictureActs,
+  ) {
+    super();
+  }
+  eq(other: Works) {
+    return other.ids.join() === this.ids.join();
+  }
+  toDOM(view: EditorView) {
+    const box = made("div", "w-works");
+    for (const id of this.ids) {
+      const one = made("div", "w-work");
+      const cover = made("span", "w-work-cover");
+      const words = made("span", "w-work-words", "Looking it up");
+      one.append(cover, words);
+      box.append(one);
+      void this.acts?.works?.read(id).then((work) => {
+        words.textContent = work
+          ? workDisplayName(work.name)
+          : "Readers can’t see this work, so it’s left out.";
+        if (!work) return;
+        words.append(made("small", "", `by ${work.creator}`));
+        if (!work.cover) return;
+        const image = made("img");
+        image.alt = "";
+        image.src = work.cover.url;
+        cover.append(image);
+      });
+    }
+    box.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      view.focus();
+      view.dispatch({
+        selection: {
+          anchor: view.state.doc.lineAt(view.posAtDOM(box)).to,
+        },
+      });
+    });
     return box;
   }
   ignoreEvent() {

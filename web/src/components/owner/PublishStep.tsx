@@ -75,7 +75,7 @@ export function PublishStep({
 
   useEffect(() => {
     const controller = new AbortController();
-    void readDiscordChannel("account", controller.signal).then((answer) => {
+    void readDiscordChannel(controller.signal).then((answer) => {
       if (!controller.signal.aborted)
         setChannel(Boolean(answer.value?.connected));
     });

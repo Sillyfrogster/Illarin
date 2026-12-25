@@ -32,6 +32,7 @@ import {
   type PictureActs,
   Rule,
   Table,
+  Works,
 } from "./widgets";
 
 export const setFocus = StateEffect.define<boolean>();
@@ -174,9 +175,23 @@ function build(state: EditorState, acts?: PictureActs): Looks {
         align(node);
         break;
       }
-      case "paragraph":
+      case "paragraph": {
         align(node);
+        const alone = above.every((one) => one.type === "root");
+        const works = alone && acts?.works?.idsIn(text.slice(from, to));
+        if (!works || !works.length || touched({ from, to })) break;
+        const { first, last } = linesOf(node);
+        const start = doc.line(first).from;
+        const end = doc.line(last).to;
+        const look = Decoration.replace({
+          block: true,
+          widget: new Works([...new Set(works)], acts),
+        });
+        all.push(look.range(start, end));
+        whole.push(look.range(start, end));
+        quiet.push({ from: start, to: end });
         break;
+      }
       case "blockquote": {
         if (above.some((one) => one.type === "blockquote")) break;
         const { first, last } = linesOf(node);

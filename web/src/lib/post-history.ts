@@ -32,32 +32,32 @@ export function noteWords(done: PostAction): string {
     case "post.created":
       return "started this post";
     case "post.revision.restored":
-      return done.revision
-        ? `restored revision ${done.revision}`
-        : "restored a revision";
+      return "went back to an earlier copy";
     case "post.address.corrected":
-      return "corrected the address";
+      return "changed the address";
     case "post.byline.corrected":
-      return "corrected the name on the post";
-    case "post.checkpointed":
-      return "saved a checkpoint";
-    case "post.published":
-      return "published a revision";
+      return "changed the name on the post";
     case "post.schedule.replaced":
-      return done.revision
-        ? `scheduled revision ${done.revision} instead`
-        : "changed the scheduled revision";
+      return "changed what goes live, or when";
     case "post.schedule.cancelled":
-      return "cancelled scheduled publication";
+      return "called off the schedule";
     case "post.schedule.stopped":
-      return "could not publish the scheduled revision";
+      return "The post didn’t go live on time";
+    case "post.unpublished":
+      return "unpublished the post";
+    case "post.republished":
+      return "published the post again";
+    case "post.deleted":
+      return "deleted the post";
+    case "post.recovered":
+      return "restored the post";
     default:
-      return done.action;
+      return "changed the post";
   }
 }
 
-export function revisionWords(capturedFor: string): string {
+export function keptWords(capturedFor: string): string {
   if (capturedFor === "publish") return "Published";
   if (capturedFor === "schedule") return "Scheduled";
-  return "Checkpoint";
+  return "Saved copy";
 }

@@ -4,6 +4,7 @@ import type {
   PostMedia,
   PostMediaPurpose,
   PostRevision,
+  PostRevisionContents,
 } from "@/lib/api/query";
 import { ask } from "./request";
 
@@ -14,7 +15,6 @@ export type DraftedChanges = {
   summary: string;
   slug: string;
   body: string;
-  release?: { appId: string; version: string; address?: string } | null;
   header?: { mediaId: string; alt: string; caption?: string } | null;
   linkCardMediaId?: string | null;
 };
@@ -62,19 +62,13 @@ export function correctPostByline(id: string, handle: string) {
   });
 }
 
-/** Announcement says whether a post's first publication goes to the blog's Discord channel. */
-export type Announcement = { discord?: boolean };
-
 export function publishPost(
   id: string,
   version: number,
-  announcement: Announcement = {},
+  tellEveryone: boolean,
 ) {
   return ask<Post>("POST", `/blog/posts/${id}/publish`, {
-    body: {
-      version,
-      ...announcement,
-    },
+    body: { tellEveryone, version },
   });
 }
 
@@ -82,6 +76,13 @@ export function readPostRevisions(id: string) {
   return ask<{ revisions: PostRevision[] }>(
     "GET",
     `/blog/posts/${id}/revisions`,
+  );
+}
+
+export function readPostRevision(id: string, revisionId: string) {
+  return ask<PostRevisionContents>(
+    "GET",
+    `/blog/posts/${id}/revisions/${revisionId}`,
   );
 }
 
@@ -113,14 +114,10 @@ export function schedulePost(
   id: string,
   version: number,
   at: string,
-  announcement: Announcement = {},
+  tellEveryone: boolean,
 ) {
   return ask<Post>("POST", `/blog/posts/${id}/schedule`, {
-    body: {
-      version,
-      at,
-      ...announcement,
-    },
+    body: { at, tellEveryone, version },
   });
 }
 
@@ -128,12 +125,10 @@ export function replacePostSchedule(
   id: string,
   revisionId: string,
   at: string,
+  tellEveryone: boolean,
 ) {
   return ask<Post>("PUT", `/blog/posts/${id}/schedule`, {
-    body: {
-      revisionId,
-      at,
-    },
+    body: { at, revisionId, tellEveryone },
   });
 }
 

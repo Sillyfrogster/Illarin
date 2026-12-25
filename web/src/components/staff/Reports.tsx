@@ -27,6 +27,7 @@ import {
   sendAdult,
 } from "@/lib/api/staff";
 import { count } from "@/lib/report";
+import { useLate } from "@/lib/use-late";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
 import { Decide } from "./Decide";
@@ -63,7 +64,6 @@ import {
   WAITED,
   WHY,
 } from "./reports-table";
-import { useLate } from "./use-late";
 import { useOpen } from "./use-open";
 
 export function Reports() {

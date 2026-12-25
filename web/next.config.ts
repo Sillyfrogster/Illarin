@@ -51,7 +51,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/link", destination: "/connect", permanent: false },
-      { source: "/publication", destination: "/admin/blog", permanent: true },
+      { source: "/publication", destination: "/staff/blog", permanent: true },
+      { source: "/admin/blog", destination: "/staff/blog", permanent: true },
       { source: "/admin/blog/:id", destination: "/posts/:id", permanent: true },
     ];
   },

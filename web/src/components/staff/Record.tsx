@@ -3,6 +3,7 @@
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { readRecord } from "@/lib/api/staff";
+import { useLate } from "@/lib/use-late";
 import {
   atTime,
   Board,
@@ -15,7 +16,6 @@ import {
   Table,
   Waiting,
 } from "./parts";
-import { useLate } from "./use-late";
 
 export function StaffRecord() {
   const [by, setBy] = useState("");
