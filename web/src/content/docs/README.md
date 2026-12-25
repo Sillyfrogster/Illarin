@@ -1,5 +1,5 @@
-# Documentation source
+# Written pages
 
-Each guide in this directory is a public page at `/docs/<file name>`. The catalog in `src/lib/docs.ts` controls navigation order and page descriptions. Use explicit, stable headings because their slugs are public links. Keep protocol changes and their examples in these guides; `api/protocol.md` is a pointer for older readers.
+Each file here is a public page at `/docs/<file name>`, and each file in `../legal` is one at `/legal/<file name>`. Their titles and order are in `src/lib/written-pages.ts`. A file starts with its first paragraph, because the page shows the title. Headings are public links, so keep them stable.
 
-`api/internal/connect/documentation_test.go` reads the published request examples and runs representative connection, permission, send, and library calls against the API with synthetic data. Run it with `make test TEST=./internal/connect/...`. The documentation render and link check is `make test-web WEB_TEST=src/components/docs/DocMarkdown.test.ts`.
+`api/internal/connect/documentation_test.go` runs the request examples in `app-integration.md` against the API. Run it with `make test TEST=./internal/connect/...`.

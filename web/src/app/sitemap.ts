@@ -4,9 +4,9 @@ import {
   fetchWorks,
   type WorkListParams,
 } from "@/lib/api/query";
-import { DOCS } from "@/lib/docs";
 import { siteUrl } from "@/lib/site-metadata";
 import { workHref } from "@/lib/work-url";
+import { DOCS } from "@/lib/written-pages";
 
 export const dynamic = "force-dynamic";
 

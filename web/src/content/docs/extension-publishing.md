@@ -1,38 +1,39 @@
-# Publish an extension from GitHub
+Illarin can follow your extension’s GitHub releases and publish each one as a new version. You can also upload a zip yourself and never connect a repository.
 
-Illarin stores the extension archive it receives and serves those bytes without changing the manifest or running the code. A verified GitHub repository can supply the first version and later versions automatically. The app still decides whether and when to install or run an extension.
+## What you need
 
-## Two ways to connect a repository
+- A public repository that you can add a file to.
+- A release on GitHub. Its archive needs a `spindle.json` for Lumiverse or a `manifest.json` for SillyTavern, at the top or inside the one folder that holds everything.
 
-**Start from GitHub.** On the upload page, choose **From GitHub**, paste the repository address and choose the release file. Illarin shows a proof code; commit it as described below, then select **Verify and import**. The latest eligible release becomes a new extension draft, and it becomes version 1 when you publish the draft. You do not upload a zip.
+Illarin hands out the archive exactly as it came from GitHub. It never changes or runs your code.
 
-**Connect a published extension.** Upload the extension's zip and publish it, then connect the repository from the published extension's page.
+## Connect a repository
 
-Either way, the archive needs a supported manifest and must pass the same validation as an uploaded release. The repository must be public, and you must be able to add a file at its root.
+**For a new extension,** open [Upload](/upload), choose **From GitHub** and paste the repository’s address. Its latest release becomes a draft, and the draft becomes version 1 when you publish it.
 
-Choose one source for every release:
+**For an extension already on Illarin,** open its page, go into editing and find **GitHub releases**.
 
-- **GitHub source archive:** Illarin fetches the archive GitHub builds for the release tag.
-- **Named attachment:** Enter one exact attachment name. Every imported release must have an attachment with that name. If one is missing, that import fails; Illarin never substitutes the source archive or another attachment.
+Either way, Illarin shows a code. Add a file named `.illarin-proof` to the repository’s default branch with that code inside, then press the button that says you added it. This shows that the repository is yours.
 
-Stable releases are included by default. Turn on prereleases only if you want them published on Illarin too. Choose the source and prerelease policy before verification; the saved choice applies to later releases.
+## Choose which file to import
 
-## Verify repository control
+- **Source archive** is the zip GitHub makes for every release.
+- **Named file** is a file you attach yourself, such as `extension.zip`. It needs the same name on every release. If it’s missing, that release fails. Illarin never takes another file instead.
 
-Illarin displays a proof code. Add a file named `.illarin-proof` at the repository root with that code as its content. Commit the file to the repository's default branch, then select **Verify and import** on the upload page or **Verify repository** on the extension page. A repository address or GitHub author name alone does not prove control.
+Prereleases are left out unless you turn on **Include prereleases**.
 
-The proof belongs to the account that owns the Illarin extension. Another account cannot take over its source. Keep the proof file in place while verification is pending.
+## When you make a release
 
-## Imports and versions
+Illarin checks every hour. **Check now** checks right away. Each new release becomes a new version, and people who follow the extension are told.
 
-Illarin checks for eligible releases about once an hour after verification; **Check now** on the extension page checks sooner. It imports releases published after verification, or after the release a draft started from, validates the selected archive, then publishes a new Illarin version. The imported archive is retained exactly as fetched. Rechecking the same release does not publish it twice.
+- **You have unpublished changes on Illarin.** The release waits until you publish or discard them.
+- **The release couldn’t be read.** The page says why, and the current version stays up. Fix the release, then press **Try again**.
+- **The extension was deleted or taken down.** Nothing is published.
 
-A release with an invalid archive, a missing named attachment, or a publication error appears as **Failed** on the extension page. The current published version remains available. Fix the release and select **Try again** on that import.
+**Disconnect** stops new releases from coming in. The versions already published stay.
 
-If the extension has unpublished edits, or is still a draft, the import is **Held**. Illarin keeps those edits and the current published version. Publish or discard your edits, then select **Resume**. Review the pending release before resuming; resuming publishes that release as the next version.
+## Installing is up to the app
 
-Disconnecting the repository stops future imports. It does not remove versions already published. A taken-down or deleted extension cannot be republished by an import.
+Someone gets your extension by downloading it or by sending it to a linked app that can install extensions. A new extension arrives switched off, and the app asks its owner to approve what your manifest lists before it runs. After an update, the app asks only about what’s new.
 
-## Installation remains an app decision
-
-Publishing a release does not give any app permission to receive or run it. A connected app needs the owner's `work:receive` grant and must declare the relevant `extension-install` capability. The app installs a first send disabled, asks the owner before first run, and asks again only for permissions added by an update. [The app integration guide](/docs/app-integration#extension-install-checklist) has the complete install contract.
+If you make an app, the full list of rules is in [the app guide](/docs/app-integration#extension-install-checklist).

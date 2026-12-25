@@ -71,11 +71,7 @@ function blocks(nodes: readonly RootContent[]): ReactNode {
         const id = headingId(title);
         const Heading = `h${node.depth}` as const;
         const className =
-          node.depth === 1
-            ? "text-[clamp(2rem,4vw,3.25rem)] leading-tight tracking-[-0.045em]"
-            : node.depth === 2
-              ? "mt-14 text-title tracking-[-0.025em]"
-              : "mt-8 text-section";
+          node.depth === 2 ? "mt-14 text-title" : "mt-9 text-section";
         const content = (
           <a
             className="group inline-flex items-baseline gap-2 text-ink hover:text-accent"
@@ -92,7 +88,7 @@ function blocks(nodes: readonly RootContent[]): ReactNode {
         );
         return (
           <Heading
-            className={`scroll-mt-28 font-display font-medium text-ink ${className}`}
+            className={`scroll-mt-28 font-semibold tracking-[-0.025em] text-ink ${className}`}
             id={id}
             key={key}
           >
@@ -102,7 +98,7 @@ function blocks(nodes: readonly RootContent[]): ReactNode {
       }
       case "paragraph":
         return (
-          <p className="mt-5 text-pretty leading-7 text-ink" key={key}>
+          <p className="mt-5 text-pretty text-ink" key={key}>
             {inline(node.children)}
           </p>
         );
@@ -110,7 +106,7 @@ function blocks(nodes: readonly RootContent[]): ReactNode {
         const Tag = node.ordered ? "ol" : "ul";
         return (
           <Tag
-            className={`${node.ordered ? "list-decimal" : "list-disc"} mt-5 space-y-2 pl-6 leading-7 marker:text-mute`}
+            className={`${node.ordered ? "list-decimal" : "list-disc"} mt-5 space-y-2 pl-6 marker:text-mute`}
             key={key}
             start={node.ordered ? (node.start ?? 1) : undefined}
           >
@@ -136,7 +132,7 @@ function blocks(nodes: readonly RootContent[]): ReactNode {
             className="mt-6 overflow-x-auto rounded-plate ring-1 ring-rule"
             key={key}
           >
-            <table className="w-full min-w-[34rem] border-collapse text-left text-[0.9rem]">
+            <table className="w-full min-w-[34rem] border-collapse text-left text-ui">
               <thead className="bg-inset">
                 <tr>
                   {node.children[0]?.children.map((cell) => (
@@ -192,7 +188,7 @@ export function DocMarkdown({ source }: { source: string }) {
     mdastExtensions: [gfmFromMarkdown()],
   });
   return (
-    <div className="min-w-0 font-prose text-ui text-mute [&_li>p]:mt-0">
+    <div className="min-w-0 text-article text-mute [&_li>p]:mt-0">
       {blocks(document.children)}
     </div>
   );

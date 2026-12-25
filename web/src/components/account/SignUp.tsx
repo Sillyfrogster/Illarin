@@ -94,7 +94,7 @@ export function SignUp({
           checked={agreed}
           label={
             <>
-              I&rsquo;m 13 or older and agree to the{" "}
+              I&rsquo;m 18 or older and agree to the{" "}
               <Link className={textLink} href="/legal/terms" target="_blank">
                 Terms
               </Link>{" "}

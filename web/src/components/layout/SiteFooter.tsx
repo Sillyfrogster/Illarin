@@ -4,8 +4,8 @@ import { shellClasses } from "@/components/layout/Shell";
 import { BLOG_HOME } from "@/lib/blog-paths";
 import { cn, navLink } from "@/lib/cn";
 import { DISCORD_INVITE } from "@/lib/contact";
-import { LEGAL_DOCUMENTS } from "@/lib/legal-documents";
 import { supportAt } from "@/lib/support";
+import { LEGAL } from "@/lib/written-pages";
 import { FooterAppearance } from "./FooterAppearance";
 import { FooterBill } from "./FooterBill";
 
@@ -52,9 +52,9 @@ export function SiteFooter() {
         <div className="mt-8 flex flex-wrap items-center justify-between gap-x-10 border-t border-edge/60 pt-4">
           <nav aria-label="Legal documents">
             <ul className="flex list-none flex-wrap gap-x-6">
-              {LEGAL_DOCUMENTS.map(({ href, title }) => (
-                <li key={href}>
-                  <Link className={QUIET} href={href}>
+              {LEGAL.map(({ slug, title }) => (
+                <li key={slug}>
+                  <Link className={QUIET} href={`/legal/${slug}`}>
                     {title}
                   </Link>
                 </li>

@@ -1,5 +1,3 @@
-# App integration
-
 This guide is for developers adding Illarin support to an app. All API paths are relative to the exact Illarin base URL and include the public `/api` prefix. If the API behaves differently, report the mismatch.
 
 The current protocol connects one installation of an app, rotates its
@@ -393,38 +391,17 @@ be changed here. If an upgrade needs a permission the owner has not granted, ask
 the owner to turn it on in their Illarin account settings; the connection and its
 credentials stay as they are.
 
-## Add support for a new app or format
+## Add a new file type
 
-Connecting has no switch statement over apps. An app may use its own app name,
-installation name, namespaced capabilities, and ordered format list without
-pretending to be another product.
+An app that reads a file type Illarin already writes needs nothing from us. List that type in `acceptedFormats`, under the app's own name.
 
-There are two different extension jobs:
+If your app has its own file type, write to [team@illarin.com](mailto:team@illarin.com). Illarin has to learn to read or write it, so send:
 
-1. **The app already reads an Illarin format.** Declare those existing format
-   IDs in preference order. No Illarin-specific branding or registration is
-   needed.
-2. **The app needs a new file format.** Add a format module to Illarin.
-   Capabilities alone cannot upload a writer or make unknown bytes safe.
+- a sample file you made up, with nothing private in it
+- how the file is laid out, or a link to where that is described
+- a way to try the app, so that we can open what Illarin writes
 
-An Illarin format-module contribution should:
-
-- Choose a stable lowercase module ID that is also the format ID.
-- Declare its type, read/write directions, recognition rules, role support,
-  content limits, preservation namespace, and tested source formats.
-- Implement the writer used for sends and, when uploads use the format, a
-  reader with fail-closed recognition.
-- Preserve unknown data under the module's namespace instead of silently
-  deleting it.
-- Register through that type's `Modules()` list; the server builds one registry
-  from those lists.
-- Add capability, recognition, round-trip, cross-origin, size-limit, and corpus
-  tests. Do not derive fixtures from production data.
-
-Capabilities follow the same rule: the app may declare a namespaced value
-freely, but Illarin must explicitly implement any behavior that consumes it.
-Unknown values remain inert. This seam gives app developers room to add support
-without granting remote code or remote branding control.
+Once it's added, its name appears in the `downloads[].format` values of the works that can be written in it. Unknown names in `capabilities` and `acceptedFormats` are kept and do nothing.
 
 ## Collect sends
 
@@ -784,4 +761,4 @@ and `artifacts` next to `workId`, `type`, `versionNumber` and `files`, and a
 library report may name a work by `assetId` and its version by
 `contentGeneration`. The old poll path still answers `status: linked`.
 
-The old names stop answering on 2026-11-18. Move to the new ones before then.
+The old names stop answering when the new version of Illarin goes live, which the [blog](/blog) will announce. Move to the new ones before then.
