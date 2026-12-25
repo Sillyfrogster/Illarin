@@ -1,7 +1,6 @@
 # Illarin web
 
-The Illarin frontend uses the Next.js App Router, React, TypeScript, and CSS
-Modules.
+The Illarin frontend uses the Next.js App Router, React, TypeScript, and Tailwind.
 
 ## Running it
 
