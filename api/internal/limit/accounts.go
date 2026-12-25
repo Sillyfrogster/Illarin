@@ -41,7 +41,7 @@ func ruleFor(method, route string) (Rule, bool) {
 		return Reports, true
 	case "views", "takedown", "final", "again", "adult":
 		return Rule{}, false
-	case "avatar", "banner":
+	case "avatar", "banner", "copy":
 		return Pictures, true
 	}
 	isWork := strings.HasPrefix(route, "/v1/works") || strings.HasPrefix(route, "/v1/assets")

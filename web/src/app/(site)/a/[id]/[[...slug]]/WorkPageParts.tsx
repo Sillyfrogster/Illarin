@@ -6,6 +6,7 @@ import {
   OwnerInBar,
   OwnerTools,
 } from "@/components/owner/OwnerActions";
+import { WrittenPictures } from "@/components/ui/written-picture";
 import { WorkMenu } from "@/components/work/WorkMenu";
 import type { FrameParts } from "@/components/work-page/PageFrame";
 import { Section } from "@/components/work-page/Section";
@@ -98,104 +99,120 @@ export async function WorkPageParts({
           typeLabel={typeName}
           work={light}
         >
-          {children({
-            actions: work.takedown ? (
-              <>
-                <TakedownNotice work={light} />
-                {!work.isOwner ? null : isFrozen(work) ? (
-                  <Get />
-                ) : (
-                  <OwnerActions>
-                    <Get aside={<OwnerTools />} />
-                  </OwnerActions>
-                )}
-              </>
-            ) : work.isOwner ? (
-              <OwnerActions>
-                <Get aside={<OwnerTools />} />
-              </OwnerActions>
-            ) : (
-              <Get
-                aside={
-                  <>
-                    <FollowControl />
-                    <WorkMenu work={light} />
-                  </>
-                }
-              />
-            ),
-            creator: <CreatorLine handle={work.creator} profile={creator} />,
-            facts: [
-              ...(work.lifecycle === "draft"
-                ? []
-                : [
-                    {
-                      label: "Downloads",
-                      value: COMPACT.format(
-                        work.downloadCount + work.sendCount,
-                      ),
-                    },
-                  ]),
-              ...facts,
-              { label: "Updated", value: DAY.format(updated) },
-            ],
-            more: others.length ? (
-              <Section
-                action={
-                  <Link
-                    className="text-ui font-semibold text-accent hover:underline"
-                    href={`/@${work.creator}`}
-                  >
-                    See all
-                  </Link>
-                }
-                id="more"
-                title={`More from ${creatorName}`}
-              >
-                <ul className="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-9 p-0 @2xl:grid-cols-3 @4xl:grid-cols-6 @max-4xl:[&>li:nth-child(n+5)]:hidden">
-                  {others.slice(0, 6).map((one) => (
-                    <BrowseCard
-                      byline={false}
-                      key={one.id}
-                      mixed
-                      preference={work.nsfwPreference}
-                      work={one}
-                    />
-                  ))}
-                </ul>
-              </Section>
-            ) : null,
-            end: (
-              <>
-                {end}
-                {work.latestVersion && work.latestVersion.number > 1 ? (
-                  <Section id="versions" title="Versions">
-                    <VersionTimeline
-                      download={
-                        <>
-                          <GetInBar />
-                          <p className="mt-2 text-meta text-mute empty:hidden">
-                            {installedVersionsLine(work)}
-                          </p>
-                        </>
-                      }
-                      typeLabel={TYPE_LABELS[work.type]}
-                      typeName={typeName}
-                      work={light}
-                    />
-                  </Section>
-                ) : null}
-              </>
-            ),
-            inBar: isFrozen(work) ? null : work.isOwner ? (
-              <OwnerInBar />
-            ) : work.takedown ? null : (
-              <GetInBar />
-            ),
-            opened: work.isOwner && !isFrozen(work) && asked.edit !== undefined,
-            start,
-            view: { ...stageView(work, tones), dyes, figure, focus, supports },
-          })}
+          <WrittenPictures
+            held={Object.fromEntries(
+              work.media.map(({ detailUrl, height, id, width }) => [
+                id,
+                { height, url: detailUrl, width },
+              ]),
+            )}
+          >
+            {children({
+              actions: work.takedown ? (
+                <>
+                  <TakedownNotice work={light} />
+                  {!work.isOwner ? null : isFrozen(work) ? (
+                    <Get />
+                  ) : (
+                    <OwnerActions>
+                      <Get aside={<OwnerTools />} />
+                    </OwnerActions>
+                  )}
+                </>
+              ) : work.isOwner ? (
+                <OwnerActions>
+                  <Get aside={<OwnerTools />} />
+                </OwnerActions>
+              ) : (
+                <Get
+                  aside={
+                    <>
+                      <FollowControl />
+                      <WorkMenu work={light} />
+                    </>
+                  }
+                />
+              ),
+              creator: <CreatorLine handle={work.creator} profile={creator} />,
+              facts: [
+                ...(work.lifecycle === "draft"
+                  ? []
+                  : [
+                      {
+                        label: "Downloads",
+                        value: COMPACT.format(
+                          work.downloadCount + work.sendCount,
+                        ),
+                      },
+                    ]),
+                ...facts,
+                { label: "Updated", value: DAY.format(updated) },
+              ],
+              more: others.length ? (
+                <Section
+                  action={
+                    <Link
+                      className="text-ui font-semibold text-accent hover:underline"
+                      href={`/@${work.creator}`}
+                    >
+                      See all
+                    </Link>
+                  }
+                  id="more"
+                  title={`More from ${creatorName}`}
+                >
+                  <ul className="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-9 p-0 @2xl:grid-cols-3 @4xl:grid-cols-6 @max-4xl:[&>li:nth-child(n+5)]:hidden">
+                    {others.slice(0, 6).map((one) => (
+                      <BrowseCard
+                        byline={false}
+                        key={one.id}
+                        mixed
+                        preference={work.nsfwPreference}
+                        work={one}
+                      />
+                    ))}
+                  </ul>
+                </Section>
+              ) : null,
+              end: (
+                <>
+                  {end}
+                  {work.latestVersion && work.latestVersion.number > 1 ? (
+                    <Section id="versions" title="Versions">
+                      <VersionTimeline
+                        download={
+                          <>
+                            <GetInBar />
+                            <p className="mt-2 text-meta text-mute empty:hidden">
+                              {installedVersionsLine(work)}
+                            </p>
+                          </>
+                        }
+                        typeLabel={TYPE_LABELS[work.type]}
+                        typeName={typeName}
+                        work={light}
+                      />
+                    </Section>
+                  ) : null}
+                </>
+              ),
+              inBar: isFrozen(work) ? null : work.isOwner ? (
+                <OwnerInBar />
+              ) : work.takedown ? null : (
+                <GetInBar />
+              ),
+              opened:
+                work.isOwner && !isFrozen(work) && asked.edit !== undefined,
+              start,
+              view: {
+                ...stageView(work, tones),
+                dyes,
+                figure,
+                focus,
+                supports,
+              },
+            })}
+          </WrittenPictures>
         </GetProvider>
       </CardStage>
     </WorkFollowProvider>

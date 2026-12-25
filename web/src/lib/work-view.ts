@@ -311,12 +311,13 @@ function inGallery(work: WorkDetail): WorkDetail["media"] {
   const sets = work.blocks.flatMap((block) =>
     block.elements.filter((one) => one.type === "image_set"),
   );
-  if (!sets.length) return work.media;
+  const media = work.media.filter((one) => one.role !== "notes");
+  if (!sets.length) return media;
   const order = sets.flatMap((one) =>
     (one.content as ImageSetContent).images.map((image) => image.mediaId),
   );
   const listed = (role: string) => role === "gallery" || role === "expression";
-  const own = work.media.filter(
+  const own = media.filter(
     (one) => one.isCover || !listed(one.role) || order.includes(one.id),
   );
   return own.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));

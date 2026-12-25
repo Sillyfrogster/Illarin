@@ -4,9 +4,8 @@ import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
 import type { ReactNode } from "react";
 import { PostCode } from "@/components/blog/PostCode";
-import { LANGUAGE_LABELS } from "@/lib/code-highlight";
-import { headingId } from "@/lib/docs";
-import type { PostLanguage } from "@/lib/post-body";
+import { codeLanguage } from "@/lib/code-highlight";
+import { headingId } from "@/lib/heading-id";
 
 function words(nodes: readonly PhrasingContent[]): string {
   return nodes
@@ -127,11 +126,7 @@ function blocks(nodes: readonly RootContent[]): ReactNode {
         return (
           <PostCode
             key={key}
-            language={
-              node.lang && node.lang in LANGUAGE_LABELS
-                ? (node.lang as PostLanguage)
-                : "plain"
-            }
+            language={codeLanguage(node.lang ?? undefined)}
             source={node.value}
           />
         );

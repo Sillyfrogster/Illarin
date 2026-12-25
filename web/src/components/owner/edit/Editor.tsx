@@ -17,7 +17,7 @@ const REMEMBERED = 60;
 type Past = { id?: string; parts: EditPart[] };
 
 export function Editor() {
-  const { closeEditor, opened } = useOwner();
+  const { arriving, closeEditor, opened } = useOwner();
   const [last, setLast] = useState(opened);
   useEffect(() => {
     if (opened) setLast(opened);
@@ -36,14 +36,14 @@ export function Editor() {
 
   const now = opened ?? last;
   return (
-    <FullPage onClose={() => history.back()} open={isOpen}>
+    <FullPage onClose={() => arriving || history.back()} open={isOpen}>
       {now ? <Inside key={now.parts.join()} opened={now} /> : null}
     </FullPage>
   );
 }
 
 function Inside({ opened }: { opened: Opened }) {
-  const { readParts, saving, writePart } = useOwner();
+  const { arriving, readParts, saving, writePart } = useOwner();
   const [parts, setParts] = useState<EditPart[]>();
   const [past, setPast] = useState<Past[]>([]);
   const [id, setId] = useState(opened.item);
@@ -119,6 +119,7 @@ function Inside({ opened }: { opened: Opened }) {
           </Button>
           <Button
             className="font-semibold"
+            disabled={arriving}
             onClick={() => history.back()}
             variant="primary"
           >

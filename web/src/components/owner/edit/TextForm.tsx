@@ -2,7 +2,7 @@
 
 import type { TextSetContent } from "@/lib/api/query";
 import { nameSlot } from "@/lib/preset-slots";
-import { NameField, RemoveButton, TextField } from "./fields";
+import { NameField, RemoveButton, TextField, WrittenField } from "./fields";
 import type { FormProps } from "./ItemForm";
 
 export function TextForm({
@@ -35,19 +35,28 @@ export function TextForm({
         />
       ) : null}
       <div className={named ? "mt-6" : undefined}>
-        <TextField
-          aria-label="Text"
-          autoFocus={fresh && !named}
-          counted={keyed || !named}
-          formatted={!keyed}
-          onText={(text) => onChange({ text })}
-          placeholder={
-            called === "greeting"
-              ? "The first message of a new chat"
-              : "Write it here"
-          }
-          value={item.text}
-        />
+        {keyed ? (
+          <TextField
+            aria-label="Text"
+            onText={(text) => onChange({ text })}
+            placeholder="Write it here"
+            value={item.text}
+          />
+        ) : (
+          <WrittenField
+            autoFocus={fresh && !named}
+            counted={!named}
+            kit="file"
+            label="Text"
+            onText={(text) => onChange({ text })}
+            placeholder={
+              called === "greeting"
+                ? "The first message of a new chat"
+                : "Write it here"
+            }
+            value={item.text}
+          />
+        )}
       </div>
       {keyed ? null : (
         <div className="mt-8">

@@ -5,6 +5,8 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useOwner } from "@/components/owner/owner-context";
 import { Button } from "@/components/ui/button";
+import { useWriterPictures } from "@/components/ui/writer/use-writer-pictures";
+import type { WriterPictures } from "@/components/ui/writer/Writer";
 
 // the list may change during an upload, so the newest onAdded is the one called
 export function usePictures(
@@ -55,6 +57,12 @@ export function usePictures(
     thumb: (id: string) =>
       previews[id] ?? work.media.find((one) => one.id === id)?.thumbUrl,
   };
+}
+
+// the pictures among the writing on a work's page
+export function useNotePictures(): WriterPictures {
+  const { addPicture } = useOwner();
+  return useWriterPictures((file) => addPicture(file, "notes"));
 }
 
 export function AddPictures({

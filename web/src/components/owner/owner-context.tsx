@@ -60,6 +60,9 @@ export type Owner = {
   busy?: "add" | "cover" | "publish" | "discard";
   addMissing: (missing: Missing) => void;
   addPicture: (file: File, role: PictureRole) => Promise<string>;
+  // pictures in the writing are still on their way, and leaving now would lose them
+  arriving: boolean;
+  setArriving: (arriving: boolean) => void;
   closeEditor: () => void;
   cover: (file: File) => void;
   discard: () => void;
@@ -144,6 +147,7 @@ export function OwnerProvider({
   const [opened, setOpened] = useState<Opened>();
   const [trouble, setTrouble] = useState("");
   const [stale, setStale] = useState(false);
+  const [arriving, setArriving] = useState(false);
   const [step, setStep] = useState<WorkDetail | null>(null);
   const [epoch, setEpoch] = useState(0);
   const starting = useRef(false);
@@ -358,16 +362,22 @@ export function OwnerProvider({
       openEditor(tool);
     });
 
-  const owner: Owner = {
-    busy,
-    addMissing,
-    addPicture: async (file, role) => {
+  const addPicture = useCallback<Owner["addPicture"]>(
+    async (file, role) => {
       await settle();
       const id = await addWorkImage(candidate, work.id, file, role);
-      setTouched("work");
+      if (role !== "notes") setTouched("work");
       behind.current = true;
       return id;
     },
+    [candidate, settle, work.id],
+  );
+  const owner: Owner = {
+    arriving,
+    setArriving,
+    busy,
+    addMissing,
+    addPicture,
     closeEditor: () => {
       setOpened(undefined);
       release();

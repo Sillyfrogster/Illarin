@@ -1,6 +1,4 @@
 import type { Post, PostMedia } from "@/lib/api/query";
-import type { PostBody } from "@/lib/post-body";
-import { asPostBody } from "@/lib/post-body";
 import { type Lifecycle, lifecycleOf } from "@/lib/post-standing";
 
 export type Saving =
@@ -16,7 +14,7 @@ export type Draft = {
   title: string;
   summary: string;
   slug: string;
-  body: PostBody;
+  body: string;
   header: { mediaId: string; alt: string; caption: string } | null;
   linkCardMediaId: string | null;
 };
@@ -162,7 +160,7 @@ export function draftFromPost(post: Post): Draft {
     title: post.title,
     summary: post.summary,
     slug: post.slug,
-    body: asPostBody(post.body),
+    body: post.body,
     header: post.header
       ? {
           mediaId: post.header.mediaId,

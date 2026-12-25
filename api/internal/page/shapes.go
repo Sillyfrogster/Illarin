@@ -167,6 +167,7 @@ const (
 	WorkImageRoleAvatarAlt        WorkImageRole = "avatar_alt"
 	WorkImageRoleExpression       WorkImageRole = "expression"
 	WorkImageRoleGallery          WorkImageRole = "gallery"
+	WorkImageRoleNotes            WorkImageRole = "notes"
 	WorkImageRolePackItem         WorkImageRole = "pack_item"
 	WorkImageRolePerspectiveLayer WorkImageRole = "perspective_layer"
 )

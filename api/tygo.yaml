@@ -168,7 +168,6 @@ packages:
     preserve_comments: "none"
     frontmatter: |
       export type { PostResponse as Post };
-      export type { PostImportResponse as PostImport };
       export type { PostMediaResponse as PostMedia };
       export type { PostSummaryResponse as PostSummary };
       export type { PublicPostResponse as PublicPost };

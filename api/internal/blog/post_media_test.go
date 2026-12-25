@@ -68,13 +68,8 @@ func (s blogStack) uploaded(
 	return picture
 }
 
-func bodyWithPicture(mediaID, alt string) json.RawMessage {
-	return json.RawMessage(fmt.Sprintf(
-		`{"version":2,"content":[`+
-			`{"type":"paragraph","content":[{"type":"text","text":"Here is what changed."}]},`+
-			`{"type":"image","mediaId":%q,"alt":%q,"caption":"The workspace."}]}`,
-		mediaID, alt,
-	))
+func bodyWithPicture(mediaID, alt string) string {
+	return fmt.Sprintf("Here is what changed.\n\n![%s](media:%s)", alt, mediaID)
 }
 
 func (s blogStack) fetch(t *testing.T, address string) *httptest.ResponseRecorder {
@@ -134,15 +129,16 @@ func TestAPostCannotPlaceAPictureAnotherPostOwns(t *testing.T) {
 	mine := stack.illarinDraft(t, session, "The post that wants it")
 
 	picture := stack.uploaded(t, session, theirs.ID, "body", apitest.PNG(t, 400, 400))
-	refused := stack.save(t, session, mine.ID, finished(mine, map[string]any{
+	written := stack.saved(t, session, mine.ID, finished(mine, map[string]any{
 		"body": bodyWithPicture(picture.ID, "A picture from somewhere else"),
 	}))
-	if refused.Code != http.StatusBadRequest {
-		t.Fatalf("placing a foreign picture status = %d, want 400: %s",
-			refused.Code, refused.Body.String())
+	if len(written.Media) != 0 {
+		t.Errorf("the post carries another post's picture: %+v", written.Media)
 	}
-	if !strings.Contains(refused.Body.String(), "does not belong to this post") {
-		t.Errorf("refusal = %s", refused.Body.String())
+	stack.published(t, session, mine.ID)
+	plain := strings.SplitN(picture.URL, "?", 2)[0]
+	if answered := stack.fetch(t, plain); answered.Code != http.StatusNotFound {
+		t.Errorf("naming a private picture made it public: %d", answered.Code)
 	}
 }
 

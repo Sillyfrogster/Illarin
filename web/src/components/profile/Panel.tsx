@@ -11,7 +11,13 @@ import {
   SortableItem,
   SortableItemHandle,
 } from "@/components/ui/sortable";
-import { FIELD, Group, Pick, Slide } from "@/components/work-page/Customize";
+import {
+  FIELD,
+  Group,
+  Pick,
+  ShortWriter,
+  Slide,
+} from "@/components/work-page/Customize";
 import { usePage } from "@/components/work-page/page-context";
 import type { ProfilePictureKind } from "@/lib/api/profile";
 import { type BrowseWork, fetchWork, fetchWorks } from "@/lib/api/query";
@@ -72,17 +78,22 @@ export function Details() {
         <Trouble field="status" />
       </Group>
       <Group name="Biography">
-        <textarea
-          aria-label="Biography"
-          className={cn(FIELD, "min-h-32 field-sizing-content")}
-          maxLength={BIOGRAPHY_LIMIT}
-          onChange={(event) => write({ biography: event.target.value })}
+        <ShortWriter
+          label="Biography"
+          onText={(biography) => write({ biography })}
           placeholder="What you make"
           value={biography}
         />
         {biography.length > BIOGRAPHY_LIMIT - 60 ? (
-          <p className="text-meta text-mute">
-            {BIOGRAPHY_LIMIT - biography.length} letters left
+          <p
+            className={cn(
+              "text-meta",
+              biography.length > BIOGRAPHY_LIMIT ? "text-stop" : "text-mute",
+            )}
+          >
+            {biography.length > BIOGRAPHY_LIMIT
+              ? `${biography.length - BIOGRAPHY_LIMIT} letters too long to save`
+              : `${BIOGRAPHY_LIMIT - biography.length} letters left`}
           </p>
         ) : null}
         <Trouble field="biography" />

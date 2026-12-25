@@ -103,7 +103,7 @@ func TestAProfileRefusesFieldsThatAreTooLongOrNotHTTPS(t *testing.T) {
 		},
 		{
 			name: "biography over the limit",
-			body: `{"displayName":"","biography":"` + strings.Repeat("b", 401) +
+			body: `{"displayName":"","biography":"` + strings.Repeat("b", 1001) +
 				`","contactEmail":"","links":[]}`,
 		},
 		{

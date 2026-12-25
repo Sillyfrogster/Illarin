@@ -1,6 +1,11 @@
 package download_test
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
@@ -64,4 +69,39 @@ func roleVerdictNamed(t *testing.T, choice apitest.DownloadFormat, role string) 
 	}
 	t.Fatalf("%s has no verdict for %s: %+v", choice.Format, role, choice.Roles)
 	return apitest.RoleVerdict{}
+}
+
+func TestADownloadGivesNotesPicturesAnAddressThatWorksAnywhere(t *testing.T) {
+	t.Parallel()
+	r, session, works := harness.NewCharacterUploadRouter(t)
+	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.PlainCard)
+	picture := apitest.UploadedImageID(t, r, session, workID, "notes", apitest.PNG(t, 64, 64))
+	notes := "Before ![Ana](media:" + picture + "){50%} after"
+	added := apitest.AddedBlock(t, apitest.AddBlock(t, r, session, workID, "author_notes", "prose"))
+	body := apitest.EditableBlock(added)
+	body.Elements[0].Content, _ = json.Marshal(map[string]string{"text": notes})
+	if saved := apitest.SaveBlock(t, r, session, workID, added.ID, body); saved.Code != http.StatusOK {
+		t.Fatalf("save the notes: %d %s", saved.Code, saved.Body.String())
+	}
+	apitest.PublishCharacter(t, r, session, workID)
+
+	card := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, "/download/"+workID+"/chara_card_v3", nil))
+	var file struct {
+		Data struct {
+			Notes string `json:"creator_notes"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(card.Body.Bytes(), &file); err != nil {
+		t.Fatalf("read the card: %d %v", card.Code, err)
+	}
+	_, address, _ := strings.Cut(file.Data.Notes, "](")
+	address, rest, _ := strings.Cut(address, ")")
+	if !strings.Contains(address, "/media/"+picture+"/") || rest != "{50%} after" {
+		t.Fatalf("the file's notes = %q", file.Data.Notes)
+	}
+	found, _ := url.Parse(address)
+	shown := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, found.RequestURI(), nil))
+	if shown.Code != http.StatusOK {
+		t.Errorf("%s answers %d", address, shown.Code)
+	}
 }

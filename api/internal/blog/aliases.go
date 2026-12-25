@@ -22,7 +22,6 @@ func registerAliases(routes api.Routes, h *Handlers) {
 	routes.Handle(http.MethodPost, "/v1/publication/posts/:id/revisions", d.JSON, h.CheckpointPost)
 	routes.Handle(http.MethodPost, "/v1/publication/posts/:id/revisions/:revisionId/restore", d.JSON, h.RestorePostRevision)
 	routes.Handle(http.MethodGet, "/v1/publication/posts/:id/history", d.JSON, h.ReadPostHistory)
-	routes.Handle(http.MethodPost, "/v1/publication/posts/:id/import", d.JSON, h.ImportPostMarkdown)
 	routes.Handle(http.MethodPost, "/v1/publication/posts/:id/publish", d.JSON, h.PublishPost)
 	routes.Handle(http.MethodPost, "/v1/publication/posts/:id/withdraw", d.JSON, h.UnpublishPost)
 	routes.Handle(http.MethodPost, "/v1/publication/posts/:id/republish", d.JSON, h.RepublishPost)

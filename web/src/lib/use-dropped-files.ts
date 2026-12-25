@@ -50,11 +50,12 @@ export function useDroppedFiles(
       "drop",
       (event) => {
         if (!holdsFile(event)) return;
+        const taken = event.defaultPrevented;
         event.preventDefault();
         depth = 0;
         setOver(null);
         const files = [...(event.dataTransfer?.files ?? [])];
-        if (files.length) take.current(files, event);
+        if (files.length && !taken) take.current(files, event);
       },
       { signal },
     );

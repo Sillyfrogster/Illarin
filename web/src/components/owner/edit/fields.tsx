@@ -1,16 +1,14 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import { type ComponentProps, type ReactNode, useRef } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Writer } from "@/components/ui/writer/Writer";
 import { cn } from "@/lib/cn";
-import { applyMarkdown, type MarkdownAction } from "@/lib/markdown-edit";
 import { tokenCount } from "@/lib/page-view";
-
-import { Formatting } from "./Formatting";
 
 export type Section = {
   all: { value: string; label: string }[];
@@ -51,50 +49,52 @@ export function NameField({
   );
 }
 
+function Tokens({ text }: { text: string }) {
+  const tokens = tokenCount(text.length);
+  if (!tokens) return null;
+  return (
+    <p className="mt-2 text-meta text-mute tabular-nums">
+      About {tokens.toLocaleString("en-US")} {tokens === 1 ? "token" : "tokens"}
+    </p>
+  );
+}
+
 export function TextField({
   className,
   counted = true,
-  formatted = false,
   onText,
   value,
   ...props
 }: Omit<ComponentProps<"textarea">, "onChange" | "value"> & {
   counted?: boolean;
-  formatted?: boolean;
   onText: (text: string) => void;
   value: string;
 }) {
-  const box = useRef<HTMLTextAreaElement>(null);
-  const tokens = counted ? tokenCount(value.length) : 0;
-  const format = (action: MarkdownAction) => {
-    const field = box.current;
-    if (!field) return;
-    const { selection, text } = applyMarkdown(action, value, {
-      start: field.selectionStart,
-      end: field.selectionEnd,
-    });
-    onText(text);
-    requestAnimationFrame(() => {
-      field.focus({ preventScroll: true });
-      field.setSelectionRange(selection.start, selection.end);
-    });
-  };
   return (
     <>
-      {formatted ? <Formatting onFormat={format} /> : null}
       <textarea
         className={cn(WRITTEN, "reading min-h-40 py-3", className)}
         onChange={(event) => onText(event.target.value)}
-        ref={box}
         value={value}
         {...props}
       />
-      {tokens ? (
-        <p className="mt-2 text-meta text-mute tabular-nums">
-          About {tokens.toLocaleString("en-US")}{" "}
-          {tokens === 1 ? "token" : "tokens"}
-        </p>
-      ) : null}
+      {counted ? <Tokens text={value} /> : null}
+    </>
+  );
+}
+
+// the same as TextField, for text that visitors see formatted
+export function WrittenField({
+  counted,
+  ...props
+}: ComponentProps<typeof Writer> & { counted?: boolean }) {
+  return (
+    <>
+      <Writer
+        {...props}
+        className="reading text-ink/90 [--writer-height:min(24rem,50svh)]"
+      />
+      {counted ? <Tokens text={props.value} /> : null}
     </>
   );
 }

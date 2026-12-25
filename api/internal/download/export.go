@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
@@ -61,6 +63,8 @@ type exportSubject struct {
 	gallery        *GallerySelection
 	recorded       *work.FullVersion
 }
+
+var notePicture = regexp.MustCompile(`\]\(media:[0-9a-fA-F-]{36}`)
 
 func (s *Service) OpenExport(
 	ctx context.Context,
@@ -212,6 +216,7 @@ func (s *Service) writeExport(
 	writer format.Writer,
 ) (format.MainFile, error) {
 	travelling := subject.travellingElements()
+	s.writeOutNotes(travelling)
 	work := format.ExportWork{
 		Type: subject.workType, Header: subject.header, Elements: travelling,
 	}
@@ -238,6 +243,23 @@ func (s *Service) writeExport(
 		return format.MainFile{}, ErrExportTooLarge
 	}
 	return written, nil
+}
+
+// writeOutNotes gives pictures in the notes their full address, the only kind an app can open
+func (s *Service) writeOutNotes(elements []block.Element) {
+	for i, element := range elements {
+		notes, written := element.Content.(block.Prose)
+		if !written || element.Role != block.RoleCreatorNotes {
+			continue
+		}
+		elements[i].Content = block.Prose{Text: notePicture.ReplaceAllStringFunc(notes.Text, func(found string) string {
+			id, err := uuid.Parse(strings.TrimPrefix(found, "](media:"))
+			if err != nil {
+				return found
+			}
+			return "](" + s.works.ExportMediaURL(id, false)
+		})}
+	}
 }
 
 // readUpload reads the file behind the version being exported.

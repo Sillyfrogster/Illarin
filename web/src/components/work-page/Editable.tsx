@@ -11,9 +11,12 @@ import {
   useState,
 } from "react";
 import { toast } from "sonner";
+import { useNotePictures } from "@/components/owner/edit/use-pictures";
 import { useMaybeOwner, useOwner } from "@/components/owner/owner-context";
+import { NOTES } from "@/components/owner/save-part";
 import { Button } from "@/components/ui/button";
 import { RichText } from "@/components/ui/RichText";
+import { scrolls, Writer } from "@/components/ui/writer/Writer";
 import { cn } from "@/lib/cn";
 import type { Spot } from "@/lib/text-spot";
 import { usePage } from "./page-context";
@@ -86,43 +89,60 @@ function Live({
     setRaw(undefined);
   };
 
+  const tools = (
+    <>
+      {onRemove ? (
+        <button
+          aria-label={`Remove ${label}`}
+          onClick={() => {
+            finish();
+            setKept("");
+            onRemove();
+          }}
+          onMouseDown={(event) => event.preventDefault()}
+          type="button"
+        >
+          <Trash2 aria-hidden="true" />
+        </button>
+      ) : null}
+      <button
+        onClick={finish}
+        onMouseDown={(event) => event.preventDefault()}
+        type="button"
+      >
+        <Check aria-hidden="true" /> Done
+      </button>
+    </>
+  );
+
   if (raw)
     return (
       <As className={cn("edits relative block", className)} data-open="">
-        <Field
-          from={raw.from}
-          label={label}
-          plain={code || single}
-          onDone={finish}
-          onType={write}
-          single={single}
-          text={raw.text}
-        />
-        <span className="edits-tools">
-          <span>
-            {onRemove ? (
-              <button
-                aria-label={`Remove ${label}`}
-                onClick={() => {
-                  finish();
-                  setKept("");
-                  onRemove();
-                }}
-                onMouseDown={(event) => event.preventDefault()}
-                type="button"
-              >
-                <Trash2 aria-hidden="true" />
-              </button>
-            ) : null}
-            <button
-              onClick={finish}
-              onMouseDown={(event) => event.preventDefault()}
-              type="button"
-            >
-              <Check aria-hidden="true" /> Done
-            </button>
-          </span>
-        </span>
+        {code || single ? (
+          <>
+            <Field
+              from={raw.from}
+              label={label}
+              onDone={finish}
+              onType={write}
+              single={single}
+              text={raw.text}
+            />
+            <span className="edits-tools">
+              <span>{tools}</span>
+            </span>
+          </>
+        ) : (
+          <Written
+            from={raw.from}
+            label={label}
+            onDone={finish}
+            onPage={own !== undefined || spot?.part === NOTES}
+            onType={write}
+            text={raw.text}
+            tools={tools}
+          />
+        )}
       </As>
     );
 
@@ -224,14 +244,68 @@ function writtenIn(box: HTMLElement): string {
   return text === "\n" ? "" : text;
 }
 
-function scrolls(box: HTMLElement): Element | null {
-  for (let up = box.parentElement; up; up = up.parentElement)
-    if (
-      up.scrollHeight > up.clientHeight &&
-      /auto|scroll/.test(getComputedStyle(up).overflowY)
-    )
-      return up;
-  return document.scrollingElement;
+// the bar's panels open elsewhere on the page, so focus moving there doesn't end the typing
+function Written({
+  from,
+  label,
+  onDone,
+  onPage,
+  onType,
+  text,
+  tools,
+}: {
+  from?: Place;
+  label: string;
+  onDone: () => void;
+  onPage: boolean;
+  onType: (text: string) => void;
+  text: string;
+  tools: ReactNode;
+}) {
+  const { hold } = useOwner();
+  const pictures = useNotePictures();
+  const box = useRef<HTMLDivElement>(null);
+  const [start] = useState(() =>
+    from
+      ? { at: offsetIn(text, from), y: from.y }
+      : { at: text.length, y: undefined },
+  );
+  const [busy, setBusy] = useState(false);
+  useEffect(() => hold(), [hold]);
+  const leave = () =>
+    setTimeout(() => {
+      const now = document.activeElement;
+      const within =
+        box.current?.contains(now) || now?.closest("[data-writer-panel]");
+      if (box.current && document.hasFocus() && !within && !busy) onDone();
+    });
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: It only hears the writing inside it lose focus.
+    <div onBlur={leave} ref={box}>
+      <Writer
+        className="edits-writer reading"
+        end={
+          <span className="edits-pill">
+            {busy ? (
+              <span className="px-3 leading-8">Adding pictures</span>
+            ) : (
+              tools
+            )}
+          </span>
+        }
+        kit={onPage ? "page" : "file"}
+        label={label}
+        onBusy={setBusy}
+        onDone={busy ? undefined : onDone}
+        onText={onType}
+        pictures={onPage ? pictures : undefined}
+        placeholder={`Write the ${label}`}
+        start={start}
+        toolbar="over"
+        value={text}
+      />
+    </div>
+  );
 }
 
 function Field({
@@ -239,7 +313,6 @@ function Field({
   label,
   onDone,
   onType,
-  plain,
   single,
   text,
 }: {
@@ -247,7 +320,6 @@ function Field({
   label: string;
   onDone: () => void;
   onType: (text: string) => void;
-  plain: boolean;
   single: boolean;
   text: string;
 }) {
@@ -284,7 +356,7 @@ function Field({
     <span
       aria-label={label}
       aria-multiline={!single}
-      className={cn("edits-field block", !plain && "reading")}
+      className="edits-field block"
       contentEditable="plaintext-only"
       data-placeholder={`Write the ${label}`}
       onBlur={() => {

@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { PostMedia, PostMediaPurpose } from "@/lib/api/query";
-import { POST_PICTURE_TEXT_LIMIT } from "@/lib/post-body";
+
+const DESCRIPTION_LIMIT = 300;
 
 export type Chosen = { mediaId: string; alt: string; caption: string };
 
@@ -117,7 +118,7 @@ export function PicturePicker({
             <Input
               aria-invalid={chosen.alt.trim() ? undefined : true}
               id={`${field}-alt`}
-              maxLength={POST_PICTURE_TEXT_LIMIT}
+              maxLength={DESCRIPTION_LIMIT}
               onChange={(event) =>
                 onChange({ ...chosen, alt: event.target.value })
               }
@@ -131,7 +132,7 @@ export function PicturePicker({
           >
             <Input
               id={`${field}-caption`}
-              maxLength={POST_PICTURE_TEXT_LIMIT}
+              maxLength={DESCRIPTION_LIMIT}
               onChange={(event) =>
                 onChange({ ...chosen, caption: event.target.value })
               }

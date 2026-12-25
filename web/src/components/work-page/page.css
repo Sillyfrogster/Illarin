@@ -705,6 +705,9 @@
 .edits-tools > span {
   position: sticky;
   top: calc(var(--header-height) + 0.75rem);
+}
+
+:is(.edits-tools > span, .edits-pill) {
   display: flex;
   border-radius: 999px;
   background: var(--v-action);
@@ -719,7 +722,8 @@
   opacity: 1;
 }
 
-.edits-tools button {
+.edits-tools button,
+.edits-pill button {
   display: flex;
   min-width: 2rem;
   height: 2rem;
@@ -731,7 +735,8 @@
   padding: 0 0.625rem;
 }
 
-.edits-tools svg {
+.edits-tools svg,
+.edits-pill svg {
   width: 0.9375rem;
   height: 0.9375rem;
 }

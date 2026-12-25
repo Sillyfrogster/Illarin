@@ -7,6 +7,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/blog"
+	"github.com/Sillyfrogster/Illarin/api/internal/outside"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 )
 
@@ -14,6 +15,7 @@ type Handlers struct {
 	works          *work.Service
 	accounts       *account.Service
 	posts          *blog.Service
+	outside        outside.Pictures
 	maxUploadBytes int64
 }
 
@@ -27,6 +29,7 @@ func NewHandlers(
 		works:          works,
 		accounts:       accounts,
 		posts:          posts,
+		outside:        outside.NewPictures(),
 		maxUploadBytes: maxUploadBytes,
 	}
 }
@@ -35,6 +38,7 @@ func Register(routes api.Routes, h *Handlers) {
 	d := routes.Deadlines
 	routes.Handle(http.MethodGet, "/v1/works/:id/media", d.JSON, h.ListMedia)
 	routes.Handle(http.MethodPost, "/v1/works/:id/media", d.Upload, h.AddMedia)
+	routes.Handle(http.MethodPost, "/v1/pictures/copy", d.Upload, h.CopyPicture)
 	routes.Handle(http.MethodGet, "/media/:media_id/:size/:image_size_version", d.Download, h.GetImageSize)
 	registerAliases(routes, h)
 }

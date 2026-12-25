@@ -6,6 +6,7 @@ import { Wings } from "@/components/brand/Wings";
 import { CreatorPortrait } from "@/components/media/CreatorPortrait";
 import { SupportButterfly } from "@/components/support/SupportButterfly";
 import { SupporterName } from "@/components/support/SupporterName";
+import { RichText } from "@/components/ui/RichText";
 import { usePage } from "@/components/work-page/page-context";
 import { Fold } from "@/components/work-page/Section";
 import { EditName, type TopParts } from "@/components/work-page/Top";
@@ -213,14 +214,10 @@ function Who({ children }: { children: ReactNode }) {
       {biography ? (
         <div className="who-line max-w-[42rem] text-ink/90">
           <Fold height={260}>
-            <div className="grid gap-[0.7em] text-article leading-[1.6] text-pretty [overflow-wrap:anywhere]">
-              {biography.split(/\n{2,}/).map((part, index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: The paragraphs keep their order.
-                <p className="whitespace-pre-line" key={index}>
-                  {part}
-                </p>
-              ))}
-            </div>
+            <RichText
+              className="text-article leading-[1.6] text-pretty [overflow-wrap:anywhere]"
+              text={biography}
+            />
           </Fold>
         </div>
       ) : null}

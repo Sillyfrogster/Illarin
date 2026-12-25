@@ -3,14 +3,12 @@ package blog
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"strings"
 	"time"
 
-	postbody "github.com/Sillyfrogster/Illarin/api/internal/blog/body"
 	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -60,8 +58,7 @@ type Post struct {
 	Slug            string
 	Title           string
 	Summary         string
-	Body            json.RawMessage
-	BodyVersion     int
+	Body            string
 	Header          *Header
 	LinkCardMediaID *uuid.UUID
 	PublicRevision  *uuid.UUID
@@ -89,7 +86,7 @@ type PostSave struct {
 	Title           string
 	Summary         string
 	Slug            string
-	Body            []byte
+	Body            string
 	Header          *HeaderEdit
 	LinkCardMediaID *uuid.UUID
 }
@@ -156,10 +153,6 @@ func (s *Service) CreatePost(ctx context.Context, editor Editor, in PostEdit) (P
 	if err != nil {
 		return Post{}, err
 	}
-	empty, err := json.Marshal(postbody.Document{})
-	if err != nil {
-		return Post{}, fmt.Errorf("write an empty post body: %w", err)
-	}
 	id := uuid.New()
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -167,10 +160,10 @@ func (s *Service) CreatePost(ctx context.Context, editor Editor, in PostEdit) (P
 	}
 	defer tx.Rollback(ctx)
 	_, err = tx.Exec(ctx, `
-		insert into posts (id, author_id, category_id, title, slug, body, body_version)
-		values ($1, $2, $3, $4, $5, $6, $7)
+		insert into posts (id, author_id, category_id, title, slug, body)
+		values ($1, $2, $3, $4, $5, '')
 	`, id, editor.ID, category.ID, title,
-		freeSlug(ctx, tx, normalizeSlug(title)), empty, postbody.Version)
+		freeSlug(ctx, tx, normalizeSlug(title)))
 	if err != nil {
 		return Post{}, fmt.Errorf("create post: %w", err)
 	}
@@ -218,13 +211,13 @@ func (s *Service) SavePost(
 	tag, err := tx.Exec(ctx, `
 		update posts
 		   set category_id = $3, title = $4, summary = $5, slug = $6,
-		       body = $7, body_version = $8,
-		       header_media_id = $9, header_alt = $10, header_caption = $11,
-		       link_card_media_id = $12,
+		       body = $7,
+		       header_media_id = $8, header_alt = $9, header_caption = $10,
+		       link_card_media_id = $11,
 		       working_version = working_version + 1, updated_at = now()
 		 where id = $1 and working_version = $2
 	`, id, in.Version, edition.categoryID, edition.title, edition.summary,
-		nullable(edition.slug), edition.body, postbody.Version,
+		nullable(edition.slug), edition.body,
 		headerMediaID(edition.pictures.header), headerAlt(edition.pictures.header),
 		headerCaption(edition.pictures.header), edition.pictures.social)
 	if isUniqueViolation(err) {
@@ -249,72 +242,12 @@ func (s *Service) SavePost(
 	return s.post(ctx, id)
 }
 
-type PostImport struct {
-	Version  int
-	Markdown string
-}
-
-func (s *Service) ImportPost(
-	ctx context.Context,
-	editor Editor,
-	id uuid.UUID,
-	in PostImport,
-) (Post, []postbody.Note, error) {
-	current, err := s.post(ctx, id)
-	if err != nil {
-		return Post{}, nil, err
-	}
-	if err := s.mayManage(ctx, editor, current); err != nil {
-		return Post{}, nil, err
-	}
-	if in.Version != current.Version {
-		return Post{}, nil, Stale{Version: current.Version, UpdatedAt: current.UpdatedAt}
-	}
-	document, notes, err := postbody.FromMarkdown(in.Markdown)
-	if err != nil {
-		return Post{}, nil, importRefusal(err)
-	}
-	saved, err := s.SavePost(ctx, editor, id, current.carrying(document))
-	if err != nil {
-		return Post{}, nil, err
-	}
-	return saved, notes, nil
-}
-
-func importRefusal(err error) error {
-	var problem postbody.Problem
-	if errors.As(err, &problem) {
-		return FieldError{Field: "markdown", Message: problem.Message}
-	}
-	return err
-}
-
-func (p Post) carrying(body []byte) PostSave {
-	save := PostSave{
-		Version:         p.Version,
-		CategoryID:      p.Category.ID,
-		Title:           p.Title,
-		Summary:         p.Summary,
-		Slug:            p.Slug,
-		Body:            body,
-		LinkCardMediaID: p.LinkCardMediaID,
-	}
-	if p.Header != nil {
-		save.Header = &HeaderEdit{
-			MediaID: p.Header.MediaID,
-			Alt:     p.Header.Alt,
-			Caption: p.Header.Caption,
-		}
-	}
-	return save
-}
-
 type edition struct {
 	categoryID uuid.UUID
 	title      string
 	summary    string
 	slug       string
-	body       []byte
+	body       string
 	pictures   placed
 }
 
@@ -351,21 +284,16 @@ func (s *Service) checkDraftedChanges(
 			return edition{}, err
 		}
 	}
-	read, err := postbody.Read(in.Body)
-	if err != nil {
-		return edition{}, bodyRefusal(err)
+	if err := checkBody(in.Body); err != nil {
+		return edition{}, err
 	}
-	body, err := json.Marshal(read)
-	if err != nil {
-		return edition{}, fmt.Errorf("write the post body: %w", err)
-	}
-	pictures, err := s.checkPlacement(ctx, current.ID, read, in)
+	pictures, err := s.checkPlacement(ctx, current.ID, in)
 	if err != nil {
 		return edition{}, err
 	}
 	return edition{
 		categoryID: category.ID, title: title, summary: summary, slug: slug,
-		body: body, pictures: pictures,
+		body: in.Body, pictures: pictures,
 	}, nil
 }
 
@@ -410,14 +338,6 @@ func checkTitle(candidate string) (string, error) {
 		}
 	}
 	return title, nil
-}
-
-func bodyRefusal(err error) error {
-	var problem postbody.Problem
-	if errors.As(err, &problem) {
-		return FieldError{Field: problem.Path, Message: problem.Message}
-	}
-	return err
 }
 
 func freeSlug(ctx context.Context, tx pgx.Tx, candidate string) *string {
@@ -664,7 +584,7 @@ const selectPosts = `
 	       category.id, category.slug, category.label, category.position,
 	       category.retired_at is not null,
 	       post.status, post.slug, post.title, post.summary,
-	       post.body, post.body_version,
+	       post.body,
 	       post.header_media_id, post.header_alt, post.header_caption,
 	       post.link_card_media_id, post.public_revision_id,
 	       post.working_version, post.published_at, post.updated_public_at,
@@ -688,7 +608,7 @@ func scanPost(rows pgx.Rows) (Post, error) {
 		&one.Category.ID, &one.Category.Slug, &one.Category.Label,
 		&one.Category.Position, &one.Category.Retired,
 		&one.Status, &slug, &one.Title, &one.Summary,
-		&one.Body, &one.BodyVersion,
+		&one.Body,
 		&headerID, &headerAltText, &headerCaptionText, &one.LinkCardMediaID,
 		&one.PublicRevision,
 		&one.Version, &one.PublishedAt, &one.UpdatedPublicAt,
@@ -850,7 +770,6 @@ type placed struct {
 func (s *Service) checkPlacement(
 	ctx context.Context,
 	postID uuid.UUID,
-	body postbody.Document,
 	in PostSave,
 ) (placed, error) {
 	owned, err := s.ownedMedia(ctx, postID)
@@ -858,15 +777,11 @@ func (s *Service) checkPlacement(
 		return placed{}, err
 	}
 	var chosen placed
-	for _, named := range body.MediaIDs() {
-		id, err := uuid.Parse(named)
-		if err != nil {
-			return placed{}, fmt.Errorf("read a placed picture: %w", err)
+	// words pasted from another post can name its pictures, which stay with that post
+	for _, id := range bodyPictures(in.Body) {
+		if owned[id] == PurposeBody {
+			chosen.ordered = append(chosen.ordered, id)
 		}
-		if err := belongs(owned, id, PurposeBody, "body"); err != nil {
-			return placed{}, err
-		}
-		chosen.ordered = append(chosen.ordered, id)
 	}
 	if in.Header != nil {
 		if err := belongs(owned, in.Header.MediaID, PurposeHeader, "header.mediaId"); err != nil {

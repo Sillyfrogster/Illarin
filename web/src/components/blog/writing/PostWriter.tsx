@@ -15,6 +15,7 @@ import { shellClasses } from "@/components/layout/Shell";
 import { Button } from "@/components/ui/button";
 import { Gate } from "@/components/ui/gate";
 import { PageWaiting } from "@/components/ui/waiting";
+import { WrittenPictures } from "@/components/ui/written-picture";
 import {
   Dock,
   DockAction,
@@ -46,7 +47,7 @@ import {
   savingWords,
   writerStanding,
 } from "@/lib/post-writing";
-import { ArticleBody } from "../ArticleBody";
+import { ArticleBody, heldIn } from "../ArticleBody";
 import { ArticleIdentity } from "../ArticleIdentity";
 import { DetailsRail } from "./DetailsRail";
 import { GrowingText } from "./GrowingText";
@@ -76,6 +77,7 @@ export function PostWriter({ id }: { id: string }) {
   const [keeping, setKeeping] = useState(false);
   const [said, setSaid] = useState("");
   const [edition, setEdition] = useState(0);
+  const [arriving, setArriving] = useState(false);
   const version = useRef(0);
   const writing = useRef<HTMLElement | null>(null);
   const place = useRef(0);
@@ -304,13 +306,14 @@ export function PostWriter({ id }: { id: string }) {
               value={draft.summary}
             />
             <div className="max-w-[70ch]">
-              <WritingSurface
-                body={draft.body}
-                key={edition}
-                media={media}
-                onChange={(body) => change({ body })}
-                onUpload={(file) => upload("body", file)}
-              />
+              <WrittenPictures held={heldIn(media)} key={edition}>
+                <WritingSurface
+                  body={draft.body}
+                  onBusy={setArriving}
+                  onChange={(body) => change({ body })}
+                  onUpload={(file) => upload("body", file)}
+                />
+              </WrittenPictures>
             </div>
           </div>
         )}
@@ -330,6 +333,7 @@ export function PostWriter({ id }: { id: string }) {
               </DockAction>
             )}
             <DockAction
+              disabled={arriving}
               onClick={() =>
                 setRail((open) => (open === "publish" ? null : "publish"))
               }
@@ -497,5 +501,5 @@ function detail(state: Saving, post: Post, refusal: string): string {
 
 function writingUnder(target: EventTarget): HTMLElement | null {
   if (!(target instanceof HTMLElement)) return null;
-  return target.closest("textarea, .ProseMirror");
+  return target.closest("textarea, .cm-content");
 }

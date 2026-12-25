@@ -1,6 +1,6 @@
 "use client";
 
-import { FileUp, ImageUp } from "lucide-react";
+import { FileUp, ImageUp, PenLine } from "lucide-react";
 import { useRef } from "react";
 import { GitHubReleases } from "@/components/owner/GitHubReleases";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { cn, focusRing } from "@/lib/cn";
 import { FileExtras } from "./FileExtras";
 import { BLURB_LIMIT, NAME_LIMIT } from "./limits";
 import { useOwner } from "./owner-context";
+import { NOTES } from "./save-part";
 
 const TAG_LIMIT = 32;
 const PICTURES = "image/png,image/jpeg,image/webp,image/gif";
@@ -21,7 +22,7 @@ const DAY = new Intl.DateTimeFormat("en-US", {
 });
 
 export function About() {
-  const { hasNotes, words, work, write } = useOwner();
+  const { hasNotes, openEditor, words, work, write } = useOwner();
   const { blurb, isNsfw, name, notes, tags } = words;
   return (
     <>
@@ -93,13 +94,13 @@ export function About() {
       </Group>
       {hasNotes ? (
         <Group name="Your notes">
-          <textarea
-            aria-label="Your notes"
-            className={cn(FIELD, "max-h-96 min-h-28 field-sizing-content")}
-            onChange={(event) => write({ notes: event.target.value })}
-            placeholder="How to use it, credits, anything visitors should know"
-            value={notes}
-          />
+          <Button
+            className="justify-self-start"
+            onClick={() => openEditor({ parts: [NOTES], title: "notes" })}
+          >
+            <PenLine aria-hidden="true" />
+            {notes.trim() ? "Edit notes" : "Write notes"}
+          </Button>
         </Group>
       ) : null}
       <OwnFile />

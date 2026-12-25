@@ -2,7 +2,6 @@ package blog
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"mime/multipart"
@@ -99,11 +98,6 @@ func (h *Handlers) SavePost(c *gin.Context) {
 		refuseBlog(c, http.StatusBadRequest, BlogErrorCodeInvalid, "Send the drafted changes as JSON.")
 		return
 	}
-	body, err := json.Marshal(request.Body)
-	if err != nil {
-		refuseBlog(c, http.StatusBadRequest, BlogErrorCodeInvalid, "Send the post body as JSON.")
-		return
-	}
 	saved, err := h.blog.SavePost(c.Request.Context(), editor, id,
 		PostSave{
 			Version:         request.Version,
@@ -111,7 +105,7 @@ func (h *Handlers) SavePost(c *gin.Context) {
 			Title:           request.Title,
 			Summary:         request.Summary,
 			Slug:            request.Slug,
-			Body:            body,
+			Body:            request.Body,
 			Header:          toHeaderEdit(request.Header),
 			LinkCardMediaID: optionalID(request.LinkCardMediaId),
 		})
@@ -399,8 +393,7 @@ func (h *Handlers) toAPIPost(found Post) PostResponse {
 		Summary:         found.Summary,
 		Slug:            found.Slug,
 		Category:        toAPICategory(found.Category),
-		Body:            toAPIBody(found.Body),
-		BodyVersion:     found.BodyVersion,
+		Body:            found.Body,
 		Header:          toAPIHeader(found.Header),
 		Media:           showPostMedia(found.Media, h.blog.SignPrivate),
 		FormerAddresses: found.FormerAddresses,
@@ -437,7 +430,7 @@ func toAPIPublicPost(found PublicPost) PublicPostResponse {
 		Title:         found.Title,
 		Summary:       found.Summary,
 		Category:      toAPICategory(found.Category),
-		Body:          toAPIBody(found.Body),
+		Body:          found.Body,
 		Header:        toAPIHeader(found.Header),
 		LinkCardImage: toAPIPostPicture(found.LinkCard, nil),
 		Media:         showPostMedia(found.Media, nil),
@@ -542,17 +535,6 @@ func toAPIByline(found Byline) PostByline {
 	return shown
 }
 
-func toAPIBody(stored json.RawMessage) PostBody {
-	var shown PostBody
-	if err := json.Unmarshal(stored, &shown); err != nil {
-		return PostBody{Version: 0, Content: []map[string]any{}}
-	}
-	if shown.Content == nil {
-		shown.Content = []map[string]any{}
-	}
-	return shown
-}
-
 func toHeaderEdit(request *PostHeaderEdit) *HeaderEdit {
 	if request == nil {
 		return nil
@@ -595,8 +577,7 @@ type PostResponse struct {
 	Category         BlogCategory        `json:"category"`
 	CreatedAt        time.Time           `json:"createdAt"`
 	Deletion         *PostDeletion       `json:"deletion,omitempty"`
-	Body             PostBody            `json:"body"`
-	BodyVersion      int                 `json:"bodyVersion"`
+	Body             string              `json:"body"`
 	FormerAddresses  []string            `json:"formerAddresses"`
 	Header           *PostHeader         `json:"header,omitempty"`
 	Id               uuid.UUID           `json:"id"`
@@ -641,11 +622,6 @@ type PostConflict struct {
 	Field     *string       `json:"field,omitempty"`
 	UpdatedAt *time.Time    `json:"updatedAt,omitempty"`
 	Version   *int          `json:"version,omitempty"`
-}
-
-type PostBody struct {
-	Content []map[string]interface{} `json:"content"`
-	Version int                      `json:"version"`
 }
 
 type PostHeader struct {
@@ -705,7 +681,7 @@ type PostSummaryResponse struct {
 type PublicPostResponse struct {
 	Byline        PostByline            `json:"byline"`
 	Category      BlogCategory          `json:"category"`
-	Body          PostBody              `json:"body"`
+	Body          string                `json:"body"`
 	Header        *PostHeader           `json:"header,omitempty"`
 	Id            uuid.UUID             `json:"id"`
 	Media         []PostMediaResponse   `json:"media"`
@@ -726,7 +702,7 @@ type PublishPostRequest struct {
 
 type SavePostRequest struct {
 	CategoryId      uuid.UUID       `json:"categoryId"`
-	Body            PostBody        `json:"body"`
+	Body            string          `json:"body"`
 	Header          *PostHeaderEdit `json:"header,omitempty"`
 	Slug            string          `json:"slug"`
 	LinkCardMediaId *uuid.UUID      `json:"linkCardMediaId,omitempty"`

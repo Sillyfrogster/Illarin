@@ -33,6 +33,7 @@ const (
 	AddMediaRequestRoleAvatarAlt        AddMediaRequestRole = "avatar_alt"
 	AddMediaRequestRoleExpression       AddMediaRequestRole = "expression"
 	AddMediaRequestRoleGallery          AddMediaRequestRole = "gallery"
+	AddMediaRequestRoleNotes            AddMediaRequestRole = "notes"
 	AddMediaRequestRolePackItem         AddMediaRequestRole = "pack_item"
 	AddMediaRequestRolePerspectiveLayer AddMediaRequestRole = "perspective_layer"
 )

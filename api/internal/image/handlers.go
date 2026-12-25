@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
+	"github.com/Sillyfrogster/Illarin/api/internal/outside"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/Sillyfrogster/Illarin/api/internal/upload"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -63,6 +64,32 @@ func (h *Handlers) AddMedia(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusCreated, toAPIMedia(added))
+}
+
+// CopyPicture hands a picture on another site to the browser, which can't read it from there itself
+func (h *Handlers) CopyPicture(c *gin.Context) {
+	if _, ok := api.Verified(c, "adding pictures"); !ok {
+		return
+	}
+	var request CopyPictureRequest
+	if err := api.DecodeOneJSON(http.MaxBytesReader(c.Writer, c.Request.Body, 16<<10), &request); err != nil {
+		api.Refuse(c, http.StatusBadRequest, "Send the picture's address.")
+		return
+	}
+	picture, kind, err := h.outside.Read(c.Request.Context(), request.Address, h.maxUploadBytes)
+	switch {
+	case errors.Is(err, outside.ErrTooLarge):
+		api.Refuse(c, http.StatusRequestEntityTooLarge, "That picture is larger than Illarin accepts.")
+	case errors.Is(err, outside.ErrNotAPicture):
+		api.Refuse(c, http.StatusBadRequest, "There is no picture at that address.")
+	case err != nil:
+		api.Refuse(c, http.StatusBadGateway, "The other site didn't hand over the picture.")
+	default:
+		c.Header("Cache-Control", "private, no-store")
+		c.Header("Content-Disposition", "attachment")
+		c.Header("X-Content-Type-Options", "nosniff")
+		c.Data(http.StatusOK, kind, picture)
+	}
 }
 
 func (h *Handlers) ListMedia(c *gin.Context) {

@@ -4,6 +4,7 @@ import {
   type Candidate,
   reportStaleDraftedChanges,
 } from "@/lib/drafted-changes";
+import { markBrowserMutation } from "./browser-mutation";
 import { api } from "./client";
 import type {
   AddMediaRequest,
@@ -424,6 +425,21 @@ export async function addWorkBlock(
     throw writeRefusal(error, "The block could not be added. Try again.");
   }
   return data;
+}
+
+// goes through Illarin, since a browser may not read another site's picture
+export async function copyOutsidePicture(address: string): Promise<File> {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  markBrowserMutation("POST", headers);
+  const response = await fetch("/api/v1/pictures/copy", {
+    body: JSON.stringify({ address }),
+    headers,
+    method: "POST",
+  });
+  if (!response.ok) throw new Error("The picture couldn’t be copied.");
+  const picture = await response.blob();
+  const name = decodeURI(new URL(address).pathname).split("/").pop();
+  return new File([picture], name || "picture", { type: picture.type });
 }
 
 export async function addWorkImage(

@@ -157,6 +157,7 @@ func (s *Service) sendPictures(
 		 where work_id = $1
 		   and is_current
 		   and blob_id is not null
+		   and role <> 'notes'
 		 order by created_at desc, id desc
 	`, workID)
 	if err != nil {

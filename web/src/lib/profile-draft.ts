@@ -2,7 +2,7 @@ import type { ProfileLink } from "@/lib/api/query";
 
 export const LINK_LIMIT = 6;
 
-export const BIOGRAPHY_LIMIT = 400;
+export const BIOGRAPHY_LIMIT = 1000;
 
 export function addLink(links: ProfileLink[]): ProfileLink[] {
   if (links.length >= LINK_LIMIT) return links;

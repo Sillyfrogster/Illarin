@@ -2,6 +2,7 @@
 
 import { type CSSProperties, useEffect, useRef } from "react";
 import { ImageZoom } from "@/components/ui/image-zoom";
+import { RichText } from "@/components/ui/RichText";
 import { cn, focusRing } from "@/lib/cn";
 import type { Added } from "@/lib/page-theme";
 import type { Picture } from "@/lib/work-view";
@@ -60,9 +61,10 @@ export function AddedSection({ section }: { section: Added }) {
             shown && "@3xl:grid-cols-2 @3xl:gap-14",
           )}
         >
-          <p className="reading max-w-[46rem] whitespace-pre-line text-ink/90">
-            {section.text || (editing ? "Your text" : "")}
-          </p>
+          <RichText
+            className="reading max-w-[46rem] text-ink/90"
+            text={section.text || (editing ? "Your text" : "")}
+          />
           {shown ? (
             // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.
             <img

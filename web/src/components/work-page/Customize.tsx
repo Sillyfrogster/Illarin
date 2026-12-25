@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  type ComponentProps,
   type MouseEvent,
   type ReactNode,
   useEffect,
@@ -31,6 +32,7 @@ import {
   SortableItemHandle,
 } from "@/components/ui/sortable";
 import { Switch } from "@/components/ui/switch";
+import { Writer } from "@/components/ui/writer/Writer";
 import { cn, focusRing } from "@/lib/cn";
 import { LETTERINGS, type Tone } from "@/lib/dress";
 import {
@@ -975,12 +977,10 @@ function Edit({
           placeholder="Title"
           value={one.title}
         />
-        <textarea
-          aria-label="Text"
-          className={FIELD}
-          onChange={(event) => set({ text: event.target.value })}
+        <ShortWriter
+          label="Text"
+          onText={(text) => set({ text })}
           placeholder="Text"
-          rows={5}
           value={one.text}
         />
         <Thumbs
@@ -1093,6 +1093,19 @@ export function EntryFinder({
         </button>
       ))}
     </>
+  );
+}
+
+// writing in the narrow panel beside the page
+export function ShortWriter(
+  props: Omit<ComponentProps<typeof Writer>, "className" | "kit">,
+) {
+  return (
+    <Writer
+      {...props}
+      className="rounded-(--radius-control) bg-fill p-3.5 text-ui leading-relaxed text-ink focus-within:ring-2 focus-within:ring-accent"
+      kit="short"
+    />
   );
 }
 

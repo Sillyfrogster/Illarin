@@ -13,9 +13,8 @@ import typescript from "highlight.js/lib/languages/typescript";
 import xml from "highlight.js/lib/languages/xml";
 import yaml from "highlight.js/lib/languages/yaml";
 import { createLowlight } from "lowlight";
-import type { PostLanguage } from "./post-body";
 
-export const LANGUAGE_LABELS: Record<PostLanguage, string> = {
+export const LANGUAGE_LABELS = {
   plain: "Plain text",
   bash: "Bash",
   css: "CSS",
@@ -32,6 +31,28 @@ export const LANGUAGE_LABELS: Record<PostLanguage, string> = {
   typescript: "TypeScript",
   yaml: "YAML",
 };
+
+export type CodeLanguage = keyof typeof LANGUAGE_LABELS;
+
+const SHORT: Record<string, CodeLanguage> = {
+  js: "javascript",
+  jsx: "javascript",
+  md: "markdown",
+  py: "python",
+  rs: "rust",
+  sh: "bash",
+  shell: "bash",
+  ts: "typescript",
+  tsx: "typescript",
+  xml: "html",
+  yml: "yaml",
+};
+
+export function codeLanguage(name = ""): CodeLanguage {
+  const known = name.toLowerCase();
+  if (known in LANGUAGE_LABELS) return known as CodeLanguage;
+  return SHORT[known] ?? "plain";
+}
 
 export type CodeRole = "comment" | "keyword" | "literal" | "name";
 
@@ -91,7 +112,7 @@ const lowlight = createLowlight({
 
 export function highlightCode(
   source: string,
-  language: PostLanguage,
+  language: CodeLanguage,
 ): CodeRun[] {
   if (language === "plain" || !lowlight.registered(language)) {
     return [{ text: source }];

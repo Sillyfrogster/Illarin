@@ -394,8 +394,8 @@ func TestPostPicturesLiveWhileAnEditionStillRefersToThem(t *testing.T) {
 	}
 	postID := uuid.New()
 	if _, err := pool.Exec(ctx, `
-		insert into posts (id, author_id, category_id, title, body, body_version)
-		values ($1, $2, $3, 'A post with pictures', '{"version":2,"content":[]}', 2)
+		insert into posts (id, author_id, category_id, title, body)
+		values ($1, $2, $3, 'A post with pictures', '')
 	`, postID, authorID, categoryID); err != nil {
 		t.Fatalf("insert post: %v", err)
 	}
@@ -420,9 +420,9 @@ func TestPostPicturesLiveWhileAnEditionStillRefersToThem(t *testing.T) {
 	originalFileID := uuid.New()
 	if _, err := pool.Exec(ctx, `
 		insert into post_revisions (id, post_id, number, title, summary, slug, category_id,
-		                            body, body_version, captured_for)
+		                            body, captured_for)
 		values ($1, $2, 1, 'A post with pictures', 'A summary.', 'a-post-with-pictures', $3,
-		        '{"version":2,"content":[]}', 2, 'publish')
+		        '', 'publish')
 	`, originalFileID, postID, categoryID); err != nil {
 		t.Fatalf("insert revision: %v", err)
 	}

@@ -82,7 +82,7 @@ func (s *Service) SchedulePost(
 	if locked.Status == StatusUnpublished {
 		return Post{}, ErrPostUnpublished
 	}
-	if locked.Body, err = readyToPublish(locked); err != nil {
+	if err := readyToPublish(locked); err != nil {
 		return Post{}, err
 	}
 	revisionID, err := captureRevision(ctx, tx, editor, locked, RevisionSchedule)

@@ -9,9 +9,14 @@ const (
 	MediaRoleAvatarAlt        MediaRole = "avatar_alt"
 	MediaRoleExpression       MediaRole = "expression"
 	MediaRoleGallery          MediaRole = "gallery"
+	MediaRoleNotes            MediaRole = "notes"
 	MediaRolePackItem         MediaRole = "pack_item"
 	MediaRolePerspectiveLayer MediaRole = "perspective_layer"
 )
+
+type CopyPictureRequest struct {
+	Address string `json:"address"`
+}
 
 type MediaList struct {
 	Items []Media `json:"items"`

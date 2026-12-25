@@ -15,7 +15,7 @@ const POST: PublicPost = {
     position: 2,
     retired: false,
   },
-  body: { version: 2, content: [] },
+  body: "",
   media: [],
   related: [],
   byline: {

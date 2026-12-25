@@ -1,27 +1,50 @@
-import type { PostBody } from "@/lib/post-body";
+import { headingId } from "@/lib/heading-id";
+import { type RichBlock, type RichInline, readRichText } from "@/lib/rich-text";
 
 const CONTENTS_FLOOR = 3;
 
-const CONTENTS_DEPTH = 3;
+const CONTENTS_DEPTH = 2;
 
 export type PostContentsEntry = {
   anchor: string;
   label: string;
+  // 1 for the biggest headings the post uses
   level: number;
 };
 
-export function postContents(body: PostBody): PostContentsEntry[] {
-  const entries: PostContentsEntry[] = [];
-  for (const block of body.content) {
-    if (block.type !== "heading") continue;
-    if (block.level > CONTENTS_DEPTH) continue;
-    if (!block.anchor) continue;
-    const label = block.content
-      .map((span) => span.text)
-      .join("")
-      .trim();
-    if (label === "") continue;
-    entries.push({ anchor: block.anchor, label, level: block.level });
-  }
+const words = (nodes: RichInline[]): string =>
+  nodes
+    .map((node) => {
+      if ("text" in node) return node.text;
+      return "children" in node ? words(node.children) : " ";
+    })
+    .join("");
+
+// keyed by each heading's place among the post's blocks
+export function postHeadings(blocks: RichBlock[]) {
+  const top = Math.min(
+    ...blocks.map((one) => (one.kind === "heading" ? one.depth : 6)),
+  );
+  const used = new Map<string, number>();
+  const found = new Map<number, PostContentsEntry>();
+  blocks.forEach((block, index) => {
+    if (block.kind !== "heading") return;
+    const label = words(block.children).trim();
+    const name = headingId(label) || "section";
+    const count = (used.get(name) ?? 0) + 1;
+    used.set(name, count);
+    found.set(index, {
+      anchor: count > 1 ? `${name}-${count}` : name,
+      label,
+      level: Math.min(block.depth - top + 1, 3),
+    });
+  });
+  return found;
+}
+
+export function postContents(body: string): PostContentsEntry[] {
+  const entries = [...postHeadings(readRichText(body).blocks).values()].filter(
+    ({ label, level }) => label && level <= CONTENTS_DEPTH,
+  );
   return entries.length >= CONTENTS_FLOOR ? entries : [];
 }

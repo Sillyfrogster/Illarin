@@ -7,6 +7,7 @@ function lines(blocks: RichBlock[]): string[] {
       return lines(block.children);
     }
     if (block.kind === "rule") return ["---"];
+    if (block.kind === "clear") return [];
     if (block.kind === "list") return block.items.flatMap(lines);
     if (block.kind === "code") return [block.text];
     if (block.kind === "table") {
@@ -24,16 +25,65 @@ function words(children: RichInline[]): string {
       if (child.kind === "text") return child.text;
       if (child.kind === "code") return child.text;
       if (child.kind === "break") return "\n";
+      if (child.kind === "picture") return `[${child.alt}]`;
       return words(child.children);
     })
     .join("");
 }
 
+const RENTRY = `[TOC]
+# -> %#ACBDEF% The Glass Harbor %% <-
+-> ![Harbor at dusk](https://pictures.example/a.png){100%:200px} <-
+-> first centered line <-
+-> second centered line <-
+
+!!! warning Read this first
+    Turn on **vectors**.
+    - one
+    - two
+
+==Lit== and !~red; under ~! and 100% of 50%.
+!>the ending
+![Side](https://pictures.example/b.png#left) beside
+
+!;
+
+Name | Mood
+:---: | ---
+Wren | calm \\n then cross
+***
+[![Badge](https://pictures.example/c.png)](https://elsewhere.example)`;
+
 describe("page markdown", () => {
-  test("nothing beyond the supported set survives as formatting", () => {
-    const image = readRichText("![a portrait of her](https://elsewhere/x.png)");
-    expect(lines(image.blocks)).toEqual(["a portrait of her"]);
-    expect(image.formattingRemoved).toBe(true);
+  test("a page pasted from Rentry keeps every word and picture", () => {
+    const { blocks } = readRichText(RENTRY);
+    expect(lines(blocks)).toEqual([
+      " The Glass Harbor ",
+      "[Harbor at dusk]",
+      "first centered line\nsecond centered line",
+      "Turn on vectors.",
+      "one",
+      "two",
+      "Lit and  under  and 100% of 50%.\nthe ending",
+      "[Side]",
+      " beside",
+      "Name | Mood",
+      "Wren | calm\nthen cross",
+      "---",
+      "[Badge]",
+    ]);
+  });
+
+  test("a picture is only drawn from an address a page may load", () => {
+    for (const address of [
+      "javascript:alert(1)",
+      "data:image/png;base64,AAAA",
+      "/v1/sign-out",
+    ]) {
+      const { blocks } = readRichText(`![her](${address})`);
+      expect(JSON.stringify(blocks)).not.toContain("picture");
+      expect(lines(blocks)).toEqual(["her"]);
+    }
   });
 });
 

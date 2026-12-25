@@ -184,7 +184,7 @@ func TestRestoringAnEditionCopiesItForwardAndLeavesHistoryAlone(t *testing.T) {
 		"version": live.Version,
 		"title":   "A shape I liked less",
 		"summary": "A summary I liked less.",
-		"body":    json.RawMessage(paragraph("A sentence I liked less.")),
+		"body":    "A sentence I liked less.",
 	}))
 	before := stack.revisions(t, session, draft.ID)
 	if len(before) != 1 || before[0].CapturedFor != "publish" || !before[0].Public {

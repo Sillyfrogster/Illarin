@@ -7,15 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format/extension"
+	"github.com/Sillyfrogster/Illarin/api/internal/outside"
 )
 
 var repositoryPart = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$`)
@@ -65,35 +64,7 @@ func (r githubRelease) asset(name string) (int64, bool) {
 type githubClient struct{ http *http.Client }
 
 func newGitHubClient() githubClient {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.Proxy = nil
-	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
-		host, port, err := net.SplitHostPort(address)
-		if err != nil {
-			return nil, err
-		}
-		ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
-		if err != nil {
-			return nil, err
-		}
-		for _, ip := range ips {
-			if publicGitHubIP(ip) {
-				return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
-			}
-		}
-		return nil, errors.New("GitHub resolved to a private address")
-	}
-	return githubClient{http: &http.Client{Timeout: 30 * time.Second, Transport: transport, CheckRedirect: func(req *http.Request, via []*http.Request) error {
-		if len(via) >= 5 || !githubHost(req.URL) {
-			return errors.New("GitHub redirected to an unsafe address")
-		}
-		req.Header.Del("Authorization")
-		return nil
-	}}}
-}
-
-func publicGitHubIP(ip netip.Addr) bool {
-	return ip.IsValid() && ip.IsGlobalUnicast() && !ip.IsPrivate() && !netip.MustParsePrefix("100.64.0.0/10").Contains(ip.Unmap())
+	return githubClient{http: outside.Client(githubHost)}
 }
 
 func githubHost(u *url.URL) bool {

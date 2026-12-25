@@ -2,7 +2,6 @@ package upload
 
 import (
 	"net/http"
-	"net/netip"
 	"net/url"
 	"testing"
 )
@@ -18,11 +17,6 @@ func TestGitHubFetchesStayOnPublicGitHubHosts(t *testing.T) {
 		parsed, _ := url.Parse(address)
 		if githubHost(parsed) {
 			t.Errorf("accepted redirect to %s", address)
-		}
-	}
-	for _, address := range []string{"127.0.0.1", "10.1.2.3", "169.254.1.1", "100.64.1.1", "::1", "fd00::1"} {
-		if publicGitHubIP(netip.MustParseAddr(address)) {
-			t.Errorf("accepted private address %s", address)
 		}
 	}
 	client := newGitHubClient().http

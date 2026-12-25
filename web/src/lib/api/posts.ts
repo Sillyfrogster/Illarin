@@ -5,7 +5,6 @@ import type {
   PostMediaPurpose,
   PostRevision,
 } from "@/lib/api/query";
-import type { PostBody } from "@/lib/post-body";
 import { ask } from "./request";
 
 export type DraftedChanges = {
@@ -14,7 +13,7 @@ export type DraftedChanges = {
   title: string;
   summary: string;
   slug: string;
-  body: PostBody;
+  body: string;
   release?: { appId: string; version: string; address?: string } | null;
   header?: { mediaId: string; alt: string; caption?: string } | null;
   linkCardMediaId?: string | null;

@@ -8,14 +8,12 @@ import { shellClasses } from "@/components/layout/Shell";
 import type { PublicPost } from "@/lib/api/query";
 import { postPermalink } from "@/lib/blog-address";
 import { BLOG_FEEDS, BLOG_HOME } from "@/lib/blog-paths";
-import { asPostBody } from "@/lib/post-body";
 import { postContents } from "@/lib/post-contents";
 import { FurtherReading } from "./FurtherReading";
 import { PostPageActions } from "./PostPageActions";
 
 export function Article({ post }: { post: PublicPost }) {
-  const body = asPostBody(post.body);
-  const contents = postContents(body);
+  const contents = postContents(post.body);
   return (
     <article className={`${shellClasses} pb-16`} id="article-top">
       <div className="mt-6 flex items-center justify-between gap-4">
@@ -50,7 +48,7 @@ export function Article({ post }: { post: PublicPost }) {
           />
         </aside>
         <div className="min-w-0 max-w-[70ch]">
-          <ArticleBody body={body} media={post.media} />
+          <ArticleBody body={post.body} media={post.media} />
           <div className="mt-section flex flex-wrap items-center justify-between gap-4 rounded-plate bg-deep p-5">
             <p className="text-ui">Subscribe to blog updates.</p>
             <a

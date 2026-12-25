@@ -18,7 +18,7 @@ import (
 
 const (
 	displayNameLimit = 48
-	biographyLimit   = 400
+	biographyLimit   = 1000
 	linkLabelLimit   = 32
 	linkAddressLimit = 300
 	profileLinkLimit = 6

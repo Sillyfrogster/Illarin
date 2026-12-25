@@ -1,15 +1,17 @@
 "use client";
 
+import { useOwner } from "@/components/owner/owner-context";
 import {
   type EditPart,
   NOTES,
   type PartContent,
 } from "@/components/owner/save-part";
 import { DialogueForm } from "./DialogueForm";
-import { TextField } from "./fields";
+import { WrittenField } from "./fields";
 import { FactsForm, LinksForm } from "./LinksForm";
 import { PicturesForm } from "./PicturesForm";
 import { SettingsForm } from "./SettingsForm";
+import { useNotePictures } from "./use-pictures";
 
 const ASKS: Record<string, string> = {
   creator_notes: "What people should know before they use it",
@@ -25,6 +27,7 @@ export type PartFormProps<T> = {
   onChange: (content: T, key: string) => void;
 };
 
+// only notes and added text can hold pictures, since apps read the rest as plain Markdown
 export function PartForm({
   onChange,
   part: { content, id, name },
@@ -32,6 +35,9 @@ export function PartForm({
   onChange: (content: PartContent, key: string) => void;
   part: EditPart;
 }) {
+  const { setArriving } = useOwner();
+  const pictures = useNotePictures();
+  const onPage = id === NOTES || !(id in ASKS);
   return (
     <>
       <h2 className="dress-name mb-6 text-[calc(clamp(1.75rem,3vw,2.5rem)*var(--dress-size))] leading-[1.1] tracking-[-0.02em]">
@@ -39,10 +45,13 @@ export function PartForm({
       </h2>
       {"text" in content ? (
         <div className="max-w-[46rem]">
-          <TextField
-            aria-label={name}
-            counted={id !== NOTES && id in ASKS}
-            formatted
+          <WrittenField
+            counted={!onPage}
+            key={id}
+            kit={onPage ? "page" : "file"}
+            label={name}
+            onBusy={setArriving}
+            pictures={onPage ? pictures : undefined}
             onText={(text) => onChange({ text }, "text")}
             placeholder={ASKS[id] ?? "Write it here"}
             value={content.text}

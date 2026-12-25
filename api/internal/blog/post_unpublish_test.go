@@ -93,7 +93,7 @@ func TestWithdrawingAPostLeavesATombstoneAndKeepsEverythingElse(t *testing.T) {
 	if gone.PublicRevision != live.PublicRevision {
 		t.Errorf("unpublishing changed the kept public edition to %q", gone.PublicRevision)
 	}
-	if len(gone.Body.Content) == 0 {
+	if gone.Body == "" {
 		t.Error("unpublishing emptied the drafted changes")
 	}
 	if len(stack.revisions(t, session, live.ID)) == 0 {

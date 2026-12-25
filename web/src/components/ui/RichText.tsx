@@ -1,12 +1,16 @@
 import { Check, Info, TriangleAlert } from "lucide-react";
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import {
   type RichAlign,
   type RichBlock,
   type RichInline,
+  type RichPicture,
+  readable,
   readRichText,
 } from "@/lib/rich-text";
+import { Spoiler } from "./spoiler";
+import { WrittenPicture } from "./written-picture";
 
 export const RichText = memo(function RichText({
   text,
@@ -20,7 +24,7 @@ export const RichText = memo(function RichText({
   return (
     <div
       className={cn(
-        "[&>*+*]:mt-[0.85em] [&>*+:is(h4,h5,h6)]:mt-[1.5em]",
+        "flow-root [&>*+*]:mt-[0.85em] [&>*+:is(h4,h5,h6)]:mt-[1.5em]",
         className,
       )}
     >
@@ -48,8 +52,61 @@ const ALIGN: Record<RichAlign, string> = {
   right: "text-right",
 };
 
-function Block({ block }: { block: RichBlock }) {
+// the pictures of a paragraph that holds nothing else
+function picturesIn(nodes: RichInline[]) {
+  const shown: { href?: string; picture: RichPicture }[] = [];
+  for (const node of nodes) {
+    if (node.kind === "break") continue;
+    if (node.kind === "text" && !node.text.trim()) continue;
+    if (node.kind === "picture") shown.push({ picture: node });
+    else if (node.kind === "link") {
+      const [only, ...others] = node.children;
+      if (only?.kind !== "picture" || others.length) return [];
+      shown.push({ href: node.href, picture: only });
+    } else return [];
+  }
+  return shown;
+}
+
+function Shown({ href, picture }: { href?: string; picture: RichPicture }) {
+  const image = <WrittenPicture alone linked={!!href} picture={picture} />;
+  return href ? <Away href={href}>{image}</Away> : image;
+}
+
+function Pictures({
+  align,
+  shown,
+}: {
+  align?: RichAlign;
+  shown: ReturnType<typeof picturesIn>;
+}) {
+  const drawn = shown.map((one, index) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: Pictures follow the writing and hold no local state.
+    <Shown key={index} {...one} />
+  ));
+  if (shown.some(({ picture }) => picture.side)) return drawn;
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-start gap-3",
+        shown.length > 1 && "[&_figure]:min-w-[8rem] [&_figure]:flex-1",
+        align === "center" && "justify-center",
+        align === "right" && "justify-end",
+      )}
+    >
+      {drawn}
+    </div>
+  );
+}
+
+const HEADINGS = ["text-[1.5em]", "text-[1.25em]", "text-[1.1em]"];
+
+export function Block({ block }: { block: RichBlock }) {
+  if (block.kind === "clear") return <div className="clear-both" />;
+
   if (block.kind === "paragraph") {
+    const shown = picturesIn(block.children);
+    if (shown.length) return <Pictures align={block.align} shown={shown} />;
     return (
       <p className={block.align ? ALIGN[block.align] : undefined}>
         <Inline nodes={block.children} />
@@ -93,7 +150,7 @@ function Block({ block }: { block: RichBlock }) {
       <Tag
         className={cn(
           "font-display font-semibold text-ink leading-tight",
-          Tag === "h4" ? "text-[1.1em]" : "text-[1em]",
+          HEADINGS[block.depth - 1] ?? "text-[1em]",
           block.align && ALIGN[block.align],
         )}
       >
@@ -229,7 +286,7 @@ function Table({ block }: { block: Extract<RichBlock, { kind: "table" }> }) {
   );
 }
 
-function Inline({ nodes }: { nodes: RichInline[] }) {
+export function Inline({ nodes }: { nodes: RichInline[] }) {
   return (
     <>
       {nodes.map((node, index) => (
@@ -270,18 +327,50 @@ function InlineNode({ node }: { node: RichInline }) {
           <Inline nodes={node.children} />
         </del>
       );
-    default: {
-      const away = !node.href.startsWith("/");
+    case "underline":
       return (
-        <a
-          className="text-ink underline decoration-accent/55 underline-offset-[3px] [overflow-wrap:anywhere] hover:decoration-accent"
-          href={node.href}
-          rel="noreferrer nofollow"
-          target={away ? "_blank" : undefined}
-        >
+        <u className="underline-offset-[3px]">
           <Inline nodes={node.children} />
-        </a>
+        </u>
       );
-    }
+    case "highlight":
+      return (
+        <mark className="rounded-[3px] bg-accent/30 px-[0.15em] text-ink">
+          <Inline nodes={node.children} />
+        </mark>
+      );
+    case "spoiler":
+      return (
+        <Spoiler>
+          <Inline nodes={node.children} />
+        </Spoiler>
+      );
+    case "color":
+      return (
+        <span style={{ color: readable(node.color) }}>
+          <Inline nodes={node.children} />
+        </span>
+      );
+    case "picture":
+      return <WrittenPicture alone={false} linked={false} picture={node} />;
+    default:
+      return (
+        <Away href={node.href}>
+          <Inline nodes={node.children} />
+        </Away>
+      );
   }
+}
+
+function Away({ children, href }: { children: ReactNode; href: string }) {
+  return (
+    <a
+      className="text-ink underline decoration-accent/55 underline-offset-[3px] [overflow-wrap:anywhere] hover:decoration-accent"
+      href={href}
+      rel="noreferrer nofollow"
+      target={href.startsWith("/") ? undefined : "_blank"}
+    >
+      {children}
+    </a>
+  );
 }

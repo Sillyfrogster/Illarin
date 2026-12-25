@@ -2,13 +2,11 @@ package blog
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
 
-	postbody "github.com/Sillyfrogster/Illarin/api/internal/blog/body"
 	"github.com/Sillyfrogster/Illarin/api/internal/integration/discord"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -22,7 +20,7 @@ type PublicPost struct {
 	Title        string
 	Summary      string
 	Category     Category
-	Body         json.RawMessage
+	Body         string
 	Header       *Header
 	LinkCard     *PostMedia
 	Media        []PostMedia
@@ -61,7 +59,7 @@ func (s *Service) PublishPost(
 	if locked.Status == StatusUnpublished {
 		return Post{}, ErrPostUnpublished
 	}
-	if locked.Body, err = readyToPublish(locked); err != nil {
+	if err := readyToPublish(locked); err != nil {
 		return Post{}, err
 	}
 	revisionID, err := captureRevision(ctx, tx, editor, locked, RevisionPublish)
@@ -257,7 +255,7 @@ type working struct {
 	Slug             string
 	Title            string
 	Summary          string
-	Body             []byte
+	Body             string
 	HeaderMediaID    *uuid.UUID
 	HeaderAlt        *string
 	HeaderCaption    *string
@@ -317,31 +315,23 @@ func lockRemovedPost(ctx context.Context, tx pgx.Tx, id uuid.UUID) (working, err
 	return locked, nil
 }
 
-func readyToPublish(locked working) ([]byte, error) {
+func readyToPublish(locked working) error {
 	if _, err := checkTitle(locked.Title); err != nil {
-		return nil, err
+		return err
 	}
 	if locked.Summary == "" {
-		return nil, FieldError{
+		return FieldError{
 			Field:   "summary",
 			Message: "Write the summary readers see before the article.",
 		}
 	}
 	if locked.Slug == "" {
-		return nil, FieldError{Field: "slug", Message: "Give the post an address."}
+		return FieldError{Field: "slug", Message: "Give the post an address."}
 	}
-	read, err := postbody.Read(locked.Body)
-	if err != nil {
-		return nil, bodyRefusal(err)
+	if strings.TrimSpace(locked.Body) == "" {
+		return FieldError{Field: "body", Message: "Write the post before publishing it."}
 	}
-	if read.Empty() {
-		return nil, FieldError{Field: "body", Message: "Write the post before publishing it."}
-	}
-	body, err := json.Marshal(read)
-	if err != nil {
-		return nil, fmt.Errorf("write the post body: %w", err)
-	}
-	return body, nil
+	return checkBody(locked.Body)
 }
 
 const StatusDeleted = "deleted"

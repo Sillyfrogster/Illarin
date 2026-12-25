@@ -31,7 +31,7 @@ export function ArticleContents({
             className={cn(
               "flex min-h-control items-center py-1 text-ui text-mute transition-colors duration-80 hover:text-ink motion-reduce:transition-none",
               "aria-[current=location]:font-medium aria-[current=location]:text-accent",
-              entry.level === 3 ? "pl-4" : null,
+              entry.level === 2 ? "pl-4" : null,
             )}
             href={`#${entry.anchor}`}
             onClick={() => setOpen("")}

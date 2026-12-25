@@ -2,12 +2,10 @@ package blog
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
-	postbody "github.com/Sillyfrogster/Illarin/api/internal/blog/body"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -158,14 +156,6 @@ func (s *Service) RestoreRevision(
 	if err != nil {
 		return Post{}, err
 	}
-	read, err := postbody.Read(kept.Body)
-	if err != nil {
-		return Post{}, bodyRefusal(err)
-	}
-	body, err := json.Marshal(read)
-	if err != nil {
-		return Post{}, fmt.Errorf("write the restored post body: %w", err)
-	}
 	address, err := restoredAddress(ctx, tx, locked, kept)
 	if err != nil {
 		return Post{}, err
@@ -173,13 +163,13 @@ func (s *Service) RestoreRevision(
 	_, err = tx.Exec(ctx, `
 		update posts
 		   set category_id = $2, title = $3, summary = $4, slug = $5,
-		       body = $6, body_version = $7,
-		       header_media_id = $8, header_alt = $9, header_caption = $10,
-		       link_card_media_id = $11,
+		       body = $6,
+		       header_media_id = $7, header_alt = $8, header_caption = $9,
+		       link_card_media_id = $10,
 		       working_version = working_version + 1, updated_at = now()
 		 where id = $1
 	`, id, kept.CategoryID, kept.Title, kept.Summary, address,
-		body, postbody.Version,
+		kept.Body,
 		kept.HeaderMediaID, kept.HeaderAlt, kept.HeaderCaption, kept.LinkCardMediaID)
 	if err != nil {
 		return Post{}, fmt.Errorf("restore the edition into the drafted changes: %w", err)
@@ -253,14 +243,14 @@ func captureRevision(
 	id := uuid.New()
 	_, err := tx.Exec(ctx, `
 		insert into post_revisions (id, post_id, number, title, summary, slug, category_id,
-		                            body, body_version, header_media_id,
+		                            body, header_media_id,
 		                            header_alt, header_caption, link_card_media_id,
 		                            captured_for, captured_by)
 		values ($1, $2,
 		        coalesce((select max(number) from post_revisions where post_id = $2), 0) + 1,
-		        $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+		        $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 	`, id, locked.ID, locked.Title, locked.Summary, locked.Slug, locked.CategoryID,
-		locked.Body, postbody.Version, locked.HeaderMediaID,
+		locked.Body, locked.HeaderMediaID,
 		locked.HeaderAlt, locked.HeaderCaption, locked.LinkCardMediaID, reason, editor.ID)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("capture the post revision: %w", err)

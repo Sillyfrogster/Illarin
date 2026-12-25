@@ -10,8 +10,7 @@ function post(shape: Partial<Post>): Post {
     summary: "",
     slug: "a-title",
     category: { id: "cat-1", label: "News", slug: "news" },
-    body: { version: 1, content: [] },
-    bodyVersion: 1,
+    body: "Words",
     media: [],
     formerAddresses: [],
     version: 3,
@@ -34,7 +33,7 @@ describe("draftFromPost", () => {
       title: "A title",
       summary: "A summary",
       slug: "a-title",
-      body: { version: 1, content: [] },
+      body: "Words",
       header: { mediaId: "m1", alt: "A picture", caption: "" },
       linkCardMediaId: "m2",
     });

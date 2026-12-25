@@ -1,5 +1,8 @@
-import { highlightCode, LANGUAGE_LABELS } from "@/lib/code-highlight";
-import type { PostLanguage } from "@/lib/post-body";
+import {
+  type CodeLanguage,
+  highlightCode,
+  LANGUAGE_LABELS,
+} from "@/lib/code-highlight";
 
 const RUN: Record<string, string> = {
   comment: "text-mute italic",
@@ -12,10 +15,10 @@ export function PostCode({
   language,
   source,
 }: {
-  language: PostLanguage;
+  language: CodeLanguage;
   source: string;
 }) {
-  const label = LANGUAGE_LABELS[language] ?? LANGUAGE_LABELS.plain;
+  const label = LANGUAGE_LABELS[language];
   return (
     <div className="my-8 rounded-plate bg-deep py-4">
       {language === "plain" ? null : (

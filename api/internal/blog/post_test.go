@@ -1,14 +1,11 @@
 package blog_test
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -26,11 +23,6 @@ type postByline struct {
 	Avatar       *profileAvatar `json:"avatar"`
 }
 
-type postBody struct {
-	Version int              `json:"version"`
-	Content []map[string]any `json:"content"`
-}
-
 type blogPost struct {
 	ID              string            `json:"id"`
 	Status          string            `json:"status"`
@@ -38,8 +30,7 @@ type blogPost struct {
 	Summary         string            `json:"summary"`
 	Slug            string            `json:"slug"`
 	Category        blogCategory      `json:"category"`
-	Body            postBody          `json:"body"`
-	BodyVersion     int               `json:"bodyVersion"`
+	Body            string            `json:"body"`
 	Header          *postHeader       `json:"header"`
 	LinkCardMediaID string            `json:"linkCardMediaId"`
 	PublicRevision  string            `json:"publicRevisionId"`
@@ -66,7 +57,7 @@ type publicPost struct {
 	Title         string        `json:"title"`
 	Summary       string        `json:"summary"`
 	Category      blogCategory  `json:"category"`
-	Body          postBody      `json:"body"`
+	Body          string        `json:"body"`
 	Header        *postHeader   `json:"header"`
 	LinkCardImage *postPicture  `json:"linkCardImage"`
 	Media         []postPicture `json:"media"`
@@ -74,13 +65,6 @@ type publicPost struct {
 	Related       []postSummary `json:"related"`
 	PublishedAt   time.Time     `json:"publishedAt"`
 	UpdatedAt     *time.Time    `json:"updatedAt"`
-}
-
-func paragraph(words string) string {
-	return fmt.Sprintf(
-		`{"version":2,"content":[{"type":"paragraph","content":[{"type":"text","text":%q}]}]}`,
-		words,
-	)
 }
 
 func (s blogStack) start(
@@ -126,7 +110,7 @@ func finished(draft blogPost, changes map[string]any) map[string]any {
 		"title":      draft.Title,
 		"summary":    "What Illarin changed this week.",
 		"slug":       draft.Slug,
-		"body":       json.RawMessage(paragraph("Illarin now keeps its own writing.")),
+		"body":       "Illarin now keeps its own writing.",
 	}
 	for key, value := range changes {
 		working[key] = value
@@ -289,7 +273,7 @@ func TestAnAdminWritesAndPublishesTheFirstPost(t *testing.T) {
 	if found.Title != draft.Title || found.Summary != "What Illarin changed this week." {
 		t.Errorf("public post = %q / %q", found.Title, found.Summary)
 	}
-	if len(found.Body.Content) != 1 || found.Body.Version != 2 {
+	if found.Body != "Illarin now keeps its own writing." {
 		t.Errorf("public body = %+v", found.Body)
 	}
 	if found.Byline.Handle != "illarin.editor" {
@@ -470,85 +454,25 @@ func TestSwitchingAWriterOffEndsPostAccessAndLeavesThePublishedPost(t *testing.T
 	}
 }
 
-func TestAnOlderDocumentIsStoredAndPublishedAtTheCurrentVersion(t *testing.T) {
+func TestAPostKeepsItsMarkdownExactlyAsItWasWritten(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-	draft := stack.illarinDraft(t, session, "Written a version ago")
+	draft := stack.illarinDraft(t, session, "Everything at once")
 
-	written := stack.saved(t, session, draft.ID, finished(draft, map[string]any{
-		"body": json.RawMessage(
-			`{"version":1,"content":[` +
-				`{"type":"heading","level":2,"content":[{"type":"text","text":"Release notes"}]},` +
-				`{"type":"paragraph","content":[{"type":"text","text":"Stored before headings had addresses."}]}]}`,
-		),
-	}))
-	if written.Body.Version != 2 || written.BodyVersion != 2 {
-		t.Fatalf("saved body = version %d, column %d", written.Body.Version, written.BodyVersion)
-	}
-	if written.Body.Content[0]["anchor"] != "release-notes" {
-		t.Errorf("upgraded heading = %+v, want the address its words make", written.Body.Content[0])
-	}
-
+	body := "# One\n\n-> %red% centered %% <-\n\n!!! warning Careful\n    <b>Kept</b> as typed[^1]\n\n" +
+		"![outside](https://pictures.example/a.png)\n\n```js\nlet a = 1;\n```\n\n[^1]: a footnote\n"
+	written := stack.saved(t, session, draft.ID, finished(draft, map[string]any{"body": body}))
 	stack.published(t, session, draft.ID)
-	found := stack.reader(t, draft.Slug)
-	if found.Body.Version != 2 {
-		t.Errorf("published body = version %d, want the current one", found.Body.Version)
-	}
-	if found.Body.Content[0]["anchor"] != "release-notes" {
-		t.Errorf("published heading = %+v", found.Body.Content[0])
+	if public := stack.reader(t, draft.Slug).Body; written.Body != body || public != body {
+		t.Errorf("wrote %q, saved %q, published %q", body, written.Body, public)
 	}
 }
 
-func TestEveryStructureSurvivesTheRoundTripThroughStorage(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
-	draft := stack.illarinDraft(t, session, "Every structure at once")
-
-	body := readCorpus(t, "a-dense-technical-post.json")
-	written := stack.saved(t, session, draft.ID, finished(draft, map[string]any{
-		"body": body,
-	}))
-	stored, err := json.Marshal(written.Body)
-	if err != nil {
-		t.Fatalf("encode the stored body: %v", err)
-	}
-	stack.published(t, session, draft.ID)
-	public, err := json.Marshal(stack.reader(t, draft.Slug).Body)
-	if err != nil {
-		t.Fatalf("encode the public body: %v", err)
-	}
-	if !bytes.Equal(stored, public) {
-		t.Errorf("the published body differs from the drafted changes:\n%s\n%s", stored, public)
-	}
-	types := map[string]bool{}
-	for _, block := range written.Body.Content {
-		types[fmt.Sprint(block["type"])] = true
-	}
-	for _, want := range []string{
-		"paragraph", "heading", "bulletList", "taskList", "quote",
-		"codeBlock", "table", "callout", "divider",
-	} {
-		if !types[want] {
-			t.Errorf("the stored body lost its %s", want)
-		}
-	}
-}
-
-func readCorpus(t *testing.T, name string) json.RawMessage {
+func (s blogStack) draftBy(t *testing.T, who contributor, title string) blogPost {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(
-		"body", "testdata", "corpus", "valid", name,
+	announcement := s.categoryBySlug(t, "announcement")
+	return s.startedBy(t, who, fmt.Sprintf(
+		`{"categoryId":%q,"title":%q}`, announcement.ID, title,
 	))
-	if err != nil {
-		t.Fatalf("read the corpus: %v", err)
-	}
-	var one struct {
-		Body json.RawMessage `json:"body"`
-	}
-	if err := json.Unmarshal(raw, &one); err != nil {
-		t.Fatalf("decode %s: %v", name, err)
-	}
-	return one.Body
 }

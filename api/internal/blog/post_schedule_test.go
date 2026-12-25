@@ -1,7 +1,6 @@
 package blog_test
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -82,7 +81,7 @@ func (s blogStack) scheduledDraft(
 	t.Helper()
 	draft := s.illarinDraft(t, session, title)
 	written := s.saved(t, session, draft.ID, finished(draft, map[string]any{
-		"body": json.RawMessage(paragraph(text)),
+		"body": text,
 	}))
 	due := time.Now().Add(time.Hour).Truncate(time.Second)
 	return s.scheduled(t, session, written.ID, written.Version, due), due
@@ -112,7 +111,7 @@ func TestASchedulePublishesTheEditionItNamedAndNotALaterOne(t *testing.T) {
 
 	edited := stack.saved(t, session, waiting.ID, finished(waiting, map[string]any{
 		"version": waiting.Version,
-		"body":    json.RawMessage(paragraph("Words written after the schedule was made.")),
+		"body":    "Words written after the schedule was made.",
 	}))
 	stack.checkpointed(t, session, edited.ID, edited.Version)
 
@@ -120,8 +119,8 @@ func TestASchedulePublishesTheEditionItNamedAndNotALaterOne(t *testing.T) {
 		t.Fatalf("the worker settled %d editions, want 1", settled)
 	}
 	found := stack.reader(t, waiting.Slug)
-	if !strings.Contains(firstWords(found.Body), "The first words.") {
-		t.Fatalf("readers got %s, want the edition that was scheduled", found.Body.Content[0])
+	if !strings.Contains(found.Body, "The first words.") {
+		t.Fatalf("readers got %s, want the edition that was scheduled", found.Body)
 	}
 	after := stack.working(t, session, waiting.ID)
 	if after.Status != "published" || after.PublicRevision != waiting.Schedule.RevisionID {
@@ -220,8 +219,8 @@ func TestAnInterruptedWorkerLeavesTheEditionRecoverableAndNotHalfPublic(t *testi
 		t.Fatalf("the worker recovered %d abandoned editions, want 1", settled)
 	}
 	found := stack.reader(t, waiting.Slug)
-	if !strings.Contains(firstWords(found.Body), "go live") {
-		t.Fatalf("the recovered edition reads %s", found.Body.Content[0])
+	if !strings.Contains(found.Body, "go live") {
+		t.Fatalf("the recovered edition reads %s", found.Body)
 	}
 }
 
@@ -240,7 +239,7 @@ func TestAScheduledEditionKeepsItsPicturesAfterTheDraftedChangesDropsThem(t *tes
 
 	stack.saved(t, session, waiting.ID, finished(waiting, map[string]any{
 		"version": waiting.Version,
-		"body":    json.RawMessage(paragraph("No picture any more.")),
+		"body":    "No picture any more.",
 	}))
 
 	var held int
@@ -289,17 +288,6 @@ func scheduleState(t *testing.T, stack blogStack, id string) string {
 		t.Fatalf("read the schedule state: %v", err)
 	}
 	return state
-}
-
-func firstWords(document postBody) string {
-	if len(document.Content) == 0 {
-		return ""
-	}
-	written, err := json.Marshal(document.Content[0])
-	if err != nil {
-		return ""
-	}
-	return string(written)
 }
 
 // cleanup cleans up blobs the way the server's background cleanup does

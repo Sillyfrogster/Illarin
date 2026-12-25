@@ -10,7 +10,21 @@ export type RichInline =
   | { kind: "emphasis"; children: RichInline[] }
   | { kind: "strong"; children: RichInline[] }
   | { kind: "delete"; children: RichInline[] }
-  | { kind: "link"; href: string; children: RichInline[] };
+  | { kind: "underline"; children: RichInline[] }
+  | { kind: "highlight"; children: RichInline[] }
+  | { kind: "spoiler"; children: RichInline[] }
+  | { kind: "color"; color: string; children: RichInline[] }
+  | { kind: "link"; href: string; children: RichInline[] }
+  | RichPicture;
+
+export type RichPicture = {
+  kind: "picture";
+  address: string;
+  alt: string;
+  caption?: string;
+  width?: string;
+  side?: "left" | "right";
+};
 
 export type RichAlign = "center" | "right";
 
@@ -36,8 +50,9 @@ export type RichBlock =
       items: RichBlock[][];
       checked?: (boolean | null)[];
     }
-  | { kind: "code"; text: string }
+  | { kind: "code"; text: string; language?: string }
   | { kind: "rule" }
+  | { kind: "clear" }
   | {
       kind: "table";
       head: RichInline[][] | null;
@@ -48,6 +63,10 @@ export type RichText = {
   blocks: RichBlock[];
   formattingRemoved: boolean;
 };
+
+// a color keeps its hue and is made light or dark enough to read on the page
+export const readable = (color: string) =>
+  `light-dark(oklch(from ${color} min(l, 0.52) c h), oklch(from ${color} max(l, 0.72) c h))`;
 
 /** How many parsed texts stay cached; a page re-renders the same texts on every keystroke, and parsing is the costly part. */
 const READ_CACHE_LIMIT = 800;
@@ -116,18 +135,21 @@ const DISABLED = {
 
 type Removed = { formatting: boolean };
 
-function readMarkdown(source: string, removed: Removed): RichBlock[] {
-  const tree = fromMarkdown(source, {
-    extensions: [DISABLED, gfm()],
+export function parseMarkdown(source: string) {
+  return fromMarkdown(source, {
+    extensions: [DISABLED, gfm({ singleTilde: false })],
     mdastExtensions: [gfmFromMarkdown()],
   });
-  return readBlocks(tree.children, removed);
+}
+
+function readMarkdown(source: string, removed: Removed): RichBlock[] {
+  return readBlocks(parseMarkdown(source).children, removed);
 }
 
 const CALLOUT = /^!!!\s*(\w+)?(?:[ \t]+(.*))?$/;
 const CALLOUT_BODY = /^(?: {4}|\t)/;
 const CONTENTS = /^\s*\[TOC\d?\]\s*$/i;
-const COLOUR = /%[#\w]+%([\s\S]*?)%%/g;
+const CLEAR = /^\s*!;\s*$/;
 const STOP_TONES = new Set(["warning", "danger", "caution", "error"]);
 
 /** Reads rentry's callouts, contents markers and colour marks around the Markdown, outside fenced code. */
@@ -148,8 +170,13 @@ function readRentry(source: string, removed: Removed): RichBlock[] {
     for (let at = 0; at < lines.length; at++) {
       const line = lines[at];
       const callout = CALLOUT.exec(line);
+      if (CLEAR.test(line)) {
+        flush();
+        blocks.push({ kind: "clear" });
+        continue;
+      }
       if (!callout) {
-        if (!CONTENTS.test(line)) pending.push(line.replace(COLOUR, "$1"));
+        if (!CONTENTS.test(line)) pending.push(line);
         continue;
       }
       flush();
@@ -164,31 +191,76 @@ function readRentry(source: string, removed: Removed): RichBlock[] {
         tone: STOP_TONES.has((callout[1] ?? "").toLowerCase())
           ? "stop"
           : "accent",
-        title: body.length > 0 ? rest.replace(COLOUR, "$1") : "",
+        title: body.length > 0 ? rest : "",
         children: readRentry(words, removed),
       });
     }
   }
   flush();
-  return blocks.map(aligned);
+  return blocks.flatMap(aligned);
 }
 
-/** Rentry centres a block between -> and <-, and right-aligns it between -> and ->. */
-function aligned(block: RichBlock): RichBlock {
-  if (block.kind !== "paragraph" && block.kind !== "heading") return block;
-  const first = edgeText(block.children, "first");
-  const last = edgeText(block.children, "last");
-  if (!first || !last || !first.text.trimStart().startsWith("->")) return block;
+// a line of only pictures becomes a block of its own, so they are drawn whole
+function aligned(block: RichBlock): RichBlock[] {
+  if (block.kind === "heading")
+    return [{ ...block, align: alignment(block.children) }];
+  if (block.kind !== "paragraph") return [block];
+  const lines: RichInline[][] = [[]];
+  for (const node of block.children) {
+    if (node.kind === "break") lines.push([]);
+    else lines[lines.length - 1].push(node);
+  }
+  const sides = lines.map(alignment);
+  const shared = sides.some(Boolean) ? undefined : alignment(block.children);
+  const out: (typeof block)[] = [];
+  let joins = false;
+  lines.forEach((line, at) => {
+    const align = sides[at] ?? shared;
+    const floats = line.filter((one) => one.kind === "picture" && one.side);
+    const rest = line.filter((one) => !floats.includes(one));
+    if (floats.length) out.push({ ...block, children: floats });
+    if (floats.length && isBlank(rest)) {
+      joins = false;
+      return;
+    }
+    const pictured =
+      rest.some(isPicture) && isBlank(rest.filter((one) => !isPicture(one)));
+    const before = out.at(-1);
+    if (
+      before &&
+      joins &&
+      !floats.length &&
+      !pictured &&
+      before.align === align
+    )
+      before.children.push({ kind: "break" }, ...rest);
+    else out.push({ ...block, align, children: rest });
+    joins = !pictured;
+  });
+  return out;
+}
+
+const isPicture = (node: RichInline): boolean =>
+  node.kind === "picture" ||
+  (node.kind === "link" &&
+    node.children.length === 1 &&
+    node.children[0].kind === "picture");
+
+// Rentry centers what sits between -> and <-, and right-aligns what sits between -> and ->
+function alignment(nodes: RichInline[]): RichAlign | undefined {
+  const first = edgeText(nodes, "first");
+  const last = edgeText(nodes, "last");
+  if (!first || !last || !first.text.trimStart().startsWith("->")) return;
   const ending = last.text.trimEnd();
-  const align = ending.endsWith("<-")
+  const side = ending.endsWith("<-")
     ? "center"
     : ending.endsWith("->")
       ? "right"
-      : null;
-  if (!align || (first === last && ending.length < 4)) return block;
+      : undefined;
+  if (!side || (first === last && ending.trimStart().length < 4)) return;
+  last.text = ending.slice(0, -2).trimEnd();
   first.text = first.text.trimStart().slice(2).trimStart();
-  last.text = last.text.trimEnd().slice(0, -2).trimEnd();
-  return { ...block, align };
+  return side;
 }
 
 function edgeText(
@@ -198,13 +270,8 @@ function edgeText(
   const node = edge === "first" ? nodes[0] : nodes.at(-1);
   if (!node) return null;
   if (node.kind === "text") return node;
-  if (
-    node.kind === "emphasis" ||
-    node.kind === "strong" ||
-    node.kind === "delete"
-  ) {
+  if ("children" in node && node.kind !== "link")
     return edgeText(node.children, edge);
-  }
   return null;
 }
 
@@ -253,13 +320,19 @@ function readBlocks(nodes: RootContent[], removed: Removed): RichBlock[] {
         break;
       case "code": {
         if (node.value.trim() !== "") {
-          blocks.push({ kind: "code", text: node.value });
+          blocks.push({
+            kind: "code",
+            text: node.value,
+            ...(node.lang ? { language: node.lang } : null),
+          });
         }
         break;
       }
       case "table": {
         const [head = [], ...rows] = node.children.map((row) =>
-          row.children.map((cell) => readInline(cell.children, removed)),
+          row.children.map((cell) =>
+            readInline(cell.children, removed).flatMap(cellLines),
+          ),
         );
         blocks.push({
           kind: "table",
@@ -284,6 +357,10 @@ function readBlocks(nodes: RootContent[], removed: Removed): RichBlock[] {
 }
 
 function readInline(nodes: PhrasingContent[], removed: Removed): RichInline[] {
+  return marked(sized(readNodes(nodes, removed)));
+}
+
+function readNodes(nodes: PhrasingContent[], removed: Removed): RichInline[] {
   const children: RichInline[] = [];
   for (const node of nodes) {
     switch (node.type) {
@@ -325,7 +402,15 @@ function readInline(nodes: PhrasingContent[], removed: Removed): RichInline[] {
         }
         break;
       }
-      case "image":
+      case "image": {
+        const picture = readPicture(node.url, node.alt, node.title);
+        if (picture) children.push(picture);
+        else {
+          removed.formatting = true;
+          children.push(...readLines(node.alt ?? ""));
+        }
+        break;
+      }
       case "imageReference":
         removed.formatting = true;
         children.push(...readLines(node.alt ?? ""));
@@ -340,6 +425,139 @@ function readInline(nodes: PhrasingContent[], removed: Removed): RichInline[] {
     }
   }
   return children;
+}
+
+const PICTURE = /^(?:media:[0-9a-f-]{36}|https?:\/\/[^\s]+)$/i;
+
+function readPicture(
+  url: string,
+  alt?: string | null,
+  title?: string | null,
+): RichPicture | null {
+  const [address, side] = url.trim().split(/#(left|right)$/i);
+  if (!PICTURE.test(address)) return null;
+  return {
+    kind: "picture",
+    address,
+    alt: alt ?? "",
+    ...(title ? { caption: title } : {}),
+    ...(side ? { side: side.toLowerCase() as "left" | "right" } : {}),
+  };
+}
+
+const SIZE = /^\{\s*(\d+(?:\.\d+)?)(px|%|vw)?\s*(?::[^}\n]*)?\}/;
+
+// Rentry writes a picture's size right after it, as in {300px:200px}, or a width alone
+function sized(nodes: RichInline[]): RichInline[] {
+  const out: RichInline[] = [];
+  for (const node of nodes) {
+    const before = out.at(-1);
+    const size =
+      node.kind === "text" && before?.kind === "picture"
+        ? SIZE.exec(node.text)
+        : null;
+    if (node.kind !== "text" || before?.kind !== "picture" || !size) {
+      out.push(node);
+      continue;
+    }
+    const most = size[2] === "%" || size[2] === "vw" ? 100 : 4000;
+    const unit = size[2] === "%" || size[2] === "vw" ? "%" : "px";
+    const wide = Math.min(most, Number(size[1]));
+    if (wide > 0) before.width = `${wide}${unit}`;
+    const rest = node.text.slice(size[0].length);
+    if (rest) out.push({ kind: "text", text: rest });
+  }
+  return out;
+}
+
+const COLOR = /%(#[0-9a-f]{3,8}|[a-z]+)%/i;
+const UNDERLINE = /!~(?:[^;~\n]*;(?:[^;~\n]*;){0,3}(?=\s))?/;
+const OPENINGS = new RegExp(
+  `${COLOR.source}|(==)(?=[^\\s=])|(${UNDERLINE.source})|(!>)`,
+  "i",
+);
+
+// Rentry's own marks, where one left open is only words
+function marked(nodes: RichInline[]): RichInline[] {
+  const out: RichInline[] = [];
+  const rest = [...nodes];
+  while (rest.length > 0) {
+    const node = rest.shift() as RichInline;
+    if (node.kind !== "text") {
+      out.push(node);
+      continue;
+    }
+    const open = OPENINGS.exec(node.text);
+    if (!open) {
+      out.push(node);
+      continue;
+    }
+    const [mark, color, highlight, underline] = open;
+    const after = node.text.slice(open.index + mark.length);
+    const inside = after
+      ? [{ kind: "text", text: after } as const, ...rest]
+      : rest;
+    const closing = color ? "%%" : highlight ? "==" : underline ? "~!" : null;
+    const split =
+      closing === null ? toLineEnd(inside) : toMark(inside, closing);
+    const before = node.text.slice(0, open.index);
+    if (!split || split.held.length === 0) {
+      out.push({ kind: "text", text: before + mark });
+      if (after) rest.unshift({ kind: "text", text: after });
+      continue;
+    }
+    if (before) out.push({ kind: "text", text: before });
+    const children = marked(split.held);
+    if (color) out.push({ kind: "color", color, children });
+    else if (highlight) out.push({ kind: "highlight", children });
+    else if (underline) out.push({ kind: "underline", children });
+    else out.push({ kind: "spoiler", children });
+    rest.splice(0, rest.length, ...split.left);
+  }
+  return out;
+}
+
+type Split = { held: RichInline[]; left: RichInline[] };
+
+// a color inside a color closes first
+function toMark(nodes: RichInline[], mark: string): Split | null {
+  let deep = 0;
+  for (const [index, node] of nodes.entries()) {
+    if (node.kind === "break" && mark === "==") return null;
+    if (node.kind !== "text") continue;
+    const tokens = new RegExp(
+      mark === "%%" ? `${COLOR.source}|%%` : mark.replace(/[!]/g, "\\$&"),
+      "gi",
+    );
+    for (const token of node.text.matchAll(tokens)) {
+      if (token[0] !== mark) deep += 1;
+      else if (deep > 0) deep -= 1;
+      else {
+        const held = nodes.slice(0, index);
+        const start = node.text.slice(0, token.index);
+        const end = node.text.slice(token.index + mark.length);
+        if (start) held.push({ kind: "text", text: start });
+        const left = nodes.slice(index + 1);
+        if (end) left.unshift({ kind: "text", text: end });
+        return { held, left };
+      }
+    }
+  }
+  return null;
+}
+
+function toLineEnd(nodes: RichInline[]): Split {
+  const end = nodes.findIndex((node) => node.kind === "break");
+  return end < 0
+    ? { held: nodes, left: [] }
+    : { held: nodes.slice(0, end), left: nodes.slice(end) };
+}
+
+// a table row is one line, so a break inside a cell is written as \n
+function cellLines(node: RichInline): RichInline[] {
+  return node.kind === "text"
+    ? readLines(node.text.replace(/\s*\\n\s*/g, "\n"))
+    : [node];
 }
 
 function readLines(value: string): RichInline[] {
@@ -357,7 +575,7 @@ function isBlank(children: RichInline[]): boolean {
     if (child.kind === "text" || child.kind === "code") {
       return child.text.trim() === "";
     }
-    if (child.kind === "link") return false;
+    if (child.kind === "link" || child.kind === "picture") return false;
     return isBlank(child.children);
   });
 }
@@ -384,6 +602,14 @@ function readHref(url: string): string | null {
 
 const DISCARDED = /<(script|style|svg)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi;
 
+const IMAGE = /<img\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi;
+
+const attribute = (tag: string, name: string) =>
+  new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i")
+    .exec(tag)
+    ?.slice(1)
+    .find((one) => one !== undefined) ?? "";
+
 const COMMENT_OR_TAG =
   /<!--[\s\S]*?-->|<\/?([a-zA-Z][a-zA-Z0-9-]*)(?:\s(?:"[^"]*"|'[^']*'|[^'">])*)?\/?>/g;
 
@@ -405,6 +631,18 @@ function reduceHtml(source: string): { text: string; removed: boolean } {
   let text = source.replace(DISCARDED, () => {
     removed = true;
     return "";
+  });
+  text = text.replace(/<br\s*\/?>/gi, (_, at: number) =>
+    /^[^\n]*\|/.test(text.slice(text.lastIndexOf("\n", at) + 1, at))
+      ? "\\n"
+      : "\n",
+  );
+  text = text.replace(IMAGE, (tag) => {
+    const src = attribute(tag, "src");
+    if (!/^https?:/i.test(src)) return tag;
+    const alt = attribute(tag, "alt").replace(/[[\]\n]/g, " ");
+    const width = Number.parseInt(attribute(tag, "width"), 10);
+    return `![${alt}](${src.replace(/[\s()]/g, encodeURIComponent)})${width > 0 ? `{${width}px}` : ""}`;
   });
   text = text.replace(COMMENT_OR_TAG, (match: string, name?: string) => {
     if (name === undefined) {
