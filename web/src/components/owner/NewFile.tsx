@@ -3,7 +3,6 @@
 import { FileUp, ImageUp } from "lucide-react";
 import { createPortal } from "react-dom";
 import { MakePublicConfirmation } from "@/app/(site)/a/[id]/[[...slug]]/MakePublicConfirmation";
-import { ReplacementWarnings } from "@/app/(site)/a/[id]/[[...slug]]/workspace/ReplacementWarnings";
 import { ChangeList } from "@/components/changes/ChangeList";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -12,6 +11,7 @@ import { replacementSubjectLabel } from "@/lib/replacement-subject";
 import { isFrozen } from "@/lib/takedown";
 import { useDroppedFiles } from "@/lib/use-dropped-files";
 import { useOwner } from "./owner-context";
+import { ReplacementWarnings } from "./ReplacementWarnings";
 
 // takes a file dropped on the page, then shows what it would change before it replaces anything
 export function NewFile() {

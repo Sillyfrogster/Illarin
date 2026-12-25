@@ -1,4 +1,5 @@
 import type { WorkDetail } from "@/lib/api/query";
+import type { Spot } from "./text-spot";
 import { entries, fill, groups, prose, type Script, tidy } from "./work-view";
 
 export type LoreEntry = {
@@ -32,7 +33,17 @@ export type Choice = {
   options: Option[];
 };
 
-export type Topic = { title: string; text: string; links?: boolean };
+export type Topic = {
+  title: string;
+  text: string;
+  links?: boolean;
+  // where the text is written, when all of it is in one place
+  spot?: Spot;
+  // the prompt it was read from, for a preset that explains itself in one
+  entry?: string;
+};
+
+export const NOTES_SPOT: Spot = { part: "creator_notes", path: ["text"] };
 
 export const ENTRIES = { one: "entry", many: "entries" };
 
@@ -189,7 +200,7 @@ export function addedTopics(work: WorkDetail, name: string): Topic[] {
   return work.blocks.flatMap((block) =>
     block.hidden
       ? []
-      : block.elements.flatMap((one) => {
+      : block.elements.flatMap((one): Topic[] => {
           if (one.role || one.isEmpty) return [];
           const {
             links = [],
@@ -203,7 +214,19 @@ export function addedTopics(work: WorkDetail, name: string): Topic[] {
           const title = tidy(block.title);
           const written = [text, ...texts.map(titled)].filter(Boolean);
           if (written.length)
-            return [{ title, text: fill(written.join("\n\n"), name) }];
+            return [
+              {
+                title,
+                text: fill(written.join("\n\n"), name),
+                spot:
+                  written.length > 1
+                    ? undefined
+                    : {
+                        part: one.id,
+                        path: text ? ["text"] : ["texts", 0, "text"],
+                      },
+              },
+            ];
           const listed = links.map(({ label, note, url }) =>
             [`- [${label || url}](${url})`, note].filter(Boolean).join("  \n"),
           );

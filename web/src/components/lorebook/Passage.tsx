@@ -4,6 +4,7 @@ import { useInView } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { type CSSProperties, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { Editable } from "@/components/work-page/Editable";
 import { usePage } from "@/components/work-page/page-context";
 import { Section } from "@/components/work-page/Section";
 import { linked, Term } from "@/components/work-page/Told";
@@ -28,22 +29,28 @@ export function Passage() {
   let place = 0;
   return (
     <Section id="world">
-      <div className="passage" data-seen={seen} ref={box}>
-        {told.map((line) => (
-          <p key={line}>
-            {linked(line, lore, met, (other, words) => (
-              <Term entry={other}>
-                <span
-                  className="lit"
-                  style={{ "--n": place++ } as CSSProperties}
-                >
-                  {words}
-                </span>
-              </Term>
-            ))}
-          </p>
-        ))}
-      </div>
+      <Editable
+        className="edits-left"
+        label={entry.name}
+        onEdit={() => open(entry.id)}
+      >
+        <div className="passage" data-seen={seen} ref={box}>
+          {told.map((line) => (
+            <p key={line}>
+              {linked(line, lore, met, (other, words) => (
+                <Term entry={other}>
+                  <span
+                    className="lit"
+                    style={{ "--n": place++ } as CSSProperties}
+                  >
+                    {words}
+                  </span>
+                </Term>
+              ))}
+            </p>
+          ))}
+        </div>
+      </Editable>
       {more ? (
         <Button
           className="mt-8 max-w-full font-semibold"

@@ -2,16 +2,19 @@
 
 import { motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useMaybeOwner } from "@/components/owner/owner-context";
+import { Editable } from "@/components/work-page/Editable";
 import { usePage } from "@/components/work-page/page-context";
 import { Fold, Section, useArrived } from "@/components/work-page/Section";
 import { Told } from "@/components/work-page/Told";
 import { cn, focusRing } from "@/lib/cn";
+import type { Spot } from "@/lib/text-spot";
 import { timing } from "@/lib/timing";
 import { useCharacter } from "./character-context";
 
 export function Greetings() {
-  const { clear, picture, setArt, source, theme, view } = usePage();
+  const { clear, picture, setArt, source, theme, view, writing } = usePage();
   const character = useCharacter();
   const [at, setAt] = useState(0);
   const ways = character.openings;
@@ -26,7 +29,18 @@ export function Greetings() {
     return () => setArt(undefined);
   }, [display, setArt, shown?.id, beside]);
 
-  if (!ways.length) return null;
+  const many = useRef(ways.length);
+  useEffect(() => {
+    if (writing && ways.length > many.current) setAt(ways.length - 1);
+    many.current = ways.length;
+  }, [ways.length, writing]);
+
+  if (!ways.length)
+    return writing ? (
+      <Section id="greetings" title="Greeting">
+        <NewGreeting />
+      </Section>
+    ) : null;
   const title = ways.length > 1 ? "Greetings" : "Greeting";
   if (display === "all" && ways.length > 1)
     return (
@@ -57,12 +71,15 @@ export function Greetings() {
                 </summary>
                 <div className="max-w-[44rem] pt-1 pb-8 pl-11">
                   <Inline id={theme.greetings[index]} />
-                  <Told text={one.text} />
+                  <Written at={one.at}>
+                    <Told text={one.text} />
+                  </Written>
                 </div>
               </details>
             </li>
           ))}
         </ul>
+        <NewGreeting />
       </Section>
     );
 
@@ -109,51 +126,53 @@ export function Greetings() {
           ref={text}
         >
           <Inline beside={beside} id={shown?.id} />
-          {display === "chat" ? (
-            <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
-              <span className="grid size-11 place-items-center overflow-hidden rounded-full bg-fill text-mute">
-                {cover && clear ? (
-                  // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.
-                  <img
-                    alt=""
-                    className="size-full object-cover object-[50%_12%]"
-                    src={source(cover.thumb)}
-                  />
-                ) : (
-                  character.short[0]
-                )}
-              </span>
-              <div className="grid justify-items-start gap-2">
-                <p className="text-ui font-semibold text-ink">
-                  {character.short}
-                </p>
-                <Fold height={520}>
-                  <div className="grid justify-items-start gap-2">
-                    {now.text
-                      .split(/\n+/)
-                      .filter((line) => /[\p{L}\p{N}]/u.test(line))
-                      .map((line, index) => (
-                        <div
-                          className="rounded-[18px] rounded-tl-[6px] bg-fill px-4.5 py-3"
-                          // biome-ignore lint/suspicious/noArrayIndexKey: Bubbles follow the writing.
-                          key={index}
-                        >
-                          <Told stream text={line} />
-                        </div>
-                      ))}
-                  </div>
-                </Fold>
+          <Written at={now.at}>
+            {display === "chat" ? (
+              <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
+                <span className="grid size-11 place-items-center overflow-hidden rounded-full bg-fill text-mute">
+                  {cover && clear ? (
+                    // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.
+                    <img
+                      alt=""
+                      className="size-full object-cover object-[50%_12%]"
+                      src={source(cover.thumb)}
+                    />
+                  ) : (
+                    character.short[0]
+                  )}
+                </span>
+                <div className="grid justify-items-start gap-2">
+                  <p className="text-ui font-semibold text-ink">
+                    {character.short}
+                  </p>
+                  <Fold height={520}>
+                    <div className="grid justify-items-start gap-2">
+                      {now.text
+                        .split(/\n+/)
+                        .filter((line) => /[\p{L}\p{N}]/u.test(line))
+                        .map((line, index) => (
+                          <div
+                            className="rounded-[18px] rounded-tl-[6px] bg-fill px-4.5 py-3"
+                            // biome-ignore lint/suspicious/noArrayIndexKey: Bubbles follow the writing.
+                            key={index}
+                          >
+                            <Told stream text={line} />
+                          </div>
+                        ))}
+                    </div>
+                  </Fold>
+                </div>
               </div>
-            </div>
-          ) : (
-            <Fold height={420}>
-              <div
-                className={cn(now.words < 90 && "[--reading-size:1.3125rem]")}
-              >
-                <Told stream text={now.text} />
-              </div>
-            </Fold>
-          )}
+            ) : (
+              <Fold height={420}>
+                <div
+                  className={cn(now.words < 90 && "[--reading-size:1.3125rem]")}
+                >
+                  <Told stream text={now.text} />
+                </div>
+              </Fold>
+            )}
+          </Written>
         </div>
         {ways.length > 1 ? (
           <ol className="m-0 max-h-[32rem] list-none overflow-y-auto p-0 [scrollbar-width:thin] @max-4xl:hidden">
@@ -187,7 +206,38 @@ export function Greetings() {
           </ol>
         ) : null}
       </div>
+      <NewGreeting />
     </Section>
+  );
+}
+
+const greeting = (at: number): Spot => ({
+  part: "greetings",
+  path: ["texts", at, "text"],
+});
+
+export function Written({ at, children }: { at: number; children: ReactNode }) {
+  const owner = useMaybeOwner();
+  return (
+    <Editable
+      label="greeting"
+      onRemove={() => owner?.removeText(greeting(at))}
+      spot={greeting(at)}
+    >
+      {children}
+    </Editable>
+  );
+}
+
+export function NewGreeting() {
+  const { held } = useCharacter();
+  return (
+    <Editable
+      add="New greeting"
+      className="mt-8 mb-5 max-w-[46rem]"
+      label="greeting"
+      spot={greeting(held.greetings)}
+    />
   );
 }
 

@@ -60,6 +60,9 @@ export type Page = {
   clear: boolean;
   show: () => void;
   editing: boolean;
+  writing: boolean;
+  // an entry opens in the editor rather than the reader
+  opensEditor: boolean;
   edit: (on: boolean) => void;
   picked?: string;
   pick: (id?: string) => void;

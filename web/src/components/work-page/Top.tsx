@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import type { CSSProperties, ReactNode, Ref } from "react";
+import { BLURB_LIMIT, NAME_LIMIT } from "@/components/owner/limits";
+import { useMaybeOwner } from "@/components/owner/owner-context";
 import { tagHref } from "@/lib/browse-url";
 import { cn, focusRing } from "@/lib/cn";
 import { workDisplayName } from "@/lib/work-name";
 import { Art, Face, ratioOf } from "./Art";
+import { Editable } from "./Editable";
 import { usePage } from "./page-context";
 
 export type Fact = { label: string; value: string; to?: string };
@@ -76,19 +79,23 @@ export function Top({
 }
 
 function TopWords({ creator }: { creator: ReactNode }) {
-  const { editing, Lead } = usePage();
+  const { content, editing, Lead, pick, writing } = usePage();
   return (
     <div
       className="top-words glides box"
       style={{ "--part": "top-words" } as CSSProperties}
     >
-      <div className="top-fit">
+      <div className={cn("top-fit", writing && "live relative z-4")}>
         <div className="follow-in top-line" style={at(0)}>
           {creator}
         </div>
         <Name />
-        <Summary />
-        <Tags />
+        <EditableBlurb>
+          {content.premise ? <Summary premise={content.premise} /> : null}
+        </EditableBlurb>
+        <Editable label="tags" onEdit={() => pick("title")}>
+          <Tags />
+        </Editable>
         {Lead ? (
           <div className="follow-in top-line" style={at(3)}>
             <Lead />
@@ -115,7 +122,8 @@ function TopActs({ actions, facts }: Pick<TopParts, "actions" | "facts">) {
 }
 
 export function EditName() {
-  const { pick, picked } = usePage();
+  const { pick, picked, writing } = usePage();
+  if (writing) return null;
   return (
     <button
       aria-label="Edit the title"
@@ -144,22 +152,65 @@ export function Name() {
         } as CSSProperties
       }
     >
-      {name.split(/\s+/).map((word, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: A name keeps its words in order.
-        <span key={index}>
-          {index ? " " : null}
-          <span className="name-word">
-            <span style={at(index)}>{word}</span>
+      <EditableName>
+        {name.split(/\s+/).map((word, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: A name keeps its words in order.
+          <span key={index}>
+            {index ? " " : null}
+            <span className="name-word">
+              <span style={at(index)}>{word}</span>
+            </span>
           </span>
-        </span>
-      ))}
+        ))}
+      </EditableName>
     </h1>
   );
 }
 
-function Summary() {
-  const { premise } = usePage().content;
-  if (!premise) return null;
+export function EditableName({ children }: { children: ReactNode }) {
+  const owner = useMaybeOwner();
+  return (
+    <Editable
+      label="name"
+      own={
+        owner
+          ? {
+              value: owner.words.name,
+              write: (name) =>
+                name.trim() && owner.write({ name: name.slice(0, NAME_LIMIT) }),
+            }
+          : undefined
+      }
+      single
+    >
+      {children}
+    </Editable>
+  );
+}
+
+export function EditableBlurb({ children }: { children: ReactNode }) {
+  const owner = useMaybeOwner();
+  const blurb = owner?.words.blurb ?? "";
+  return (
+    <Editable
+      add={children ? undefined : "Short description"}
+      label="short description"
+      own={
+        owner
+          ? {
+              value: blurb,
+              write: (text) =>
+                owner.write({ blurb: text.slice(0, BLURB_LIMIT) }),
+            }
+          : undefined
+      }
+    >
+      {children}
+    </Editable>
+  );
+}
+
+function Summary({ premise }: { premise: string }) {
   return (
     <p
       className={cn(

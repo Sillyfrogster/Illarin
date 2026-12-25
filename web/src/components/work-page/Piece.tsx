@@ -5,6 +5,7 @@ import {
   ArrowUp,
   EyeOff,
   Image as ImageIcon,
+  PenLine,
   Plus,
   Quote,
   Trash2,
@@ -12,6 +13,9 @@ import {
   Users,
 } from "lucide-react";
 import { type CSSProperties, type ReactNode, useState } from "react";
+import { editorOf, TOOLS } from "@/components/owner/edit-contents";
+import { useMaybeOwner } from "@/components/owner/owner-context";
+import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
@@ -50,13 +54,18 @@ export function useLabel() {
 }
 
 export function Piece({ children, id }: { children: ReactNode; id: string }) {
-  const { editing } = usePage();
+  const { editing, writing } = usePage();
   return (
     <div
       className="piece glides"
       style={{ "--part": `part-${id}` } as CSSProperties}
     >
-      <div inert={editing}>{children}</div>
+      <div
+        className={writing ? "live relative z-4" : undefined}
+        inert={editing && !writing}
+      >
+        {children}
+      </div>
       {editing ? <Handles id={id} /> : null}
     </div>
   );
@@ -64,6 +73,7 @@ export function Piece({ children, id }: { children: ReactNode; id: string }) {
 
 function Handles({ id }: { id: string }) {
   const { drop, move, pick, picked, sections, theme } = usePage();
+  const editor = editorOf(useMaybeOwner(), TOOLS[id]);
   const label = useLabel()(id);
   const own = theme.added.some((one) => one.id === id);
   const at = sections.indexOf(id);
@@ -82,14 +92,25 @@ function Handles({ id }: { id: string }) {
         type="button"
       />
       <div
+        data-edits={Boolean(editor)}
         className={cn(
-          "tools absolute top-5 right-5 z-4 flex items-center rounded-full bg-media/90 p-1 opacity-0 shadow-popover transition-opacity duration-150 focus-within:opacity-100",
+          "tools absolute top-5 right-5 max-sm:top-2 z-5 flex items-center rounded-full bg-media/90 p-1 opacity-0 shadow-popover transition-opacity duration-150 focus-within:opacity-100",
           on && "opacity-100",
         )}
       >
-        <span className="max-w-44 truncate pr-2 pl-3.5 text-meta font-semibold text-on-media">
-          {label}
-        </span>
+        {editor ? (
+          <Button
+            className="mr-1 h-9 rounded-full font-semibold"
+            onClick={() => editor.start()}
+            variant="primary"
+          >
+            <PenLine aria-hidden="true" /> Edit {editor.title}
+          </Button>
+        ) : (
+          <span className="max-w-44 truncate pr-2 pl-3.5 text-meta font-semibold text-on-media">
+            {label}
+          </span>
+        )}
         <button
           aria-label={`Move ${label} up`}
           className={tool}
@@ -124,18 +145,23 @@ function Handles({ id }: { id: string }) {
 
 function Insert({ at }: { at: number }) {
   const { add } = usePage();
+  const owner = useMaybeOwner();
   const kinds = useKinds();
   const [open, setOpen] = useState(false);
   return (
-    <div className="absolute top-[calc(var(--gap)/2)] left-1/2 z-4 -translate-1/2">
+    <div
+      className="adds absolute top-[calc(var(--gap)/2)] left-1/2 z-5 -translate-1/2 max-sm:top-3 max-sm:left-5 max-sm:translate-none"
+      data-open={open || undefined}
+    >
       <Popover onOpenChange={setOpen} open={open}>
         <PopoverTrigger
           className={cn(
-            "flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-media/90 pr-4 pl-3 text-meta font-semibold text-on-media shadow-popover hover:bg-media [&_svg]:size-4",
+            "flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-media/90 pr-4 pl-3 text-meta font-semibold text-on-media shadow-popover hover:bg-media max-sm:px-2.5 [&_svg]:size-4",
             focusRing,
           )}
         >
-          <Plus aria-hidden="true" /> Add
+          <Plus aria-hidden="true" />{" "}
+          <span className="max-sm:sr-only">Add</span>
         </PopoverTrigger>
         <PopoverContent className="w-56 p-1.5">
           {kinds.map(({ Icon, kind, label }) => (
@@ -155,6 +181,27 @@ function Insert({ at }: { at: number }) {
               {label}
             </button>
           ))}
+          {owner?.missing.length ? (
+            <div className="mt-1.5 border-t border-rule pt-1.5">
+              {owner.missing.map((one) => (
+                <button
+                  className={cn(
+                    "flex min-h-control w-full cursor-pointer items-center gap-3 rounded-control px-3 text-left font-medium text-ink hover:bg-fill",
+                    focusRing,
+                  )}
+                  key={one.title}
+                  onClick={() => {
+                    setOpen(false);
+                    owner.addMissing(one);
+                  }}
+                  type="button"
+                >
+                  <Plus aria-hidden="true" className="size-4 text-mute" />
+                  {one.title[0].toUpperCase() + one.title.slice(1)}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </PopoverContent>
       </Popover>
     </div>

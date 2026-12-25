@@ -497,31 +497,20 @@
   mask-image: linear-gradient(#000 calc(100% - 13rem), transparent);
 }
 
-.card-part,
-.card-chapter {
+.card-shelf {
   max-width: 46rem;
+}
+
+.card-shelf [id^="card-"] {
   scroll-margin-top: calc(var(--header-height) + 1.75rem);
 }
 
-.card-part + .card-part,
-.card-chapter + .card-part {
+.card-shelf + .card-shelf {
   margin-top: 3.5rem;
 }
 
-.card-chapter {
+.card-chapter + .card-chapter {
   margin-top: 2.25rem;
-}
-
-.card-part + .card-chapter {
-  margin-top: 1.25rem;
-}
-
-.card-body {
-  margin-top: 1rem;
-}
-
-.card-chapter .card-body {
-  margin-top: 0.625rem;
 }
 
 .card-facts {
@@ -639,13 +628,148 @@
 }
 
 .hold:hover,
-.piece:hover > .hold {
+.piece:hover:not(:has(.edits:hover, .edits[data-open], .live button:hover))
+  > .hold {
   outline-color: color-mix(in oklab, var(--v-accent) 60%, transparent);
 }
 
 .hold[aria-pressed="true"],
 .hold:focus-visible {
   outline-color: var(--v-accent);
+}
+
+/* only what can be used is clickable, so the rest of a section still picks it */
+.live {
+  pointer-events: none;
+}
+
+.live :is(button, input, summary, .edits) {
+  pointer-events: auto;
+}
+
+.edits {
+  border-radius: 6px;
+  outline: 2px solid transparent;
+  outline-offset: 0.5rem;
+  transition: outline-color 160ms;
+  cursor: text;
+}
+
+.edits:hover {
+  outline-color: color-mix(in oklab, var(--v-accent) 45%, transparent);
+}
+
+.edits[data-open] {
+  outline-color: var(--v-accent);
+}
+
+/* a click on a name or a link in the writing starts writing too */
+.edits .edits-text :is(a, button) {
+  pointer-events: none;
+}
+
+.edits-field {
+  min-height: 1lh;
+  white-space: pre-wrap;
+  caret-color: var(--v-accent);
+}
+
+/* the outline around the writing already shows that it is being typed in */
+.edits .edits-field:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.edits-field:empty::before {
+  color: var(--v-mute);
+  content: attr(data-placeholder);
+}
+
+/* as tall as the writing, so its buttons stay on screen beside long text */
+.edits-tools {
+  position: absolute;
+  top: -1.375rem;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms;
+}
+
+.edits-left > .edits-tools {
+  right: auto;
+  left: 0;
+}
+
+.edits-tools > span {
+  position: sticky;
+  top: calc(var(--header-height) + 0.75rem);
+  display: flex;
+  border-radius: 999px;
+  background: var(--v-action);
+  color: var(--v-on-accent);
+  font: 600 0.8125rem / 1 var(--font-ui);
+  letter-spacing: 0;
+}
+
+.edits:hover > .edits-tools,
+.edits[data-open] > .edits-tools,
+.edits-tools:focus-within {
+  opacity: 1;
+}
+
+.edits-tools button {
+  display: flex;
+  min-width: 2rem;
+  height: 2rem;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border-radius: 999px;
+  padding: 0 0.625rem;
+}
+
+.edits-tools svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+
+.adds {
+  opacity: 0;
+  transition: opacity 150ms;
+}
+
+.piece:hover > .adds,
+.adds:focus-within,
+.adds[data-open] {
+  opacity: 1;
+}
+
+/* a phone has no room for the panel, the writing and a keyboard at once */
+@media (width < 64rem) {
+  body:has(.edits[data-open]) .dock {
+    display: none;
+  }
+}
+
+@media (hover: none) {
+  .adds,
+  .tools[data-edits="true"],
+  .edits > .edits-tools {
+    opacity: 1;
+  }
+
+  /* a pencil that always shows would cover the words as they scroll past it */
+  .edits:not([data-open]) > .edits-tools > span {
+    position: static;
+  }
+
+  /* a tap on the words still edits them, and the section's own button says so */
+  .piece:has([data-edits="true"]) .edits:not([data-open]) .edits-tools {
+    display: none;
+  }
 }
 
 /* the bar follows the site header, which slides away as the reader scrolls down */

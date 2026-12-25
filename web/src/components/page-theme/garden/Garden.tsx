@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { type CSSProperties, useEffect } from "react";
 import { usePage } from "@/components/work-page/page-context";
-import { EditName, Facts, type TopParts } from "@/components/work-page/Top";
+import {
+  EditableBlurb,
+  EditableName,
+  EditName,
+  Facts,
+  type TopParts,
+} from "@/components/work-page/Top";
 import { tagHref } from "@/lib/browse-url";
 import { cn, focusRing } from "@/lib/cn";
 import { workDisplayName } from "@/lib/work-name";
@@ -78,21 +84,25 @@ export function Garden({
             {creator}
           </div>
           <h1 aria-label={workDisplayName(view.name)} className="garden-name">
-            {name.lines.map((line) => (
-              <span aria-hidden="true" key={line}>
-                {line
-                  .split(SIGNS)
-                  .map((part, at) =>
-                    at % 2 ? <small key={part}>{part}</small> : part,
-                  )}{" "}
-              </span>
-            ))}
+            <EditableName>
+              {name.lines.map((line) => (
+                <span aria-hidden="true" key={line}>
+                  {line
+                    .split(SIGNS)
+                    .map((part, at) =>
+                      at % 2 ? <small key={part}>{part}</small> : part,
+                    )}{" "}
+                </span>
+              ))}
+            </EditableName>
           </h1>
-          {content.premise ? (
-            <p className="garden-premise follow-in" lang="en" style={at(2)}>
-              {content.premise}
-            </p>
-          ) : null}
+          <EditableBlurb>
+            {content.premise ? (
+              <p className="garden-premise follow-in" lang="en" style={at(2)}>
+                {content.premise}
+              </p>
+            ) : null}
+          </EditableBlurb>
           {Lead ? <Lead /> : null}
           <div className="garden-acts top-acts">
             <div className="follow-in" style={at(1)}>

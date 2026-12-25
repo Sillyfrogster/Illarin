@@ -58,7 +58,7 @@ function plated({ h, root, sides = [], w }: Plant) {
 }
 
 export function Specimen() {
-  const { content, open } = usePage();
+  const { content, opensEditor, open } = usePage();
   const own = PLANTS[plateOf(useGarden().flower)];
   const { lore } = content;
   const [wanted, setWanted] = useState("");
@@ -138,7 +138,7 @@ export function Specimen() {
             {(list.length - FOUND).toLocaleString("en-US")} more
           </p>
         ) : null
-      ) : (
+      ) : opensEditor ? null : (
         <div className="plate-foot">
           <Button className="font-semibold" onClick={() => open("")}>
             {lore.length > LABELS

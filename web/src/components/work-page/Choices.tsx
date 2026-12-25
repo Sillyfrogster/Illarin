@@ -99,7 +99,7 @@ function Row({
   onPick: (id: string) => void;
   picked?: string;
 }) {
-  const { open } = usePage();
+  const { open, opensEditor } = usePage();
   const [all, setAll] = useState(false);
   const { options } = choice;
   const shown =
@@ -160,7 +160,9 @@ function Row({
                 ) : null}
                 {entry ? (
                   <p className="mt-2">
-                    <More onClick={() => open(entry.id)}>Read the prompt</More>
+                    <More onClick={() => open(entry.id)}>
+                      {opensEditor ? "Edit the prompt" : "Read the prompt"}
+                    </More>
                   </p>
                 ) : null}
               </div>

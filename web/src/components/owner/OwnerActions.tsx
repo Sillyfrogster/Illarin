@@ -1,6 +1,6 @@
 "use client";
 
-import { Paintbrush, PenLine, Send, Undo2 } from "lucide-react";
+import { PenLine, Send, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import {
@@ -22,7 +22,6 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { WorkOwnerMenu } from "@/components/work/WorkOwnerMenu";
 import { usePage } from "@/components/work-page/page-context";
 import { useAuth } from "@/lib/auth";
-import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
 import { type Owner, useOwner } from "./owner-context";
 
@@ -121,7 +120,7 @@ function EditButton({ small = false }: { small?: boolean }) {
     );
   return (
     <Button disabled={editing} onClick={() => edit(true)} size={size}>
-      <Paintbrush aria-hidden="true" />
+      <PenLine aria-hidden="true" />
       <span>
         Edit<span className={small ? "sr-only" : "max-sm:sr-only"}> page</span>
       </span>
@@ -132,16 +131,10 @@ function EditButton({ small = false }: { small?: boolean }) {
 export function OwnerTools() {
   const { discard, waiting, work } = useOwner();
   const [asking, setAsking] = useState(false);
-  const kind = TYPE_LABELS[work.type].toLowerCase();
   return (
     <>
       <EditButton />
       <WorkOwnerMenu work={work}>
-        <DropdownMenuItem asChild>
-          <Link href={`${workHref(work.id, work.name)}?edit=contents`}>
-            <PenLine aria-hidden="true" /> Edit {kind}
-          </Link>
-        </DropdownMenuItem>
         {waiting && waiting !== "draft" ? (
           <DropdownMenuItem onSelect={() => setAsking(true)}>
             <Undo2 aria-hidden="true" /> Discard changes

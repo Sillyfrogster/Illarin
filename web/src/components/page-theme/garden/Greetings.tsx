@@ -3,6 +3,7 @@
 import { useInView } from "framer-motion";
 import { type CSSProperties, useRef, useState } from "react";
 import { useCharacter } from "@/components/character/character-context";
+import { NewGreeting, Written } from "@/components/character/Greetings";
 import { usePage } from "@/components/work-page/page-context";
 import { Fold, Section, useArrived } from "@/components/work-page/Section";
 import { Told } from "@/components/work-page/Told";
@@ -89,9 +90,12 @@ export function Greetings() {
             key={at}
             ref={text}
           >
-            <Fold height={LONG}>
-              <Told stream text={now.text} />
-            </Fold>
+            <Written at={now.at}>
+              <Fold height={LONG}>
+                <Told stream text={now.text} />
+              </Fold>
+            </Written>
+            <NewGreeting />
           </div>
           {shown ? (
             // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.

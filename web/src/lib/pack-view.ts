@@ -6,19 +6,21 @@ import {
   gist,
   type LoreChapter,
   type LoreEntry,
+  NOTES_SPOT,
   type PageView,
   premiseOf,
   readable,
   type Topic,
   tokenCount,
 } from "./page-view";
+import type { Spot } from "./text-spot";
 import { element, prose, shortName, shownPicture } from "./work-view";
 
 export type Person = {
   id: string;
   name: string;
   picture?: string;
-  parts: { name: string; text: string }[];
+  parts: { name: string; text: string; spot: Spot }[];
 };
 export type PackView = PageView & {
   people: Person[];
@@ -50,12 +52,13 @@ export function packView(work: WorkDetail): PackView {
     name: one.lumiaName.trim() || "Unnamed",
     picture: shownPicture(work, one.avatarUrl),
     parts: [
-      { name: "", text: one.lumiaDefinition },
-      { name: "Personality", text: one.lumiaPersonality },
-      { name: "Behavior", text: one.lumiaBehavior },
-    ].flatMap((part) => {
-      const text = part.text.trim();
-      return text ? [{ ...part, text }] : [];
+      { name: "", key: "lumiaDefinition" as const },
+      { name: "Personality", key: "lumiaPersonality" as const },
+      { name: "Behavior", key: "lumiaBehavior" as const },
+    ].flatMap(({ key, name }) => {
+      const text = one[key].trim();
+      const spot = { part: "pack_items", path: ["records", at, key] };
+      return text ? [{ name, spot, text }] : [];
     }),
   }));
   const loom: LoreEntry[] = ((items?.loomItems ?? []) as Loom[]).map(
@@ -104,7 +107,7 @@ export function packView(work: WorkDetail): PackView {
     people,
     looms,
     topics: [
-      ...(notes ? [{ title: "", text: notes }] : []),
+      ...(notes ? [{ title: "", text: notes, spot: NOTES_SPOT }] : []),
       ...addedTopics(work, name),
     ],
   };

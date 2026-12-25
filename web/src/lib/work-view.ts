@@ -1,4 +1,4 @@
-import type { WorkDetail, WorkElement } from "@/lib/api/query";
+import type { ImageSetContent, WorkDetail, WorkElement } from "@/lib/api/query";
 import type { Focus } from "./cover-focus";
 import type { Tone } from "./dress";
 import type { Dyes } from "./dyes";
@@ -67,18 +67,19 @@ export function shortName(name: string): string {
   return clean.split(/[,(|[]/)[0].trim() || clean || name;
 }
 
-export function openings(work: WorkDetail): string[] {
+export function openings(work: WorkDetail): { at: number; text: string }[] {
   const name = shortName(work.name);
   return ((element(work, "greetings")?.content as Texts)?.texts ?? [])
-    .map((one) =>
-      fill(one.text, name)
+    .map((one, at) => ({
+      at,
+      text: fill(one.text, name)
         .replace(/^\s*(\[SCENARIO\]|-{3,})\s*/i, "")
         .trim(),
-    )
-    .filter(Boolean);
+    }))
+    .filter((one) => one.text);
 }
 
-export type Turn = { mine: boolean; text: string };
+export type Turn = { at: number; mine: boolean; text: string };
 
 export function talk(work: WorkDetail): Turn[] {
   const name = shortName(work.name);
@@ -89,7 +90,8 @@ export function talk(work: WorkDetail): Turn[] {
       }
     )?.turns ?? [];
   return turns
-    .map((turn) => ({
+    .map((turn, at) => ({
+      at,
       mine: /user/i.test(turn.speaker ?? ""),
       text: fill(turn.text, name).trim(),
     }))
@@ -119,7 +121,7 @@ export function scripts(work: WorkDetail): Script[] {
 
 export function spokenLines(work: WorkDetail): string[] {
   if (work.type !== "character") return [];
-  const [first = "", ...rest] = openings(work);
+  const [first = "", ...rest] = openings(work).map((one) => one.text);
   const sources = [
     first,
     ...talk(work)
@@ -203,41 +205,52 @@ function labelled(text: string): string {
   return tidy(short ? value : said[1]);
 }
 
+type Named = {
+  keys?: string[];
+  name?: string;
+  private?: boolean;
+  text: string;
+};
+
+// creators divide long lists with an entry whose name is a ruled line, like ═══[Location]═══
+export const isRuled = (one: Named) =>
+  HEADING.test(one.name ?? "") &&
+  (!one.text?.trim() || /[═─━]{3}|-{3}|[╒╘]/.test(one.name ?? ""));
+
 // an unnamed entry is often wrapped in a tag that names it, like <old_town>
+export function itemName(one: Named): string {
+  const written = tidy(one.name);
+  if (written) return written;
+  const wrapper = one.text.match(/^\s*<([a-z][a-z0-9]*(?:_[a-z0-9]+)*)>/i)?.[1];
+  const wrapped = wrapper
+    ?.replace(/_/g, " ")
+    .replace(/(^|\s)\p{Ll}/gu, (letter) => letter.toUpperCase());
+  const said =
+    wrapped || one.keys?.find((key) => key.trim()) || labelled(one.text);
+  if (said) return said;
+  if (one.private) return "Private prompt";
+  const opening = one.text
+    .replace(/<[^>]+>|[*#`_]|^\s*\[?\s*(\w+\()?/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return opening ? `${opening.slice(0, 44)}…` : "";
+}
+
 export function groups(list: (Entry | Fragment)[], first: string): Group[] {
   const found: Group[] = [{ name: first, items: [] }];
   list.forEach((one, at) => {
     const keys = "keys" in one ? one.keys.filter((key) => key.trim()) : [];
-    const written = tidy(one.name);
     const empty = !one.text?.trim();
-    if (
-      HEADING.test(one.name ?? "") &&
-      (empty || /[═─━]{3}|-{3}|[╒╘]/.test(one.name ?? ""))
-    ) {
-      if (written) found.push({ name: written, items: [] });
+    if (isRuled(one)) {
+      const name = tidy(one.name);
+      if (name) found.push({ name, items: [] });
       if (empty || !("keys" in one)) return;
     }
     const hidden = "private" in one && one.private;
     if (empty && !hidden) return;
-    const opening = one.text
-      .replace(/<[^>]+>|[*#`_]|^\s*\[?\s*(\w+\()?/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
-    const wrapper = one.text.match(
-      /^\s*<([a-z][a-z0-9]*(?:_[a-z0-9]+)*)>/i,
-    )?.[1];
-    const wrapped = wrapper
-      ?.replace(/_/g, " ")
-      .replace(/(^|\s)\p{Ll}/gu, (letter) => letter.toUpperCase());
-    const name =
-      written ||
-      wrapped ||
-      keys[0] ||
-      labelled(one.text) ||
-      (hidden ? "Private prompt" : `${opening.slice(0, 44)}…`);
     found[found.length - 1].items.push({
       id: one.id ?? String(at),
-      name,
+      name: itemName(one) || "…",
       on: one.enabled,
       keys,
       always: "constant" in one && Boolean(one.constant),
@@ -293,8 +306,24 @@ const count = (total: number, one: string, many = `${one}s`) =>
 const sameness = (one: WorkDetail["media"][number]) =>
   `${one.bytes} ${one.width} ${one.height}`;
 
+// an older work can have pictures and no gallery, and shows them all
+function inGallery(work: WorkDetail): WorkDetail["media"] {
+  const sets = work.blocks.flatMap((block) =>
+    block.elements.filter((one) => one.type === "image_set"),
+  );
+  if (!sets.length) return work.media;
+  const order = sets.flatMap((one) =>
+    (one.content as ImageSetContent).images.map((image) => image.mediaId),
+  );
+  const listed = (role: string) => role === "gallery" || role === "expression";
+  const own = work.media.filter(
+    (one) => one.isCover || !listed(one.role) || order.includes(one.id),
+  );
+  return own.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+}
+
 function keptPictures(work: WorkDetail) {
-  const coverLast = [...work.media].sort(
+  const coverLast = inGallery(work).sort(
     (a, b) => Number(a.isCover) - Number(b.isCover),
   );
   return new Map(coverLast.map((one) => [sameness(one), one]));

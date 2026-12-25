@@ -7,17 +7,20 @@ import { usePage } from "./page-context";
 export function SearchBox({
   className,
   label,
+  many: called,
   onChange,
   total,
   value,
 }: {
   className?: string;
   label: string;
+  many?: string;
   onChange: (value: string) => void;
   total: number;
   value: string;
 }) {
-  const { many } = usePage().content.called;
+  const { content } = usePage();
+  const many = called ?? content.called.many;
   return (
     <label
       className={cn(

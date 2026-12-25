@@ -15,7 +15,7 @@ const SHOWN = 9;
 const NAMES = 60;
 
 export function Lorebook() {
-  const { content, open, theme } = usePage();
+  const { content, opensEditor, open, theme } = usePage();
   const { lore } = content;
   const [wanted, setWanted] = useState("");
   const query = useDeferredValue(wanted.trim().toLowerCase());
@@ -87,7 +87,7 @@ export function Lorebook() {
             {(list.length - most).toLocaleString("en-US")} more
           </p>
         ) : null
-      ) : (
+      ) : opensEditor ? null : (
         <Button className="mt-10 font-semibold" onClick={() => open("")}>
           {lore.length > most ? `See all ${all} entries` : "Open the lorebook"}
           <ArrowRight aria-hidden="true" />

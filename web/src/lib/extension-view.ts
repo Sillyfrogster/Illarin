@@ -13,6 +13,7 @@ import {
   premiseOf,
   type Topic,
 } from "./page-view";
+import type { Spot } from "./text-spot";
 import { element, shortName } from "./work-view";
 
 export type Feature = { name: string; text: string };
@@ -21,6 +22,7 @@ export type Place = { kind: PlaceKind; names: string[] };
 export type ExtensionView = PageView & {
   app: string;
   intro: string;
+  spots: { intro?: Spot; told?: Spot };
   told: Told;
   heading: string;
   readme: Topic[];
@@ -185,25 +187,33 @@ function readmeOf(work: WorkDetail, repository?: string): Topic[] {
             texts?: { name?: string; text: string }[];
           };
           return [
-            { title: block.title, text },
-            ...texts.map((each) => ({
+            { title: block.title, text, path: ["text"] },
+            ...texts.map((each, at) => ({
               title: each.name || block.title,
               text: each.text,
+              path: ["texts", at, "text"],
             })),
           ].flatMap((each) => {
             const written = followed(each.text, repository);
             return written && !CONTENTS.test(each.title ?? "")
-              ? [{ title: (each.title ?? "").trim(), text: written }]
+              ? [
+                  {
+                    title: (each.title ?? "").trim(),
+                    text: written,
+                    spot: { part: one.id, path: each.path },
+                  },
+                ]
               : [];
           });
         }),
   );
   const met = new Map<string, Topic>();
-  for (const { text, title } of found) {
+  for (const { spot, text, title } of found) {
     const before = met.get(title);
     met.set(title, {
       title,
       text: before ? `${before.text}\n\n${text}` : text,
+      spot: before ? undefined : spot,
     });
   }
   return [...met.values()];
@@ -243,6 +253,7 @@ export function extensionView(work: WorkDetail): ExtensionView {
     notes: "",
     app: tavern ? "SillyTavern" : "Lumiverse",
     intro: plain(opening) === plain(blurb) ? "" : opening,
+    spots: { intro: intro?.spot, told: what?.spot },
     told: featuresOf(what?.text ?? ""),
     heading: what?.title ?? "",
     readme: readme.filter((one) => one !== intro && one !== what),

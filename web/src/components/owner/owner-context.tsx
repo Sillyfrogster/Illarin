@@ -13,6 +13,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import {
+  addWorkBlock,
   addWorkImage,
   fetchWork,
   publishWorkVersion,
@@ -25,9 +26,18 @@ import {
   useDraftedChanges,
 } from "@/lib/drafted-changes";
 import type { PageTheme } from "@/lib/page-theme";
+import { type Spot, textAt, withoutItem, withText } from "@/lib/text-spot";
+import type { Missing, Tool } from "./edit-contents";
 import { NewFile } from "./NewFile";
 import { PublishStep } from "./PublishStep";
-import { saveNotes } from "./save-notes";
+import {
+  type EditPart,
+  NOTES,
+  type PartContent,
+  partIn,
+  partsIn,
+  savePart,
+} from "./save-part";
 import { type FileStep, useNewFile } from "./use-new-file";
 
 const REST_MS = 700;
@@ -41,16 +51,31 @@ export type Words = {
   notes: string;
 };
 
+type PictureRole = Parameters<typeof addWorkImage>[3];
 type Waiting = "draft" | "page" | "work";
 
+export type Opened = Tool & { item?: string };
+
 export type Owner = {
-  busy?: "cover" | "publish" | "discard";
+  busy?: "add" | "cover" | "publish" | "discard";
+  addMissing: (missing: Missing) => void;
+  addPicture: (file: File, role: PictureRole) => Promise<string>;
+  closeEditor: () => void;
   cover: (file: File) => void;
   discard: () => void;
   epoch: number;
   file: FileStep;
   hasNotes: boolean;
+  // stops the page from being redrawn under the text being typed, until the returned call
+  hold: () => () => void;
   keepLook: (look: PageTheme) => void;
+  held: string[];
+  missing: Missing[];
+  openEditor: (tool: Tool, item?: string) => void;
+  opened?: Opened;
+  readParts: (tool: Tool) => Promise<EditPart[]>;
+  readText: (spot: Spot) => Promise<string | null>;
+  removeText: (spot: Spot) => void;
   publish: () => void;
   saving: boolean;
   settle: () => Promise<boolean>;
@@ -60,9 +85,22 @@ export type Owner = {
   words: Words;
   work: WorkDetail;
   write: (part: Partial<Words>) => void;
+  // reveals says the creator agreed to make a private prompt public
+  writePart: (role: string, content: PartContent, reveals?: boolean) => void;
+  // false when the file can't hold the text, such as letters where a number goes
+  writeText: (spot: Spot, text: string) => boolean;
 };
 
-type Queue = { details: boolean; look?: PageTheme; notes?: string };
+type Queue = {
+  details: boolean;
+  look?: PageTheme;
+  parts: Record<string, PartContent>;
+  reveals?: boolean;
+};
+
+const nothing = (): Queue => ({ details: false, parts: {} });
+const isWaiting = ({ details, look, parts }: Queue) =>
+  details || look !== undefined || Object.keys(parts).length > 0;
 
 const OwnerContext = createContext<Owner | null>(null);
 
@@ -80,12 +118,20 @@ const said = (error: unknown) =>
     ? error.message
     : "Illarin could not be reached. Check your connection and try again.";
 
+// pictures uploaded before a work had a gallery join it, or the page would stop showing them
+const loosePictures = (work: WorkDetail) =>
+  work.media.filter((one) => one.role === "gallery");
+
 export function OwnerProvider({
   children,
+  held,
+  missing,
   notes,
   work,
 }: {
   children: ReactNode;
+  held: string[];
+  missing: Missing[];
   notes: string | null;
   work: WorkDetail;
 }) {
@@ -94,16 +140,20 @@ export function OwnerProvider({
   const [written, setWritten] = useState<Partial<Words>>({});
   const [busy, setBusy] = useState<Owner["busy"]>();
   const [saving, setSaving] = useState(false);
-  const [touched, setTouched] = useState(false);
+  const [touched, setTouched] = useState<"page" | "work">();
+  const [opened, setOpened] = useState<Opened>();
   const [trouble, setTrouble] = useState("");
   const [stale, setStale] = useState(false);
   const [step, setStep] = useState<WorkDetail | null>(null);
   const [epoch, setEpoch] = useState(0);
   const starting = useRef(false);
-  const queue = useRef<Queue>({ details: false });
+  const queue = useRef<Queue>(nothing());
   const running = useRef<Promise<boolean> | null>(null);
   const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
   const later = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const typing = useRef(false);
+  const behind = useRef(false);
+  const parts = useRef<Record<string, PartContent>>({});
 
   const words = useMemo(
     (): Words => ({
@@ -121,7 +171,12 @@ export function OwnerProvider({
 
   const refresh = useCallback(() => {
     clearTimeout(later.current);
-    later.current = setTimeout(() => router.refresh(), REFRESH_MS);
+    behind.current = true;
+    later.current = setTimeout(() => {
+      if (typing.current) return;
+      behind.current = false;
+      router.refresh();
+    }, REFRESH_MS);
   }, [router]);
 
   const settle = useCallback((): Promise<boolean> => {
@@ -130,8 +185,8 @@ export function OwnerProvider({
       let wrote = false;
       for (;;) {
         const now = queue.current;
-        if (!now.details && !now.look && now.notes === undefined) break;
-        queue.current = { details: false };
+        if (!isWaiting(now)) break;
+        queue.current = nothing();
         wrote = true;
         setSaving(true);
         try {
@@ -145,11 +200,16 @@ export function OwnerProvider({
               tags,
             });
           }
-          if (now.notes !== undefined)
-            await saveNotes(candidate, work.id, now.notes);
+          for (const [role, content] of Object.entries(now.parts))
+            await savePart(candidate, work.id, role, content, now.reveals);
         } catch (error) {
-          const { details, look = now.look, notes = now.notes } = queue.current;
-          queue.current = { details: now.details || details, look, notes };
+          const { details, look = now.look, parts, reveals } = queue.current;
+          queue.current = {
+            details: now.details || details,
+            look,
+            parts: { ...now.parts, ...parts },
+            reveals: now.reveals || reveals,
+          };
           setTrouble(said(error));
           setSaving(false);
           return false;
@@ -167,9 +227,14 @@ export function OwnerProvider({
   }, [candidate, refresh, work.id]);
 
   const soon = useCallback(
-    (part: Partial<Queue>) => {
-      queue.current = { ...queue.current, ...part };
-      setTouched(true);
+    ({ parts, ...rested }: Partial<Queue>, kind: "page" | "work" = "page") => {
+      queue.current = {
+        ...queue.current,
+        ...rested,
+        parts: { ...queue.current.parts, ...parts },
+      };
+      setTouched((now) => (now === "work" ? now : kind));
+      setSaving(true);
       clearTimeout(rest.current);
       rest.current = setTimeout(() => void settle(), REST_MS);
     },
@@ -178,7 +243,7 @@ export function OwnerProvider({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: A new read is what ends the guess.
   useEffect(() => {
-    setTouched(false);
+    setTouched(undefined);
     if (!starting.current) return;
     starting.current = false;
     setEpoch((now) => now + 1);
@@ -186,8 +251,7 @@ export function OwnerProvider({
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      const { details, look, notes } = queue.current;
-      if (!details && !look && notes === undefined && !running.current) return;
+      if (!isWaiting(queue.current) && !running.current) return;
       void settle();
       event.preventDefault();
     };
@@ -202,10 +266,23 @@ export function OwnerProvider({
     };
   }, [settle]);
 
+  const release = useCallback(() => {
+    typing.current = false;
+    void settle().then(() => {
+      if (behind.current) refresh();
+    });
+  }, [refresh, settle]);
+
+  const hold = useCallback(() => {
+    typing.current = true;
+    return release;
+  }, [release]);
+
   const startOver = useCallback(() => {
     starting.current = true;
-    queue.current = { details: false };
+    queue.current = nothing();
     setWritten({});
+    parts.current = {};
     router.refresh();
   }, [router]);
 
@@ -220,6 +297,33 @@ export function OwnerProvider({
       setBusy(undefined);
     }
   }
+
+  const readPart = useCallback(
+    async (role: string) => {
+      const kept = parts.current[role];
+      if (kept) return kept;
+      const now = await fetchWork(work.id, undefined, true);
+      const content = now && partIn(now, role);
+      if (content) parts.current[role] = content;
+      return content;
+    },
+    [work.id],
+  );
+
+  const writePart: Owner["writePart"] = (role, content, reveals) => {
+    parts.current[role] = content;
+    if (role === NOTES)
+      setWritten((now) => ({ ...now, notes: textAt(content, ["text"]) }));
+    soon(
+      { parts: { [role]: content }, ...(reveals ? { reveals } : null) },
+      "work",
+    );
+  };
+
+  const openEditor: Owner["openEditor"] = (tool, item) => {
+    hold();
+    setOpened({ ...tool, item });
+  };
 
   const isDraft = work.lifecycle === "draft";
   const file = useNewFile({ onApplied: startOver, settle, work });
@@ -239,8 +343,35 @@ export function OwnerProvider({
     toast.success("Page updated");
   }
 
+  const addMissing: Owner["addMissing"] = ({ add, ...tool }) =>
+    void act("add", async () => {
+      if (add) {
+        await addWorkBlock(candidate, work.id, add.definition, add.type);
+        setTouched("work");
+        behind.current = true;
+        const loose = loosePictures(work);
+        if (tool.parts.includes("gallery") && loose.length)
+          writePart("gallery", {
+            images: loose.map((one) => ({ mediaId: one.id })),
+          });
+      }
+      openEditor(tool);
+    });
+
   const owner: Owner = {
     busy,
+    addMissing,
+    addPicture: async (file, role) => {
+      await settle();
+      const id = await addWorkImage(candidate, work.id, file, role);
+      setTouched("work");
+      behind.current = true;
+      return id;
+    },
+    closeEditor: () => {
+      setOpened(undefined);
+      release();
+    },
     cover: (picture) =>
       void act("cover", async () => {
         await addWorkImage(candidate, work.id, picture, "avatar");
@@ -256,7 +387,22 @@ export function OwnerProvider({
     epoch,
     file,
     hasNotes: notes !== null,
+    held,
+    hold,
     keepLook: useCallback((look) => soon({ look }), [soon]),
+    missing,
+    openEditor,
+    opened,
+    readParts: async (tool) => {
+      const now = await fetchWork(work.id, undefined, true);
+      if (!now) throw new Error("Illarin could not read this work.");
+      const found = partsIn(now, tool).map((one) => {
+        const content = parts.current[one.id] ?? one.content;
+        parts.current[one.id] = content;
+        return { ...one, content };
+      });
+      return found;
+    },
     publish: () => void act("publish", publish),
     saving,
     settle,
@@ -264,16 +410,41 @@ export function OwnerProvider({
     trouble,
     waiting: isDraft
       ? "draft"
-      : (work.unpublishedChanges ?? (touched ? "page" : undefined)),
+      : touched === "work"
+        ? touched
+        : (work.unpublishedChanges ?? touched),
     words,
     work,
     write: (part) => {
       setWritten((now) => ({ ...now, ...part }));
       const { notes: wrote, ...details } = part;
+      if (wrote !== undefined) parts.current[NOTES] = { text: wrote };
       soon({
         ...(Object.keys(details).length ? { details: true } : null),
-        ...(wrote === undefined ? null : { notes: wrote }),
+        ...(wrote === undefined
+          ? null
+          : { parts: { [NOTES]: { text: wrote } } }),
       });
+    },
+    readText: async ({ part, path }) => {
+      const content = await readPart(part);
+      return content && textAt(content, path);
+    },
+    removeText: ({ part, path }) => {
+      const before = parts.current[part];
+      if (!before) return;
+      writePart(part, withoutItem(before, path));
+      toast("Removed", {
+        action: { label: "Undo", onClick: () => writePart(part, before) },
+      });
+    },
+    writePart,
+    writeText: ({ part, path }, text) => {
+      const now = parts.current[part];
+      const next = now && withText(now, path, text);
+      if (!next || next === now) return false;
+      writePart(part, next);
+      return true;
     },
   };
 

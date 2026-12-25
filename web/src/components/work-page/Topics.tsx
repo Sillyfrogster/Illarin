@@ -4,6 +4,8 @@ import { useState } from "react";
 import { RichText } from "@/components/ui/RichText";
 import type { Topic } from "@/lib/page-view";
 import { Chapters } from "./Browser";
+import { Editable } from "./Editable";
+import { usePage } from "./page-context";
 import { Fold, Section } from "./Section";
 
 export function topicsName(topics: Topic[], name: string) {
@@ -18,9 +20,11 @@ export function Topics({
   name: string;
   topics: Topic[];
 }) {
+  const { open } = usePage();
   const [picked, setPicked] = useState(0);
   const shown = topics[picked];
   if (!shown) return null;
+  const { entry } = shown;
   const divided = topics.length > 1;
   const name = (at: number) => topics[at].title || "Start here";
   return (
@@ -42,9 +46,15 @@ export function Topics({
               {name(picked)}
             </h3>
           ) : null}
-          <Fold height={460}>
-            <RichText className="reading text-ink/90" text={shown.text} />
-          </Fold>
+          <Editable
+            label={shown.title || called}
+            onEdit={entry ? () => open(entry) : undefined}
+            spot={shown.spot}
+          >
+            <Fold height={460}>
+              <RichText className="reading text-ink/90" text={shown.text} />
+            </Fold>
+          </Editable>
         </div>
       </div>
     </Section>

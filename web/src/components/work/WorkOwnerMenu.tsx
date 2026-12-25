@@ -45,7 +45,7 @@ export function WorkOwnerMenu({
       href={draft ? null : href}
       frozen={Boolean(work.takedown)}
       onEdit={
-        children || isFrozen(work)
+        children !== undefined || isFrozen(work)
           ? undefined
           : () => router.push(`${href}?edit=true`)
       }

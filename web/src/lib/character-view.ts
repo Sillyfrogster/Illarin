@@ -10,6 +10,7 @@ import {
   readable,
 } from "./page-view";
 import {
+  element,
   fill,
   openings,
   shortName,
@@ -22,9 +23,12 @@ export type Opening = {
   title: string;
   text: string;
   words: number;
+  // its place in the file, which also counts the ones left empty
+  at: number;
 };
 export type Chapter = {
   id: string;
+  role: string;
   part: string;
   title: string;
   text: string;
@@ -35,6 +39,9 @@ export type CharacterView = PageView & {
   openings: Opening[];
   turns: Turn[];
   chapters: Chapter[];
+  blank: { role: string; label: string }[];
+  // how many greetings and turns the file holds, so a new one goes after them
+  held: { greetings: number; turns: number };
 };
 
 const count = (text: string) => text.split(/\s+/).filter(Boolean).length;
@@ -108,6 +115,7 @@ function chapters(work: WorkDetail, name: string): Chapter[] {
       return [
         {
           id: role,
+          role,
           part: label,
           title: label,
           text: "",
@@ -117,6 +125,7 @@ function chapters(work: WorkDetail, name: string): Chapter[] {
       ];
     return split(text).map((chapter, at) => ({
       id: `${role}-${at}`,
+      role,
       part: label,
       title:
         chapter.title && chapter.title.toLowerCase() !== name.toLowerCase()
@@ -129,13 +138,20 @@ function chapters(work: WorkDetail, name: string): Chapter[] {
   });
 }
 
+const heldIn = (work: WorkDetail, role: string, list: "texts" | "turns") =>
+  (
+    element(work, role)?.content as
+      | Partial<Record<typeof list, unknown[]>>
+      | undefined
+  )?.[list]?.length ?? 0;
+
 export function characterView(work: WorkDetail): CharacterView {
   const name = shortName(work.name);
   return {
     short: name,
     called: ENTRIES,
     premise: premiseOf(work, name),
-    openings: openings(work).flatMap((raw) => {
+    openings: openings(work).flatMap(({ at, text: raw }) => {
       const text = readable(raw);
       if (!/[\p{L}\p{N}]/u.test(text)) return [];
       return [
@@ -143,6 +159,7 @@ export function characterView(work: WorkDetail): CharacterView {
           title: plain(text).slice(0, 120),
           text,
           words: count(text),
+          at,
         },
       ];
     }),
@@ -153,6 +170,18 @@ export function characterView(work: WorkDetail): CharacterView {
     captions: captionsOf(work),
     notes: notesOf(work, name),
     chapters: chapters(work, name),
+    blank: PARTS.flatMap(([role, label]) =>
+      work.blocks.some(
+        ({ elements, hidden }) =>
+          !hidden && elements.some((e) => e.role === role && e.isEmpty),
+      )
+        ? [{ role, label }]
+        : [],
+    ),
+    held: {
+      greetings: heldIn(work, "greetings", "texts"),
+      turns: heldIn(work, "example_dialogue", "turns"),
+    },
     lore: loreOf(work, name),
   };
 }

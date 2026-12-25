@@ -2,7 +2,6 @@
 
 import { motion } from "framer-motion";
 import {
-  Fragment,
   type ReactNode,
   useEffect,
   useLayoutEffect,
@@ -10,15 +9,18 @@ import {
   useState,
 } from "react";
 import { Wings } from "@/components/brand/Wings";
+import { useMaybeOwner } from "@/components/owner/owner-context";
 import { Button } from "@/components/ui/button";
 import { RichText } from "@/components/ui/RichText";
+import { Editable } from "@/components/work-page/Editable";
 import { usePage } from "@/components/work-page/page-context";
 import { Heading, Section } from "@/components/work-page/Section";
 import { Told } from "@/components/work-page/Told";
 import { useReading } from "@/components/work-page/use-reading";
 import type { Chapter } from "@/lib/character-view";
 import { cn, focusRing } from "@/lib/cn";
-import { opened, tokenCount } from "@/lib/page-view";
+import { NOTES_SPOT, opened, tokenCount } from "@/lib/page-view";
+import type { Spot } from "@/lib/text-spot";
 import { timing } from "@/lib/timing";
 import { useCharacter } from "./character-context";
 
@@ -32,6 +34,7 @@ type Part = {
   under?: string;
   tokens?: number;
   body: ReactNode;
+  role?: string;
 };
 
 function Chaptered({ chapter }: { chapter: Chapter }) {
@@ -54,13 +57,20 @@ function Chaptered({ chapter }: { chapter: Chapter }) {
   );
 }
 
+const line = (at: number): Spot => ({
+  part: "example_dialogue",
+  path: ["turns", at, "text"],
+});
+
 function useParts(): Part[] {
+  const owner = useMaybeOwner();
   const { theme } = usePage();
   const { chapters, notes, short, turns } = useCharacter();
   const list: Part[] = chapters
     .filter((one) => !theme.hidden.includes(one.id.replace(/-\d+$/, "")))
     .map((one) => ({
       id: one.id,
+      role: one.away ? undefined : one.role,
       title: one.title,
       under: one.title === one.part ? undefined : one.part,
       tokens: tokenCount(one.text.length) || undefined,
@@ -85,7 +95,13 @@ function useParts(): Part[] {
               <p className="mb-1 text-ui font-semibold text-mute">
                 {turn.mine ? "You" : short}
               </p>
-              <Told text={turn.text} />
+              <Editable
+                label="line"
+                onRemove={() => owner?.removeText(line(turn.at))}
+                spot={line(turn.at)}
+              >
+                <Told text={turn.text} />
+              </Editable>
             </div>
           ))}
         </div>
@@ -95,9 +111,28 @@ function useParts(): Part[] {
     list.push({
       id: "notes",
       title: "Creator’s notes",
-      body: <RichText className="reading text-ink/90" text={notes} />,
+      body: (
+        <Editable label="notes" spot={NOTES_SPOT}>
+          <RichText className="reading text-ink/90" text={notes} />
+        </Editable>
+      ),
     });
   return list;
+}
+
+function shelved(parts: Part[]) {
+  const shelves: { list: Part[]; name: string; role?: string }[] = [];
+  for (const one of parts) {
+    const before = shelves.at(-1);
+    if (one.role && before?.role === one.role) before.list.push(one);
+    else
+      shelves.push({
+        list: [one],
+        name: one.under ?? one.title,
+        role: one.role,
+      });
+  }
+  return shelves;
 }
 
 // a rough height in pixels, so the server already sends a long card folded
@@ -105,7 +140,10 @@ const guess = (parts: { tokens?: number }[]) =>
   parts.reduce((sum, one) => sum + 90 + (one.tokens ?? 0) * 1.6, 0);
 
 export function Card() {
+  const { writing } = usePage();
+  const { blank } = useCharacter();
   const parts = useParts();
+  const shelves = shelved(parts);
   const text = useRef<HTMLDivElement>(null);
   const [long, setLong] = useState(() => guess(parts) > FOLDED + SPARE);
   const [open, setOpen] = useState(false);
@@ -119,8 +157,8 @@ export function Card() {
     if (box) setLong(box.scrollHeight > FOLDED + SPARE);
   }, [ids]);
 
-  if (!parts.length) return null;
-  const folded = long && !open;
+  if (!parts.length && !writing) return null;
+  const folded = long && !open && !writing;
   const unfold = () => {
     setRoom((text.current?.clientHeight ?? 0) + innerHeight);
     setOpen(true);
@@ -144,36 +182,49 @@ export function Card() {
             ref={text}
             style={{ maxHeight: folded ? FOLDED : room }}
           >
-            {parts.map((one, at) => {
-              const before = parts[at - 1];
-              const first =
-                one.under && one.under !== (before?.under ?? before?.title);
-              return (
-                <Fragment key={one.id}>
-                  {first ? (
-                    <div className="card-part">
-                      <Heading>{one.under}</Heading>
-                    </div>
-                  ) : null}
-                  <div
-                    className={cn(one.under ? "card-chapter" : "card-part")}
-                    id={`card-${one.id}`}
+            {shelves.map(({ list, name, role }) => (
+              <div className="card-shelf" key={list[0].id}>
+                <div id={list[0].under ? undefined : `card-${list[0].id}`}>
+                  <Heading>{name}</Heading>
+                </div>
+                <div className="mt-4">
+                  <Editable
+                    label={name.toLowerCase()}
+                    spot={role ? { part: role, path: ["text"] } : undefined}
                   >
-                    {one.under ? (
-                      <h3 className="text-[1.25em] leading-snug font-semibold text-ink">
-                        {one.title}
-                      </h3>
-                    ) : (
-                      <Heading>{one.title}</Heading>
-                    )}
-                    <div className="card-body">{one.body}</div>
-                  </div>
-                </Fragment>
-              );
-            })}
+                    {list.map((one) => (
+                      <div
+                        className="card-chapter"
+                        id={one.under ? `card-${one.id}` : undefined}
+                        key={one.id}
+                      >
+                        {one.under ? (
+                          <h3 className="mb-2.5 text-[1.25em] leading-snug font-semibold text-ink">
+                            {one.title}
+                          </h3>
+                        ) : null}
+                        {one.body}
+                      </div>
+                    ))}
+                  </Editable>
+                </div>
+              </div>
+            ))}
+            {writing && blank.length ? (
+              <div className="mt-10 flex flex-wrap gap-2">
+                {blank.map(({ label, role }) => (
+                  <Editable
+                    add={label}
+                    key={role}
+                    label={label.toLowerCase()}
+                    spot={{ part: role, path: ["text"] }}
+                  />
+                ))}
+              </div>
+            ) : null}
             {folded ? null : <End />}
           </div>
-          {long ? (
+          {long && !writing ? (
             <div className="card-more" data-folded={folded}>
               <Button
                 className="font-semibold"

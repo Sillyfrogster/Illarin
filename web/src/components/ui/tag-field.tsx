@@ -6,14 +6,16 @@ import { useFieldControl } from "@/components/ui/field";
 import { fieldSurface } from "@/components/ui/input";
 import { cn, focusRing } from "@/lib/cn";
 
-/** TagField holds tags as chips inside one filled field: Enter or a comma adds what is typed, and Backspace on an empty field takes the last one back. */
+// a pattern such as /a{1,2}/ can hold commas, so a comma only ends plain text
 export function TagField({
   tags,
   onAdd,
   onRemove,
   id,
   className,
+  placeholder = "Add a tag",
   "aria-describedby": describedBy,
+  "aria-label": label,
   "aria-invalid": invalid,
 }: {
   tags: readonly string[];
@@ -21,7 +23,9 @@ export function TagField({
   onRemove: (index: number) => void;
   id?: string;
   className?: string;
+  placeholder?: string;
   "aria-describedby"?: string;
+  "aria-label"?: string;
   "aria-invalid"?: boolean;
 }) {
   const field = useFieldControl({
@@ -31,10 +35,14 @@ export function TagField({
   });
   const [text, setText] = useState("");
 
+  function add() {
+    if (text.trim() && onAdd(text.trim())) setText("");
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter" || event.key === ",") {
+    if (event.key === "Enter" || (event.key === "," && !text.startsWith("/"))) {
       event.preventDefault();
-      if (text.trim() && onAdd(text.trim())) setText("");
+      add();
       return;
     }
     if (event.key === "Backspace" && text === "" && tags.length > 0) {
@@ -55,7 +63,8 @@ export function TagField({
       {tags.map((tag, index) => (
         <span
           className="inline-flex h-control-compact max-w-full items-center gap-0.5 rounded-chip bg-field pl-2 text-meta text-ink"
-          key={tag}
+          // biome-ignore lint/suspicious/noArrayIndexKey: A file can hold the same keyword twice.
+          key={`${tag}-${index}`}
         >
           <span className="truncate">{tag}</span>
           <button
@@ -72,12 +81,14 @@ export function TagField({
         </span>
       ))}
       <input
+        aria-label={label}
         {...field}
         className="h-control-compact min-w-24 flex-1 bg-transparent px-2 outline-none placeholder:text-mute focus-visible:outline-none"
         enterKeyHint="done"
+        onBlur={add}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={onKeyDown}
-        placeholder={tags.length ? "" : "Add a tag"}
+        placeholder={tags.length ? "" : placeholder}
         value={text}
       />
     </div>

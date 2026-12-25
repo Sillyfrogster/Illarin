@@ -11,6 +11,8 @@ import {
   useState,
 } from "react";
 import { About } from "@/components/owner/About";
+import { Editor } from "@/components/owner/edit/Editor";
+import { editorOf, toolOf } from "@/components/owner/edit-contents";
 import { useMaybeOwner } from "@/components/owner/owner-context";
 import { THEMES } from "@/components/page-theme/themes";
 import {
@@ -329,6 +331,11 @@ export function PageFrame({
       setPicked(undefined);
     });
   };
+  const writing = Boolean(owner && editing);
+  const itemEditor = (script: boolean) =>
+    writing && view.type !== "profile"
+      ? editorOf(owner, toolOf(view.type, script))?.start
+      : undefined;
   const page: Page = {
     add,
     art,
@@ -342,13 +349,20 @@ export function PageFrame({
     drop,
     edit,
     editing,
+    writing,
+    opensEditor: Boolean(itemEditor(false)),
     entry,
     Layouts,
     Lead,
     LeadOptions,
     lore,
     move,
-    open,
+    open: (id) => {
+      const script = content.lore.find((one) => one.id === id)?.script;
+      const start = itemEditor(Boolean(script));
+      if (start) start(id || undefined);
+      else open(id);
+    },
     parts,
     pick: setPicked,
     picked,
@@ -452,6 +466,7 @@ export function PageFrame({
           {inBar}
         </Bar>
         <Reader />
+        {owner ? <Editor /> : null}
         <Customize
           canUndo={past.length > 0}
           onDone={onDone}

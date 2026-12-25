@@ -49,7 +49,7 @@ export function Browser({
   searchTitle?: string;
   title: string;
 }) {
-  const { content, open, source } = usePage();
+  const { content, open, source, opensEditor } = usePage();
   const { many, one: single } = content.called;
   const [narrowed, setNarrowed] = useState<string>();
   const [wanted, setWanted] = useState("");
@@ -229,7 +229,7 @@ export function Browser({
           {list.length ? null : (
             <p className="text-mute">Nothing mentions “{wanted.trim()}”.</p>
           )}
-          {matches ? null : (
+          {matches || opensEditor ? null : (
             <Button className="mt-10 font-semibold" onClick={() => open("")}>
               {total > most
                 ? `See all ${COUNT.format(total)} ${many}`

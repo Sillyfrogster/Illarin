@@ -29,10 +29,11 @@ export function CharacterFrame({
 }: FrameParts & { character: CharacterView }) {
   const pictures = frame.view.pictures.length;
   const built = useMemo(() => {
-    const { chapters, lore, notes, openings } = character;
-    const card =
-      chapters.length || notes.length
-        ? [{ id: "card", label: "Character", Draw: Card }]
+    const { blank, chapters, lore, notes, openings } = character;
+    const written = chapters.length > 0 || notes.length > 0;
+    const card: Built[] =
+      written || blank.length
+        ? [{ id: "card", label: "Character", Draw: Card, unlisted: !written }]
         : [];
     const gallery =
       pictures > 1 ? [{ id: "gallery", label: "Gallery", Draw: Gallery }] : [];
@@ -40,13 +41,15 @@ export function CharacterFrame({
       ? [{ id: "lorebook", label: "Lorebook", Draw: Lorebook }]
       : [];
     const last = (list: Built[]) => list.map((one) => ({ ...one, last: true }));
-    if (!openings.length) return [...card, ...lorebook, ...last(gallery)];
-    const greetings = {
+    const greetings: Built = {
       id: "greetings",
       label: "Greetings",
       Draw: Greetings,
       Options: GreetingPictures,
+      unlisted: !openings.length,
     };
+    if (!openings.length)
+      return [...card, greetings, ...lorebook, ...last(gallery)];
     return [...card, greetings, ...gallery, ...last(lorebook)];
   }, [character, pictures]);
   const parts = useMemo(() => partsOf(character), [character]);

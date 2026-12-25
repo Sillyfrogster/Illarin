@@ -22,18 +22,37 @@ import { More } from "./Section";
 import { linked, TERM } from "./Told";
 
 export function Reader() {
-  const { close, dressed, entry, wears } = usePage();
+  const { close, entry } = usePage();
   const [last, setLast] = useState(entry);
   useEffect(() => {
     if (entry !== undefined) setLast(entry);
   }, [entry]);
+  return (
+    <FullPage onClose={close} open={entry !== undefined}>
+      {last === undefined ? null : <Inside wantedEntry={entry ?? last} />}
+    </FullPage>
+  );
+}
+
+// an open menu uses Escape to close itself first
+export function FullPage({
+  children,
+  onClose,
+  open,
+}: {
+  children: ReactNode;
+  onClose: () => void;
+  open: boolean;
+}) {
+  const { dressed, wears } = usePage();
   const popup = useRef<HTMLDivElement>(null);
   return (
     <Dialog.Root
-      onOpenChange={(on) => {
-        if (!on) close();
+      disablePointerDismissal
+      onOpenChange={(on, { event }) => {
+        if (!on && !event.defaultPrevented) onClose();
       }}
-      open={entry !== undefined}
+      open={open}
     >
       <Dialog.Portal>
         <Dialog.Popup
@@ -43,18 +62,49 @@ export function Reader() {
           data-worn={wears === "none" ? undefined : wears}
           style={dressed}
         >
-          {last === undefined ? null : <Inside wantedEntry={entry ?? last} />}
+          {children}
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
   );
 }
 
+export function FullPageHeader({
+  children,
+  part,
+}: {
+  children: ReactNode;
+  part?: string;
+}) {
+  const { source, view } = usePage();
+  const [cover] = view.pictures;
+  return (
+    <header className="flex h-16 shrink-0 items-center gap-3.5 border-b border-rule px-5 lg:px-7">
+      {cover ? (
+        // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.
+        <img
+          alt=""
+          className="size-9 rounded-chip object-cover object-top"
+          src={source(cover.thumb)}
+        />
+      ) : null}
+      <Dialog.Title className="min-w-0 truncate text-article leading-normal font-semibold text-ink">
+        {part ?? workDisplayName(view.name)}
+        {part ? (
+          <span className="ml-2.5 font-normal text-mute max-sm:hidden">
+            {workDisplayName(view.name)}
+          </span>
+        ) : null}
+      </Dialog.Title>
+      {children}
+    </header>
+  );
+}
+
 // a phone shows the list or the entry, so the list only follows along when both are on screen
 function Inside({ wantedEntry }: { wantedEntry: string }) {
-  const { content, open, Reading, source, view } = usePage();
+  const { content, open, Reading, view } = usePage();
   const { lore } = content;
-  const [cover] = view.pictures;
   const [wanted, setWanted] = useState("");
   const [listed, setListed] = useState(!wantedEntry);
   const [trail, setTrail] = useState<string[]>([]);
@@ -103,27 +153,7 @@ function Inside({ wantedEntry }: { wantedEntry: string }) {
 
   return (
     <>
-      <header className="flex h-16 shrink-0 items-center gap-3.5 border-b border-rule px-5 lg:px-7">
-        {cover ? (
-          // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.
-          <img
-            alt=""
-            className="size-9 rounded-chip object-cover object-top"
-            src={source(cover.thumb)}
-          />
-        ) : null}
-        <Dialog.Title className="min-w-0 truncate text-article leading-normal font-semibold text-ink">
-          {view.type !== "character" ? (
-            workDisplayName(view.name)
-          ) : (
-            <>
-              Lorebook
-              <span className="ml-2.5 font-normal text-mute max-sm:hidden">
-                {workDisplayName(view.name)}
-              </span>
-            </>
-          )}
-        </Dialog.Title>
+      <FullPageHeader part={view.type === "character" ? "Lorebook" : undefined}>
         <Dialog.Close
           aria-label="Close"
           className={cn(
@@ -133,7 +163,7 @@ function Inside({ wantedEntry }: { wantedEntry: string }) {
         >
           <X aria-hidden="true" className="size-5" />
         </Dialog.Close>
-      </header>
+      </FullPageHeader>
       <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[21rem_minmax(0,1fr)]">
         <div
           className={cn(
@@ -288,12 +318,12 @@ function Row({
   );
 }
 
-function Step({
+export function Step({
   entry,
   onOpen,
   way,
 }: {
-  entry?: LoreEntry;
+  entry?: { id: string; name: string };
   onOpen: (id: string) => void;
   way: 1 | -1;
 }) {

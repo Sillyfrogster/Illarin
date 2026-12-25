@@ -1,7 +1,6 @@
 "use client";
 
-import { FileUp, ImageUp, PenLine } from "lucide-react";
-import Link from "next/link";
+import { FileUp, ImageUp } from "lucide-react";
 import { useRef } from "react";
 import { GitHubReleases } from "@/components/owner/GitHubReleases";
 import { Button } from "@/components/ui/button";
@@ -9,12 +8,10 @@ import { Segmented } from "@/components/ui/segmented";
 import { TagField } from "@/components/ui/tag-field";
 import { FIELD, Group } from "@/components/work-page/Customize";
 import { cn, focusRing } from "@/lib/cn";
-import { TYPE_LABELS } from "@/lib/work-types";
-import { workHref } from "@/lib/work-url";
+import { FileExtras } from "./FileExtras";
+import { BLURB_LIMIT, NAME_LIMIT } from "./limits";
 import { useOwner } from "./owner-context";
 
-const NAME_LIMIT = 200;
-const BLURB_LIMIT = 400;
 const TAG_LIMIT = 32;
 const PICTURES = "image/png,image/jpeg,image/webp,image/gif";
 const DAY = new Intl.DateTimeFormat("en-US", {
@@ -167,7 +164,6 @@ function OwnFile() {
   const picker = useRef<HTMLInputElement>(null);
   const { original } = work;
   const waiting = file.operation?.status === "preview";
-  const kind = TYPE_LABELS[work.type];
   return (
     <Group name="File">
       {original ? (
@@ -185,11 +181,6 @@ function OwnFile() {
           <FileUp aria-hidden="true" />
           {original ? "Replace file" : "Add a file"}
         </Button>
-        <Button asChild>
-          <Link href={`${workHref(work.id, work.name)}?edit=contents`}>
-            <PenLine aria-hidden="true" /> Edit {kind.toLowerCase()}
-          </Link>
-        </Button>
       </div>
       <input
         className="hidden"
@@ -201,6 +192,7 @@ function OwnFile() {
         ref={picker}
         type="file"
       />
+      <FileExtras />
     </Group>
   );
 }

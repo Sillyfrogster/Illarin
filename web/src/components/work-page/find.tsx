@@ -1,7 +1,12 @@
-import { type LoreEntry, plain } from "@/lib/page-view";
+import { plain } from "@/lib/page-view";
 
-export function found(entries: LoreEntry[], query: string): LoreEntry[] {
-  const rank = (one: LoreEntry) => {
+type Findable = { keys: string[]; name: string; text: string };
+
+export function found<One extends Findable>(
+  entries: One[],
+  query: string,
+): One[] {
+  const rank = (one: One) => {
     const name = one.name.toLowerCase();
     if (name.startsWith(query)) return 0;
     if (name.includes(query)) return 1;

@@ -9,6 +9,7 @@ import {
   addedTopics,
   captionsOf,
   type LoreEntry,
+  NOTES_SPOT,
   notesOf,
   type PageView,
   premiseOf,
@@ -50,8 +51,8 @@ const placeOf = (name: string) => {
   return at < 0 ? ORDER.length : at;
 };
 
-const AVATARS = ["Round", "Rectangular", "Square", "Rounded"];
-const CHATS = ["Flat", "Bubbles", "Document"];
+export const AVATARS = ["Round", "Rectangular", "Square", "Rounded"];
+export const CHATS = ["Flat", "Bubbles", "Document"];
 
 const EMBEDDED = /data:([\w/+.-]+)([;,][^)"'\s]*(?:'[^)"']*'[^)"'\s]*)*)/g;
 
@@ -213,7 +214,7 @@ export function themeView(work: WorkDetail): ThemeView {
     palettes,
     details: detailsOf(settings, css, styles?.assets ?? []),
     topics: [
-      ...(notes ? [{ title: "", text: notes }] : []),
+      ...(notes ? [{ title: "", text: notes, spot: NOTES_SPOT }] : []),
       ...addedTopics(work, name),
     ],
   };

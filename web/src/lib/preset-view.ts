@@ -8,6 +8,7 @@ import {
   type Choice,
   captionsOf,
   type LoreEntry,
+  NOTES_SPOT,
   notesOf,
   type Option,
   type PageView,
@@ -19,6 +20,7 @@ import {
 } from "./page-view";
 import { nameSlot } from "./preset-slots";
 import { mightDraw } from "./replies";
+import type { Spot } from "./text-spot";
 import {
   element,
   fill,
@@ -32,7 +34,7 @@ export type PresetView = PageView & {
   guide: Topic[];
   choices: Choice[];
   steady: { name: string; ids: string[] }[];
-  settings: { name: string; value: string }[];
+  settings: { name: string; value: string; spot?: Spot }[];
   prompts: number;
   drawable: boolean;
   tokens: number;
@@ -371,13 +373,25 @@ function settingsOf(work: WorkDetail): PresetView["settings"] {
   const content = element(work, "sampler_settings")?.content as
     | { settings?: PresetSetting[] }
     | undefined;
-  const listed = (content?.settings ?? []).flatMap((one) => {
-    const value = one.value?.number;
-    const slot = nameSlot(one.name);
-    if (value === undefined || value === null) return [];
-    if (NEUTRAL[slot.name] === value || slot.rank === "unrecognised") return [];
-    return [{ name: slot.name, value: said(value) }];
-  });
+  const listed: PresetView["settings"] = (content?.settings ?? []).flatMap(
+    (one, at) => {
+      const value = one.value?.number;
+      const slot = nameSlot(one.name);
+      if (value === undefined || value === null) return [];
+      if (NEUTRAL[slot.name] === value || slot.rank === "unrecognised")
+        return [];
+      return [
+        {
+          name: slot.name,
+          value: said(value),
+          spot: {
+            part: "sampler_settings",
+            path: ["settings", at, "value", "number"],
+          },
+        },
+      ];
+    },
+  );
   const effort = (
     element(work, "completion_settings")?.content as
       | { settings?: PresetSetting[] }
@@ -451,7 +465,7 @@ export function presetView(work: WorkDetail): PresetView {
   const steady: PresetView["steady"] = [];
   const loose: Option[] = [];
   const guide: Topic[] =
-    written.length > 20 ? [{ title: "", text: written }] : [];
+    written.length > 20 ? [{ title: "", text: written, spot: NOTES_SPOT }] : [];
   for (const shelf of shelves) {
     for (const one of shelf.items) {
       lore.push({ ...one.entry, chapter: shelf.name });
@@ -459,6 +473,7 @@ export function presetView(work: WorkDetail): PresetView {
         guide.push({
           title: manualName(one.raw),
           text: manual(one.entry.text),
+          entry: one.entry.id,
         });
     }
     const { choices: found, rest } = split(shelf);

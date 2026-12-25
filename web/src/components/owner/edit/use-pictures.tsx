@@ -1,0 +1,90 @@
+"use client";
+
+import { ImagePlus } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { useOwner } from "@/components/owner/owner-context";
+import { Button } from "@/components/ui/button";
+
+// the list may change during an upload, so the newest onAdded is the one called
+export function usePictures(
+  role: "expression" | "gallery" | "pack_item",
+  onAdded: (ids: string[], names: string[]) => void,
+) {
+  const { addPicture, work } = useOwner();
+  const [adding, setAdding] = useState(false);
+  const [previews, setPreviews] = useState<Record<string, string>>({});
+  const latest = useRef(onAdded);
+  latest.current = onAdded;
+  const made = useRef<string[]>([]);
+  useEffect(() => () => made.current.forEach(URL.revokeObjectURL), []);
+
+  async function add(files: FileList | null) {
+    const chosen = [...(files ?? [])].filter((one) =>
+      one.type.startsWith("image/"),
+    );
+    if (!chosen.length || adding) return;
+    setAdding(true);
+    const ids: string[] = [];
+    try {
+      for (const file of chosen) {
+        const id = await addPicture(file, role);
+        const url = URL.createObjectURL(file);
+        made.current.push(url);
+        setPreviews((now) => ({ ...now, [id]: url }));
+        ids.push(id);
+      }
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "The picture wasn’t added. Try again.",
+      );
+    }
+    if (ids.length)
+      latest.current(
+        ids,
+        chosen.map((one) => one.name.replace(/\.[^.]+$/, "")),
+      );
+    setAdding(false);
+  }
+
+  return {
+    add,
+    adding,
+    thumb: (id: string) =>
+      previews[id] ?? work.media.find((one) => one.id === id)?.thumbUrl,
+  };
+}
+
+export function AddPictures({
+  adding,
+  children,
+  many = false,
+  onFiles,
+}: {
+  adding: boolean;
+  children: ReactNode;
+  many?: boolean;
+  onFiles: (files: FileList | null) => void;
+}) {
+  const picker = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <Button loading={adding} onClick={() => picker.current?.click()}>
+        {adding ? null : <ImagePlus aria-hidden="true" />} {children}
+      </Button>
+      <input
+        accept="image/*"
+        hidden
+        multiple={many}
+        onChange={(event) => {
+          onFiles(event.target.files);
+          event.target.value = "";
+        }}
+        ref={picker}
+        type="file"
+      />
+    </>
+  );
+}

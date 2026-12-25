@@ -39,6 +39,18 @@ export function pickerColor(value: string): string {
     .join("")}`;
 }
 
+// a color picker knows nothing of transparency, so a color keeps the one it had
+export function pickedColor(picked: string, before: string): string {
+  const pair = /^#[0-9a-f]{6}([0-9a-f]{2})$/i.exec(before)?.[1];
+  if (pair) return picked + pair;
+  if (!/^rgba?\(/i.test(before)) return picked;
+  const [r, g, b] = [1, 3, 5].map((at) =>
+    Number.parseInt(picked.slice(at, at + 2), 16),
+  );
+  const alpha = before.split(/[\s,/]+/)[3]?.replace(")", "");
+  return alpha ? `rgba(${r}, ${g}, ${b}, ${alpha})` : `rgb(${r}, ${g}, ${b})`;
+}
+
 export function themeAccent(
   text: string | undefined,
 ): { css: string; label: string } | null {
