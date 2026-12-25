@@ -7,7 +7,7 @@ WORKDIR /src/web
 COPY web/package.json web/bun.lock ./
 RUN bun install --frozen-lockfile
 
-FROM golang:1.26.5-alpine3.23 AS site-types
+FROM golang:1.26.12-alpine3.24 AS site-types
 
 WORKDIR /src/api
 
