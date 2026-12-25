@@ -154,6 +154,11 @@ export async function setupsBy(
   return cards(all.reverse(), cookie, who, undefined, adding);
 }
 
+export const listedSetups = async () =>
+  (await readSetups()).setups.flatMap(({ deleted, id, live, place }) =>
+    live && !deleted && place === "listed" ? [{ id, name: live.name }] : [],
+  );
+
 export async function setupsWith(
   work: string,
   cookie: string,

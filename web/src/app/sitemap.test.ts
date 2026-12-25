@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import type { WorkListParams } from "@/lib/api/query";
 import { buildSitemap } from "./sitemap";
 
-test("sitemap asks for the listing a stranger sees, adult work included", async () => {
+test("sitemap asks for the listing a stranger sees, adult works and packs included", async () => {
   const requests: WorkListParams[] = [];
 
   await buildSitemap(async (params) => {
@@ -11,6 +11,12 @@ test("sitemap asks for the listing a stranger sees, adult work included", async 
   });
 
   expect(requests).toEqual([
-    { limit: 24, nsfw: "shown", before: undefined, beforeId: undefined },
+    {
+      app: "any",
+      limit: 24,
+      nsfw: "shown",
+      before: undefined,
+      beforeId: undefined,
+    },
   ]);
 });
