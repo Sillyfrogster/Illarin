@@ -37,6 +37,7 @@ import type { Tone } from "@/lib/dress";
 import { FIRST, type PageTheme } from "@/lib/page-theme";
 import type { PageView } from "@/lib/page-view";
 import type { ShownWork } from "@/lib/profile-shown";
+import type { SetupCardView } from "@/lib/setups";
 import type { FrameView } from "@/lib/work-view";
 import { FollowButton } from "./FollowButton";
 import { Opening } from "./Opening";
@@ -49,6 +50,7 @@ import {
 import { Recommended } from "./Recommended";
 import { ReportProfile } from "./ReportProfile";
 import { RestrictedControl } from "./RestrictedControl";
+import { Setups } from "./Setups";
 import { Works } from "./Works";
 
 const wordsOf = (profile: Profile): SaveProfileRequest => ({
@@ -75,6 +77,7 @@ export function ProfileFrame({
   filters,
   first,
   initial,
+  setups,
   showcase,
   start,
   tones,
@@ -85,6 +88,7 @@ export function ProfileFrame({
   filters: BrowseFilters;
   first: BrowsePage | null;
   initial: Profile;
+  setups: SetupCardView[];
   showcase: ShownWork[];
   start: PageTheme | null;
   tones: Tone[];
@@ -160,6 +164,7 @@ export function ProfileFrame({
         on ? recommendWork(id) : removeRecommendation(id),
       ),
     setProfile: setSaved,
+    setups,
     showcase,
     updated: useMemo(
       () =>
@@ -222,9 +227,13 @@ export function ProfileFrame({
       all?.items.some((one) => one.ownerState && one.ownerState !== "draft"),
     );
   const recommends = profile.recommendations.length > 0 && !profile.restricted;
+  const gathers =
+    setups.length > 0 ||
+    (profile.isOwner && !profile.restricted && profile.works > 0);
   const built = useMemo(
     (): Built[] => [
       ...(listed ? [{ id: "works", label: "Works", Draw: Works }] : []),
+      ...(gathers ? [{ id: "setups", label: "Setups", Draw: Setups }] : []),
       ...(recommends
         ? [
             {
@@ -236,7 +245,7 @@ export function ProfileFrame({
           ]
         : []),
     ],
-    [listed, recommends],
+    [gathers, listed, recommends],
   );
   const usual: PageTheme = { ...FIRST, layout: firstLayout(initial) };
 

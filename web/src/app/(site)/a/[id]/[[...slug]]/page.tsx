@@ -13,6 +13,8 @@ import {
   type WorkDetail,
 } from "@/lib/api/query";
 import { DraftedChangesProvider } from "@/lib/drafted-changes";
+import { whoAsks } from "@/lib/setup-store";
+import { setupsWith } from "@/lib/setup-view";
 import { metadataFor } from "@/lib/site-metadata";
 import { workMetadata } from "@/lib/work-metadata";
 import { canSendWork } from "@/lib/work-send";
@@ -61,7 +63,11 @@ export default async function WorkPage({
   const others = await fetchWorks({ creator: work.creator, limit: 8 }, cookie)
     .then((page) => page.items.filter((one) => one.id !== work.id))
     .catch(() => []);
-  const parts = { connectedApps, creator, others, work };
+  const used = await setupsWith(work.id, cookie, {
+    creator: work.creator,
+    who: await whoAsks(),
+  });
+  const parts = { connectedApps, creator, others, used, work };
   const Page = {
     character: CharacterPage,
     extension: ExtensionPage,

@@ -13,6 +13,7 @@ import { buildBrowseHref, readBrowseFilters } from "@/lib/browse-url";
 import { startingTheme } from "@/lib/page-theme";
 import { profilePath, readProfileAddress } from "@/lib/profile-address";
 import { profileTones, showcaseOf } from "@/lib/profile-view";
+import { setupsBy } from "@/lib/setup-view";
 import {
   CARD_SIZE,
   metadataFor,
@@ -85,10 +86,13 @@ export default async function CreatorProfileListing({
     fetchWorks({ ...part, creator: handle, limit: 24 }, cookie).catch(
       () => null,
     );
-  const [all, found, deleted] = await Promise.all([
+  const [all, found, deleted, setups] = await Promise.all([
     list({}),
     narrowed ? list(filters) : null,
     profile.isOwner ? fetchDeletedWorks(handle, cookie) : null,
+    profile.restricted
+      ? []
+      : setupsBy(handle, cookie, profile.isOwner ? handle : undefined),
   ]);
   const showcase = await showcaseOf(profile, all?.items ?? [], cookie);
   const kept = jar.get(`illarin-page-profile-${profile.id}`)?.value;
@@ -101,6 +105,7 @@ export default async function CreatorProfileListing({
       all={all}
       first={narrowed ? found : all}
       initial={profile}
+      setups={setups}
       showcase={showcase}
       start={kept || asked.layout ? startingTheme(asked, kept) : null}
       tones={await profileTones(profile, showcase)}

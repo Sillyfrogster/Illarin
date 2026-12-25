@@ -6,6 +6,7 @@ import {
   OwnerInBar,
   OwnerTools,
 } from "@/components/owner/OwnerActions";
+import { UsedIn } from "@/components/setup/UsedIn";
 import { WrittenPictures } from "@/components/ui/written-picture";
 import { WorkMenu } from "@/components/work/WorkMenu";
 import type { FrameParts } from "@/components/work-page/PageFrame";
@@ -23,6 +24,7 @@ import { BRAND_TONE } from "@/lib/dress";
 import { installedVersionsLine } from "@/lib/installed-app-versions";
 import { type Asked, startingTheme } from "@/lib/page-theme";
 import { readFigure } from "@/lib/read-figure";
+import type { SetupsWith } from "@/lib/setups";
 import { supporter } from "@/lib/support";
 import { isFrozen } from "@/lib/takedown";
 import { canSendWork } from "@/lib/work-send";
@@ -51,6 +53,7 @@ export type WorkPageProps = {
   creator: Profile | null;
   others: BrowseWork[];
   asked: Asked;
+  used: SetupsWith;
   work: WorkDetail;
 };
 
@@ -63,6 +66,7 @@ export async function WorkPageParts({
   end,
   facts,
   others,
+  used,
   work,
 }: WorkPageProps & {
   children: (frame: FrameParts) => ReactNode;
@@ -148,32 +152,37 @@ export async function WorkPageParts({
                 ...facts,
                 { label: "Updated", value: DAY.format(updated) },
               ],
-              more: others.length ? (
-                <Section
-                  action={
-                    <Link
-                      className="text-ui font-semibold text-accent hover:underline"
-                      href={`/@${work.creator}`}
+              more: (
+                <>
+                  <UsedIn isOwner={work.isOwner} used={used} work={work.id} />
+                  {others.length ? (
+                    <Section
+                      action={
+                        <Link
+                          className="text-ui font-semibold text-accent hover:underline"
+                          href={`/@${work.creator}`}
+                        >
+                          See all
+                        </Link>
+                      }
+                      id="more"
+                      title={`More from ${creatorName}`}
                     >
-                      See all
-                    </Link>
-                  }
-                  id="more"
-                  title={`More from ${creatorName}`}
-                >
-                  <ul className="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-9 p-0 @2xl:grid-cols-3 @4xl:grid-cols-6 @max-4xl:[&>li:nth-child(n+5)]:hidden">
-                    {others.slice(0, 6).map((one) => (
-                      <BrowseCard
-                        byline={false}
-                        key={one.id}
-                        mixed
-                        preference={work.nsfwPreference}
-                        work={one}
-                      />
-                    ))}
-                  </ul>
-                </Section>
-              ) : null,
+                      <ul className="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-9 p-0 @2xl:grid-cols-3 @4xl:grid-cols-6 @max-4xl:[&>li:nth-child(n+5)]:hidden">
+                        {others.slice(0, 6).map((one) => (
+                          <BrowseCard
+                            byline={false}
+                            key={one.id}
+                            mixed
+                            preference={work.nsfwPreference}
+                            work={one}
+                          />
+                        ))}
+                      </ul>
+                    </Section>
+                  ) : null}
+                </>
+              ),
               end: (
                 <>
                   {end}

@@ -10,6 +10,7 @@ import type {
 } from "@/lib/api/query";
 import type { SaveProfileRequest } from "@/lib/api/shapes";
 import type { ShownWork } from "@/lib/profile-shown";
+import type { SetupCardView } from "@/lib/setups";
 
 export type ProfilePage = {
   address: string;
@@ -26,6 +27,7 @@ export type ProfilePage = {
   profile: Profile;
   recommend: (id: string, on: boolean) => void;
   setProfile: (change: (now: Profile) => Profile) => void;
+  setups: SetupCardView[];
   showcase: ShownWork[];
   updated: Record<string, string>;
   write: (part: Partial<SaveProfileRequest>) => void;
