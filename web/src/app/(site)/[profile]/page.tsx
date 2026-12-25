@@ -3,15 +3,20 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { ProfileFrame } from "@/components/profile/ProfileFrame";
-import { fetchDeletedWorks, fetchProfile, fetchWorks } from "@/lib/api/query";
+import {
+  fetchDeletedWorks,
+  fetchProfile,
+  fetchWorks,
+  type Profile,
+} from "@/lib/api/query";
 import { buildBrowseHref, readBrowseFilters } from "@/lib/browse-url";
 import { startingTheme } from "@/lib/page-theme";
 import { profilePath, readProfileAddress } from "@/lib/profile-address";
 import { profileTones, showcaseOf } from "@/lib/profile-view";
 import {
   CARD_SIZE,
+  metadataFor,
   pageMetadata,
-  readableForMetadata,
   siteUrl,
 } from "@/lib/site-metadata";
 
@@ -25,11 +30,10 @@ export async function generateMetadata({
 }: {
   params: Promise<{ profile: string }>;
 }): Promise<Metadata> {
-  const profile = await readableForMetadata(
-    loadProfile((await params).profile),
-  );
-  if (!profile) return { title: "Not found" };
+  return metadataFor(loadProfile((await params).profile), profileMetadata);
+}
 
+function profileMetadata(profile: Profile): Metadata {
   const metadata = pageMetadata(
     profile.displayName
       ? `${profile.displayName} (@${profile.handle})`

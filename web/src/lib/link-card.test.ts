@@ -43,7 +43,7 @@ function publicData(data: unknown) {
       expect(new Headers(init?.headers).has("cookie")).toBe(false);
       return path.startsWith("/media/")
         ? new Response(image, { headers: { "content-type": "image/png" } })
-        : Response.json(data);
+        : Response.json(data, { status: data ? 200 : 404 });
     },
     { preconnect: originalFetch.preconnect },
   );

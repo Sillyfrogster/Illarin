@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { shellClasses } from "@/components/layout/Shell";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/cn";
 
 export function Waiting({
@@ -17,10 +18,7 @@ export function Waiting({
         className,
       )}
     >
-      <span
-        aria-hidden="true"
-        className="size-2 shrink-0 animate-pulse rounded-full bg-accent"
-      />
+      <Spinner className="text-accent" />
       {children}
     </p>
   );

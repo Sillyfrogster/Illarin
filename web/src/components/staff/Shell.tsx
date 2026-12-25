@@ -22,7 +22,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { NeedsTwoStep } from "@/components/account/NeedsTwoStep";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { AccountMenu } from "@/components/layout/AccountMenu";
-import { NothingHere } from "@/components/layout/NothingHere";
+import { Missing } from "@/components/layout/Missing";
 import { Button } from "@/components/ui/button";
 import { CommandMenu } from "@/components/ui/command-menu";
 import {
@@ -83,7 +83,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
   if (account === undefined)
     return <PageWaiting>Checking your account…</PageWaiting>;
   if (account?.role !== "admin" && account?.role !== "moderator")
-    return <NothingHere />;
+    return <Missing />;
   if (!twoStep) return <NeedsTwoStep />;
   return (
     <HeldProvider>
@@ -194,7 +194,7 @@ function Rail({
         href="/staff"
         onClick={onGo}
       >
-        <BrandLogo className="w-7" shape="mark" />
+        <BrandLogo className="h-5" shape="mark" />
         <span className="text-article font-semibold text-ink">Staff</span>
       </Link>
       <nav

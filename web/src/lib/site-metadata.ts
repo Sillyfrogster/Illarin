@@ -41,8 +41,14 @@ export function pageMetadata(title: string, description: string): Metadata {
   };
 }
 
-export function readableForMetadata<T>(
+export async function metadataFor<T>(
   reading: Promise<T | null>,
-): Promise<T | null> {
-  return reading.catch(() => null);
+  write: (found: T) => Metadata,
+): Promise<Metadata> {
+  try {
+    const found = await reading;
+    return found ? write(found) : { title: "Not found" };
+  } catch {
+    return { title: "Didn’t load" };
+  }
 }

@@ -306,11 +306,12 @@ export async function fetchWork(
   cookie?: string,
   draftedChanges = false,
 ): Promise<WorkDetail | null> {
-  const { data, error } = await api<WorkDetail>("GET", `/v1/works/${id}`, {
+  const { data, response } = await api<WorkDetail>("GET", `/v1/works/${id}`, {
     query: { draftedChanges },
     headers: cookie ? { cookie } : undefined,
   });
-  if (error || !data) return null;
+  if (response.status === 404) return null;
+  if (!data) throw new Error("This work didn’t load. Try again.");
   return data;
 }
 
@@ -802,11 +803,12 @@ export async function deletePreservedData(
 export async function fetchPublishedPost(
   slug: string,
 ): Promise<PublicPost | null> {
-  const { data, error } = await api<PublicPost>(
+  const { data, response } = await api<PublicPost>(
     "GET",
     `/v1/posts/${encodeURIComponent(slug)}`,
   );
-  if (error || !data) return null;
+  if (response.status === 404) return null;
+  if (!data) throw new Error("This post didn’t load. Try again.");
   return data;
 }
 

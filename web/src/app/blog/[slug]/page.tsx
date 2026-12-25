@@ -5,7 +5,7 @@ import { Article } from "@/components/blog/Article";
 import { fetchPublishedPost } from "@/lib/api/query";
 import { postMetadata, postStructuredData } from "@/lib/blog-metadata";
 import { postPath } from "@/lib/blog-paths";
-import { readableForMetadata } from "@/lib/site-metadata";
+import { metadataFor } from "@/lib/site-metadata";
 
 const loadPost = cache(async (slug: string) =>
   fetchPublishedPost(decodeURIComponent(slug)),
@@ -14,8 +14,7 @@ const loadPost = cache(async (slug: string) =>
 export async function generateMetadata({
   params,
 }: PageProps<"/blog/[slug]">): Promise<Metadata> {
-  const post = await readableForMetadata(loadPost((await params).slug));
-  return post ? postMetadata(post) : { title: "Not found" };
+  return metadataFor(loadPost((await params).slug), postMetadata);
 }
 
 export default async function PostPage({ params }: PageProps<"/blog/[slug]">) {

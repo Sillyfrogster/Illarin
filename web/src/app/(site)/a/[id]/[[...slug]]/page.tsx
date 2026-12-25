@@ -13,7 +13,7 @@ import {
   type WorkDetail,
 } from "@/lib/api/query";
 import { DraftedChangesProvider } from "@/lib/drafted-changes";
-import { readableForMetadata } from "@/lib/site-metadata";
+import { metadataFor } from "@/lib/site-metadata";
 import { workMetadata } from "@/lib/work-metadata";
 import { canSendWork } from "@/lib/work-send";
 import { isWorkId, workRedirect } from "@/lib/work-url";
@@ -33,8 +33,7 @@ const loadWork = cache(async (id: string): Promise<WorkDetail | null> => {
 export async function generateMetadata({
   params,
 }: PageProps<"/a/[id]/[[...slug]]">): Promise<Metadata> {
-  const work = await readableForMetadata(loadWork((await params).id));
-  return work ? workMetadata(work) : { title: "Not found" };
+  return metadataFor(loadWork((await params).id), workMetadata);
 }
 
 export default async function WorkPage({
