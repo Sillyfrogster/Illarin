@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { Settings } from "@/components/account/Settings";
 import { fetchApps } from "@/lib/api/query";
 import { ownSession } from "@/lib/own-session";
+import { signInHref } from "@/lib/sign-in";
 
 const DISCORD_NOTICES: Record<
   string,
@@ -33,8 +34,7 @@ export default async function SettingsPage({
     ownSession(),
     searchParams,
   ]);
-  if (!session?.user)
-    redirect(`/sign-in?returnTo=${encodeURIComponent("/settings")}`);
+  if (!session?.user) redirect(signInHref("/settings"));
   return (
     <Settings
       account={session.user}

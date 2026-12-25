@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FollowToggle } from "@/components/ui/follow-toggle";
 import { followCreator, stopFollowingCreator } from "@/lib/api/profile";
 import { useAuth } from "@/lib/auth";
+import { keepFollow, signInHref, takeKeptFollow } from "@/lib/sign-in";
 
 export function FollowButton({
   handle,
@@ -16,10 +18,17 @@ export function FollowButton({
   onChange: (following: boolean, followers: number) => void;
 }) {
   const { account } = useAuth();
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    if (account && takeKeptFollow(handle)) setAsked(!following);
+  }, [account, following, handle]);
   if (account === null)
     return (
       <Button asChild variant="primary">
-        <Link href={`/sign-in?returnTo=${encodeURIComponent(`/@${handle}`)}`}>
+        <Link
+          href={signInHref(`/@${handle}`, "follow")}
+          onClick={() => keepFollow(handle)}
+        >
           Follow
         </Link>
       </Button>
@@ -34,6 +43,7 @@ export function FollowButton({
         onChange(value.following, value.followers);
       }}
       following={following}
+      startNow={asked}
       variant="primary"
     />
   );

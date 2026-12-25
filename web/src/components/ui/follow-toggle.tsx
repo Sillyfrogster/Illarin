@@ -1,7 +1,7 @@
 "use client";
 
 import { Bell } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Roll } from "@/components/ui/roll";
 import { cn } from "@/lib/cn";
@@ -10,10 +10,12 @@ import { ring } from "@/lib/ring";
 export function FollowToggle({
   change,
   following,
+  startNow = false,
   variant,
 }: {
   change: (start: boolean) => Promise<string | undefined>;
   following: boolean;
+  startNow?: boolean;
   variant?: "primary" | "secondary";
 }) {
   const button = useRef<HTMLButtonElement>(null);
@@ -35,6 +37,11 @@ export function FollowToggle({
     setTrouble((await change(start)) ?? "");
     setWanted(undefined);
   }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a press made before signing in is carried out once
+  useEffect(() => {
+    if (startNow) void press();
+  }, [startNow]);
 
   const words = on ? (over ? "Unfollow" : "Following") : "Follow";
   return (

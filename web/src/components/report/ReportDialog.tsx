@@ -16,6 +16,7 @@ import type { Answer } from "@/lib/api/request";
 import type { ReportReason, ReportRequest } from "@/lib/api/shapes";
 import { useAuth } from "@/lib/auth";
 import { CONTACT_EMAIL } from "@/lib/contact";
+import { signInHref } from "@/lib/sign-in";
 
 export function ReportDialog({
   creator,
@@ -94,9 +95,7 @@ export function ReportDialog({
               .
             </DialogDescription>
             <Button asChild className="mt-6 w-fit" variant="primary">
-              <Link href={`/sign-in?returnTo=${encodeURIComponent(returnTo)}`}>
-                Sign in
-              </Link>
+              <Link href={signInHref(returnTo, "report")}>Sign in</Link>
             </Button>
           </>
         ) : (

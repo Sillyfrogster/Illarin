@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import type { Account, SignInAnswer } from "@/lib/api/shapes/account";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import type { HomeWork } from "@/lib/home-works";
+import { type SignInReason, signInTitle } from "@/lib/sign-in";
 import { CodeField } from "./CodeField";
 import { Doorway } from "./Doorway";
 import { PasswordInput, Said, TALL, useWait } from "./fields";
@@ -33,12 +34,14 @@ export function SignIn({
   code,
   covers,
   discordTrouble,
+  reason,
   returnTo,
 }: {
   closed: boolean;
   code: boolean;
   covers: HomeWork[];
   discordTrouble?: string;
+  reason?: SignInReason;
   returnTo?: string;
 }) {
   const [step, setStep] = useState<"password" | "code">(
@@ -160,7 +163,7 @@ export function SignIn({
           : undefined
       }
       mood={mood}
-      title={closed ? "You're signed out" : "Sign in"}
+      title={closed ? "You're signed out" : signInTitle(reason, returnTo)}
     >
       <Button asChild className={TALL}>
         <a href={`/api/v1/auth/discord${carry}`}>

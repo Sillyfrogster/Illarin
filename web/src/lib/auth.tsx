@@ -11,6 +11,7 @@ import {
 } from "react";
 import { api } from "@/lib/api/client";
 import type { Account, AccountLock, SessionState } from "@/lib/api/shapes";
+import { signInHref } from "@/lib/sign-in";
 
 export type SignedInAccount = Account;
 
@@ -30,6 +31,8 @@ type AuthContextValue = {
 export type OwnIdentity = Pick<SessionState, "displayName" | "avatarUrl">;
 
 const NO_IDENTITY: OwnIdentity = {};
+// a session request that fails says nothing about who is signed in, so it is asked again
+const ASK_AGAIN_MS = 5000;
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -57,17 +60,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setTwoStep(false);
   }, []);
 
+  const [unanswered, setUnanswered] = useState(0);
   const refresh = useCallback(async () => {
     try {
-      const { data: state } = await api<SessionState>(
+      const { data: state, response } = await api<SessionState>(
         "GET",
         "/v1/auth/session",
         { cache: "no-store" },
       );
-      if (!state) {
-        clear();
-        return;
-      }
+      if (response.status >= 500) return setUnanswered((before) => before + 1);
+      setUnanswered(0);
+      if (!state) return clear();
       setAccount(state.user);
       setWriter(state.writer);
       setIdentity({
@@ -78,9 +81,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLock(state.lock);
       setTwoStep(state.twoStep);
     } catch {
-      clear();
+      setUnanswered((before) => before + 1);
     }
   }, [clear]);
+
+  useEffect(() => {
+    if (!unanswered) return;
+    const again = setTimeout(() => void refresh(), ASK_AGAIN_MS);
+    return () => clearTimeout(again);
+  }, [refresh, unanswered]);
 
   useEffect(() => {
     void refresh();
@@ -126,7 +135,7 @@ export function useOwnAccount(first: SignedInAccount) {
   const { account } = useAuth();
   const gone = account === null;
   useEffect(() => {
-    if (gone) window.location.replace("/sign-in");
+    if (gone) window.location.replace(signInHref(window.location.pathname));
   }, [gone]);
   return gone ? null : (account ?? first);
 }

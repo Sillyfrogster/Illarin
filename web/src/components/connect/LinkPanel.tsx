@@ -14,6 +14,7 @@ import type {
 import { useAuth } from "@/lib/auth";
 import { isSafeLoopbackRedirect } from "@/lib/connection-request";
 import { type LinkableApp, linkableLabel } from "@/lib/linkable-apps";
+import { signInHref } from "@/lib/sign-in";
 import { type Choice, LinkDecision } from "./LinkDecision";
 import { LinkSteps } from "./LinkSteps";
 import { useNewLink } from "./use-new-link";
@@ -123,7 +124,11 @@ export function LinkPanel({
         <div className="grid gap-2">
           <Button asChild className="h-11" variant="primary">
             <Link
-              href={`${account ? "/verify-email" : "/sign-in"}?returnTo=${back}`}
+              href={
+                account
+                  ? `/verify-email?returnTo=${back}`
+                  : signInHref(returnTo, "link")
+              }
             >
               {account ? "Verify your email" : "Sign in"}
             </Link>

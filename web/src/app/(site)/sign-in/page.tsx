@@ -1,6 +1,7 @@
 import { SignIn } from "@/components/account/SignIn";
 import { safeInternalReturnPath } from "@/lib/internal-return";
 import { uploadCovers } from "@/lib/popular-works";
+import { readSignInReason } from "@/lib/sign-in";
 
 const DISCORD_ERRORS: Record<string, string> = {
   barred:
@@ -25,6 +26,7 @@ export default async function SignInPage({
       code={query.step === "code"}
       covers={await uploadCovers()}
       discordTrouble={DISCORD_ERRORS[String(query.discord)]}
+      reason={readSignInReason(query.to)}
       returnTo={safeInternalReturnPath(query.returnTo)}
     />
   );

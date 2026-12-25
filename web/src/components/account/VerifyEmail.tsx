@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { Account } from "@/lib/api/shapes/account";
 import { useAuth } from "@/lib/auth";
 import type { HomeWork } from "@/lib/home-works";
+import { signInHref } from "@/lib/sign-in";
 import { CheckEmail } from "./CheckEmail";
 import { Doorway } from "./Doorway";
 import { TALL } from "./fields";
@@ -81,9 +82,7 @@ export function VerifyEmail({
         title={refused ? "Your email wasn't verified" : "Verify your email"}
       >
         <Button asChild className={TALL} variant="primary">
-          <Link
-            href={`/sign-in?returnTo=${encodeURIComponent("/verify-email")}`}
-          >
+          <Link href={signInHref("/verify-email")}>
             Sign in to get a new link
           </Link>
         </Button>

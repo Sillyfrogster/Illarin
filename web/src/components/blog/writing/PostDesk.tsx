@@ -17,6 +17,7 @@ import {
   type Standing,
   standingName,
 } from "@/lib/post-standing";
+import { signInHref } from "@/lib/sign-in";
 import { PostRow } from "./PostRow";
 import { StartPost } from "./StartPost";
 
@@ -128,7 +129,7 @@ function Inside({
       <Gate
         action="Sign in"
         heading="Sign in to see what you may publish"
-        href="/sign-in"
+        href={signInHref("/posts")}
         line="Sign in to manage your posts."
       />
     );

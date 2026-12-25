@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { api } from "@/lib/api/client";
 import type { SessionState } from "@/lib/api/shapes";
+import { signInHref } from "@/lib/sign-in";
 
 export default async function YourWork() {
   const { data: session, error } = await api<SessionState>(
@@ -13,9 +14,5 @@ export default async function YourWork() {
     },
   );
   if (error) throw new Error("Could not read your account");
-  redirect(
-    session?.user
-      ? `/@${session.user.handle}`
-      : `/sign-in?returnTo=${encodeURIComponent("/work")}`,
-  );
+  redirect(session?.user ? `/@${session.user.handle}` : signInHref("/work"));
 }

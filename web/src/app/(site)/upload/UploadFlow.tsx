@@ -12,6 +12,7 @@ import type { BrowseType } from "@/lib/api/query";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import type { HomeWork } from "@/lib/home-works";
+import { signInHref } from "@/lib/sign-in";
 import { useDroppedFiles } from "@/lib/use-dropped-files";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
@@ -189,7 +190,7 @@ export function UploadFlow({ covers }: { covers: HomeWork[] }) {
           ) : account === null ? (
             <Words said="An account is free." title="Sign in to upload">
               <Button asChild className="h-12 px-7" variant="primary">
-                <Link href="/sign-in?returnTo=%2Fupload">Sign in</Link>
+                <Link href={signInHref("/upload", "upload")}>Sign in</Link>
               </Button>
             </Words>
           ) : account && !ready ? (

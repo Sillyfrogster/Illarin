@@ -14,6 +14,7 @@ import {
 import { shortMoment } from "@/lib/dates";
 import { installTrack } from "@/lib/install-track";
 import { installedVersionsLine } from "@/lib/installed-app-versions";
+import { signInHref } from "@/lib/sign-in";
 import {
   downloadAddress,
   installsInApp,
@@ -498,7 +499,7 @@ export function SendSetupBox({
     setup.kind === "sign-in"
       ? {
           label: "Sign in",
-          href: `/sign-in?returnTo=${encodeURIComponent(cardUrl)}`,
+          href: signInHref(cardUrl, "send"),
         }
       : setup.kind === "verify-email"
         ? {
