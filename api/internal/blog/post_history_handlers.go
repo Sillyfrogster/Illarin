@@ -26,6 +26,32 @@ func (h *Handlers) ListPostRevisions(c *gin.Context) {
 	c.JSON(http.StatusOK, PostRevisionList{Revisions: toAPIRevisions(kept)})
 }
 
+func (h *Handlers) ReadPostRevision(c *gin.Context) {
+	id, ok := api.PathID(c, "id")
+	if !ok {
+		return
+	}
+	revisionID, ok := api.PathID(c, "revisionId")
+	if !ok {
+		return
+	}
+	editor, ok := h.postEditor(c, "reading an edition of a post")
+	if !ok {
+		return
+	}
+	kept, err := h.blog.RevisionContents(c.Request.Context(), editor, id, revisionID)
+	if err != nil {
+		h.postError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, PostRevisionContents{
+		Revision: toAPIRevision(kept.Revision),
+		Body:     kept.Body,
+		Header:   toAPIHeader(kept.Header),
+		Media:    showPostMedia(kept.Media, h.blog.SignPrivate),
+	})
+}
+
 func (h *Handlers) CheckpointPost(c *gin.Context) {
 	id, ok := api.PathID(c, "id")
 	if !ok {
@@ -172,6 +198,13 @@ type PostRevision struct {
 	Slug        string             `json:"slug"`
 	Summary     string             `json:"summary"`
 	Title       string             `json:"title"`
+}
+
+type PostRevisionContents struct {
+	Body     string              `json:"body"`
+	Header   *PostHeader         `json:"header,omitempty"`
+	Media    []PostMediaResponse `json:"media"`
+	Revision PostRevision        `json:"revision"`
 }
 
 type PostRevisionList struct {

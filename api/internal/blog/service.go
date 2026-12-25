@@ -4,13 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"strings"
 	"time"
 	"unicode"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
-	"github.com/Sillyfrogster/Illarin/api/internal/integration"
 	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -36,24 +34,14 @@ func (e FieldError) Error() string { return e.Message }
 func (e FieldError) Unwrap() error { return e.Cause }
 
 type Service struct {
-	pool    *pgxpool.Pool
-	media   *mediaproc.Library
-	discord *integration.Service
-	signer  api.URLSigner
-	site    string
-	now     func() time.Time
+	pool   *pgxpool.Pool
+	media  *mediaproc.Library
+	signer api.URLSigner
+	now    func() time.Time
 }
 
-func NewService(
-	pool *pgxpool.Pool,
-	media *mediaproc.Library,
-	discord *integration.Service,
-	site string,
-) *Service {
-	return &Service{
-		pool: pool, media: media, discord: discord, signer: api.NewURLSigner(),
-		site: site, now: time.Now,
-	}
+func NewService(pool *pgxpool.Pool, media *mediaproc.Library) *Service {
+	return &Service{pool: pool, media: media, signer: api.NewURLSigner(), now: time.Now}
 }
 
 func (s *Service) accountByHandle(ctx context.Context, handle string) (uuid.UUID, error) {
@@ -125,16 +113,6 @@ func sameSet(present, given []uuid.UUID) bool {
 	return len(remaining) == 0
 }
 
-// HasDiscordChannel reports whether an admin connected the blog's Discord channel
-func (s *Service) HasDiscordChannel(ctx context.Context) (bool, error) {
-	return s.discord.Connected(ctx, nil)
-}
-
-// Announcement says whether a post's first publication goes to the blog's Discord channel
-type Announcement struct {
-	Discord bool
-}
-
 const CredentialSession = "session"
 
 const CredentialSystem = "system"
@@ -172,12 +150,4 @@ func recordActivity(ctx context.Context, tx pgx.Tx, made change) error {
 		return fmt.Errorf("record blog activity: %w", err)
 	}
 	return nil
-}
-
-func (s *Service) postAddress(slug string) string {
-	return strings.TrimRight(s.site, "/") + "/blog/" + url.PathEscape(slug)
-}
-
-func (s *Service) profileAddress(handle string) string {
-	return strings.TrimRight(s.site, "/") + "/@" + url.PathEscape(handle)
 }

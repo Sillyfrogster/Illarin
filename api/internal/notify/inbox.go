@@ -25,6 +25,7 @@ type Entry struct {
 	Type      Type
 	Work      *uuid.UUID
 	WorkType  string
+	Post      *Post
 	Cover     string
 	By        *Person
 	Review    string
@@ -32,6 +33,12 @@ type Entry struct {
 	Count     int
 	CreatedAt time.Time
 	ReadAt    *time.Time
+}
+
+type Post struct {
+	Slug    string
+	Title   string
+	Picture string
 }
 
 type Person struct {
@@ -73,12 +80,15 @@ func (s *Service) Inbox(
 		select entry.id, entry.type, entry.work_id, entry.words, entry.update_count, entry.created_at, entry.read_at,
 		       coalesce(subject.type, ''), cover.id, coalesce(subject.is_nsfw, false),
 		       coalesce(person.username, ''), coalesce(profile.display_name, ''), portrait.id,
-		       coalesce(recommendation.review, '')
+		       coalesce(recommendation.review, ''), coalesce(post.slug, ''), coalesce(edition.title, ''), header.id
 		  from `+shownEntries+`
 		  left join work_media cover on cover.id = subject.cover_media_id and cover.is_current and cover.blob_id is not null
 		  left join users person on person.id = coalesce(entry.by_id, case when entry.type = 'work_published' then subject.owner_id end)
 		  left join public_profiles profile on profile.user_id = person.id
 		  left join profile_media portrait on portrait.id = profile.avatar_media_id and portrait.blob_id is not null
+		  left join posts post on post.id = entry.post_id
+		  left join post_revisions edition on edition.id = post.public_revision_id
+		  left join post_media header on header.id = edition.header_media_id and header.blob_id is not null
 		  left join profile_recommendations recommendation
 		         on recommendation.user_id = entry.by_id and recommendation.work_id = entry.work_id
 		 where entry.account_id = $1 and `+allowsAdult+`
@@ -94,11 +104,13 @@ func (s *Service) Inbox(
 	for rows.Next() {
 		var entry Entry
 		var person Person
-		var cover, portrait *uuid.UUID
+		var post Post
+		var cover, portrait, header *uuid.UUID
 		var adult bool
 		if err := rows.Scan(
 			&entry.ID, &entry.Type, &entry.Work, &entry.Words, &entry.Count, &entry.CreatedAt, &entry.ReadAt,
 			&entry.WorkType, &cover, &adult, &person.Handle, &person.Name, &portrait, &entry.Review,
+			&post.Slug, &post.Title, &header,
 		); err != nil {
 			return Page{}, fmt.Errorf("read an inbox entry: %w", err)
 		}
@@ -107,6 +119,12 @@ func (s *Service) Inbox(
 		}
 		if portrait != nil {
 			person.Picture = account.PictureURL(account.Avatar, *portrait, media.ImageSizeVersion)
+		}
+		if header != nil {
+			post.Picture = fmt.Sprintf("/media/%s/grid/%d", *header, media.ImageSizeVersion)
+		}
+		if post.Slug != "" {
+			entry.Post = &post
 		}
 		if person.Handle != "" {
 			entry.By = &person

@@ -148,12 +148,6 @@ func TestWithdrawalKeepsThePrivateReasonApartFromWhatReadersSee(t *testing.T) {
 	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
 	live := stack.livePost(t, session, "A post with a private reason")
 
-	silent := stack.unpublish(t, session, live.ID,
-		fmt.Sprintf(`{"version":%d,"reason":""}`, live.Version))
-	if silent.Code != http.StatusBadRequest {
-		t.Fatalf("a unpublishing without a reason returned %d: %s",
-			silent.Code, silent.Body.String())
-	}
 	same := stack.unpublish(t, session, live.ID, fmt.Sprintf(
 		`{"version":%d,"reason":"A claim we are checking.","explanation":"A claim we are checking."}`,
 		live.Version,

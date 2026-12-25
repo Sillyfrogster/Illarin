@@ -92,6 +92,7 @@ type recorded struct {
 	Type       Type
 	Account    *uuid.UUID
 	Work       *uuid.UUID
+	Post       *uuid.UUID
 	By         *uuid.UUID
 	Words      []byte
 	RecordedAt time.Time
@@ -108,7 +109,7 @@ func takeDueEvents(ctx context.Context, tx pgx.Tx, now time.Time) ([]recorded, e
 			 for update skip locked
 			 limit $2
 		 )
-		returning type, account_id, work_id, by_id, words, recorded_at
+		returning type, account_id, work_id, post_id, by_id, words, recorded_at
 	`, now, fanOutBatch)
 	if err != nil {
 		return nil, fmt.Errorf("take notification events off the queue: %w", err)
@@ -118,7 +119,7 @@ func takeDueEvents(ctx context.Context, tx pgx.Tx, now time.Time) ([]recorded, e
 	for rows.Next() {
 		var event recorded
 		if err := rows.Scan(
-			&event.Type, &event.Account, &event.Work, &event.By, &event.Words, &event.RecordedAt,
+			&event.Type, &event.Account, &event.Work, &event.Post, &event.By, &event.Words, &event.RecordedAt,
 		); err != nil {
 			return nil, fmt.Errorf("read a notification event: %w", err)
 		}
@@ -133,8 +134,8 @@ func takeDueEvents(ctx context.Context, tx pgx.Tx, now time.Time) ([]recorded, e
 // a recommendation taken back and made again is told once
 func writeEntries(ctx context.Context, tx pgx.Tx, event recorded) error {
 	if _, err := tx.Exec(ctx, `
-		insert into notifications (id, account_id, type, work_id, words, created_at, by_id)
-		select gen_random_uuid(), hearer.account_id, $1, $2, $3, $4, $6
+		insert into notifications (id, account_id, type, work_id, words, created_at, by_id, post_id)
+		select gen_random_uuid(), hearer.account_id, $1, $2, $3, $4, $6, $7
 		  from (
 			select $5::uuid where $5::uuid is not null
 			union all
@@ -144,6 +145,9 @@ func writeEntries(ctx context.Context, tx pgx.Tx, event recorded) error {
 			union all
 			select account_id from work_follows
 			 where work_id = $2 and state = 'following' and $5::uuid is null and $1 <> 'work_published'
+			union all
+			select id from users
+			 where $7::uuid is not null and id <> $6 and closing_since is null
 		  ) hearer (account_id)
 		 where not exists (select from stopped_notifications stopped
 		                    where stopped.account_id = hearer.account_id and stopped.type = $1)
@@ -154,7 +158,7 @@ func writeEntries(ctx context.Context, tx pgx.Tx, event recorded) error {
 		do update set words = excluded.words,
 		              created_at = excluded.created_at,
 		              update_count = notifications.update_count + 1
-	`, event.Type, event.Work, event.Words, event.RecordedAt, event.Account, event.By); err != nil {
+	`, event.Type, event.Work, event.Words, event.RecordedAt, event.Account, event.By, event.Post); err != nil {
 		return fmt.Errorf("write the inbox entries for a notification event: %w", err)
 	}
 	return nil

@@ -31,18 +31,11 @@ type announcement struct {
 		URL         string `json:"url"`
 		Timestamp   string `json:"timestamp"`
 		Color       int    `json:"color"`
-		Author      struct {
-			Name string `json:"name"`
-			URL  string `json:"url"`
-		} `json:"author"`
-		Fields []struct {
+		Fields      []struct {
 			Name   string `json:"name"`
 			Value  string `json:"value"`
 			Inline bool   `json:"inline"`
 		} `json:"fields"`
-		Image struct {
-			URL string `json:"url"`
-		} `json:"image"`
 		Footer struct {
 			Text string `json:"text"`
 		} `json:"footer"`
@@ -72,13 +65,10 @@ func announced(t *testing.T, one Announcement) announcement {
 
 func aRelease() Announcement {
 	return Announcement{
-		Title:    "Illarin 2.1 is out",
-		Summary:  "Packs travel with their worldbooks now.",
-		URL:      "https://illarin.test/blog/illarin-2-1",
-		Image:    "https://illarin.test/blog/illarin-2-1/card.png",
-		Category: "Release",
-		Author:   Author{Name: "Aaron", URL: "https://illarin.test/@aaron"},
-		At:       time.Date(2026, 9, 6, 12, 0, 0, 0, time.UTC),
+		Title:   "Illarin 2.1 is out",
+		Summary: "Packs travel with their worldbooks now.",
+		URL:     "https://illarin.test/a/1/history",
+		At:      time.Date(2026, 9, 6, 12, 0, 0, 0, time.UTC),
 	}
 }
 

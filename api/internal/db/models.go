@@ -345,6 +345,7 @@ type InboxEntry struct {
 	ReadAt      pgtype.Timestamptz
 	UpdateCount int32
 	ByID        pgtype.UUID
+	PostID      pgtype.UUID
 }
 
 type LimitCount struct {
@@ -405,6 +406,7 @@ type Notification struct {
 	ReadAt      pgtype.Timestamptz
 	UpdateCount int32
 	ByID        pgtype.UUID
+	PostID      pgtype.UUID
 }
 
 type NotificationEvent struct {
@@ -415,6 +417,7 @@ type NotificationEvent struct {
 	Words      []byte
 	RecordedAt pgtype.Timestamptz
 	ByID       pgtype.UUID
+	PostID     pgtype.UUID
 }
 
 type OauthIdentity struct {
@@ -531,7 +534,7 @@ type PostSchedule struct {
 	UpdatedAt      pgtype.Timestamptz
 	SettledAt      pgtype.Timestamptz
 	Note           string
-	PostToDiscord  bool
+	TellEveryone   bool
 }
 
 type PostSlug struct {

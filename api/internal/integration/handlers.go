@@ -22,31 +22,20 @@ func Register(routes api.Routes, h *Handlers) {
 	routes.Handle(http.MethodGet, "/v1/account/discord-channel", d.JSON, h.owned(api.SignedIn, h.read))
 	routes.Handle(http.MethodPut, "/v1/account/discord-channel", d.JSON, h.owned(api.Verified, h.connect))
 	routes.Handle(http.MethodDelete, "/v1/account/discord-channel", d.JSON, h.owned(api.SignedIn, h.disconnect))
-	routes.Handle(http.MethodGet, "/v1/blog/discord-channel", d.JSON, h.blog(h.read))
-	routes.Handle(http.MethodPut, "/v1/blog/discord-channel", d.JSON, h.blog(h.connect))
-	routes.Handle(http.MethodDelete, "/v1/blog/discord-channel", d.JSON, h.blog(h.disconnect))
 }
 
-type channelAction func(c *gin.Context, owner *uuid.UUID)
+type channelAction func(c *gin.Context, owner uuid.UUID)
 
 func (h *Handlers) owned(who func(*gin.Context, string) (api.Account, bool), act channelAction) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		account, ok := who(c, "connecting Discord")
 		if ok {
-			act(c, &account.ID)
+			act(c, account.ID)
 		}
 	}
 }
 
-func (h *Handlers) blog(act channelAction) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		if _, ok := api.Admin(c, "connecting the blog to Discord"); ok {
-			act(c, nil)
-		}
-	}
-}
-
-func (h *Handlers) read(c *gin.Context, owner *uuid.UUID) {
+func (h *Handlers) read(c *gin.Context, owner uuid.UUID) {
 	connected, err := h.integrations.Connected(c.Request.Context(), owner)
 	if err != nil {
 		api.Fail(c, err, "Illarin could not read the Discord channel.")
@@ -55,7 +44,7 @@ func (h *Handlers) read(c *gin.Context, owner *uuid.UUID) {
 	c.JSON(http.StatusOK, DiscordChannel{Connected: connected})
 }
 
-func (h *Handlers) connect(c *gin.Context, owner *uuid.UUID) {
+func (h *Handlers) connect(c *gin.Context, owner uuid.UUID) {
 	var request DiscordChannelRequest
 	if err := api.DecodeOneJSON(c.Request.Body, &request); err != nil {
 		api.RefuseField(c, http.StatusBadRequest, "address", "Paste a Discord webhook address.")
@@ -73,7 +62,7 @@ func (h *Handlers) connect(c *gin.Context, owner *uuid.UUID) {
 	}
 }
 
-func (h *Handlers) disconnect(c *gin.Context, owner *uuid.UUID) {
+func (h *Handlers) disconnect(c *gin.Context, owner uuid.UUID) {
 	if err := h.integrations.Disconnect(c.Request.Context(), owner); err != nil {
 		api.Fail(c, err, "Illarin could not remove the Discord channel. Try again.")
 		return

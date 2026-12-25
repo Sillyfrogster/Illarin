@@ -169,7 +169,7 @@ func run() error {
 		defer background.Done()
 		alerts.Run(runtimeContext, failures.Job("Sending an alert to staff failed."))
 	}()
-	posts := blog.NewService(pool, images, integrations, cfg.SiteURL)
+	posts := blog.NewService(pool, images)
 	versions := version.NewService(pool, svc)
 	versions.OnPublished(integrations.Announce, version.TellFollowers)
 	githubReleases := upload.NewGitHubReleases(uploads, versions, cfg.LinkingHMACKey)

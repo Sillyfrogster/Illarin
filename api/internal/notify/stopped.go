@@ -27,7 +27,7 @@ func (s *Service) Stopped(ctx context.Context, account uuid.UUID) ([]Notificatio
 }
 
 func (s *Service) SetStopped(ctx context.Context, account uuid.UUID, kind Type, stopped bool) error {
-	if kind != WorkRecommended {
+	if kind != WorkRecommended && kind != PostPublished {
 		return ErrCannotStop
 	}
 	change := `delete from stopped_notifications where account_id = $1 and type = $2`

@@ -264,6 +264,13 @@ func TestAScheduledEditionKeepsItsPicturesAfterTheDraftedChangesDropsThem(t *tes
 	if blob == nil {
 		t.Fatal("cleanup took the picture a scheduled edition still needs")
 	}
+	if stack.runSchedules(t, due.Add(time.Minute)) != 1 {
+		t.Fatal("the scheduled edition did not go live")
+	}
+	live := stack.reader(t, draft.Slug)
+	if answered := stack.fetch(t, live.Media[0].URL); answered.Code != http.StatusOK {
+		t.Fatalf("a picture in a post that went live on time answers %d", answered.Code)
+	}
 }
 
 func hasAction(done []postAction, named string) bool {

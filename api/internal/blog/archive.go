@@ -530,17 +530,21 @@ func normalizeSlug(candidate string) string {
 		case unicode.IsLetter(letter) && letter < unicode.MaxASCII, unicode.IsDigit(letter) && letter < unicode.MaxASCII:
 			out.WriteRune(letter)
 			previousHyphen = false
-		case previousHyphen:
+		case previousHyphen, letter == '\'', letter == '’':
 			continue
 		default:
 			out.WriteRune('-')
 			previousHyphen = true
 		}
-		if out.Len() >= postSlugLimit {
-			break
-		}
 	}
-	return strings.Trim(out.String(), "-")
+	slug := strings.Trim(out.String(), "-")
+	if len(slug) <= postSlugLimit {
+		return slug
+	}
+	if at := strings.LastIndexByte(slug[:postSlugLimit+1], '-'); at > 0 {
+		return slug[:at]
+	}
+	return slug[:postSlugLimit]
 }
 
 func checkSlug(candidate string) (string, error) {

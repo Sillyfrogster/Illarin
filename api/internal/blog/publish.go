@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/integration/discord"
+	"github.com/Sillyfrogster/Illarin/api/internal/notify"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -35,7 +35,7 @@ func (s *Service) PublishPost(
 	editor Editor,
 	id uuid.UUID,
 	version int,
-	announcement Announcement,
+	tellEveryone bool,
 ) (Post, error) {
 	current, err := s.post(ctx, id)
 	if err != nil {
@@ -69,7 +69,7 @@ func (s *Service) PublishPost(
 	if err := carryUsesForward(ctx, tx, id, revisionID); err != nil {
 		return Post{}, err
 	}
-	err = s.makePublic(ctx, tx, locked, revisionID, editor.ID, locked.Slug, announcement)
+	err = makePublic(ctx, tx, locked, revisionID, editor.ID, locked.Slug, tellEveryone)
 	if err != nil {
 		return Post{}, err
 	}
@@ -90,14 +90,14 @@ func (s *Service) PublishPost(
 	return s.post(ctx, id)
 }
 
-func (s *Service) makePublic(
+func makePublic(
 	ctx context.Context,
 	tx pgx.Tx,
 	locked working,
 	revisionID uuid.UUID,
 	actor uuid.UUID,
 	address string,
-	announcement Announcement,
+	tellEveryone bool,
 ) error {
 	firstTime := locked.PublishedAt == nil
 	_, err := tx.Exec(ctx, `
@@ -120,45 +120,12 @@ func (s *Service) makePublic(
 			return err
 		}
 	}
-	if !firstTime || !announcement.Discord {
+	if !firstTime || !tellEveryone {
 		return nil
 	}
-	said, err := s.discordAnnouncement(ctx, tx, locked.ID, revisionID, address)
-	if err != nil {
-		return err
-	}
-	return s.discord.Queue(ctx, tx, nil, said)
-}
-
-func (s *Service) discordAnnouncement(
-	ctx context.Context,
-	tx pgx.Tx,
-	postID, revisionID uuid.UUID,
-	address string,
-) (discord.Announcement, error) {
-	said := discord.Announcement{URL: s.postAddress(address), At: s.now()}
-	var linkCard *uuid.UUID
-	err := tx.QueryRow(ctx, `
-		select revision.title, revision.summary, category.label, revision.link_card_media_id
-		  from post_revisions revision
-		  join blog_categories category on category.id = revision.category_id
-		 where revision.id = $1
-	`, revisionID).Scan(&said.Title, &said.Summary, &said.Category, &linkCard)
-	if err != nil {
-		return said, fmt.Errorf("read the post to announce: %w", err)
-	}
-	if linkCard != nil {
-		said.Image = said.URL + "/card.png"
-	}
-	byline, err := readByline(ctx, tx, postID)
-	if err != nil {
-		return said, err
-	}
-	said.Author = discord.Author{Name: byline.DisplayName, URL: s.profileAddress(byline.Handle)}
-	if said.Author.Name == "" {
-		said.Author.Name = byline.Handle
-	}
-	return said, nil
+	return notify.Record(ctx, tx, notify.Event{
+		Type: notify.PostPublished, Post: &locked.ID, By: &locked.AuthorID,
+	})
 }
 
 func (s *Service) PublishedPost(ctx context.Context, slug string) (PublicPost, error) {
@@ -316,13 +283,13 @@ func lockRemovedPost(ctx context.Context, tx pgx.Tx, id uuid.UUID) (working, err
 }
 
 func readyToPublish(locked working) error {
-	if _, err := checkTitle(locked.Title); err != nil {
-		return err
+	if locked.Title == "" {
+		return FieldError{Field: "title", Message: "Give the post a title."}
 	}
 	if locked.Summary == "" {
 		return FieldError{
 			Field:   "summary",
-			Message: "Write the summary readers see before the article.",
+			Message: "Write a short description. Readers see it in the list and under the title.",
 		}
 	}
 	if locked.Slug == "" {
@@ -330,6 +297,12 @@ func readyToPublish(locked working) error {
 	}
 	if strings.TrimSpace(locked.Body) == "" {
 		return FieldError{Field: "body", Message: "Write the post before publishing it."}
+	}
+	if locked.HeaderMediaID != nil && (locked.HeaderAlt == nil || *locked.HeaderAlt == "") {
+		return FieldError{
+			Field:   "header.alt",
+			Message: "Describe the picture at the top for readers who can't see it.",
+		}
 	}
 	return checkBody(locked.Body)
 }
@@ -697,7 +670,11 @@ func (s *Service) RepublishPost(
 	if locked.Status != StatusUnpublished {
 		return Post{}, ErrPostNotUnpublished
 	}
-	if _, err := lockedRevision(ctx, tx, id, revisionID); err != nil {
+	kept, err := lockedRevision(ctx, tx, id, revisionID)
+	if err != nil {
+		return Post{}, err
+	}
+	if err := readyToPublish(kept); err != nil {
 		return Post{}, err
 	}
 	unpublished, err := publicRevision(ctx, tx, id)
@@ -756,12 +733,6 @@ type said struct {
 
 func checkUnpublishing(reason, explanation string) (said, error) {
 	held := said{reason: oneParagraph(reason), explanation: oneParagraph(explanation)}
-	if held.reason == "" {
-		return said{}, FieldError{
-			Field:   "reason",
-			Message: "Say why the post is coming down. Only Illarin reads this.",
-		}
-	}
 	if len(held.reason) > unpublishingTextLimit {
 		return said{}, FieldError{
 			Field:   "reason",

@@ -1,4 +1,3 @@
-// Package integration keeps each creator's Discord channel and the blog's, and posts announcements to them.
 package integration
 
 import (
@@ -30,7 +29,6 @@ type Service struct {
 	now     func() time.Time
 }
 
-// NewService posts through the given client; a nil owner anywhere below means the blog
 func NewService(pool *pgxpool.Pool, sealing secrets.Key, client *http.Client, site string) *Service {
 	return &Service{
 		pool: pool, sealing: sealing, client: client,
@@ -39,10 +37,10 @@ func NewService(pool *pgxpool.Pool, sealing secrets.Key, client *http.Client, si
 }
 
 // Connected reports whether the owner has a Discord channel
-func (s *Service) Connected(ctx context.Context, owner *uuid.UUID) (bool, error) {
+func (s *Service) Connected(ctx context.Context, owner uuid.UUID) (bool, error) {
 	var found bool
 	err := s.pool.QueryRow(ctx, `
-		select exists (select 1 from discord_webhooks where owner_id is not distinct from $1)
+		select exists (select 1 from discord_webhooks where owner_id = $1)
 	`, owner).Scan(&found)
 	if err != nil {
 		return false, fmt.Errorf("read the Discord channel: %w", err)
@@ -51,7 +49,7 @@ func (s *Service) Connected(ctx context.Context, owner *uuid.UUID) (bool, error)
 }
 
 // Connect saves the owner's Discord webhook address, replacing any earlier one
-func (s *Service) Connect(ctx context.Context, owner *uuid.UUID, raw string) error {
+func (s *Service) Connect(ctx context.Context, owner uuid.UUID, raw string) error {
 	capability, err := discord.ReadCapability(raw)
 	if err != nil {
 		return ErrNotDiscord
@@ -62,7 +60,7 @@ func (s *Service) Connect(ctx context.Context, owner *uuid.UUID, raw string) err
 	}
 	changed, err := s.pool.Exec(ctx, `
 		update discord_webhooks set address = $2, updated_at = now()
-		 where owner_id is not distinct from $1
+		 where owner_id = $1
 	`, owner, sealed)
 	if err != nil {
 		return fmt.Errorf("replace the Discord address: %w", err)
@@ -79,26 +77,11 @@ func (s *Service) Connect(ctx context.Context, owner *uuid.UUID, raw string) err
 }
 
 // Disconnect forgets the owner's Discord channel and anything still waiting to go to it
-func (s *Service) Disconnect(ctx context.Context, owner *uuid.UUID) error {
+func (s *Service) Disconnect(ctx context.Context, owner uuid.UUID) error {
 	if _, err := s.pool.Exec(ctx, `
-		delete from discord_webhooks where owner_id is not distinct from $1
+		delete from discord_webhooks where owner_id = $1
 	`, owner); err != nil {
 		return fmt.Errorf("remove the Discord address: %w", err)
-	}
-	return nil
-}
-
-// Queue posts one announcement to the owner's channel after the transaction commits, if there is a channel
-func (s *Service) Queue(ctx context.Context, tx pgx.Tx, owner *uuid.UUID, said discord.Announcement) error {
-	body, err := said.Body()
-	if err != nil {
-		return err
-	}
-	if _, err := tx.Exec(ctx, `
-		insert into discord_posts (webhook_id, body)
-		select id, $2 from discord_webhooks where owner_id is not distinct from $1
-	`, owner, body); err != nil {
-		return fmt.Errorf("queue the Discord post: %w", err)
 	}
 	return nil
 }
@@ -141,8 +124,17 @@ type publicWork struct {
 
 func (s *Service) queueWork(ctx context.Context, tx pgx.Tx, shown publicWork) error {
 	shown.At = s.now()
-	shown.Footer = discord.Site
-	return s.Queue(ctx, tx, &shown.owner, shown.Announcement)
+	body, err := shown.Body()
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
+		insert into discord_posts (webhook_id, body)
+		select id, $2 from discord_webhooks where owner_id = $1
+	`, shown.owner, body); err != nil {
+		return fmt.Errorf("queue the Discord post: %w", err)
+	}
+	return nil
 }
 
 func readPublic(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (publicWork, bool, error) {

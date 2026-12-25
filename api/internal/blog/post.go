@@ -69,6 +69,8 @@ type Post struct {
 	Byline          *Byline
 	FormerAddresses []string
 	Version         int
+	// true when the writing differs from what readers have
+	Changed         bool
 	PublishedAt     *time.Time
 	UpdatedPublicAt *time.Time
 	CreatedAt       time.Time
@@ -163,7 +165,7 @@ func (s *Service) CreatePost(ctx context.Context, editor Editor, in PostEdit) (P
 		insert into posts (id, author_id, category_id, title, slug, body)
 		values ($1, $2, $3, $4, $5, '')
 	`, id, editor.ID, category.ID, title,
-		freeSlug(ctx, tx, normalizeSlug(title)))
+		nullable(freeSlug(ctx, tx, id, normalizeSlug(title))))
 	if err != nil {
 		return Post{}, fmt.Errorf("create post: %w", err)
 	}
@@ -266,13 +268,16 @@ func (s *Service) checkDraftedChanges(
 		return edition{}, err
 	}
 	summary := strings.TrimSpace(in.Summary)
-	if len(summary) > summaryLimit {
+	if len([]rune(summary)) > summaryLimit {
 		return edition{}, FieldError{
 			Field:   "summary",
-			Message: fmt.Sprintf("Keep the summary under %d characters.", summaryLimit),
+			Message: fmt.Sprintf("Keep the short description to %d characters or fewer.", summaryLimit),
 		}
 	}
 	slug := normalizeSlug(in.Slug)
+	if slug == "" && current.PublishedAt == nil {
+		slug = freeSlug(ctx, s.pool, current.ID, normalizeSlug(title))
+	}
 	if current.PublishedAt != nil && slug != current.Slug {
 		return edition{}, ErrSlugLocked
 	}
@@ -331,33 +336,30 @@ func (s *Service) mayManage(ctx context.Context, editor Editor, found Post) erro
 
 func checkTitle(candidate string) (string, error) {
 	title := strings.TrimSpace(candidate)
-	if title == "" || len(title) > titleLimit {
+	if len([]rune(title)) > titleLimit {
 		return "", FieldError{
 			Field:   "title",
-			Message: fmt.Sprintf("Give the post a title of up to %d characters.", titleLimit),
+			Message: fmt.Sprintf("Keep the title to %d characters or fewer.", titleLimit),
 		}
 	}
 	return title, nil
 }
 
-func freeSlug(ctx context.Context, tx pgx.Tx, candidate string) *string {
+func freeSlug(ctx context.Context, reader queryRower, postID uuid.UUID, candidate string) string {
 	if candidate == "" || reservedSlugs[candidate] {
-		return nil
+		return ""
 	}
 	for attempt := range 20 {
 		trying := candidate
 		if attempt > 0 {
-			trying = fmt.Sprintf("%s-%d", candidate, attempt+1)
+			ending := fmt.Sprintf("-%d", attempt+1)
+			trying = candidate[:min(len(candidate), postSlugLimit-len(ending))] + ending
 		}
-		taken, err := addressTaken(ctx, tx, uuid.Nil, trying)
-		if err != nil {
-			return nil
-		}
-		if !taken {
-			return &trying
+		if taken, err := addressTaken(ctx, reader, postID, trying); err == nil && !taken {
+			return trying
 		}
 	}
-	return nil
+	return ""
 }
 
 func headerMediaID(header *Header) *uuid.UUID {
@@ -579,6 +581,12 @@ func (s *Service) attachWorkingMedia(ctx context.Context, posts []Post) error {
 	return nil
 }
 
+const differs = `(post.title, post.summary, post.body, post.category_id, post.header_media_id,
+		        coalesce(post.header_alt, ''), coalesce(post.header_caption, ''), post.link_card_media_id)
+		       is distinct from
+		       (revision.title, revision.summary, revision.body, revision.category_id, revision.header_media_id,
+		        coalesce(revision.header_alt, ''), coalesce(revision.header_caption, ''), revision.link_card_media_id)`
+
 const selectPosts = `
 	select post.id, author.id, author.username,
 	       category.id, category.slug, category.label, category.position,
@@ -589,8 +597,10 @@ const selectPosts = `
 	       post.link_card_media_id, post.public_revision_id,
 	       post.working_version, post.published_at, post.updated_public_at,
 	       post.deleted_at, post.recoverable_until, remover.username,
-	       post.created_at, post.updated_at
+	       post.created_at, post.updated_at,
+	       coalesce(` + differs + `, false)
 	  from posts post
+	  left join post_revisions revision on revision.id = post.public_revision_id
 	  join users author on author.id = post.author_id
 	  left join users remover on remover.id = post.deleted_by
 	  join blog_categories category on category.id = post.category_id
@@ -613,7 +623,7 @@ func scanPost(rows pgx.Rows) (Post, error) {
 		&one.PublicRevision,
 		&one.Version, &one.PublishedAt, &one.UpdatedPublicAt,
 		&deletedAt, &recoverableUntil, &remover,
-		&one.CreatedAt, &one.UpdatedAt,
+		&one.CreatedAt, &one.UpdatedAt, &one.Changed,
 	)
 	if err != nil {
 		return Post{}, fmt.Errorf("read a post: %w", err)
@@ -731,8 +741,9 @@ func (s *Service) PostImageSize(
 		       exists (select 1
 		                 from post_media_uses use
 		                 join post_revisions revision on revision.id = use.revision_id
-		                where use.media_id = media.id and revision.captured_for = $2
-		                  and exists (select 1 from posts where id = media.post_id and deleted_at is null))
+		                join posts post on post.id = use.post_id
+		                where use.media_id = media.id and post.deleted_at is null
+		                  and (revision.captured_for = $2 or revision.id = post.public_revision_id))
 		  from post_media media
 		  join blobs blob on blob.id = media.blob_id
 		 where media.id = $1
@@ -788,10 +799,10 @@ func (s *Service) checkPlacement(
 			return placed{}, err
 		}
 		alt := strings.TrimSpace(in.Header.Alt)
-		if alt == "" || len([]rune(alt)) > headerTextLimit {
+		if len([]rune(alt)) > headerTextLimit {
 			return placed{}, FieldError{
 				Field:   "header.alt",
-				Message: "Describe the header picture for a reader who cannot see it.",
+				Message: fmt.Sprintf("Keep the description to %d characters or fewer.", headerTextLimit),
 			}
 		}
 		caption := strings.TrimSpace(in.Header.Caption)

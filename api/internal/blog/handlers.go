@@ -34,6 +34,7 @@ func Register(routes api.Routes, h *Handlers) {
 	routes.Handle(http.MethodPost, "/v1/blog/posts/:id/media", d.Upload, h.AddPostMedia)
 	routes.Handle(http.MethodGet, "/v1/blog/posts/:id/revisions", d.JSON, h.ListPostRevisions)
 	routes.Handle(http.MethodPost, "/v1/blog/posts/:id/revisions", d.JSON, h.CheckpointPost)
+	routes.Handle(http.MethodGet, "/v1/blog/posts/:id/revisions/:revisionId", d.JSON, h.ReadPostRevision)
 	routes.Handle(http.MethodPost, "/v1/blog/posts/:id/revisions/:revisionId/restore", d.JSON, h.RestorePostRevision)
 	routes.Handle(http.MethodGet, "/v1/blog/posts/:id/history", d.JSON, h.ReadPostHistory)
 	routes.Handle(http.MethodPost, "/v1/blog/posts/:id/publish", d.JSON, h.PublishPost)

@@ -82,6 +82,55 @@ func (s *Service) Revisions(ctx context.Context, editor Editor, id uuid.UUID) ([
 	return kept, nil
 }
 
+type RevisionContents struct {
+	Revision
+	Body   string
+	Header *Header
+	Media  []PostMedia
+}
+
+func (s *Service) RevisionContents(
+	ctx context.Context,
+	editor Editor,
+	id, revisionID uuid.UUID,
+) (RevisionContents, error) {
+	current, err := s.post(ctx, id)
+	if err != nil {
+		return RevisionContents{}, err
+	}
+	if err := s.mayManage(ctx, editor, current); err != nil {
+		return RevisionContents{}, err
+	}
+	about, err := s.revision(ctx, id, revisionID)
+	if err != nil {
+		return RevisionContents{}, err
+	}
+	kept := RevisionContents{Revision: about}
+	var headerID *uuid.UUID
+	var alt, caption *string
+	err = s.pool.QueryRow(ctx, `
+		select body, header_media_id, header_alt, header_caption from post_revisions where id = $1
+	`, revisionID).Scan(&kept.Body, &headerID, &alt, &caption)
+	if err != nil {
+		return RevisionContents{}, fmt.Errorf("read what a kept edition says: %w", err)
+	}
+	kept.Header = scanHeader(headerID, alt, caption)
+	rows, err := s.pool.Query(ctx, `
+		select media.id, media.post_id, media.purpose, media.width, media.height
+		  from post_media_uses use
+		  join post_media media on media.id = use.media_id
+		 where use.revision_id = $1 and media.blob_id is not null
+	`, revisionID)
+	if err != nil {
+		return RevisionContents{}, fmt.Errorf("read the pictures of a kept edition: %w", err)
+	}
+	kept.Media, err = pgx.CollectRows(rows, pgx.RowToStructByPos[PostMedia])
+	if err != nil {
+		return RevisionContents{}, fmt.Errorf("read the pictures of a kept edition: %w", err)
+	}
+	return kept, nil
+}
+
 func (s *Service) Checkpoint(
 	ctx context.Context,
 	editor Editor,

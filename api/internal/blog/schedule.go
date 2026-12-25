@@ -31,11 +31,11 @@ var (
 )
 
 const (
-	stoppedBySwitch       = "The writer switch behind this post was turned off."
-	stoppedByAddress      = "Another post took this address before the edition went live."
-	stoppedByFailure      = "Illarin could not publish this edition."
-	stoppedByUnpublishing = "The post left public view before this edition went live."
-	stoppedByDeletion     = "The post was deleted before this edition went live."
+	stoppedBySwitch       = "Its writer can no longer write for the blog."
+	stoppedByAddress      = "Another post took its address first."
+	stoppedByFailure      = "Illarin couldn't publish it."
+	stoppedByUnpublishing = "The post was unpublished first."
+	stoppedByDeletion     = "The post was deleted first."
 )
 
 type Schedule struct {
@@ -47,6 +47,9 @@ type Schedule struct {
 	StoppedBecause string
 	CreatedBy      string
 	CreatedAt      time.Time
+	TellEveryone   bool
+	// true when the writing changed after this revision was kept
+	Behind bool
 }
 
 func (s *Service) SchedulePost(
@@ -55,7 +58,7 @@ func (s *Service) SchedulePost(
 	id uuid.UUID,
 	version int,
 	at time.Time,
-	announcement Announcement,
+	tellEveryone bool,
 ) (Post, error) {
 	current, err := s.post(ctx, id)
 	if err != nil {
@@ -94,9 +97,9 @@ func (s *Service) SchedulePost(
 	}
 	scheduleID := uuid.New()
 	_, err = tx.Exec(ctx, `
-		insert into post_schedules (id, post_id, revision_id, due_at, created_by, post_to_discord)
+		insert into post_schedules (id, post_id, revision_id, due_at, created_by, tell_everyone)
 		values ($1, $2, $3, $4, $5, $6)
-	`, scheduleID, id, revisionID, at.UTC(), editor.ID, announcement.Discord)
+	`, scheduleID, id, revisionID, at.UTC(), editor.ID, tellEveryone)
 	if isUniqueViolation(err) {
 		return Post{}, ErrAlreadyScheduled
 	}
@@ -122,7 +125,7 @@ func (s *Service) ReplaceSchedule(
 	editor Editor,
 	id, revisionID uuid.UUID,
 	at time.Time,
-	announcement Announcement,
+	tellEveryone bool,
 ) (Post, error) {
 	current, err := s.post(ctx, id)
 	if err != nil {
@@ -152,10 +155,10 @@ func (s *Service) ReplaceSchedule(
 	}
 	_, err = tx.Exec(ctx, `
 		update post_schedules
-		   set revision_id = $2, due_at = $3, post_to_discord = $4, attempts = 0,
+		   set revision_id = $2, due_at = $3, tell_everyone = $4, attempts = 0,
 		       lease_token = null, lease_expires_at = null, updated_at = now()
 		 where id = $1
-	`, waiting, revisionID, at.UTC(), announcement.Discord)
+	`, waiting, revisionID, at.UTC(), tellEveryone)
 	if err != nil {
 		return Post{}, fmt.Errorf("replace the scheduled edition: %w", err)
 	}
@@ -249,7 +252,7 @@ type leased struct {
 	PostID     uuid.UUID
 	RevisionID uuid.UUID
 	CreatedBy  *uuid.UUID
-	Discord    bool
+	Tell       bool
 	Token      uuid.UUID
 	Tries      int
 }
@@ -274,9 +277,9 @@ func (s *Service) leaseDueSchedule(ctx context.Context, now time.Time) (leased, 
 		  from candidate
 		 where schedule.id = candidate.id
 		returning schedule.id, schedule.post_id, schedule.revision_id,
-		          schedule.created_by, schedule.post_to_discord, schedule.attempts
+		          schedule.created_by, schedule.tell_everyone, schedule.attempts
 	`, now, held.Token, now.Add(ScheduleLease), SchedulePending, SchedulePublishing).Scan(
-		&held.ID, &held.PostID, &held.RevisionID, &held.CreatedBy, &held.Discord, &held.Tries,
+		&held.ID, &held.PostID, &held.RevisionID, &held.CreatedBy, &held.Tell, &held.Tries,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return leased{}, false, nil
@@ -319,8 +322,7 @@ func (s *Service) publishLeased(ctx context.Context, held leased) error {
 		}
 		return commitScheduleRun(ctx, tx)
 	}
-	err = s.makePublic(ctx, tx, locked, held.RevisionID, actorOf(held, locked), kept.Slug,
-		Announcement{Discord: held.Discord})
+	err = makePublic(ctx, tx, locked, held.RevisionID, actorOf(held, locked), kept.Slug, held.Tell)
 	if err != nil {
 		return err
 	}
@@ -489,9 +491,11 @@ func (s *Service) attachSchedules(ctx context.Context, posts []Post) error {
 		select distinct on (schedule.post_id)
 		       schedule.post_id, schedule.id, schedule.revision_id, revision.number,
 		       schedule.due_at, schedule.state, schedule.stopped_because,
-		       maker.username, schedule.created_at
+		       maker.username, schedule.created_at, schedule.tell_everyone,
+		       `+differs+`
 		  from post_schedules schedule
 		  join post_revisions revision on revision.id = schedule.revision_id
+		  join posts post on post.id = schedule.post_id
 		  left join users maker on maker.id = schedule.created_by
 		 where schedule.post_id = any($1)
 		 order by schedule.post_id, schedule.created_at desc
@@ -508,6 +512,7 @@ func (s *Service) attachSchedules(ctx context.Context, posts []Post) error {
 		err := rows.Scan(
 			&postID, &one.ID, &one.RevisionID, &one.RevisionNumber,
 			&one.At, &one.State, &because, &maker, &one.CreatedAt,
+			&one.TellEveryone, &one.Behind,
 		)
 		if err != nil {
 			return fmt.Errorf("read what a post is waiting to publish: %w", err)

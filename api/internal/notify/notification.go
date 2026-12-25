@@ -29,6 +29,7 @@ const (
 	ReportCleared     Type = "report_cleared"
 	WorkRecommended   Type = "work_recommended"
 	DeliveryFailed    Type = "delivery_failed"
+	PostPublished     Type = "post_published"
 )
 
 // Words is what a notification shows, kept as it read when the change happened.
@@ -43,11 +44,12 @@ type Words struct {
 	ConnectedAppID *uuid.UUID `json:"connectedAppId,omitempty"`
 }
 
-// Event is one change to tell people about. Without an account, the fan-out tells the work's followers about an update and the creator's followers about a first publication.
+// without an account it goes to the followers of the work or its creator, or to everyone for a post
 type Event struct {
 	Type    Type
 	Account *uuid.UUID
 	Work    *uuid.UUID
+	Post    *uuid.UUID
 	By      *uuid.UUID
 	Wait    time.Duration
 	Words   Words
@@ -60,9 +62,9 @@ func Record(ctx context.Context, tx pgx.Tx, event Event) error {
 		return fmt.Errorf("encode the notification's words: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `
-		insert into notification_events (id, type, account_id, work_id, words, by_id, recorded_at)
-		values ($1, $2, $3, $4, $5, $6, now() + $7::interval)
-	`, uuid.New(), event.Type, event.Account, event.Work, words, event.By, event.Wait); err != nil {
+		insert into notification_events (id, type, account_id, work_id, words, by_id, recorded_at, post_id)
+		values ($1, $2, $3, $4, $5, $6, now() + $7::interval, $8)
+	`, uuid.New(), event.Type, event.Account, event.Work, words, event.By, event.Wait, event.Post); err != nil {
 		return fmt.Errorf("record a notification event: %w", err)
 	}
 	return nil

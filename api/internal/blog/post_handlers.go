@@ -180,7 +180,7 @@ func (h *Handlers) PublishPost(c *gin.Context) {
 	}
 	published, err := h.blog.PublishPost(
 		c.Request.Context(), editor, id, request.Version,
-		announcementOf(request.Discord),
+		request.TellEveryone,
 	)
 	if err != nil {
 		h.postError(c, err)
@@ -398,6 +398,7 @@ func (h *Handlers) toAPIPost(found Post) PostResponse {
 		Media:           showPostMedia(found.Media, h.blog.SignPrivate),
 		FormerAddresses: found.FormerAddresses,
 		Version:         found.Version,
+		Changed:         found.Changed,
 		Author:          PostAuthor{Handle: found.Author.Handle},
 		PublishedAt:     found.PublishedAt,
 		UpdatedPublicAt: found.UpdatedPublicAt,
@@ -597,6 +598,7 @@ type PostResponse struct {
 	UpdatedPublicAt  *time.Time          `json:"updatedPublicAt,omitempty"`
 	Version          int                 `json:"version"`
 	Unpublishing     *PostUnpublishing   `json:"unpublishing,omitempty"`
+	Changed          bool                `json:"changed"`
 }
 
 type PostArchive struct {
@@ -702,8 +704,8 @@ type PublicPostResponse struct {
 }
 
 type PublishPostRequest struct {
-	Discord *bool `json:"discord,omitempty"`
-	Version int   `json:"version"`
+	TellEveryone bool `json:"tellEveryone"`
+	Version      int  `json:"version"`
 }
 
 type SavePostRequest struct {

@@ -174,7 +174,7 @@ func (s *Service) deliver(ctx context.Context, kind Kind, via Via, one Alert) er
 		return fmt.Errorf("open an alert address: %w", err)
 	}
 	body, err := discord.Announcement{
-		Title: one.Title, Summary: one.Line, URL: link, At: time.Now(), Footer: discord.Site,
+		Title: one.Title, Summary: one.Line, URL: link, At: time.Now(),
 	}.Body()
 	if err != nil {
 		return err

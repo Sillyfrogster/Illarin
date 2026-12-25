@@ -27,7 +27,7 @@ func (h *Handlers) SchedulePost(c *gin.Context) {
 	}
 	scheduled, err := h.blog.SchedulePost(
 		c.Request.Context(), editor, id, request.Version, request.At,
-		announcementOf(request.Discord),
+		request.TellEveryone,
 	)
 	if err != nil {
 		h.scheduleError(c, err)
@@ -53,7 +53,7 @@ func (h *Handlers) ReplacePostSchedule(c *gin.Context) {
 	}
 	replaced, err := h.blog.ReplaceSchedule(
 		c.Request.Context(), editor, id, request.RevisionId, request.At,
-		announcementOf(request.Discord),
+		request.TellEveryone,
 	)
 	if err != nil {
 		h.scheduleError(c, err)
@@ -106,6 +106,8 @@ func toAPISchedule(found *Schedule) *PostSchedule {
 		State:          PostScheduleState(found.State),
 		CreatedBy:      found.CreatedBy,
 		CreatedAt:      found.CreatedAt,
+		TellEveryone:   found.TellEveryone,
+		Behind:         found.Behind,
 	}
 	if found.StoppedBecause != "" {
 		shown.StoppedBecause = pointer(found.StoppedBecause)
@@ -122,6 +124,8 @@ type PostSchedule struct {
 	RevisionNumber int               `json:"revisionNumber"`
 	State          PostScheduleState `json:"state"`
 	StoppedBecause *string           `json:"stoppedBecause,omitempty"`
+	TellEveryone   bool              `json:"tellEveryone"`
+	Behind         bool              `json:"behind"`
 }
 
 type PostScheduleState string
@@ -135,18 +139,13 @@ const (
 )
 
 type ReplacePostScheduleRequest struct {
-	At         time.Time `json:"at"`
-	Discord    *bool     `json:"discord,omitempty"`
-	RevisionId uuid.UUID `json:"revisionId"`
+	At           time.Time `json:"at"`
+	TellEveryone bool      `json:"tellEveryone"`
+	RevisionId   uuid.UUID `json:"revisionId"`
 }
 
 type SchedulePostRequest struct {
-	At      time.Time `json:"at"`
-	Discord *bool     `json:"discord,omitempty"`
-	Version int       `json:"version"`
-}
-
-// announcementOf posts to Discord unless the request turned it off
-func announcementOf(discord *bool) Announcement {
-	return Announcement{Discord: discord == nil || *discord}
+	At           time.Time `json:"at"`
+	TellEveryone bool      `json:"tellEveryone"`
+	Version      int       `json:"version"`
 }
