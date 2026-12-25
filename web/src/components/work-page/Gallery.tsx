@@ -133,9 +133,7 @@ export function Gallery({
             Expressions
           </h3>
           <section
-            className={cn(
-              "bleed flex gap-3 overflow-x-auto [scrollbar-width:none]",
-            )}
+            className="faces bleed flex gap-3 overflow-x-auto [scrollbar-width:none]"
             // biome-ignore lint/a11y/noNoninteractiveTabindex: A row that scrolls has to take the arrow keys.
             tabIndex={0}
             aria-label="Expressions"

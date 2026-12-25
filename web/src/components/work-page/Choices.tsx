@@ -79,8 +79,9 @@ function Dot({ on = false }: { on?: boolean }) {
   return (
     <span
       aria-hidden="true"
+      data-on={on}
       className={cn(
-        "inline-block size-2.5 shrink-0 rounded-full",
+        "dot inline-block size-2.5 shrink-0 rounded-full",
         on ? "bg-accent" : "border-[1.5px] border-ink/45",
       )}
     />

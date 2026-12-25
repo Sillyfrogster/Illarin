@@ -14,11 +14,14 @@ import {
   type MouseEvent,
   type ReactNode,
   useEffect,
+  useEffectEvent,
   useId,
   useRef,
   useState,
 } from "react";
 import { PublishBar } from "@/components/owner/PublishBar";
+import { THEMES } from "@/components/page-theme/themes";
+import { SupportButterfly } from "@/components/support/SupportButterfly";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import {
@@ -46,7 +49,10 @@ import {
   swatch,
   themeStyle,
   toneOf,
+  WORN,
+  type Worn,
 } from "@/lib/page-theme";
+import { supporter } from "@/lib/support";
 import { framed } from "./Art";
 import type { From } from "./glide";
 import { useKinds, useLabel } from "./Piece";
@@ -57,17 +63,18 @@ const TABS = [
   { value: "style", label: "Style" },
   { value: "sections", label: "Sections" },
 ] as const;
-type Tab = (typeof TABS)[number]["value"] | "details";
+type Tab = (typeof TABS)[number]["value"] | "details" | "theme";
 
 export const FIELD =
   "w-full rounded-(--radius-control) bg-fill px-3.5 py-2.5 text-ui text-ink outline-none placeholder:text-mute focus:ring-2 focus:ring-accent";
 const CHOICE =
   "cursor-pointer rounded-(--radius-control) bg-fill text-ui font-medium text-ink/85 hover:bg-fill-hover hover:text-ink aria-pressed:ring-2 aria-pressed:ring-accent";
 
-const point = (event: MouseEvent<HTMLElement>): From => {
-  const box = event.currentTarget.getBoundingClientRect();
+const middleOf = (one: Element): From => {
+  const box = one.getBoundingClientRect();
   return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
 };
+const point = (event: MouseEvent<HTMLElement>) => middleOf(event.currentTarget);
 
 export function Customize({
   canUndo,
@@ -82,24 +89,28 @@ export function Customize({
   onReset: (from: From) => void;
   onUndo: () => void;
 }) {
-  const { Details, editing, Layouts: Own, pick, picked } = usePage();
+  const {
+    Details,
+    editing,
+    Layouts: Own,
+    pick,
+    picked,
+    view,
+    wears,
+  } = usePage();
   const [tab, setTab] = useState<Tab>(Details ? "details" : "layout");
+  const themed = wears !== "none";
   const [saving, setSaving] = useState(false);
   const body = useRef<HTMLDivElement>(null);
-  const hasDetails = Boolean(Details);
-  useEffect(() => {
-    if (!picked) return;
-    setTab(
-      picked === "top"
-        ? "layout"
-        : picked === "title"
-          ? hasDetails
-            ? "details"
-            : "style"
-          : "sections",
-    );
+  const follow = useEffectEvent((part: string) => {
+    if (part === "top") setTab(themed ? "theme" : "layout");
+    else if (part === "title") setTab(Details ? "details" : "style");
+    else setTab("sections");
     body.current?.scrollTo(0, 0);
-  }, [hasDetails, picked]);
+  });
+  useEffect(() => {
+    if (picked) follow(picked);
+  }, [picked]);
 
   async function finish() {
     setSaving(true);
@@ -110,6 +121,12 @@ export function Customize({
   }
 
   if (!editing) return null;
+  const show = (next: Tab) => {
+    setTab(next);
+    pick();
+    body.current?.scrollTo(0, 0);
+  };
+  const taken = <Taken onShow={() => show("theme")} />;
   return (
     <aside
       aria-label="Customize page"
@@ -119,14 +136,13 @@ export function Customize({
       <div className="border-b border-rule px-5 py-3">
         <Segmented
           aria-label="Customize"
-          className="w-full [&>button]:min-w-0 [&>button]:px-1"
-          onValueChange={(next) => {
-            setTab(next);
-            pick();
-            body.current?.scrollTo(0, 0);
-          }}
+          className="w-full max-[24rem]:[&>button]:px-0.5 max-[24rem]:[&>button]:text-meta [&>button]:min-w-0 [&>button]:flex-auto [&>button]:px-1"
+          onValueChange={show}
           options={[
             ...(Details ? [{ value: "details" as const, label: "About" }] : []),
+            ...(view.supports
+              ? [{ value: "theme" as const, label: <ThemeTab /> }]
+              : []),
             ...TABS,
           ]}
           value={tab}
@@ -137,8 +153,18 @@ export function Customize({
         ref={body}
       >
         {tab === "details" && Details ? <Details /> : null}
-        {tab === "layout" ? Own ? <Own /> : <Layouts /> : null}
-        {tab === "style" ? <Styles /> : null}
+        {tab === "theme" ? <Themes /> : null}
+        {tab === "layout" ? Own ? <Own /> : themed ? taken : <Layouts /> : null}
+        {tab === "style" ? (
+          themed ? (
+            <>
+              <Accent />
+              {taken}
+            </>
+          ) : (
+            <Styles />
+          )
+        ) : null}
         {tab === "sections" ? <Sections /> : null}
       </div>
       <PublishBar />
@@ -290,10 +316,115 @@ export function Pick({
   );
 }
 
-function Layouts() {
+function ThemeTab() {
+  const { view } = usePage();
+  return (
+    <span className="flex items-center gap-1.5">
+      <SupportButterfly
+        className="w-5 max-[22rem]:hidden"
+        months={supporter(view.creator)?.months}
+      />
+      Theme
+    </span>
+  );
+}
+
+function Themes() {
+  const { wears } = usePage();
+  const Choices = wears === "none" ? undefined : THEMES[wears].Choices;
+  return (
+    <>
+      {(Object.keys(THEMES) as (keyof typeof THEMES)[]).map((name) => (
+        <ThemeCard key={name} name={name} />
+      ))}
+      {Choices ? <Choices /> : null}
+    </>
+  );
+}
+
+function ThemeCard({ name }: { name: keyof typeof THEMES }) {
+  const { change, pick, wears } = usePage();
+  const card = useRef<HTMLButtonElement>(null);
+  const { Glimpse } = THEMES[name];
+  const on = wears === name;
+  const turn = () => {
+    pick();
+    change(
+      { worn: on ? "none" : name },
+      card.current ? middleOf(card.current) : undefined,
+    );
+  };
+  return (
+    <div className="grid gap-3">
+      <Switch
+        checked={on}
+        className="-my-2 flex-row-reverse items-center justify-between py-0 font-semibold"
+        label={WORN[name]}
+        onCheckedChange={turn}
+      />
+      <button
+        aria-hidden="true"
+        className={cn(
+          "cursor-pointer rounded-(--radius-control) text-left ring-1 ring-ink/15 hover:ring-2 hover:ring-ink/50",
+          on && "ring-2 ring-accent hover:ring-accent",
+        )}
+        onClick={turn}
+        ref={card}
+        tabIndex={-1}
+        type="button"
+      >
+        <Glimpse />
+      </button>
+      <Kept name={name} />
+    </div>
+  );
+}
+
+function Kept({ name }: { name: Worn }) {
+  return (
+    <p className="text-ui text-mute">
+      {WORN[name]} sets the layout, letters and background. Your own are kept,
+      and come back when you turn it off or stop supporting.
+    </p>
+  );
+}
+
+function Taken({ onShow }: { onShow: () => void }) {
+  const { wears } = usePage();
+  return (
+    <div className="grid justify-items-start gap-4">
+      <Kept name={wears} />
+      <Button onClick={onShow}>{WORN[wears]} settings</Button>
+    </div>
+  );
+}
+
+function Accent() {
   const { change, theme, view } = usePage();
-  if (!view.pictures.length)
-    return <p className="text-mute">Add a picture to use layouts.</p>;
+  const { style } = theme;
+  return (
+    <Group name="Accent color">
+      <Colors
+        none="From the cover"
+        noneColor={view.tones[0] ? swatch(view.tones[0]) : "#7c3aed"}
+        onPick={(accent) => change({ style: { ...style, accent } })}
+        picked={style.accent}
+      />
+    </Group>
+  );
+}
+
+function Layouts() {
+  const { view } = usePage();
+  return view.pictures.length ? (
+    <Arranged />
+  ) : (
+    <p className="text-mute">Add a picture to use layouts.</p>
+  );
+}
+
+function Arranged() {
+  const { change, theme, view } = usePage();
   const inFrame = framed(theme);
   const sided = !["center", "banner"].includes(theme.layout);
   const fixed = inFrame && theme.shape === "original" && theme.zoom === 1;

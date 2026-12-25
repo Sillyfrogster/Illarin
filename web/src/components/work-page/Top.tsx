@@ -15,12 +15,20 @@ const at = (place: number) => ({ "--at": place }) as CSSProperties;
 export type TopParts = {
   actions: ReactNode;
   children: ReactNode;
+  closing?: ReactNode;
   creator: ReactNode;
   facts: Fact[];
   info: Ref<HTMLDivElement>;
 };
 
-export function Top({ actions, children, creator, facts, info }: TopParts) {
+export function Top({
+  actions,
+  children,
+  closing,
+  creator,
+  facts,
+  info,
+}: TopParts) {
   const { picture, theme, view } = usePage();
   const [cover] = view.pictures;
   const shown = picture(theme.top) ?? cover;
@@ -42,6 +50,7 @@ export function Top({ actions, children, creator, facts, info }: TopParts) {
         <div className="shelf-main">
           <TopWords creator={creator} />
           {children}
+          {closing}
         </div>
       </div>
     );
@@ -61,6 +70,7 @@ export function Top({ actions, children, creator, facts, info }: TopParts) {
         <TopActs actions={actions} facts={facts} />
       </div>
       {children}
+      {closing}
     </>
   );
 }
@@ -189,7 +199,7 @@ function Tags() {
   );
 }
 
-function Facts({ facts }: { facts: Fact[] }) {
+export function Facts({ facts }: { facts: Fact[] }) {
   if (!facts.length) return null;
   return (
     <ul className="facts m-0 list-none p-0">

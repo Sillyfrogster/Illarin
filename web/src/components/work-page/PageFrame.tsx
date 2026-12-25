@@ -12,6 +12,7 @@ import {
 } from "react";
 import { About } from "@/components/owner/About";
 import { useMaybeOwner } from "@/components/owner/owner-context";
+import { THEMES } from "@/components/page-theme/themes";
 import {
   readSessionPreference,
   readWorkReveal,
@@ -24,6 +25,7 @@ import {
   readKept,
   sectionsOf,
   themeStyle,
+  type Worn,
 } from "@/lib/page-theme";
 import type { PageView } from "@/lib/page-view";
 import type { FrameView } from "@/lib/work-view";
@@ -146,7 +148,7 @@ export function PageFrame({
   const key = `illarin-page-${view.id}`;
 
   useEffect(() => {
-    if (!address || /[?&]layout=/.test(location.search)) return;
+    if (!address || /[?&](layout|theme)=/.test(location.search)) return;
     const kept = localStorage.getItem(key);
     if (kept) setTheme(readKept(kept));
   }, [address, key]);
@@ -247,6 +249,12 @@ export function PageFrame({
     [keep, theme],
   );
 
+  const wears: Worn = Opening === Top && view.supports ? theme.worn : "none";
+  const worn = wears === "none" ? undefined : THEMES[wears];
+  const style = worn
+    ? { ...FIRST.style, accent: theme.style.accent }
+    : theme.style;
+  const Begin = worn?.Opening ?? Opening;
   const sections = useMemo(() => sectionsOf(theme, built), [built, theme]);
   const seen = sections.filter((id) => !theme.hidden.includes(id));
 
@@ -330,7 +338,7 @@ export function PageFrame({
     close: () => go(),
     content,
     Details,
-    dressed: themeStyle(theme.style),
+    dressed: { ...themeStyle(style), ...worn?.dress?.(view, theme) },
     drop,
     edit,
     editing,
@@ -355,9 +363,9 @@ export function PageFrame({
     source: (url) => (clear ? url.replace("_blurred/", "/") : url),
     theme,
     view,
+    wears,
   };
 
-  const { style } = theme;
   const backdrop = page.picture(style.backdrop);
   return (
     <PageProvider value={page}>
@@ -366,6 +374,7 @@ export function PageFrame({
         data-boxes={style.boxes}
         data-editing={editing}
         data-settled={settled}
+        data-worn={worn ? wears : undefined}
         style={
           {
             ...page.dressed,
@@ -397,27 +406,42 @@ export function PageFrame({
           </div>
         )}
         <div className="stage">
-          <Opening
+          <Begin
             actions={actions}
+            closing={
+              <>
+                <div className="tail">{more}</div>
+                <div className="tail">{end}</div>
+              </>
+            }
             creator={creator}
             facts={facts}
             info={info}
           >
             {seen.map((id) => {
               const added = theme.added.find((one) => one.id === id);
-              const Draw = built.find((one) => one.id === id)?.Draw;
-              return (
-                <Piece id={id} key={id}>
+              const Draw =
+                worn?.sections?.[id] ??
+                built.find((one) => one.id === id)?.Draw;
+              const inside = (
+                <>
                   {added ? <AddedSection section={added} /> : null}
                   {Draw ? <Draw /> : null}
+                </>
+              );
+              return (
+                <Piece id={id} key={id}>
+                  {worn?.Around ? (
+                    <worn.Around id={id}>{inside}</worn.Around>
+                  ) : (
+                    inside
+                  )}
                 </Piece>
               );
             })}
-            <div className="tail">{more}</div>
-            <div className="tail">{end}</div>
-          </Opening>
+          </Begin>
         </div>
-        {Opening === Top ? <Dock info={info} /> : null}
+        {Opening === Top && !worn ? <Dock info={info} /> : null}
         <Bar
           face={face}
           info={info}

@@ -16,10 +16,13 @@ import type {
   WorkConnectedApp,
   WorkDetail,
 } from "@/lib/api/query";
+import { coverDyes } from "@/lib/cover-dyes";
 import { readCover } from "@/lib/cover-tones";
 import { BRAND_TONE } from "@/lib/dress";
 import { installedVersionsLine } from "@/lib/installed-app-versions";
 import { type Asked, startingTheme } from "@/lib/page-theme";
+import { readFigure } from "@/lib/read-figure";
+import { supporter } from "@/lib/support";
 import { isFrozen } from "@/lib/takedown";
 import { canSendWork } from "@/lib/work-send";
 import { TYPE_LABELS } from "@/lib/work-types";
@@ -69,6 +72,14 @@ export async function WorkPageParts({
   const { focus, tones } = cover
     ? await readCover(cover.thumbUrl)
     : { focus: undefined, tones: [BRAND_TONE] };
+  const start = startingTheme(asked, work.look);
+  const supports =
+    process.env.NODE_ENV === "development" || Boolean(supporter(work.creator));
+  const dressed = supports && (work.isOwner || start.worn !== "none");
+  const [figure, dyes] = await Promise.all([
+    readFigure(work.id),
+    dressed ? coverDyes(cover?.thumbUrl) : undefined,
+  ]);
   const creatorName = creator?.displayName || work.creator;
   const updated = new Date(work.latestVersion?.recordedAt ?? work.createdAt);
   const typeName = TYPE_LABELS[work.type].toLowerCase();
@@ -182,8 +193,8 @@ export async function WorkPageParts({
               <GetInBar />
             ),
             opened: work.isOwner && !isFrozen(work) && asked.edit !== undefined,
-            start: startingTheme(asked, work.look),
-            view: { ...stageView(work, tones), focus },
+            start,
+            view: { ...stageView(work, tones), dyes, figure, focus, supports },
           })}
         </GetProvider>
       </CardStage>

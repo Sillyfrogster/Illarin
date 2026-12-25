@@ -22,7 +22,7 @@ import { More } from "./Section";
 import { linked, TERM } from "./Told";
 
 export function Reader() {
-  const { close, dressed, entry } = usePage();
+  const { close, dressed, entry, wears } = usePage();
   const [last, setLast] = useState(entry);
   useEffect(() => {
     if (entry !== undefined) setLast(entry);
@@ -40,6 +40,7 @@ export function Reader() {
           initialFocus={popup}
           ref={popup}
           className="page reader fixed inset-0 z-90 flex flex-col bg-field outline-none transition-[opacity,translate] duration-300 ease-(--ease-wipe) data-ending-style:translate-y-6 data-ending-style:opacity-0 data-starting-style:translate-y-6 data-starting-style:opacity-0 motion-reduce:transition-none"
+          data-worn={wears === "none" ? undefined : wears}
           style={dressed}
         >
           {last === undefined ? null : <Inside wantedEntry={entry ?? last} />}

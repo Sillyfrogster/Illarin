@@ -67,6 +67,7 @@ export function Arrive({
         waiting && !quiet && "translate-y-[18px] opacity-0",
         className,
       )}
+      data-waiting={waiting || undefined}
       layout={layout && !still ? "position" : false}
       ref={node}
       style={{ transitionDelay: `${place * STAGGER_MS}ms`, ...style }}

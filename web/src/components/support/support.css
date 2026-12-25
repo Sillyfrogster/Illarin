@@ -11,6 +11,9 @@
 }
 
 .support-wing {
+  --from: 0%;
+  --lean: 1;
+  --root: 100%;
   position: absolute;
   inset: 0 50% 0 0;
   transform-origin: 100% 50%;
@@ -29,7 +32,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--picture) var(--from, 0%) 0 / 200% 100% no-repeat;
+  background: var(--picture) var(--from) 0 / 200% 100% no-repeat;
 }
 
 .support-butterfly[data-filling] .support-wing::before {
@@ -40,7 +43,7 @@
 /* color spreads out from the body as the month is paid */
 .support-butterfly[data-filling] .support-wing::after {
   mask-image: radial-gradient(
-    circle farthest-side at var(--root, 100%) 48%,
+    circle farthest-side at var(--root) 48%,
     #000 calc(var(--fill) * 1.02%),
     transparent calc(var(--fill) * 1.02% + min(var(--fill), 7) * 1%)
   );
@@ -214,14 +217,14 @@
 
 @keyframes support-open {
   from {
-    transform: scaleX(0.12) skewY(calc(var(--lean, 1) * 14deg));
+    transform: scaleX(0.12) skewY(calc(var(--lean) * 14deg));
   }
 }
 
 @keyframes support-settle {
   0%,
   45% {
-    transform: scaleX(0.25) skewY(calc(var(--lean, 1) * 10deg));
+    transform: scaleX(0.25) skewY(calc(var(--lean) * 10deg));
   }
   22%,
   100% {

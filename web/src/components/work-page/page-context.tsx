@@ -6,7 +6,7 @@ import {
   createContext,
   useContext,
 } from "react";
-import type { Added, PageTheme } from "@/lib/page-theme";
+import type { Added, PageTheme, Worn } from "@/lib/page-theme";
 import type { LoreEntry, PageView } from "@/lib/page-view";
 import type { FrameView, Picture } from "@/lib/work-view";
 import type { From } from "./glide";
@@ -38,6 +38,8 @@ export type Page = {
   view: FrameView;
   content: PageView;
   theme: PageTheme;
+  // the theme on show. theme.worn keeps the choice even after support ends
+  wears: Worn;
   lore: LoreIndex;
   built: Built[];
   parts: Parts;

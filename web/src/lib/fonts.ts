@@ -1,4 +1,5 @@
 import {
+  Alegreya,
   Caveat_Brush,
   Chakra_Petch,
   Cormorant_Upright,
@@ -7,6 +8,7 @@ import {
   Onest,
   Pixelify_Sans,
   Shippori_Mincho_B1,
+  Viaoda_Libre,
   Young_Serif,
 } from "next/font/google";
 
@@ -59,6 +61,20 @@ const pop = Mochiy_Pop_One({
   preload: false,
 });
 
+const garden = Viaoda_Libre({
+  variable: "--font-garden",
+  weight: "400",
+  subsets: ["latin", "latin-ext", "vietnamese"],
+  display: "block",
+  preload: false,
+});
+const book = Alegreya({
+  variable: "--font-book",
+  subsets: ["latin", "latin-ext", "cyrillic", "greek", "vietnamese"],
+  style: ["normal", "italic"],
+  preload: false,
+});
+
 export const FONT_VARIABLES = [
   onest,
   storybook,
@@ -69,6 +85,8 @@ export const FONT_VARIABLES = [
   brush,
   mincho,
   pop,
+  garden,
+  book,
 ]
   .map((font) => font.variable)
   .join(" ");

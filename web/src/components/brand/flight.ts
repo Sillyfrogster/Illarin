@@ -21,7 +21,12 @@ export type Flying = {
 };
 
 // where one wing sits: speed and stir make it beat, and fold holds it shut
-export function wingBody(at: Flying, side: number, wide: number) {
+export function wingBody(
+  at: Flying,
+  side: number,
+  wide: number,
+  shape = WING_SHAPE,
+) {
   const push = Math.max(at.stir, Math.min(1, Math.hypot(at.vx, at.vy) / 700));
   const beat = 1 - push * 0.62 * (0.5 - 0.5 * Math.cos(at.beat));
   const open = beat * (1 - at.fold * 0.8);
@@ -30,7 +35,7 @@ export function wingBody(at: Flying, side: number, wide: number) {
     .rotate(within(at.vx / 90, -TILT, TILT))
     .scale(at.size * open, at.size)
     .skewY((side ? -1 : 1) * (1 - open) * 16)
-    .translate(-wide / 2, -wide / WING_SHAPE / 2);
+    .translate(-wide / 2, -wide / shape / 2);
 }
 
 export function takeFlight(

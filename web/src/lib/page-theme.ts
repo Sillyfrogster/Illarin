@@ -1,5 +1,14 @@
 import type { CSSProperties } from "react";
 import { BRAND_TONE, LETTERINGS, type Tone } from "./dress";
+import {
+  COLORS,
+  FLOWERS,
+  type Flower,
+  FULL,
+  PLANTING,
+  type Planting,
+  SIDES,
+} from "./garden";
 import { degrees, lchOfHex } from "./oklab";
 
 export const LAYOUTS = {
@@ -37,6 +46,10 @@ export const EFFECTS = {
   dust: "Dust",
 } as const;
 export type Effect = keyof typeof EFFECTS;
+
+// what a supporter can put over a page, with the creator's own look kept under it
+export const WORN = { none: "None", garden: "Garden" } as const;
+export type Worn = keyof typeof WORN;
 
 export const READING = {
   plain: { label: "Plain", family: "var(--font-onest)", size: 1 },
@@ -87,6 +100,8 @@ export type Style = {
 };
 
 export type PageTheme = {
+  worn: Worn;
+  garden: Planting;
   style: Style;
   layout: Layout;
   flip: boolean;
@@ -124,6 +139,8 @@ export const PLAIN: Style = {
 };
 
 export const FIRST: PageTheme = {
+  worn: "none",
+  garden: PLANTING,
   style: PLAIN,
   layout: "side",
   flip: false,
@@ -253,12 +270,33 @@ export function startingTheme(asked: Asked, kept?: unknown): PageTheme {
     (one) =>
       LAYOUTS[one as Layout].toLowerCase().replace(/ /g, "-") === asked.layout,
   );
-  return wanted ? { ...FIRST, layout: wanted as Layout } : readKept(kept);
+  const look = wanted ? { ...FIRST, layout: wanted as Layout } : readKept(kept);
+  return Object.hasOwn(WORN, String(asked.theme))
+    ? { ...look, worn: asked.theme as Worn }
+    : look;
 }
+
+const flowerOf = (named: unknown) =>
+  Object.hasOwn(FLOWERS, String(named)) ? (named as Flower) : undefined;
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+const plantingOf = (kept?: Partial<Planting>): Planting => ({
+  ...fit(PLANTING, kept),
+  beside: flowerOf(kept?.beside),
+  colors: Object.fromEntries(
+    COLORS.flatMap((one) => {
+      const color = kept?.colors?.[one];
+      return HEX.test(String(color)) ? [[one, color]] : [];
+    }),
+  ),
+  flower: flowerOf(kept?.flower),
+});
 
 type Plain = Record<string, unknown>;
 
 const CHOICES: Record<string, object> = {
+  worn: WORN,
   layout: LAYOUTS,
   shape: SHAPES,
   font: LETTERINGS,
@@ -268,6 +306,8 @@ const CHOICES: Record<string, object> = {
   effect: EFFECTS,
   boxes: { none: 1, solid: 1, clear: 1 },
   corners: { round: 1, square: 1 },
+  full: FULL,
+  side: SIDES,
   ...DISPLAYS,
 };
 
@@ -280,7 +320,7 @@ function fit<Shape extends object>(usual: Shape, kept: unknown): Shape {
     const fits =
       typeof value === typeof own &&
       Array.isArray(value) === Array.isArray(own) &&
-      (!CHOICES[key] || String(value) in CHOICES[key]);
+      (!CHOICES[key] || Object.hasOwn(CHOICES[key], String(value)));
     return [key, fits ? value : own];
   });
   return Object.fromEntries(entries) as Shape;
@@ -296,6 +336,7 @@ export function readKept(text?: unknown): PageTheme {
     return {
       ...fit(FIRST, kept),
       at,
+      garden: plantingOf(kept.garden),
       models,
       passage,
       reply,

@@ -82,7 +82,7 @@ export function VersionTimeline({
         ) : null}
         <ol
           aria-label="Versions, oldest first"
-          className="relative flex min-h-8 min-w-0 flex-1 list-none items-center justify-between before:absolute before:inset-x-4 before:top-1/2 before:h-px before:bg-rule"
+          className="versions relative flex min-h-8 min-w-0 flex-1 list-none items-center justify-between before:absolute before:inset-x-4 before:top-1/2 before:h-px before:bg-rule"
         >
           {rail.length > 0
             ? rail.map((version) => (
@@ -99,8 +99,9 @@ export function VersionTimeline({
                   key={number}
                 >
                   <span
+                    data-here={number === latest.number}
                     className={cn(
-                      "block rounded-full",
+                      "point block rounded-full",
                       number === latest.number
                         ? "size-3 bg-accent ring-4 ring-accent/20"
                         : "size-2 bg-mute",
@@ -167,8 +168,9 @@ function Point({
         type="button"
       >
         <span
+          data-here={here}
           className={cn(
-            "block rounded-full transition-transform duration-200 ease-(--ease-wipe) group-hover/point:scale-150",
+            "point block rounded-full transition-transform duration-200 ease-(--ease-wipe) group-hover/point:scale-150",
             here
               ? "size-3 bg-accent ring-4 ring-accent/20"
               : withdrawn

@@ -1,0 +1,1519 @@
+/* --s is the width of a flower's head, which everything in a bed is measured in */
+.garden {
+  --s: calc(min(44svh, 118cqw) / 7.3);
+  --high: calc(7.3 * var(--s));
+  --from: 50cqw;
+  --axis: var(--from);
+  --below: 4rem;
+  position: relative;
+}
+
+.page[data-worn="garden"] {
+  padding-bottom: 0;
+}
+
+.garden-open {
+  position: relative;
+  isolation: isolate;
+  margin-bottom: 1rem;
+}
+
+.garden-scene {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--high);
+}
+
+.garden-bed {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.garden-bed > canvas {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: var(--tall);
+}
+
+/* Bed.tsx measures this to find the middle of a bed, its ground and the size of its flowers */
+.bed-rule {
+  position: absolute;
+  bottom: var(--below);
+  left: var(--axis);
+  width: var(--s);
+}
+
+.bed-rule[data-low] {
+  display: none;
+}
+
+.garden-scene > .garden-bed {
+  inset: calc(-1 * var(--header-height)) 0 calc(-1 * var(--below));
+}
+
+.garden-someone {
+  position: absolute;
+  bottom: calc(var(--s) * -0.3);
+  left: var(--axis);
+  height: calc(var(--s) * var(--stands) / (var(--foot) - var(--head)));
+  aspect-ratio: var(--ratio);
+  translate: calc(var(--middle) * -100%) calc((1 - var(--foot)) * 100%);
+}
+
+.garden-someone[data-whole="true"] {
+  bottom: calc(var(--s) * var(--stand));
+  height: calc(var(--s) * var(--stands));
+  translate: -50% 0;
+}
+
+.garden-picture {
+  position: relative;
+}
+
+.garden-picture,
+.garden-picture > div,
+.garden-picture :is(img, [data-rmiz], [data-rmiz-content]) {
+  width: 100%;
+  height: 100%;
+}
+
+[data-whole="true"] .garden-picture {
+  overflow: hidden;
+  border-radius: var(--corner);
+}
+
+[data-whole="true"] .garden-picture img {
+  object-fit: cover;
+}
+
+.garden-picture[data-cut] {
+  --t: #000;
+  --r: #000;
+  --l: #000;
+  --b: #000;
+  mask-image:
+    linear-gradient(to right, var(--l), #000 11%, #000 89%, var(--r) 99.5%),
+    linear-gradient(to bottom, var(--t), #000 7%, #000 84%, var(--b) 97%);
+  mask-composite: intersect;
+  mask-repeat: no-repeat;
+  clip-path: inset(2px);
+}
+
+.garden-picture[data-cut~="top"] {
+  --t: transparent;
+}
+
+.garden-picture[data-cut~="right"] {
+  --r: transparent;
+}
+
+.garden-picture[data-cut~="bottom"] {
+  --b: transparent;
+}
+
+.garden-picture[data-cut~="left"] {
+  --l: transparent;
+}
+
+.garden-dusk {
+  position: absolute;
+  inset: auto 0 calc(-1 * var(--below));
+  height: calc(var(--below) + 2.6 * var(--s));
+  pointer-events: none;
+  background: linear-gradient(to top, var(--v-field) var(--below), transparent);
+}
+
+.garden-words {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 1.125rem;
+  margin: 0 var(--edge);
+  padding-top: calc(var(--high) + 1.25rem);
+}
+
+.garden-name {
+  order: -1;
+  margin: 0;
+  font-family: var(--dress-family);
+  font-size: min(calc((100cqw - 2 * var(--edge)) / var(--long)), 5.25rem);
+  font-weight: 400;
+  line-height: 0.94;
+  letter-spacing: -0.012em;
+  color: var(--v-ink);
+}
+
+.garden-name span {
+  display: block;
+  white-space: nowrap;
+}
+
+.garden-name small {
+  font-size: 0.5em;
+  vertical-align: 0.2em;
+}
+
+.garden-premise {
+  margin: 0;
+  max-width: 30rem;
+  font-family: var(--font-book);
+  font-size: 1.3125rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.garden-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.garden-tag {
+  color: color-mix(in oklab, var(--v-ink) 72%, transparent);
+}
+
+.garden-tag:hover {
+  color: var(--v-ink);
+}
+
+.garden-acts {
+  display: grid;
+  width: 100%;
+  margin: 0;
+  gap: 1.375rem;
+}
+
+.garden-acts .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+@container (max-width: 27rem) {
+  .garden-acts .facts:has(> :nth-child(5)) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, max-content));
+    column-gap: 1.75rem;
+  }
+}
+
+.garden-acts .fact {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.garden-acts .fact-value {
+  white-space: nowrap;
+  font-family: var(--dress-family);
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1;
+}
+
+@container stage (min-width: 52rem) {
+  .garden {
+    --s: clamp(
+      5.25rem,
+      min((100svh - var(--header-height)) / 7.3, 100cqw / 11.75),
+      11rem
+    );
+    --from: min(
+      72cqw,
+      100cqw -
+      var(--edge) *
+      0.4 -
+      var(--reach-right) *
+      var(--s)
+    );
+    --below: 9rem;
+  }
+
+  .garden[data-side="left"] {
+    --axis: calc(100cqw - var(--from));
+  }
+
+  .garden-open {
+    min-height: var(--high);
+    margin-bottom: calc(var(--below) * 0.8);
+  }
+
+  .garden-scene {
+    height: calc(var(--high) + (100% - var(--high)) * 0.4);
+  }
+
+  .garden-scene > .garden-bed {
+    bottom: calc((var(--high) - 100%) * 1.5 - var(--below));
+  }
+
+  .garden-scene .bed-rule {
+    bottom: calc(
+      var(--below) +
+      (100% - var(--header-height) - var(--high) - var(--below)) *
+      0.6
+    );
+  }
+
+  .garden-scene .bed-rule[data-low] {
+    bottom: var(--below);
+    display: block;
+  }
+
+  .garden-premise {
+    font-size: clamp(1.1875rem, 1.25cqw, 1.5rem);
+  }
+
+  .garden-words {
+    gap: 1.375rem;
+    width: min(34rem, var(--from) - var(--edge) - var(--reach-left) * var(--s));
+    margin: 0 0 0 var(--edge);
+    padding: clamp(1.5rem, 8.5svh, 7rem) 0 calc(1.3 * var(--s));
+  }
+
+  .garden-name {
+    order: 0;
+    font-size: min(
+      calc(
+        (var(--from) - var(--edge) - var(--reach-name) * var(--s)) /
+        var(--long)
+      ),
+      calc(var(--high) * 0.29 / var(--lines)),
+      10.5rem
+    );
+  }
+
+  .garden[data-side="left"] {
+    & .garden-words {
+      margin-left: calc(100cqw - var(--from) + var(--reach-left) * var(--s));
+    }
+
+    & .garden-name {
+      font-size: min(
+        calc(
+          (var(--from) - var(--edge) - var(--reach-left) * var(--s)) /
+          var(--long)
+        ),
+        calc(var(--high) * 0.29 / var(--lines)),
+        10.5rem
+      );
+    }
+  }
+}
+
+.garden-glimpse {
+  --s: calc(100cqw / 13);
+  --axis: 68cqw;
+  --below: 0.75rem;
+  --header-height: 0px;
+  container-type: inline-size;
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: clip;
+  border-radius: var(--radius-control);
+  background: #0a0a0a;
+}
+
+.glimpse-bed {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  max-width: none;
+}
+
+.glimpse-name {
+  position: absolute;
+  top: 14%;
+  left: 7%;
+  width: 36%;
+  font-family: var(--font-garden), var(--font-mincho), serif;
+  font-size: 11cqw;
+  line-height: 0.95;
+  color: #fff;
+}
+
+.flier {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(var(--y) * var(--s));
+  left: calc(var(--axis) + var(--x) * var(--s));
+  width: calc(var(--wide) * var(--s));
+  translate: -50% 50%;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.flier > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--picture) 0 0 / 100% 100%;
+  clip-path: inset(0 50% 0 0);
+  transform-origin: 0 0;
+  filter: drop-shadow(0 0.35rem 0.5rem rgb(0 0 0 / 0.55));
+}
+
+.flier > span + span {
+  clip-path: inset(0 0 0 50%);
+}
+
+.garden :is(.index ol, .chapters ol) {
+  --g: 27px;
+}
+
+.garden .chapters ol {
+  gap: 0;
+  padding-top: 3.25rem;
+  background: var(--trail) 0 0 / auto 3.25rem repeat-x local;
+  box-shadow: none;
+}
+
+.garden .index-link {
+  position: relative;
+}
+
+@property --frame {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.garden .index-link::before {
+  --frame: 1;
+  content: "";
+  position: absolute;
+  top: -1.625rem;
+  left: 50%;
+  width: calc(var(--bud-w, 1) * var(--g));
+  aspect-ratio: var(--bud-w, 1) / var(--bud-h, 1);
+  translate: -50% -50%;
+  background:
+    var(--bud) calc(var(--frame) / 13 * 100%) 0 / 1400% 100% no-repeat;
+}
+
+.garden li:nth-child(3n) > .index-link::before {
+  --frame: 0;
+  --g: 23px;
+  rotate: -24deg;
+}
+
+.garden li:nth-child(3n + 2) > .index-link::before {
+  --frame: 2;
+  --g: 29px;
+  rotate: 16deg;
+}
+
+.garden li:nth-child(5n + 1) > .index-link::before {
+  --frame: 3;
+  rotate: -8deg;
+}
+
+.garden[data-flower="spider"] {
+  --shut: 0.56;
+}
+
+.garden .index-link:not([aria-current], [aria-pressed="true"])::before,
+.garden .dot[data-on="false"],
+.garden .point:not([data-here="true"]) {
+  scale: var(--shut, 1);
+}
+
+.garden li > .index-link:hover::before {
+  --frame: 5;
+}
+
+.garden li > .index-link:is([aria-current], [aria-pressed="true"])::before {
+  --frame: 13;
+  --g: 29px;
+}
+
+.garden .index-marker {
+  z-index: 1;
+  inset: auto;
+  top: -2.875rem;
+  left: calc(50% - 0.5rem);
+  width: 1.75rem;
+  height: 1.5rem;
+  background: none;
+  perspective: 5rem;
+}
+
+@container stage (min-width: 60rem) {
+  .garden :is(.index ol, .chapters ol) {
+    position: relative;
+    padding: 0 0 0 4.5rem;
+    background: none;
+    box-shadow: none;
+  }
+
+  .garden :is(.index ol, .chapters ol)::before {
+    content: "";
+    position: absolute;
+    top: -1.75rem;
+    bottom: -3.5rem;
+    left: 0;
+    width: 3.75rem;
+    background: var(--vine) 50% 0 / 100% auto repeat-y;
+    mask-image: linear-gradient(
+      transparent,
+      #000 4rem calc(100% - 4rem),
+      transparent
+    );
+  }
+
+  .garden .index {
+    padding: 1rem 0 3.5rem;
+  }
+
+  .garden .index-link {
+    padding-left: 0;
+  }
+
+  .garden .index-link[data-under="true"] {
+    padding-left: 1rem;
+  }
+
+  .garden .index-link::before {
+    top: 50%;
+    left: -2.75rem;
+    translate: -50% -54%;
+  }
+
+  .garden li:nth-child(even) > .index-link::before {
+    left: -1.875rem;
+  }
+
+  .garden .index-marker {
+    top: calc(50% - 1.625rem);
+    left: -3rem;
+  }
+
+  .garden li:nth-child(even) .index-marker {
+    left: -2.125rem;
+  }
+}
+
+.garden .index-marker::before,
+.garden .index-marker::after {
+  content: "";
+  position: absolute;
+  inset: 0 50% 0 0;
+  background: url("/support/bill-small.webp") 0 0 / 200% 100%;
+  transform-origin: 100% 50%;
+}
+
+.garden .index-marker::after {
+  inset: 0 0 0 50%;
+  background-position: 100% 0;
+  transform-origin: 0 50%;
+}
+
+.garden .card-chapter h3 {
+  font-family: var(--reading);
+  font-size: 1.5rem;
+  font-style: italic;
+  font-weight: 500;
+}
+
+.garden .reading {
+  line-height: 1.6;
+}
+
+.garden .reading :is(h4, h5, h6) {
+  font-family: var(--dress-family);
+  font-size: 1.5em;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.garden .section .fact-value {
+  font-family: var(--dress-family);
+  font-size: 1.875rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+[data-worn="garden"] .reading hr {
+  position: relative;
+  width: min(100%, 20rem);
+  height: 2.75rem;
+  margin: 1.75rem auto;
+  overflow: visible;
+  border: 0;
+  background: var(--trail) 50% 50% / auto 2.25rem repeat-x;
+  mask-image: linear-gradient(to right, transparent, #000 35% 65%, transparent);
+}
+
+[data-worn="garden"] .reading hr::before,
+.reader[data-worn="garden"] .opened::after,
+.reader[data-worn="garden"] [data-id] > button::before {
+  --frame: 13;
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2.75rem;
+  aspect-ratio: var(--bud-w, 1) / var(--bud-h, 1);
+  translate: -50% -50%;
+  background:
+    var(--bud) calc(var(--frame) / 13 * 100%) 0 / 1400% 100% no-repeat;
+}
+
+.reader[data-worn="garden"] .opened::after {
+  position: static;
+  display: block;
+  width: 5.5rem;
+  margin: 4rem auto 0;
+  translate: none;
+}
+
+.reader[data-worn="garden"] ul:has(> [data-id]) {
+  margin-left: -0.75rem;
+  padding-left: 2.5rem;
+  background: var(--vine) 0 0 / 2.75rem auto repeat-y;
+}
+
+.reader[data-worn="garden"] [data-id] > button {
+  position: relative;
+}
+
+.reader[data-worn="garden"] [data-id] > button::before {
+  left: -1.125rem;
+  width: 2.5rem;
+  opacity: 0;
+}
+
+.reader[data-worn="garden"] [data-id] > button:hover::before {
+  --frame: 3;
+  opacity: 1;
+}
+
+.reader[data-worn="garden"] [data-id] > button[aria-current]::before {
+  --frame: 13;
+  opacity: 1;
+}
+
+.garden .said {
+  --g: clamp(4.25rem, 8cqw, 8rem);
+  display: flex;
+  align-items: flex-end;
+  min-height: calc(4.4 * var(--g));
+  padding-block: 2.5rem calc(1.5 * var(--g));
+  padding-right: calc(var(--edge) + 2.6 * var(--g));
+}
+
+.garden .said[data-behind="true"] {
+  min-height: clamp(24rem, 48cqw, 40rem);
+}
+
+.garden .said::before,
+.garden .said::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+.garden .said::before {
+  z-index: 1;
+  inset: auto 0 -1px;
+  height: calc(1.5 * var(--g));
+  background: var(--floor) 72% 100% / auto 100% repeat-x;
+  mask-image: linear-gradient(to top, transparent, #000 46%);
+}
+
+.garden .said > span:has(> .said-picture) {
+  mask-image: linear-gradient(
+    to top,
+    transparent calc(0.3 * var(--g)),
+    #000 calc(1.7 * var(--g))
+  );
+}
+
+.garden .said::after {
+  --frames: 18;
+  --frame: calc((var(--lit, 1.1) - 0.15) * var(--frames));
+  right: calc(var(--edge) + 0.1 * var(--g));
+  bottom: 0;
+  width: calc(var(--stem1-w, 1) * var(--g) * 1.1);
+  aspect-ratio: var(--stem1-w, 1) / var(--stem1-h, 1);
+  background:
+    var(--stem1)
+    calc(clamp(0, var(--frame), var(--frames) - 1) / (var(--frames) - 1) * 100%)
+    0 / calc(var(--frames) * 100%) 100% no-repeat;
+}
+
+.garden [data-entry] > .bg-fill:not(:has(img)) {
+  position: relative;
+  color: transparent;
+  background: none;
+}
+
+.garden [data-entry] > .bg-fill:not(:has(img))::before {
+  content: "";
+  position: absolute;
+  inset: 12% 50% auto;
+  width: 84%;
+  aspect-ratio: var(--bud-w, 1) / var(--bud-h, 1);
+  translate: -50% 0;
+  background: var(--bud) 100% 0 / 1400% 100% no-repeat;
+}
+
+.garden li:nth-child(3n + 2) > [data-entry] > .bg-fill::before {
+  rotate: 74deg;
+}
+
+.garden li:nth-child(3n) > [data-entry] > .bg-fill::before {
+  rotate: -52deg;
+}
+
+.garden .card-end::before {
+  content: "";
+  display: block;
+  width: 3.75rem;
+  margin-left: -0.375rem;
+  aspect-ratio: var(--bud-w, 1) / var(--bud-h, 1);
+  background: var(--bud) 100% 0 / 1400% 100% no-repeat;
+}
+
+.garden .card-end > * {
+  display: none;
+}
+
+.row {
+  --g: clamp(3.25rem, 5cqw, 4.5rem);
+  display: grid;
+  gap: 2.5rem;
+}
+
+.row-ground {
+  position: relative;
+  min-width: 0;
+  margin: 0 calc(-1 * var(--edge));
+}
+
+.row-bed {
+  display: flex;
+  align-items: flex-end;
+  margin: 0;
+  padding: 0 var(--edge);
+  overflow-x: auto;
+  scrollbar-width: none;
+  list-style: none;
+}
+
+.row-bed > li {
+  flex: 0 1 calc(2 * var(--g));
+  min-width: calc(1.3 * var(--g));
+}
+
+.row-flower {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: calc(4.75 * var(--g));
+  cursor: pointer;
+}
+
+.row-flower:disabled {
+  cursor: default;
+}
+
+.row-plant {
+  --frame: 0;
+  position: absolute;
+  bottom: 1.5rem;
+  left: 50%;
+  width: calc(var(--w) * var(--g) * var(--size));
+  aspect-ratio: var(--w) / var(--h);
+  translate: calc(var(--root) * -100%) 0;
+  background:
+    var(--strip) calc(var(--frame) / (var(--frames) - 1) * 100%) 0 /
+    calc(var(--frames) * 100%) 100% no-repeat;
+  filter: brightness(0.62);
+}
+
+.row-plant[data-flip="true"] {
+  scale: -1 1;
+  translate: calc((1 - var(--root)) * -100%) 0;
+}
+
+.row-flower:enabled:hover .row-plant {
+  --frame: 6;
+  filter: brightness(0.9);
+}
+
+.row[data-seen="true"] .row-flower[aria-pressed="true"] .row-plant {
+  --frame: 17;
+  filter: none;
+}
+
+.row-number {
+  position: absolute;
+  z-index: 2;
+  bottom: 0.125rem;
+  left: 50%;
+  min-width: 2rem;
+  translate: -50% 0;
+  font-family: var(--dress-family);
+  font-size: 1.625rem;
+  line-height: 1.75rem;
+  color: color-mix(in oklab, var(--v-ink) 72%, transparent);
+  text-shadow:
+    0 0 0.4rem #000,
+    0 0 0.8rem #000;
+}
+
+.row-flower:hover .row-number,
+.row-flower[aria-pressed="true"] .row-number {
+  color: var(--v-ink);
+}
+
+.row-floor {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0.875rem;
+  left: 0;
+  height: calc(1.5 * var(--g));
+  background: var(--floor) 20% 100% / auto 100% repeat-x;
+  mask-image: linear-gradient(to top, transparent, #000 60%);
+  pointer-events: none;
+}
+
+.row-told {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: 2rem clamp(2rem, 6cqw, 6rem);
+  min-width: 0;
+}
+
+.row-told .reading {
+  --reading-size: 1.4375rem;
+  max-width: 46rem;
+}
+
+.row-picture {
+  order: -1;
+  width: 100%;
+  max-height: 34rem;
+  object-fit: cover;
+  object-position: 50% 20%;
+  border-radius: 4rem 0 4rem 0;
+}
+
+@container stage (min-width: 60rem) {
+  .row[data-few="false"] .row-told[data-pictured="true"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+  }
+
+  .row[data-few="false"] .row-picture {
+    order: 0;
+  }
+
+  .row[data-few="true"] {
+    --g: clamp(5.5rem, 7.6cqw, 7.75rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
+    column-gap: clamp(1.5rem, 4cqw, 4rem);
+    align-items: end;
+  }
+
+  .row[data-few="true"] .row-told {
+    order: -1;
+    align-self: start;
+    padding-bottom: calc(1.4 * var(--g));
+  }
+
+  .row[data-few="true"] .row-ground {
+    margin-left: 0;
+  }
+
+  .row[data-few="true"] .row-bed {
+    justify-content: space-around;
+    padding-left: 0;
+    overflow: visible;
+  }
+
+  .row[data-few="true"] .row-bed > li {
+    flex: 0 1 calc(1.35 * var(--g));
+    min-width: 0;
+  }
+
+  .row[data-few="true"] .row-floor {
+    left: calc(-100cqw + 100%);
+  }
+}
+
+.plate {
+  --g: 4.75rem;
+  position: relative;
+}
+
+.plate-labels {
+  display: grid;
+  gap: 2rem;
+  margin: 0;
+  padding: 0 0 0 3.75rem;
+  list-style: none;
+}
+
+.plate-labels::before {
+  content: "";
+  position: absolute;
+  top: -1rem;
+  bottom: -1.5rem;
+  left: -0.875rem;
+  width: 3.75rem;
+  background: var(--vine) 50% 0 / 100% auto repeat-y;
+  mask-image: linear-gradient(
+    transparent,
+    #000 5rem calc(100% - 4rem),
+    transparent
+  );
+}
+
+.plate-labels > li {
+  position: relative;
+}
+
+.plate-labels > li:nth-child(3n + 1)::before {
+  content: "";
+  position: absolute;
+  top: 0.75rem;
+  left: -2.75rem;
+  width: 3.5rem;
+  aspect-ratio: var(--bud-w, 1) / var(--bud-h, 1);
+  translate: -50% -50%;
+  background: var(--bud) 100% 0 / 1400% 100% no-repeat;
+}
+
+.plate-labels > li:nth-child(6n + 4)::before {
+  width: 2.75rem;
+  background-position: 46.15% 0;
+}
+
+.plate-plant {
+  display: none;
+}
+
+.plate-foot {
+  margin-top: 2.5rem;
+}
+
+.garden [data-entry] > :first-child {
+  font-family: var(--dress-family);
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.garden [data-entry] > :last-child {
+  font-family: var(--reading);
+  font-size: 1.125rem;
+  line-height: 1.45;
+}
+
+@container stage (min-width: 60rem) {
+  .plate {
+    --g: clamp(8rem, 11.5cqw, 10.5rem);
+    min-height: calc(5.14 * var(--g));
+  }
+
+  .plate-labels {
+    grid-template-columns: repeat(2, 27%);
+    grid-auto-rows: minmax(calc(1.0875 * var(--g)), auto);
+    justify-content: space-between;
+    align-items: start;
+    gap: 0;
+    padding: calc(0.25 * var(--g)) 0 0;
+  }
+
+  .plate-labels::before {
+    content: none;
+  }
+
+  .plate-plant {
+    position: absolute;
+    bottom: calc((-0.42 - var(--under)) * var(--g));
+    left: calc(50% + var(--foot) * var(--g));
+    display: block;
+    width: calc(var(--w) * var(--g));
+    aspect-ratio: var(--w) / var(--h);
+    translate: calc(var(--root) * -100%) 0;
+    background: var(--plate) 0 0 / 100% 100% no-repeat;
+    mask-image: linear-gradient(
+      to top,
+      transparent calc(var(--under) * var(--g)),
+      #000 calc((0.8 + var(--under)) * var(--g))
+    );
+  }
+
+  .plate-labels > li:nth-child(even) {
+    top: calc(0.544 * var(--g));
+  }
+
+  .plate-labels > li:nth-child(odd) [data-entry] {
+    text-align: right;
+  }
+
+  /* the dots after a shortened text hang past its edge, where they would be cut off */
+  .plate-labels > li:nth-child(odd) .line-clamp-3 {
+    margin-right: -1em;
+    padding-right: 1em;
+  }
+
+  .plate-labels > li:nth-child(n)::before {
+    --dot: 100%;
+    content: "";
+    position: absolute;
+    top: 0.9375rem;
+    left: calc(100% + 0.875rem);
+    width: calc(85.185% - 0.875rem - var(--end) * var(--g));
+    height: 7px;
+    aspect-ratio: auto;
+    translate: none;
+    background:
+      radial-gradient(closest-side, var(--v-ink) 70%, transparent) var(--dot)
+      50% / 7px 7px no-repeat,
+      linear-gradient(color-mix(in oklab, var(--v-ink) 45%, transparent) 0 0)
+      50% 50% / 100% 1px no-repeat;
+    transform-origin: 0 50%;
+  }
+
+  .plate-labels > li:nth-child(even)::before {
+    --dot: 0%;
+    right: calc(100% + 0.875rem);
+    left: auto;
+    transform-origin: 100% 50%;
+  }
+
+  .plate-labels > li:nth-child(1) {
+    --end: var(--end-0);
+  }
+
+  .plate-labels > li:nth-child(2) {
+    --end: var(--end-1);
+  }
+
+  .plate-labels > li:nth-child(3) {
+    --end: var(--end-2);
+  }
+
+  .plate-labels > li:nth-child(4) {
+    --end: var(--end-3);
+  }
+
+  .plate-labels > li:nth-child(5) {
+    --end: var(--end-4);
+  }
+
+  .plate-labels > li:nth-child(6) {
+    --end: var(--end-5);
+  }
+
+  .plate-labels > li:nth-child(7) {
+    --end: var(--end-6);
+  }
+
+  .plate-labels > li:nth-child(8) {
+    --end: var(--end-7);
+  }
+
+  .plate-foot {
+    display: grid;
+    justify-items: center;
+    margin-top: 4.5rem;
+  }
+}
+
+.garden .dot {
+  --frame: 0;
+  flex: none;
+  width: 2.125rem;
+  height: auto;
+  margin: -0.625rem -0.25rem -0.625rem -0.375rem;
+  aspect-ratio: var(--bud-w, 1) / var(--bud-h, 1);
+  border: 0;
+  border-radius: 0;
+  background:
+    var(--bud) calc(var(--frame) / 13 * 100%) 0 / 1400% 100% no-repeat;
+  filter: brightness(1.15) saturate(0.7);
+}
+
+.garden .dot[data-on="true"] {
+  --frame: 13;
+  filter: none;
+}
+
+.garden .runs > div {
+  border-top: 0;
+}
+
+.garden .runs.options > div {
+  padding: 1.125rem 0;
+}
+
+.garden .runs.options dt > :first-child {
+  font-family: var(--dress-family);
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.uses {
+  --g: 2rem;
+  position: relative;
+  display: grid;
+  gap: 1.5rem;
+}
+
+.use {
+  --frame: 0;
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.use-bed {
+  position: relative;
+  height: calc(4.6 * var(--g));
+}
+
+.use-plant {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: calc(var(--w) * var(--g));
+  aspect-ratio: var(--w) / var(--h);
+  translate: calc(var(--root) * -100%) 0;
+  background:
+    var(--strip) calc(var(--frame) / (var(--frames) - 1) * 100%) 0 /
+    calc(var(--frames) * 100%) 100% no-repeat;
+}
+
+.uses[data-seen="true"] .use[data-kind="always"] {
+  --frame: 17;
+}
+
+.uses[data-seen="true"] .use[data-kind="mentioned"] {
+  --frame: 6;
+}
+
+.uses[data-seen="true"] .use[data-kind="mentioned"]:hover {
+  --frame: 17;
+}
+
+.use[data-kind="off"] .use-plant {
+  width: calc(var(--w) * var(--g) * 0.72);
+  filter: brightness(0.5) saturate(0.5);
+}
+
+.use-words h3 {
+  margin: 0 0 0.375rem;
+  font-family: var(--dress-family);
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.use-words > p {
+  margin: 0;
+  max-width: 24rem;
+  font-family: var(--reading);
+  font-size: 1.125rem;
+  line-height: 1.45;
+  color: color-mix(in oklab, var(--v-ink) 78%, transparent);
+}
+
+.use-floor {
+  display: none;
+}
+
+@container stage (min-width: 52rem) {
+  .uses {
+    --g: clamp(4rem, 6cqw, 5.5rem);
+    grid-auto-columns: minmax(0, 24rem);
+    grid-auto-flow: column;
+    column-gap: 3rem;
+    justify-content: start;
+  }
+
+  .use {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    align-content: start;
+  }
+
+  .use-bed {
+    height: calc(4.75 * var(--g));
+  }
+
+  .use-plant {
+    left: calc(1.1 * var(--g));
+  }
+
+  .use-words {
+    position: relative;
+    z-index: 2;
+  }
+
+  .use-floor {
+    position: absolute;
+    top: calc(3.5 * var(--g));
+    left: calc(-1 * var(--edge));
+    z-index: 1;
+    display: block;
+    width: 100cqw;
+    height: calc(1.5 * var(--g));
+    background: var(--floor) 64% 100% / auto 100% repeat-x;
+    mask-image: linear-gradient(to top, transparent, #000 60%);
+    pointer-events: none;
+  }
+}
+
+.garden .palette > :not(:first-child) .swatch {
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--bloom) 50% 50% / contain no-repeat;
+}
+
+.garden .palette > :first-child .swatch {
+  height: 4rem;
+  border-radius: var(--corner);
+}
+
+.garden .palette > :not(:first-child) .tint::before {
+  content: "";
+  display: inline-block;
+  width: 0.75em;
+  height: 0.75em;
+  margin-right: 0.375em;
+  border-radius: 0.1875em;
+  background: var(--tint);
+}
+
+.garden .versions {
+  min-height: 5rem;
+  padding-inline: 0.75rem;
+}
+
+.garden .versions::before {
+  inset: 50% 0 auto;
+  height: 3.5rem;
+  translate: 0 -50%;
+  background: var(--trail) 0 50% / auto 100% repeat-x;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 3rem calc(100% - 3rem),
+    transparent
+  );
+}
+
+.garden .point {
+  --frame: 0;
+  width: 2.25rem;
+  height: auto;
+  aspect-ratio: var(--bud-w, 1) / var(--bud-h, 1);
+  border-radius: 0;
+  background:
+    var(--bud) calc(var(--frame) / 13 * 100%) 0 / 1400% 100% no-repeat;
+  box-shadow: none;
+}
+
+.garden .point[data-here="true"] {
+  --frame: 13;
+  width: 3.5rem;
+}
+
+@container stage (min-width: 42rem) {
+  .garden .palette {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(6rem, auto) minmax(3.75rem, auto);
+    padding: 0 1.5rem;
+  }
+
+  .garden .palette > :not(:first-child),
+  .garden .palette > :not(:first-child) button {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    align-items: start;
+    gap: 0;
+  }
+
+  .garden .palette > :not(:first-child) .swatch + * {
+    padding-right: 0.25rem;
+  }
+
+  .garden .palette::before {
+    content: "";
+    grid-row: span 2;
+  }
+
+  .garden .palette > :first-child {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    grid-row: 1 / 2;
+  }
+
+  .garden .palette > :first-child :is(button, .swatch) {
+    height: 100%;
+  }
+
+  .garden .palette > :first-child .swatch + * {
+    position: absolute;
+    top: 100%;
+    left: 1.5rem;
+  }
+
+  .garden .palette > :not(:first-child) .swatch {
+    width: 132%;
+    margin: 1.25rem -16% 2.25rem;
+    transform-origin: 50% 50%;
+  }
+
+  .garden .palette > :nth-child(3n) .swatch {
+    rotate: 64deg;
+  }
+
+  .garden .palette > :nth-child(3n + 4) .swatch {
+    rotate: -48deg;
+  }
+
+  .garden
+    .palette
+    > :not(:first-child)
+    button:is(:hover, :focus-visible)
+    .swatch {
+    transform: scale(1.06);
+  }
+
+  .garden .palette > :first-child .swatch {
+    transform: none;
+  }
+}
+
+.walk {
+  --s: clamp(4.5rem, 8cqw, 7.5rem);
+  --below: 5rem;
+  --axis: 0px;
+  --clear: 6.5rem;
+  position: relative;
+  padding-bottom: var(--clear);
+}
+
+@container stage (min-width: 42rem) {
+  .walk {
+    --clear: 5rem;
+  }
+}
+
+.walk:has(.faces) {
+  padding-bottom: calc(var(--clear) + 0.65 * var(--s));
+}
+
+.walk:has(.swap) {
+  padding-bottom: calc(var(--clear) + 1.15 * var(--s));
+}
+
+.walk figure {
+  display: flex;
+  flex-direction: column;
+}
+
+.walk figcaption {
+  order: -1;
+  margin: 0 0 0.625rem;
+}
+
+.walk :has(> figure) {
+  align-items: flex-end;
+}
+
+.walk:not(:has(> :not(.walk-front))) {
+  display: none;
+}
+
+.walk-front {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 -4rem;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.garden-end {
+  --s: clamp(4rem, 8.4cqw, 8rem);
+  --below: calc(var(--spacing-chapter) + 0.6 * var(--s));
+  --axis: 0px;
+  position: relative;
+  height: calc(4.4 * var(--s) + var(--below));
+  margin-top: 1rem;
+  margin-bottom: calc(-1 * var(--spacing-chapter));
+  background: var(--v-field);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .garden-open[data-now="there"] .garden-bed {
+    animation: bed-there 0.5s ease-out;
+  }
+
+  .garden .index-link::before {
+    transition: --frame 0.55s linear;
+  }
+
+  .row-plant {
+    transition:
+      --frame 0.75s linear,
+      filter 0.5s;
+  }
+
+  .garden .index-marker::before,
+  .garden .index-marker::after {
+    animation: wing-left 1.4s ease-in-out 3;
+  }
+
+  .garden .index-marker::after {
+    animation-name: wing-right;
+  }
+
+  .garden [data-waiting] .index-marker::before,
+  .garden [data-waiting] .index-marker::after {
+    animation: none;
+  }
+
+  .garden :is(.dot, .point) {
+    transition: --frame 0.5s linear;
+  }
+
+  .use-plant {
+    transition: --frame 0.9s linear var(--late);
+  }
+
+  .plate[data-seen="false"] .plate-plant,
+  .plate[data-seen="false"] .plate-labels > li::before {
+    opacity: 0;
+  }
+
+  .plate[data-seen="true"] .plate-plant {
+    animation: plant-rise 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+
+  .plate[data-seen="true"] .plate-labels > li::before {
+    animation: plate-line 0.6s var(--ease-wipe) calc(0.35s + var(--n) * 60ms)
+      backwards;
+  }
+}
+
+@keyframes wing-left {
+  0%,
+  100% {
+    transform: rotateY(12deg);
+  }
+  45% {
+    transform: rotateY(62deg);
+  }
+}
+
+@keyframes wing-right {
+  0%,
+  100% {
+    transform: rotateY(-12deg);
+  }
+  45% {
+    transform: rotateY(-62deg);
+  }
+}
+
+@keyframes plate-line {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes bed-there {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes plant-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16%) scale(0.66);
+  }
+}
+
+/* strict privacy settings leave a page without the small pictures, so sections do without them */
+:root[data-bare]
+  .garden
+  :is(.row-plant, .row-floor, .plate-plant, .use-bed, .use-floor) {
+  display: none;
+}
+
+:root[data-bare] .garden .plate-labels > li::before {
+  content: none;
+}
+
+:root[data-bare] .garden .plate {
+  min-height: 0;
+}
+
+:root[data-bare] .garden .plate-labels {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 2rem 3rem;
+  padding: 0;
+}
+
+:root[data-bare] .garden .plate-labels > li {
+  top: 0;
+}
+
+:root[data-bare] .garden .plate-labels > li [data-entry] {
+  text-align: left;
+}
+
+:root[data-bare] .garden .row-ground {
+  align-self: start;
+}
+
+:root[data-bare] .garden .row-flower {
+  height: 2.75rem;
+}
+
+:root[data-bare] .garden .row-told {
+  padding-bottom: 0;
+}
+
+:root[data-bare] .garden .use {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:root[data-bare] .garden .palette > :not(:first-child) .swatch {
+  border-radius: 50%;
+  background: var(--tint);
+  scale: 0.5;
+}
