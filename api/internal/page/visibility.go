@@ -105,6 +105,9 @@ func (s *Service) Publish(
 	if err != nil {
 		return nil, err
 	}
+	if err := work.DropUnownedPreservedData(ctx, tx, workID, blocks); err != nil {
+		return nil, err
+	}
 	items, err := s.works.CandidateReadiness(ctx, tx, workID, workType, name, isNSFW, blocks)
 	if err != nil {
 		return nil, err

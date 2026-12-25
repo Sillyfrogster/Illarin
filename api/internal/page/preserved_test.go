@@ -134,7 +134,7 @@ func TestEditingABlockLeavesEveryPreservedKeyUntouched(t *testing.T) {
 	}
 }
 
-func TestDeletingAnEntryDeletesItsPreservedDataWithIt(t *testing.T) {
+func TestARemovedEntryKeepsItsPreservedDataUntilThePublish(t *testing.T) {
 	t.Parallel()
 	r, session, works := harness.NewCharacterUploadRouter(t)
 	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.CardWithThirdPartyNamespaces)
@@ -162,6 +162,11 @@ func TestDeletingAnEntryDeletesItsPreservedDataWithIt(t *testing.T) {
 		t.Fatalf("save the shortened book: status = %d: %s", saved.Code, saved.Body.String())
 	}
 
+	if waiting := namespaceBytes(t, r, session, workID, "character_book"); waiting != before {
+		t.Fatalf("the book preserves %d bytes and preserved %d, so undoing the removal loses some", waiting, before)
+	}
+
+	apitest.PublishCharacter(t, r, session, workID)
 	after := namespaceBytes(t, r, session, workID, "character_book")
 	if after == 0 {
 		t.Fatal("deleting one entry took the whole book's preserved data")

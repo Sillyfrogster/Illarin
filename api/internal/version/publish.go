@@ -91,6 +91,9 @@ func (s *Service) PublishLocked(ctx context.Context, tx pgx.Tx, in PublishReques
 	if err != nil {
 		return Version{}, nil, err
 	}
+	if err := work.DropUnownedPreservedData(ctx, tx, in.WorkID, blocks); err != nil {
+		return Version{}, nil, err
+	}
 	items, err := s.works.CandidateReadiness(ctx, tx, in.WorkID, workType, name, isNSFW, blocks)
 	if err != nil {
 		return Version{}, nil, err

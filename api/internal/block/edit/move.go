@@ -100,7 +100,7 @@ func (s *Service) moveContent(
 	if err := deleteBlockAndClosePositions(ctx, tx, workID, source.ID, after); err != nil {
 		return nil, err
 	}
-	if err := dropUnownedPreservedData(ctx, tx, workID, after); err != nil {
+	if err := work.DropUnownedPreservedData(ctx, tx, workID, after); err != nil {
 		return nil, err
 	}
 	return after, s.writeSummary(ctx, tx, workID)

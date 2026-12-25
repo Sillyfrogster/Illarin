@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -77,6 +79,36 @@ func (s *Service) DeletePreservedData(
 		return ErrNotFound
 	}
 	return candidate.Commit(ctx, tx, workID)
+}
+
+func DropUnownedPreservedData(ctx context.Context, tx pgx.Tx, workID uuid.UUID, blocks []block.Block) error {
+	return dropPreservedData(ctx, tx, workID, blocks, format.OwnerWork)
+}
+
+// removed items keep their data until the work is published, so undoing a removal gets it back
+func DropRemovedElementData(ctx context.Context, tx pgx.Tx, workID uuid.UUID, blocks []block.Block) error {
+	return dropPreservedData(ctx, tx, workID, blocks, format.OwnerWork, format.OwnerItem)
+}
+
+func dropPreservedData(ctx context.Context, tx pgx.Tx, workID uuid.UUID, blocks []block.Block, spared ...format.Owner) error {
+	owners := make([]uuid.UUID, 0)
+	for _, holder := range blocks {
+		for _, element := range holder.Elements {
+			owners = append(owners, element.ID)
+			owners = append(owners, block.ItemIDs(element.Content)...)
+		}
+	}
+	types := make([]string, 0, len(spared))
+	for _, owner := range spared {
+		types = append(types, string(owner))
+	}
+	if _, err := tx.Exec(ctx, `
+		delete from work_preserved_data
+		 where work_id = $1 and owner_type <> all($2) and owner_id <> all($3)
+	`, workID, types, owners); err != nil {
+		return fmt.Errorf("drop preserved data with no owner: %w", err)
+	}
+	return nil
 }
 
 func (s *Service) originalFormatOf(

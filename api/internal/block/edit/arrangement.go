@@ -176,7 +176,7 @@ func (s *Service) RemoveBlock(
 	if err := deleteBlockAndClosePositions(ctx, tx, workID, blockID, remaining); err != nil {
 		return err
 	}
-	if err := dropUnownedPreservedData(ctx, tx, workID, remaining); err != nil {
+	if err := work.DropUnownedPreservedData(ctx, tx, workID, remaining); err != nil {
 		return err
 	}
 	if err := s.writeSummary(ctx, tx, workID); err != nil {

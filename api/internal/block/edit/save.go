@@ -119,7 +119,7 @@ func (s *Service) writeBlock(
 	if err := validatePublishedWidths(ctx, tx, workID); err != nil {
 		return nil, 0, err
 	}
-	if err := dropUnownedPreservedData(ctx, tx, workID, blocks); err != nil {
+	if err := work.DropRemovedElementData(ctx, tx, workID, blocks); err != nil {
 		return nil, 0, err
 	}
 	return blocks, index, s.writeSummary(ctx, tx, workID)
