@@ -63,6 +63,59 @@ const README = /read ?(me|this)/i;
 
 export const always = (one: LoreEntry) => one.always && one.on;
 
+const COUNT = new Intl.NumberFormat("en-US");
+const weigh = (list: LoreEntry[]) =>
+  list.reduce((sum, one) => sum + one.tokens, 0);
+
+export type Use = {
+  kind: "always" | "mentioned" | "silent" | "off";
+  label: string;
+  about: string;
+  total: number;
+  named: LoreEntry[];
+};
+
+export function usesOf(lore: LoreEntry[]): Use[] {
+  const on = lore.filter((one) => one.on);
+  const steady = on.filter(always);
+  const waiting = on.filter((one) => !one.always);
+  const keyed = waiting.filter((one) => one.keys.length);
+  const silent = waiting.filter((one) => !one.keys.length);
+  const off = lore.filter((one) => !one.on);
+  const each = Math.round(weigh(keyed) / Math.max(1, keyed.length));
+  const uses: Use[] = [
+    {
+      kind: "always",
+      label: "Always active",
+      about: `${COUNT.format(weigh(steady))} tokens in every message.`,
+      total: steady.length,
+      named: steady,
+    },
+    {
+      kind: "mentioned",
+      label: "Added when mentioned",
+      about: `About ${COUNT.format(each)} tokens${keyed.length > 1 ? " each" : ""}, and only when a keyword comes up in the chat.`,
+      total: keyed.length,
+      named: [],
+    },
+    {
+      kind: "silent",
+      label: "No keywords",
+      about: "Only an app that searches by meaning adds these by itself.",
+      total: silent.length,
+      named: [],
+    },
+    {
+      kind: "off",
+      label: "Switched off",
+      about: "Turn on the ones you want in your app.",
+      total: off.length,
+      named: off,
+    },
+  ];
+  return uses.filter((one) => one.total);
+}
+
 const TELLING = 160;
 
 function openingOf(lore: LoreEntry[], name: string) {
