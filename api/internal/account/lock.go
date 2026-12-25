@@ -117,7 +117,7 @@ func (s *Service) TellSuspended(ctx context.Context, userID uuid.UUID, reason st
 	}
 	s.Tell(ctx, userID, Notice{
 		Subject: "Your Illarin account is suspended",
-		Line:    line + " Your works stay up. Illarin staff wrote: " + reason,
+		Line:    line + " Your works stay up. " + mistake + "Illarin staff wrote: " + reason,
 		Action:  "Open Illarin", Path: "/sign-in",
 	})
 }
@@ -137,7 +137,7 @@ func (s *Service) TellClosed(ctx context.Context, userID uuid.UUID, reason strin
 	}
 	s.Tell(ctx, userID, Notice{
 		Subject: "Your Illarin account was closed",
-		Line:    line + " Illarin staff wrote: " + reason,
+		Line:    line + " " + mistake + "Illarin staff wrote: " + reason,
 		Action:  "Open Illarin", Path: "/sign-in",
 	})
 }

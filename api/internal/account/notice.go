@@ -17,7 +17,11 @@ type Notice struct {
 	Link    string
 }
 
-const notYou = "If this wasn't you, reset your password now."
+const (
+	notYou  = "If this wasn't you, reset your password now."
+	writeUs = "If this wasn't you, write to team@illarin.com."
+	mistake = "If you think this is a mistake, write to team@illarin.com. "
+)
 
 var (
 	noticePasswordChanged = Notice{
@@ -37,12 +41,12 @@ var (
 	}
 	noticeEmailChanged = Notice{
 		Subject: "Your Illarin email was changed",
-		Line:    "This address no longer signs in to your account. If this wasn't you, contact us from the Illarin site.",
+		Line:    "This address no longer signs in to your account. " + writeUs,
 		Action:  "Open Illarin", Path: "/",
 	}
 	noticeTwoStepOn = Notice{
 		Subject: "Two-step sign-in was turned on",
-		Line:    "Your Illarin account now asks for a code when you sign in. If this wasn't you, contact us from the Illarin site.",
+		Line:    "Your Illarin account now asks for a code when you sign in. " + writeUs,
 		Action:  "Open Illarin", Path: "/",
 	}
 	noticeTwoStepOff = Notice{
@@ -52,7 +56,7 @@ var (
 	}
 	noticeStaffTurnedOffTwoStep = Notice{
 		Subject: "Two-step sign-in was turned off",
-		Line:    "The Illarin team turned it off on request. " + notYou,
+		Line:    "Illarin staff turned it off at your request. " + notYou,
 		Action:  "Reset password", Path: "/forgot-password",
 	}
 	noticeClosing = Notice{
