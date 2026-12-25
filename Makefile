@@ -2,6 +2,7 @@ GOOSE := go run github.com/pressly/goose/v3/cmd/goose@v3.26.0
 SQLC  := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 TYGO  := go run github.com/gzuidhof/tygo@v0.2.21
 ACTIONLINT := go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+GOVULNCHECK := go run golang.org/x/vuln/cmd/govulncheck@v1.11.0
 GOTESTSUM := go run gotest.tools/gotestsum@v1.13.0
 SHADCN := bunx --bun shadcn@4.21.0
 COMPONENT ?=

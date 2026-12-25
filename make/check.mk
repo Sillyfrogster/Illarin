@@ -62,6 +62,15 @@ format-check: ## Fail if any Go file needs formatting
 workflow-check: ## Check GitHub Actions workflows and their shell commands
 	$(ACTIONLINT)
 
+.PHONY: security-check security-check-go security-check-web
+security-check: security-check-go security-check-web
+
+security-check-go:
+	cd api && $(GOVULNCHECK) ./...
+
+security-check-web:
+	cd web && bun audit
+
 .PHONY: proxy-check
 proxy-check: ## Check the local nginx configuration
 	$(NGINX) -t

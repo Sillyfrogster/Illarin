@@ -1,0 +1,56 @@
+name: Security check
+
+on:
+  schedule:
+    - cron: "23 7 * * 1"
+  push:
+    paths:
+      - api/go.mod
+      - api/go.sum
+      - web/package.json
+      - web/bun.lock
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Look for known security holes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      WEBHOOK: ${{ secrets.ALERT_DISCORD_WEBHOOK }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+
+      - name: Check the Go code
+        run: make security-check-go
+
+      - name: Check the site's packages
+        if: ${{ !cancelled() }}
+        run: make security-check-web
+
+      - name: Tell staff about a hole
+        if: ${{ failure() && env.WEBHOOK != '' }}
+        env:
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          jq --null-input --arg said "The security check found something to look at: $RUN" '{content: $said}' |
+            curl --fail --silent --show-error --max-time 20 --header "Content-Type: application/json" --data @- "$WEBHOOK"
