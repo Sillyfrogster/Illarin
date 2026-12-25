@@ -3,6 +3,7 @@ package blog
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -25,6 +26,26 @@ func checkBody(body string) error {
 		}
 	}
 	return nil
+}
+
+// a work is shown in a post by its address alone on a line
+var bodyWork = regexp.MustCompile(`(?m)^[ \t]*https?://[^\s/]+/a/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})[^\s]*[ \t]*$`)
+
+const summaryWorks = 4
+
+// bodyWorks names the first few works a post shows
+func bodyWorks(body string) []uuid.UUID {
+	found := []uuid.UUID{}
+	for _, match := range bodyWork.FindAllStringSubmatch(body, -1) {
+		id, err := uuid.Parse(match[1])
+		if err != nil || slices.Contains(found, id) {
+			continue
+		}
+		if found = append(found, id); len(found) == summaryWorks {
+			break
+		}
+	}
+	return found
 }
 
 func bodyPictures(body string) []uuid.UUID {

@@ -363,7 +363,7 @@ func (q *Queries) BrowseCounts(ctx context.Context, arg BrowseCountsParams) ([]B
 
 const browseWorks = `-- name: BrowseWorks :many
 with ranking as (
-    select coalesce((select day from work_rankings where day = $16::date limit 1),
+    select coalesce((select day from work_rankings where day = $17::date limit 1),
                     (select max(day) from work_rankings)) as day
 )
 select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
@@ -429,8 +429,9 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
                                                        owner.username, profile.display_name))) = 0
    )
    and ($10::text = '' or lower(coalesce(owner.username, '')) = $10::text)
-   and (cardinality($11::text[]) = 0 or not exists (
-        select 1 from unnest($11::text[]) wanted(tag)
+   and (coalesce(cardinality($11::uuid[]), 0) = 0 or a.id = any($11::uuid[]))
+   and (cardinality($12::text[]) = 0 or not exists (
+        select 1 from unnest($12::text[]) wanted(tag)
          where not exists (
              select 1 from unnest(a.tags) stored(tag)
               where lower(btrim(stored.tag)) = wanted.tag
@@ -438,11 +439,11 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
    ))
    and ($1::text <> 'today'
         or (a.cover_media_id is not null and length(btrim(a.blurb)) > 20 and not a.is_nsfw))
-   and ($12::timestamptz is null
+   and ($13::timestamptz is null
         or (ranked.activity, ranked.published_at, a.id)
-           < ($13::int, $12::timestamptz, $14::uuid))
+           < ($14::int, $13::timestamptz, $15::uuid))
  order by ranked.activity desc, ranked.published_at desc, a.id desc
- limit $15
+ limit $16
 `
 
 type BrowseWorksParams struct {
@@ -456,6 +457,7 @@ type BrowseWorksParams struct {
 	Formats        []string
 	SearchWords    []string
 	Author         string
+	Ids            []pgtype.UUID
 	Tags           []string
 	Before         pgtype.Timestamptz
 	BeforeCount    int32
@@ -499,6 +501,7 @@ func (q *Queries) BrowseWorks(ctx context.Context, arg BrowseWorksParams) ([]Bro
 		arg.Formats,
 		arg.SearchWords,
 		arg.Author,
+		arg.Ids,
 		arg.Tags,
 		arg.Before,
 		arg.BeforeCount,

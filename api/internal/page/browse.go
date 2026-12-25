@@ -20,6 +20,7 @@ import (
 
 // ListFilter holds App as a registry app id, or empty for every app
 type ListFilter struct {
+	IDs     []uuid.UUID
 	Type    string
 	Profile *ProfileListingScope
 	App     string
@@ -133,7 +134,7 @@ func saidElsewhere() []string {
 	return words
 }
 
-// Browse lists one page of works, and counts what matches only for the first
+// Browse lists one page of works, and counts what matches only for the first page of a search
 func (s *Service) Browse(
 	ctx context.Context,
 	f ListFilter,
@@ -164,7 +165,7 @@ func (s *Service) Browse(
 	params := db.BrowseWorksParams{
 		Type: f.Type, NsfwPreference: string(preference),
 		CreatorID:  uuidToNullable(creatorID),
-		OwnProfile: ownProfile,
+		OwnProfile: ownProfile, Ids: uuidsToPgtype(f.IDs),
 		SearchText: strings.Join(search.Words, " "), SearchWords: search.Words,
 		Author: search.Author, Tags: search.Tags,
 		App: f.App, Formats: formatsForApp(f.App),
@@ -192,7 +193,7 @@ func (s *Service) Browse(
 			ID: uuidFromPgtype(last.ID), RankedOn: last.RankedOn.Time,
 		}
 	}
-	if f.Before != nil {
+	if f.Before != nil || len(f.IDs) > 0 {
 		return page, nil
 	}
 

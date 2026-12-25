@@ -381,6 +381,7 @@ type OriginalUpload struct {
 }
 
 type ListWorksParams struct {
+	Id          *[]string            `json:"id,omitempty"`
 	Type        *ListWorksParamsType `json:"type,omitempty"`
 	App         *string              `json:"app,omitempty"`
 	Creator     *string              `json:"creator,omitempty"`

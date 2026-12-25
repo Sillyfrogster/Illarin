@@ -94,6 +94,7 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
                                                        owner.username, profile.display_name))) = 0
    )
    and (sqlc.arg('author')::text = '' or lower(coalesce(owner.username, '')) = sqlc.arg('author')::text)
+   and (coalesce(cardinality(sqlc.arg('ids')::uuid[]), 0) = 0 or a.id = any(sqlc.arg('ids')::uuid[]))
    and (cardinality(sqlc.arg('tags')::text[]) = 0 or not exists (
         select 1 from unnest(sqlc.arg('tags')::text[]) wanted(tag)
          where not exists (

@@ -17,6 +17,7 @@ func (h *Handlers) ListWorks(c *gin.Context) {
 	q := api.ReadQuery(c)
 	aliasBrowseQuery(q)
 	params := ListWorksParams{
+		Id:          api.QueryList(q, "id"),
 		Type:        api.QueryText[ListWorksParamsType](q, "type"),
 		App:         api.QueryText[string](q, "app"),
 		Creator:     api.QueryText[string](q, "creator"),
@@ -34,6 +35,16 @@ func (h *Handlers) ListWorks(c *gin.Context) {
 		return
 	}
 	f := ListFilter{}
+	if params.Id != nil {
+		for _, one := range *params.Id {
+			id, err := uuid.Parse(one)
+			if err != nil {
+				api.Refuse(c, http.StatusBadRequest, "id must be a work's id")
+				return
+			}
+			f.IDs = append(f.IDs, id)
+		}
+	}
 
 	if params.Creator != nil {
 		creator, err := h.accounts.CreatorListing(c.Request.Context(), strings.ToLower(*params.Creator))

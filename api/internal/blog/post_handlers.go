@@ -474,6 +474,9 @@ func toAPISummary(found PostSummary) PostSummaryResponse {
 		Byline:       toAPIByline(found.Byline),
 		PublishedAt:  found.PublishedAt,
 		UpdatedAt:    found.UpdatedAt,
+		Picture:      toAPIPostPicture(found.Picture, nil),
+		PictureAlt:   found.PictureAlt,
+		Works:        found.Works,
 	}
 	return shown
 }
@@ -667,15 +670,18 @@ const (
 )
 
 type PostSummaryResponse struct {
-	Byline       PostByline   `json:"byline"`
-	Category     BlogCategory `json:"category"`
-	Id           uuid.UUID    `json:"id"`
-	OriginalSlug string       `json:"originalSlug"`
-	PublishedAt  time.Time    `json:"publishedAt"`
-	Slug         string       `json:"slug"`
-	Summary      string       `json:"summary"`
-	Title        string       `json:"title"`
-	UpdatedAt    *time.Time   `json:"updatedAt,omitempty"`
+	Picture      *PostMediaResponse `json:"picture,omitempty"`
+	PictureAlt   string             `json:"pictureAlt"`
+	Works        []uuid.UUID        `json:"works"`
+	Byline       PostByline         `json:"byline"`
+	Category     BlogCategory       `json:"category"`
+	Id           uuid.UUID          `json:"id"`
+	OriginalSlug string             `json:"originalSlug"`
+	PublishedAt  time.Time          `json:"publishedAt"`
+	Slug         string             `json:"slug"`
+	Summary      string             `json:"summary"`
+	Title        string             `json:"title"`
+	UpdatedAt    *time.Time         `json:"updatedAt,omitempty"`
 }
 
 type PublicPostResponse struct {

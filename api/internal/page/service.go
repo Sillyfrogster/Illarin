@@ -32,6 +32,14 @@ func uuidToPgtype(u uuid.UUID) pgtype.UUID {
 	return pgtype.UUID{Bytes: u, Valid: true}
 }
 
+func uuidsToPgtype(ids []uuid.UUID) []pgtype.UUID {
+	converted := make([]pgtype.UUID, len(ids))
+	for at, id := range ids {
+		converted[at] = uuidToPgtype(id)
+	}
+	return converted
+}
+
 func uuidToNullable(u *uuid.UUID) pgtype.UUID {
 	if u == nil {
 		return pgtype.UUID{Valid: false}

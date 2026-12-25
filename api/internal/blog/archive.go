@@ -26,6 +26,9 @@ type PostSummary struct {
 	Summary      string
 	Category     Category
 	Byline       Byline
+	Picture      *PostMedia
+	PictureAlt   string
+	Works        []uuid.UUID
 	PublishedAt  time.Time
 	UpdatedAt    *time.Time
 }
@@ -47,10 +50,12 @@ const selectSummaries = `
 	select post.id, post.slug, ` + firstAddress + `, revision.title, revision.summary,
 	       category.id, category.slug, category.label, category.position,
 	       category.retired_at is not null,
+	       picture.id, picture.width, picture.height, coalesce(revision.header_alt, ''), revision.body,
 	       post.published_at, post.updated_public_at
 	  from posts post
 	  join post_revisions revision on revision.id = post.public_revision_id
 	  join blog_categories category on category.id = revision.category_id
+	  left join post_media picture on picture.id = revision.header_media_id and picture.blob_id is not null
 	 where post.status = 'published' and post.deleted_at is null
 	`
 
@@ -95,7 +100,7 @@ func (s *Service) Archive(ctx context.Context, asked ArchiveQuery) (Archive, err
 	}
 	found.Pages = (found.Total + ArchivePageSize - 1) / ArchivePageSize
 	rows, err := s.pool.Query(ctx, selectSummaries+narrowArchive+`
-		 order by greatest(post.published_at, post.updated_public_at) desc,
+		 order by post.published_at desc,
 		          post.id desc
 		 limit $2 offset $3
 	`, categoryID, ArchivePageSize, (asked.Page-1)*ArchivePageSize)
@@ -116,7 +121,7 @@ func (s *Service) RelatedPosts(
 	rows, err := s.pool.Query(ctx, selectSummaries+`
 		   and post.id <> $1
 		 order by revision.category_id = $2 desc,
-		          greatest(post.published_at, post.updated_public_at) desc,
+		          post.published_at desc,
 		          post.id desc
 		 limit $3
 	`, postID, category, relatedLimit)
@@ -162,15 +167,25 @@ func (s *Service) attachBylines(ctx context.Context, listed []PostSummary) ([]Po
 
 func scanSummary(row rowScanner) (PostSummary, error) {
 	var one PostSummary
+	var pictureID *uuid.UUID
+	var width, height *int
+	var body string
 	err := row.Scan(
 		&one.ID, &one.Slug, &one.OriginalSlug, &one.Title, &one.Summary,
 		&one.Category.ID, &one.Category.Slug, &one.Category.Label,
 		&one.Category.Position, &one.Category.Retired,
+		&pictureID, &width, &height, &one.PictureAlt, &body,
 		&one.PublishedAt, &one.UpdatedAt,
 	)
 	if err != nil {
 		return PostSummary{}, fmt.Errorf("read a published archive entry: %w", err)
 	}
+	if pictureID != nil {
+		one.Picture = &PostMedia{
+			ID: *pictureID, PostID: one.ID, Purpose: PurposeHeader, Width: *width, Height: *height,
+		}
+	}
+	one.Works = bodyWorks(body)
 	return one, nil
 }
 
