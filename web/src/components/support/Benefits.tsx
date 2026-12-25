@@ -1,7 +1,7 @@
 "use client";
 
 import { SiDiscord } from "@icons-pack/react-simple-icons";
-import { HardDrive, ImagePlay, SwatchBook } from "lucide-react";
+import { Flower2, HardDrive, ImagePlay } from "lucide-react";
 import { useState } from "react";
 import { CreatorCard } from "@/components/profile/CreatorCard";
 import type { Profile } from "@/lib/api/query";
@@ -17,7 +17,7 @@ const ALSO = [
     name: "GIF support",
     note: "Profile picture, banner and covers",
   },
-  { icon: SwatchBook, name: "Page themes", note: "Three for your works" },
+  { icon: Flower2, name: "Garden", note: "A page theme for your works" },
   { icon: HardDrive, name: "5 GB of space", note: "Instead of 1 GB" },
   { icon: SiDiscord, name: "Discord role", note: "In Illarin’s server" },
 ];
