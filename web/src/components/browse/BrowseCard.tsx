@@ -54,17 +54,22 @@ export function BrowseCard({
   action,
   byline = true,
   eager = false,
+  foot,
   mixed = false,
   preference,
   updated,
+  words,
   work,
 }: {
   action?: ReactNode;
   byline?: boolean;
   eager?: boolean;
+  foot?: ReactNode;
   mixed?: boolean;
   preference: NsfwPreference;
   updated?: string;
+  // stands where the work's own description would
+  words?: ReactNode;
   work: BrowseWork;
 }) {
   const [resting, setResting] = useState(false);
@@ -151,7 +156,7 @@ export function BrowseCard({
             {name}
           </Link>
         </h3>
-        {about.length > 8 && !bare ? (
+        {words ? null : about.length > 8 && !bare ? (
           <p className="mt-1 line-clamp-2 text-ui leading-snug text-ink/75">
             {about}
           </p>
@@ -189,6 +194,8 @@ export function BrowseCard({
             </span>
           ) : null}
         </div>
+        {words}
+        {foot ? <div className="relative z-2 mt-auto pt-3">{foot}</div> : null}
       </div>
     </li>
   );

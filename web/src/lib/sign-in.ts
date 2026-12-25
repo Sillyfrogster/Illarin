@@ -2,6 +2,7 @@ const SIGN_IN_REASONS = {
   follow: "Sign in to follow",
   link: "Sign in to link an app",
   report: "Sign in to send a report",
+  setup: "Sign in to make a setup",
   send: "Sign in to send this to your app",
   upload: "Sign in to upload",
 } as const;

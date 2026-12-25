@@ -1,6 +1,6 @@
 "use client";
 
-import { PenLine, Send, Undo2 } from "lucide-react";
+import { Layers, PenLine, Send, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import {
@@ -9,6 +9,7 @@ import {
   SendLine,
   useGet,
 } from "@/app/(site)/a/[id]/[[...slug]]/Get";
+import { AddToSetup } from "@/components/setup/AddToSetup";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -130,17 +131,28 @@ function EditButton({ small = false }: { small?: boolean }) {
 
 export function OwnerTools() {
   const { discard, waiting, work } = useOwner();
+  const [adding, setAdding] = useState(false);
   const [asking, setAsking] = useState(false);
+  const listed =
+    work.lifecycle !== "draft" &&
+    work.visibility === "listed" &&
+    !work.takedown;
   return (
     <>
       <EditButton />
       <WorkOwnerMenu work={work}>
+        {listed ? (
+          <DropdownMenuItem onSelect={() => setAdding(true)}>
+            <Layers aria-hidden="true" /> Add to a setup
+          </DropdownMenuItem>
+        ) : null}
         {waiting && waiting !== "draft" ? (
           <DropdownMenuItem onSelect={() => setAsking(true)}>
             <Undo2 aria-hidden="true" /> Discard changes
           </DropdownMenuItem>
         ) : null}
       </WorkOwnerMenu>
+      <AddToSetup onOpenChange={setAdding} open={adding} work={work} />
       <AlertDialog onOpenChange={setAsking} open={asking}>
         <AlertDialogContent>
           <AlertDialogTitle>Discard your changes?</AlertDialogTitle>

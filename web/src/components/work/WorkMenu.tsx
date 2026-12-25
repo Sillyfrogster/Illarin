@@ -1,8 +1,9 @@
 "use client";
 
-import { Flag, Link2, MoreHorizontal } from "lucide-react";
+import { Flag, Layers, Link2, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import { ReportDialog } from "@/components/report/ReportDialog";
+import { AddToSetup } from "@/components/setup/AddToSetup";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -18,7 +19,7 @@ import { workDisplayName } from "@/lib/work-name";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
 
-const REASONS: { value: ReportReason; label: string }[] = [
+export const REASONS: { value: ReportReason; label: string }[] = [
   { value: "minors", label: "Sexual content involving minors" },
   {
     value: "person",
@@ -37,6 +38,7 @@ export function WorkMenu({
 }: {
   work: Pick<WorkDetail, "creator" | "id" | "isNsfw" | "name" | "type">;
 }) {
+  const [adding, setAdding] = useState(false);
   const [reporting, setReporting] = useState(false);
   const href = workHref(work.id, work.name);
   return (
@@ -48,6 +50,9 @@ export function WorkMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => setAdding(true)}>
+            <Layers aria-hidden="true" /> Add to a setup
+          </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={() => {
               const address = new URL(href, location.origin).href;
@@ -65,6 +70,7 @@ export function WorkMenu({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <AddToSetup onOpenChange={setAdding} open={adding} work={work} />
       <ReportDialog
         creator={work.creator}
         name={workDisplayName(work.name)}
