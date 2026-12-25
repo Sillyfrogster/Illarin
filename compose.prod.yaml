@@ -8,7 +8,7 @@ x-log-options: &log-options
 
 services:
   db:
-    image: postgres:18.6-alpine3.23
+    image: postgres:18.7-alpine3.23
     restart: unless-stopped
     shm_size: 256mb
     environment:
@@ -144,7 +144,7 @@ services:
     logging: *log-options
 
   umami:
-    image: ghcr.io/umami-software/umami:3.3.1
+    image: ghcr.io/umami-software/umami:3.5.1
     restart: unless-stopped
     environment:
       DATABASE_URL: "postgresql://umami:${UMAMI_DATABASE_PASSWORD:?Set UMAMI_DATABASE_PASSWORD}@db:5432/${POSTGRES_DB:?Set POSTGRES_DB}?schema=umami"
@@ -172,7 +172,7 @@ services:
     logging: *log-options
 
   analytics-retention:
-    image: postgres:18.6-alpine3.23
+    image: postgres:18.7-alpine3.23
     restart: unless-stopped
     user: "70:70"
     entrypoint: ["/analytics-retention.sh"]
@@ -195,7 +195,7 @@ services:
     logging: *log-options
 
   gateway:
-    image: nginx:1.31.2-alpine3.23
+    image: nginx:1.31.11-alpine3.24
     restart: unless-stopped
     user: "101:101"
     ports:

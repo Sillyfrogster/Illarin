@@ -17,7 +17,7 @@ TEST_JSON ?=
 TEST_TIMEOUT ?= 4m
 # The test Postgres keeps its data in memory and skips durability, since every test database is thrown away.
 TEST_POSTGRES := illarin-test-postgres
-TEST_POSTGRES_IMAGE := postgres:18.6-alpine3.23
+TEST_POSTGRES_IMAGE := postgres:18.7-alpine3.23
 TEST_POSTGRES_PORT ?= 55432
 TEST_POSTGRES_URL := postgres://postgres:postgres@127.0.0.1:$(TEST_POSTGRES_PORT)/illarin_test?sslmode=disable
 NGINX := docker run --rm --network host -v "$(CURDIR):/work:ro" -w /work $(NGINX_IMAGE) \

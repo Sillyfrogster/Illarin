@@ -69,7 +69,7 @@ proxy-check: ## Check the local nginx configuration
 .PHONY: production-proxy-check
 production-proxy-check: ## Check the production nginx configuration
 	docker run --rm -v "$(CURDIR)/nginx/production.conf:/etc/nginx/nginx.conf:ro" \
-		nginx:1.31.2-alpine3.23 nginx -t
+		nginx:1.31.11-alpine3.24 nginx -t
 
 .PHONY: shots
 shots: ## Photograph one part of a page in every state and film its hover, press and open frame by frame; set URL and TARGET, SIGNED_IN=1 for a signed-in page, and CLICKS='a|b' to click through to the part first
