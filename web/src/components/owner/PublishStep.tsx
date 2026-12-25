@@ -1,6 +1,5 @@
 "use client";
 
-import { Globe, Link2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CoverWings } from "@/components/brand/CoverWings";
 import { carry, coverPicture, shownCover } from "@/components/brand/carry";
@@ -26,14 +25,14 @@ import { useDraftedChanges } from "@/lib/drafted-changes";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
 import { useOwner } from "./owner-context";
+import { type Place, PlaceChoice } from "./PlaceChoice";
 
 const SUMMARY_LIMIT = 200;
 const NOTE_LIMIT = 4000;
-const PLACES = {
-  listed: { Icon: Globe, label: "Public", line: "In Browse and your profile" },
-  unlisted: { Icon: Link2, label: "Unlisted", line: "Only with the link" },
-} as const;
-type Place = keyof typeof PLACES;
+const PLACE_LINES: Record<Place, string> = {
+  listed: "In Browse and your profile",
+  unlisted: "Only with the link",
+};
 
 // the first line heads the version, and the rest is kept as its notes
 function noteParts(note: string) {
@@ -185,35 +184,11 @@ export function PublishStep({
               ) : null}
               {first ? (
                 <>
-                  <div className="grid grid-cols-2 gap-3">
-                    {(Object.keys(PLACES) as Place[]).map((one) => {
-                      const { Icon, label: name, line } = PLACES[one];
-                      return (
-                        <button
-                          aria-pressed={place === one}
-                          className={cn(
-                            "grid cursor-pointer gap-1 rounded-(--radius-control) bg-fill p-4 text-left hover:bg-fill-hover aria-pressed:ring-2 aria-pressed:ring-accent",
-                            focusRing,
-                          )}
-                          key={one}
-                          onClick={() => setPlace(one)}
-                          type="button"
-                        >
-                          <Icon
-                            aria-hidden="true"
-                            className={cn(
-                              "mb-2 size-5",
-                              place === one ? "text-accent" : "text-mute",
-                            )}
-                          />
-                          <span className="text-ui font-semibold text-ink">
-                            {name}
-                          </span>
-                          <span className="text-meta text-mute">{line}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <PlaceChoice
+                    lines={PLACE_LINES}
+                    onChange={setPlace}
+                    value={place}
+                  />
                   {work.isNsfw === null ? (
                     <div className="flex items-center justify-between gap-4">
                       <p className="text-ui font-semibold" id="adult">
