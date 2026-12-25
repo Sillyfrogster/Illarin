@@ -14,7 +14,7 @@ import {
   type RecordedVersionDownloads,
 } from "@/lib/api/query";
 import { downloadAddress, orderedFormats } from "@/lib/work-send";
-import { versionDate, versionTitle } from "@/lib/work-versions";
+import { versionTitle } from "@/lib/work-versions";
 
 type Reading =
   | { state: "unread" }
@@ -104,35 +104,25 @@ function VersionChoices({
     );
   }
   if (offered.downloads.length === 0) {
-    return (
-      <Refusal onRetry={null}>
-        This version cannot be written in any format Illarin offers.
-      </Refusal>
-    );
+    return <Refusal onRetry={null}>This version can’t be downloaded.</Refusal>;
   }
   return (
-    <>
-      <p className="max-w-[42ch] px-2 pt-1 pb-2 text-meta text-mute">
-        Written now from what this version recorded on {versionDate(version)},
-        not the file uploaded then.
-      </p>
-      <ul className="flex list-none flex-col">
-        {orderedFormats(offered.downloads).map((one) => (
-          <li key={one.format}>
-            <a
-              className="flex min-h-control items-center rounded-control px-3 text-ui text-ink outline-offset-3 hover:bg-accent-wash"
-              href={downloadAddress({
-                workId,
-                format: one.format,
-                version: version.number,
-              })}
-            >
-              {one.label}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </>
+    <ul className="flex list-none flex-col">
+      {orderedFormats(offered.downloads).map((one) => (
+        <li key={one.format}>
+          <a
+            className="flex min-h-control items-center rounded-control px-3 text-ui text-ink outline-offset-3 hover:bg-accent-wash"
+            href={downloadAddress({
+              workId,
+              format: one.format,
+              version: version.number,
+            })}
+          >
+            {one.label}
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 

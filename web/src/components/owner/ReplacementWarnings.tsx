@@ -31,7 +31,7 @@ export function ReplacementWarnings({
       ) : null}
       {conflicts.length > 0 ? (
         <p className="rounded-control bg-stop-wash p-3 text-meta text-ink">
-          This file replaces drafted changes you haven't published:{" "}
+          This file replaces your unpublished changes:{" "}
           {conflicts.map(replacementSubjectLabel).join(", ")}.
         </p>
       ) : null}

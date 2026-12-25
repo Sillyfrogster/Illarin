@@ -86,7 +86,7 @@ export function usesOf(lore: LoreEntry[]): Use[] {
   const uses: Use[] = [
     {
       kind: "always",
-      label: "Always active",
+      label: "Always on",
       about: `${COUNT.format(weigh(steady))} tokens in every message.`,
       total: steady.length,
       named: steady,
@@ -107,7 +107,7 @@ export function usesOf(lore: LoreEntry[]): Use[] {
     },
     {
       kind: "off",
-      label: "Switched off",
+      label: "Off",
       about: "Turn on the ones you want in your app.",
       total: off.length,
       named: off,

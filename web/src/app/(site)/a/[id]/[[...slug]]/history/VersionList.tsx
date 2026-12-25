@@ -18,11 +18,7 @@ export function VersionList({
   versions: RecordedVersion[];
 }) {
   return (
-    <ItemGroup
-      as="ol"
-      className="-mx-3 bg-transparent"
-      label="Recorded versions"
-    >
+    <ItemGroup as="ol" className="-mx-3 bg-transparent" label="Versions">
       {versions.map((version, index) => {
         const withdrawn = Boolean(
           version.withdrawnAt || version.withdrawalExplanation,

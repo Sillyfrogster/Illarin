@@ -242,7 +242,7 @@ export function Card() {
           ) : null}
         </div>
         {parts.length > 1 ? (
-          <nav aria-label="Parts of the card" className="index">
+          <nav aria-label="Parts of the character" className="index">
             <p className="index-count">Tokens</p>
             <ol className="m-0 list-none p-0">
               {parts.map((one) => (

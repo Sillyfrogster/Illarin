@@ -600,7 +600,7 @@ function Ways({ small = false }: { small?: boolean }) {
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger asChild>
         <Button
-          aria-label="Apps and files"
+          aria-label="More ways to get it"
           className={cn(
             "rounded-l-none border-l px-0! [&[data-state=open]_svg]:rotate-180",
             variant === "primary"
@@ -618,7 +618,7 @@ function Ways({ small = false }: { small?: boolean }) {
       </PopoverTrigger>
       <PopoverContent
         align={small ? "end" : "start"}
-        aria-label="Apps and files"
+        aria-label="More ways to get it"
         className="w-[min(25rem,calc(100vw-2rem))] p-2"
       >
         {sends ? (

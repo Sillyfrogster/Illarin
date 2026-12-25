@@ -18,7 +18,7 @@ function partsOf({ chapters, notes, turns }: CharacterView): Parts {
   if (turns.length) parts.set("example_dialogue", "Example dialogue");
   if (notes.length > 20) parts.set("notes", "Creator’s notes");
   return {
-    title: "Parts of the card",
+    title: "Parts of the character",
     all: [...parts].map(([id, label]) => ({ id, label })),
   };
 }

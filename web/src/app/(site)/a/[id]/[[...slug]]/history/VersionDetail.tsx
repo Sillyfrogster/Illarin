@@ -245,12 +245,12 @@ function VersionManagement({
       {mode === "restore" ? (
         <div className="grid gap-4 pt-4 pb-1">
           <p className="text-meta text-mute">
-            Your drafted changes become this version, images and layout
-            included. Private prompts and allowed apps stay as they are.
+            This replaces your unpublished changes. Prompts you made private
+            stay private.
           </p>
           <ActionRow
             busy={busy}
-            confirm="Replace drafted changes"
+            confirm="Replace unpublished changes"
             onCancel={() => setMode("")}
             onConfirm={() =>
               runMutation(

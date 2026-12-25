@@ -445,15 +445,15 @@ function Entry({
       <Title>{entry.name}</Title>
       <p className="mt-3 text-ui text-mute">
         {!entry.on
-          ? "Switched off"
+          ? "Off"
           : entry.always
-            ? "Always active"
+            ? "Always on"
             : entry.keys.length
               ? null
               : "No keywords"}
         {entry.keys.length && !entry.always ? (
           <>
-            {entry.on ? "Triggered by " : " · Triggered by "}
+            {entry.on ? "Keywords: " : " · Keywords: "}
             <span className="text-ink/85">
               {entry.keys.slice(0, 12).map(trigger).join(", ")}
             </span>
