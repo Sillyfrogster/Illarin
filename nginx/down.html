@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Illarin isn’t working right now</title>
+    <noscript><meta http-equiv="refresh" content="20"></noscript>
+    <style>
+      :root {
+        color-scheme: light dark;
+        background: light-dark(#fff, #090909);
+        color: light-dark(#000, #fff);
+        font: 400 1rem/1.5 Onest, system-ui, sans-serif;
+      }
+      body {
+        display: grid;
+        min-height: 100svh;
+        margin: 0;
+        place-content: center;
+        justify-items: center;
+        padding: 1.5rem;
+        box-sizing: border-box;
+        text-align: center;
+      }
+      svg {
+        width: 9rem;
+        overflow: visible;
+        fill: light-dark(#6d28d9, #b89aff);
+      }
+      .wing {
+        --lean: 1;
+        transform-origin: 221px 160px;
+        transform: scaleX(0.3) skewY(calc(var(--lean) * 11deg));
+      }
+      .right {
+        --lean: -1;
+      }
+      h1 {
+        margin: 2.5rem 0 0;
+        font-size: 1.75rem;
+        font-weight: 600;
+        line-height: 1.2;
+        letter-spacing: -0.03em;
+        text-wrap: balance;
+      }
+      p {
+        margin: 0.625rem 0 0;
+        color: light-dark(#636363, #a3a3a3);
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .wing {
+          animation: breathe 3.2s ease-in-out infinite alternate;
+        }
+      }
+      @keyframes breathe {
+        to {
+          transform: scaleX(0.46) skewY(calc(var(--lean) * 8deg));
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg aria-hidden="true" viewBox="12 0 418 294">
+      <g class="wing left"><path d="M16 29C94 28 173 57 198 115c14 33 18 73 16 119-1 42-14 58-51 56 34-16 39-37 36-75-1-29-4-48-17-54-10-5-20-3-25 1 20 13 25 35 21 65-9-29-37-43-66-51C45 157 14 114 16 29Z"/><path d="M174 240c-14-25-48-43-79-36-33 7-45 33-34 60 17 42 70 30 113-24Z"/></g>
+      <g class="wing right"><path d="M228 234c-2-49 2-89 19-122 24-49 70-71 125-83 22-5 47-14 58-27 1 21-12 38-35 46 19 0 29-4 40-11-1 72-36 119-97 139-30 10-58 23-67 51-4-30 2-52 21-65-5-4-15-6-25-1-13 6-16 25-17 54-3 38 2 59 36 75-37 2-50-14-58-56Z"/><path d="M270 240c14-25 48-43 79-36 33 7 45 33 34 60-17 42-70 30-113-24Z"/></g>
+    </svg>
+    <h1>Illarin isn’t working right now</h1>
+    <p>This page opens by itself once it is.</p>
+    <script>
+      setInterval(() => {
+        fetch(location.href, { cache: "no-store", method: "HEAD" }).then(
+          ({ status }) => {
+            if (status < 500) location.reload();
+          },
+          () => {},
+        );
+      }, 5000);
+    </script>
+  </body>
+</html>

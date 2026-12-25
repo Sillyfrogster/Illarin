@@ -202,6 +202,7 @@ services:
       - "${ILLARIN_GATEWAY_BIND:-127.0.0.1}:${ILLARIN_GATEWAY_PORT:-8000}:8080"
     volumes:
       - ./nginx/production.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/down.html:/etc/nginx/down.html:ro
       - "${ILLARIN_DATA_DIR:?Set ILLARIN_DATA_DIR}/uploads:/data/uploads:ro"
     read_only: true
     tmpfs:

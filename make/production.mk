@@ -50,7 +50,7 @@ release-package: ## Package the production control files for a host; set VERSION
 	@test "$(VERSION)" != "" || { echo "Set VERSION to a full Git commit SHA."; exit 1; }
 	@git archive --format=tar.gz --output="$(OUTPUT)" "$(VERSION)" \
 		Makefile make compose.prod.yaml compose.microsoft365.yaml compose.npmplus.yaml \
-		nginx/production.conf ops
+		nginx/production.conf nginx/down.html ops
 
 .PHONY: image-api image-web images
 image-api: ## Build the production Go image locally
