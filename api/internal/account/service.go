@@ -701,9 +701,11 @@ func (s *Service) SetPassword(ctx context.Context, sessionToken, currentPassword
 	if err := s.SignOutOthers(ctx, current.ID, sessionToken); err != nil {
 		return api.Account{}, err
 	}
+	notice := noticePasswordAdded
 	if current.HasPassword {
-		s.Tell(ctx, current.ID, noticePasswordChanged)
+		notice = noticePasswordChanged
 	}
+	s.Tell(ctx, current.ID, notice)
 	current.HasPassword = true
 	return *current, nil
 }

@@ -25,9 +25,24 @@ var (
 		Line:    "Every other device was signed out. " + notYou,
 		Action:  "Reset password", Path: "/forgot-password",
 	}
+	noticePasswordAdded = Notice{
+		Subject: "A password was added to your Illarin account",
+		Line:    "Every other device was signed out. " + notYou,
+		Action:  "Reset password", Path: "/forgot-password",
+	}
+	noticeDiscordConnected = Notice{
+		Subject: "Discord was connected to your Illarin account",
+		Line:    "That Discord account can now sign in to it. If this wasn't you, reset your password, then disconnect Discord in your settings.",
+		Action:  "Open settings", Path: "/settings",
+	}
 	noticeEmailChanged = Notice{
 		Subject: "Your Illarin email was changed",
 		Line:    "This address no longer signs in to your account. If this wasn't you, contact us from the Illarin site.",
+		Action:  "Open Illarin", Path: "/",
+	}
+	noticeTwoStepOn = Notice{
+		Subject: "Two-step sign-in was turned on",
+		Line:    "Your Illarin account now asks for a code when you sign in. If this wasn't you, contact us from the Illarin site.",
 		Action:  "Open Illarin", Path: "/",
 	}
 	noticeTwoStepOff = Notice{

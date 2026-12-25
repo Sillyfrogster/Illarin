@@ -203,6 +203,9 @@ func TestEmailAccountCanAttachDiscordWithoutReplacingItsAddress(t *testing.T) {
 		!current.EmailVerified || !current.DiscordLinked || !current.HasPassword {
 		t.Errorf("attached account = %+v", current)
 	}
+	if len(outbox.Notices) != 1 {
+		t.Errorf("notices = %v, want one about Discord", outbox.Notices)
+	}
 
 	provider.profile.Email = "changed-discord-address@example.com"
 	signedIn := completeDiscordSignIn(t, r)

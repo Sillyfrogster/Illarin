@@ -383,6 +383,7 @@ func (s *Service) attachDiscord(
 	if err := tx.Commit(ctx); err != nil {
 		return api.Account{}, fmt.Errorf("commit Discord attach: %w", err)
 	}
+	s.Tell(ctx, uuid.UUID(userID.Bytes), noticeDiscordConnected)
 	return accountFrom(accountRecord{
 		ID: current.ID, Handle: current.Username, Email: current.Email,
 		Verified: current.EmailVerifiedAt, HasPassword: current.HasPassword,

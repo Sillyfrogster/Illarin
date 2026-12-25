@@ -152,7 +152,7 @@ func TestAStrangersGuessesSlowDownWithoutHoldingUpTheOwner(t *testing.T) {
 
 func TestTwoStepSignInNeedsACodeAndEachCodeWorksOnce(t *testing.T) {
 	t.Parallel()
-	_, router, _, owner := securityStack(t)
+	_, router, outbox, owner := securityStack(t)
 	var setup struct{ Key string }
 	if err := json.Unmarshal(owner.want(200, "POST", "/v1/account/two-step", "").Body.Bytes(), &setup); err != nil {
 		t.Fatal(err)
@@ -162,6 +162,9 @@ func TestTwoStepSignInNeedsACodeAndEachCodeWorksOnce(t *testing.T) {
 	turned := owner.want(200, "PUT", "/v1/account/two-step", `{"code":"`+code+`"}`)
 	if err := json.Unmarshal(turned.Body.Bytes(), &backup); err != nil {
 		t.Fatal(err)
+	}
+	if len(outbox.Notices) != 1 {
+		t.Errorf("notices = %v, want one about two-step sign-in", outbox.Notices)
 	}
 
 	other := newVisitor(t, router)

@@ -118,6 +118,7 @@ func (s *Service) TurnOnTwoStep(ctx context.Context, userID uuid.UUID, code stri
 	if err := tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("commit two-step sign-in: %w", err)
 	}
+	s.Tell(ctx, userID, noticeTwoStepOn)
 	return codes, nil
 }
 
