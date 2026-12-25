@@ -130,14 +130,23 @@ export function spokenLines(work: WorkDetail): string[] {
     ...rest,
   ];
   const lines = new Set<string>();
-  for (const source of sources) {
-    for (const match of source.matchAll(/["“]([^"“”\n]{12,150})["”]/g)) {
-      const line = match[1].replace(/\*/g, "").trim();
-      if (/[.!?…]$/.test(line) && !/^\p{Ll}/u.test(line)) lines.add(line);
-      if (lines.size === 14) return [...lines];
-    }
+  for (const line of sources.flatMap(quoted)) {
+    if (line.length < 12 || line.length > 150) continue;
+    if (/[.!?…]$/.test(line) && !/^\p{Ll}/u.test(line)) lines.add(line);
+    if (lines.size === 14) break;
   }
   return [...lines];
+}
+
+// quotes pair up within a paragraph, so narration between two lines is never taken for speech
+function quoted(text: string): string[] {
+  return text.split("\n").flatMap((paragraph) => {
+    const parts = paragraph.split(/["“”]/);
+    if (parts.length % 2 === 0) return [];
+    return parts
+      .filter((_, at) => at % 2)
+      .map((part) => part.replace(/\*/g, "").trim());
+  });
 }
 
 export function facts(work: WorkDetail): { name: string; value: string }[] {
