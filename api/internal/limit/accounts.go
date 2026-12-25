@@ -41,6 +41,8 @@ func ruleFor(method, route string) (Rule, bool) {
 		return Reports, true
 	case "views", "takedown", "final", "again", "adult":
 		return Rule{}, false
+	case "github-starts":
+		return Uploads, true
 	case "avatar", "banner", "copy":
 		return Pictures, true
 	}
