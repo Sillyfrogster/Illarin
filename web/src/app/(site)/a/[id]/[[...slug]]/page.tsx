@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { DiscordCard } from "@/components/layout/DiscordCard";
 import { heldBy, missingFrom } from "@/components/owner/edit-contents";
 import { OwnerProvider } from "@/components/owner/owner-context";
 import { notesIn } from "@/components/owner/save-part";
@@ -16,7 +17,7 @@ import { DraftedChangesProvider } from "@/lib/drafted-changes";
 import { whoAsks } from "@/lib/setup-store";
 import { setupsWith } from "@/lib/setup-view";
 import { metadataFor } from "@/lib/site-metadata";
-import { workMetadata } from "@/lib/work-metadata";
+import { workMetadata, workStructuredData } from "@/lib/work-metadata";
 import { canSendWork } from "@/lib/work-send";
 import { isWorkId, workRedirect } from "@/lib/work-url";
 import { CharacterPage } from "./CharacterPage";
@@ -76,7 +77,14 @@ export default async function WorkPage({
     preset: PresetPage,
     theme: ThemePage,
   }[work.type];
-  const page = <Page {...parts} asked={asked} />;
+  const facts = workStructuredData(work);
+  const page = (
+    <>
+      <DiscordCard page={`/a/${work.id}`} />
+      {facts ? <script type="application/ld+json">{facts}</script> : null}
+      <Page {...parts} asked={asked} />
+    </>
+  );
   if (!work.isOwner) return page;
   return (
     <DraftedChangesProvider

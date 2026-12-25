@@ -41,7 +41,10 @@
       }
     },
     {
-      "includes": ["src/lib/link-card.tsx", "src/components/ui/image-crop.tsx"],
+      "includes": [
+        "src/lib/link-picture.tsx",
+        "src/components/ui/image-crop.tsx"
+      ],
       "linter": {
         "rules": {
           "performance": {

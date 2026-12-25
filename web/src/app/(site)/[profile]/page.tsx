@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { DiscordCard } from "@/components/layout/DiscordCard";
 import { ProfileFrame } from "@/components/profile/ProfileFrame";
 import {
   fetchDeletedWorks,
@@ -10,16 +11,13 @@ import {
   type Profile,
 } from "@/lib/api/query";
 import { buildBrowseHref, readBrowseFilters } from "@/lib/browse-url";
+import { pictureAt, sharedMetadata } from "@/lib/link-address";
 import { startingTheme } from "@/lib/page-theme";
+import { plain } from "@/lib/page-view";
 import { profilePath, readProfileAddress } from "@/lib/profile-address";
 import { profileTones, showcaseOf } from "@/lib/profile-view";
 import { setupsBy } from "@/lib/setup-view";
-import {
-  CARD_SIZE,
-  metadataFor,
-  pageMetadata,
-  siteUrl,
-} from "@/lib/site-metadata";
+import { metadataFor, siteUrl } from "@/lib/site-metadata";
 
 const loadProfile = cache(async (segment: string) => {
   const handle = readProfileAddress(decodeURIComponent(segment));
@@ -35,26 +33,17 @@ export async function generateMetadata({
 }
 
 function profileMetadata(profile: Profile): Metadata {
-  const metadata = pageMetadata(
-    profile.displayName
-      ? `${profile.displayName} (@${profile.handle})`
-      : `@${profile.handle}`,
-    profile.biography ||
-      `Characters, lorebooks, presets, themes and extensions published by ${profile.handle} on Illarin.`,
-  );
-  const canonical = profilePath(profile.handle);
-  const card = `${canonical}/card.png`;
+  const { avatar, biography, displayName, featured, handle, works } = profile;
+  const shown = [avatar?.url, biography, displayName, works, featured];
   return {
-    ...metadata,
-    alternates: { canonical },
-    openGraph: {
-      ...metadata.openGraph,
-      url: canonical,
-      images: [
-        { url: card, alt: profile.displayName || profile.handle, ...CARD_SIZE },
-      ],
-    },
-    twitter: { ...metadata.twitter, images: [card] },
+    ...sharedMetadata({
+      description:
+        plain(biography) || `Characters and other works by ${handle}.`,
+      picture: pictureAt(profilePath(handle), shown),
+      title: displayName ? `${displayName} (@${handle})` : `@${handle}`,
+      url: profilePath(handle),
+    }),
+    ...(profile.restricted ? { robots: { index: false } } : {}),
   };
 }
 
@@ -98,17 +87,20 @@ export default async function CreatorProfileListing({
   const kept = jar.get(`illarin-page-profile-${profile.id}`)?.value;
 
   return (
-    <ProfileFrame
-      address={`${siteUrl}/@${handle}`}
-      deleted={deleted ?? []}
-      filters={filters}
-      all={all}
-      first={narrowed ? found : all}
-      initial={profile}
-      setups={setups}
-      showcase={showcase}
-      start={kept || asked.layout ? startingTheme(asked, kept) : null}
-      tones={await profileTones(profile, showcase)}
-    />
+    <>
+      <DiscordCard page={profilePath(handle)} />
+      <ProfileFrame
+        address={`${siteUrl}/@${handle}`}
+        deleted={deleted ?? []}
+        filters={filters}
+        all={all}
+        first={narrowed ? found : all}
+        initial={profile}
+        setups={setups}
+        showcase={showcase}
+        start={kept || asked.layout ? startingTheme(asked, kept) : null}
+        tones={await profileTones(profile, showcase)}
+      />
+    </>
   );
 }

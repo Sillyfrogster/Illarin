@@ -3,13 +3,14 @@ import type { PublicPost } from "@/lib/api/query";
 import { blogAddress, postPermalink } from "@/lib/blog-address";
 import { BLOG_HOME, feedAddresses, postPath } from "@/lib/blog-paths";
 import { bylineName } from "@/lib/byline";
-import { bylineProfile } from "@/lib/site-address";
+import { bylineProfile, siteAddress } from "@/lib/site-address";
 import {
   CARD_SIZE,
   pageMetadata,
   SITE_NAME,
   siteUrl,
 } from "@/lib/site-metadata";
+import { structuredData } from "@/lib/structured-data";
 
 export const BLOG_TITLE = "Illarin Blog";
 
@@ -76,34 +77,22 @@ export function postMetadata(post: PublicPost): Metadata {
 
 export function postStructuredData(post: PublicPost): string {
   const profile = bylineProfile(post.byline);
-  return inertInAScript(
-    JSON.stringify({
-      "@context": "https://schema.org",
-      "@type": "Article",
-      headline: post.title,
-      description: post.summary,
-      url: postPermalink(post.slug),
-      mainEntityOfPage: postPermalink(post.slug),
-      image: linkCard(post).url,
-      datePublished: post.publishedAt,
-      ...(post.updatedAt ? { dateModified: post.updatedAt } : {}),
-      author: {
-        "@type": "Person",
-        name: bylineName(post.byline),
-        ...(profile ? { url: profile } : {}),
-      },
-      publisher: { "@type": "Organization", name: SITE_NAME, url: siteUrl },
-    }),
-  );
-}
-
-const CLOSES_A_SCRIPT = /[<>&\u2028\u2029]/g;
-
-function inertInAScript(json: string): string {
-  return json.replace(
-    CLOSES_A_SCRIPT,
-    (letter) => `\\u${letter.charCodeAt(0).toString(16).padStart(4, "0")}`,
-  );
+  return structuredData({
+    "@type": "Article",
+    headline: post.title,
+    description: post.summary,
+    url: postPermalink(post.slug),
+    mainEntityOfPage: postPermalink(post.slug),
+    image: linkCard(post).url,
+    datePublished: post.publishedAt,
+    ...(post.updatedAt ? { dateModified: post.updatedAt } : {}),
+    author: {
+      "@type": "Person",
+      name: bylineName(post.byline),
+      ...(profile ? { url: profile } : {}),
+    },
+    publisher: { "@type": "Organization", name: SITE_NAME, url: siteUrl },
+  });
 }
 
 export function linkCard(post: PublicPost): {
@@ -113,7 +102,7 @@ export function linkCard(post: PublicPost): {
   alt: string;
 } {
   return {
-    url: blogAddress(`${postPath(post.slug)}/card.png`),
+    url: siteAddress(`${postPath(post.slug)}/card.jpg`),
     ...CARD_SIZE,
     alt: post.title,
   };

@@ -16,7 +16,7 @@ const SHOWN = 4;
 const plainName = (work: BrowseWork) => shortName(work.name).toLowerCase();
 
 // the creator's own choice, or their most downloaded works without two of the same thing
-function chosen(profile: Profile, works: BrowseWork[]): BrowseWork[] {
+export function chosen(profile: Profile, works: BrowseWork[]): BrowseWork[] {
   if (profile.featured.length) return profile.featured;
   const rank = (one: BrowseWork) => (one.cover ? 2 : 0) + (one.isNsfw ? 0 : 4);
   const best = works

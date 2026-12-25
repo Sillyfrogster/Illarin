@@ -52,6 +52,12 @@ test("asks not to be indexed while unlisted, and still invites following", () =>
   expect(workMetadata(work()).robots).toBeUndefined();
 });
 
+test("an adult work is marked for search engines and shown only by its short description", () => {
+  const metadata = workMetadata(work({ isNsfw: true, blurb: "" }));
+  expect(metadata.other).toEqual({ rating: "adult" });
+  expect(metadata.description).toBe("Character by nimhloth, on Illarin.");
+});
+
 test("does not copy private prompt text into page or social metadata", () => {
   const privateText = "metadata-disclosure-canary-1c7ed05b";
   const metadata = workMetadata(

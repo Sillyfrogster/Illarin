@@ -3,12 +3,14 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { CreatorLine } from "@/app/(site)/a/[id]/[[...slug]]/card/CreatorLine";
+import { DiscordCard } from "@/components/layout/DiscordCard";
 import { SetupFrame } from "@/components/setup/SetupFrame";
 import { fetchProfile } from "@/lib/api/query";
+import { pictureAt, sharedMetadata } from "@/lib/link-address";
 import { whoAsks } from "@/lib/setup-store";
 import { showSetup } from "@/lib/setup-view";
 import { setupHref, setupName } from "@/lib/setups";
-import { metadataFor, pageMetadata } from "@/lib/site-metadata";
+import { metadataFor } from "@/lib/site-metadata";
 
 const loadSetup = cache(async (id: string) =>
   showSetup(id, (await cookies()).toString(), await whoAsks()),
@@ -18,11 +20,17 @@ export async function generateMetadata({
   params,
 }: PageProps<"/s/[id]/[[...slug]]">): Promise<Metadata> {
   return metadataFor(loadSetup((await params).id), (setup) => ({
-    ...pageMetadata(
-      setupName(setup.name),
-      `A setup by ${setup.maker}: ${setup.items.flatMap((one) => one.shown?.name ?? []).join(", ")}`,
-    ),
-    robots: setup.place === "listed" ? undefined : { index: false },
+    ...sharedMetadata({
+      description: `Uses ${setup.items.flatMap((one) => one.shown?.name ?? []).join(", ")}.`,
+      picture: pictureAt(`/s/${setup.id}`, [
+        setup.name,
+        setup.note,
+        setup.items.map((one) => one.shown?.cover?.url),
+      ]),
+      title: `${setupName(setup.name)} · Setup by ${setup.maker}`,
+      url: setupHref(setup.id, setup.name),
+    }),
+    ...(setup.place === "listed" ? {} : { robots: { index: false } }),
   }));
 }
 
@@ -42,11 +50,14 @@ export default async function SetupRoute({
     (await cookies()).toString(),
   ).catch(() => null);
   return (
-    <SetupFrame
-      creator={<CreatorLine handle={setup.maker} profile={maker} />}
-      key={setup.id}
-      opened={asked.edit !== undefined}
-      setup={setup}
-    />
+    <>
+      <DiscordCard page={`/s/${setup.id}`} />
+      <SetupFrame
+        creator={<CreatorLine handle={setup.maker} profile={maker} />}
+        key={setup.id}
+        opened={asked.edit !== undefined}
+        setup={setup}
+      />
+    </>
   );
 }

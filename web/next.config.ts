@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
   distDir: process.env.WEB_DIST_DIR ?? ".next",
   experimental: { proxyClientMaxBodySize: uploadBodyCeiling },
   images: { unoptimized: true },
+  // Next puts the link tags in the body for link readers it doesn't know
+  htmlLimitedBots: /.*/,
   output: "standalone",
   deploymentId: process.env.ILLARIN_VERSION,
   logging: {
@@ -48,6 +50,17 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/link", destination: "/connect", permanent: false },
+      { source: "/site-card.png", destination: "/card.jpg", permanent: true },
+      {
+        source: "/:page(a|blog)/:id/card.png",
+        destination: "/:page/:id/card.jpg",
+        permanent: true,
+      },
+      {
+        source: "/:profile/card.png",
+        destination: "/:profile/card.jpg",
+        permanent: true,
+      },
       { source: "/publication", destination: "/staff/blog", permanent: true },
       { source: "/admin/blog", destination: "/staff/blog", permanent: true },
       { source: "/admin/blog/:id", destination: "/posts/:id", permanent: true },

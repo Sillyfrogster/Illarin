@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import { Article } from "@/components/blog/Article";
+import { DiscordCard } from "@/components/layout/DiscordCard";
 import { fetchPublishedPost } from "@/lib/api/query";
 import { postMetadata, postStructuredData } from "@/lib/blog-metadata";
 import { postPath } from "@/lib/blog-paths";
@@ -28,6 +29,7 @@ export default async function PostPage({ params }: PageProps<"/blog/[slug]">) {
   }
   return (
     <>
+      <DiscordCard page={postPath(post.slug)} />
       <script type="application/ld+json">{postStructuredData(post)}</script>
       <Article
         post={post}

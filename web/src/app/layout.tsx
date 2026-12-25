@@ -24,6 +24,7 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   manifest: "/site.webmanifest",
+  robots: { "max-image-preview": "large" },
   openGraph: {
     ...siteOpenGraph(),
     title: SITE_NAME,

@@ -12,11 +12,11 @@ export const SITE_DESCRIPTION =
   "Characters, lorebooks, presets, themes, extensions and packs for AI roleplay, published by the people who made them.";
 
 export const SITE_CARD = {
-  url: "/site-card.png",
-  alt: "Illarin: characters for AI roleplay, and everything around them",
+  url: "/card.jpg",
+  alt: "Illarin, characters for AI roleplay",
   width: 1200,
   height: 630,
-  type: "image/png",
+  type: "image/jpeg",
 } as const;
 
 export function siteOpenGraph(): NonNullable<Metadata["openGraph"]> {
