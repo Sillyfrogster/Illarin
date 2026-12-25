@@ -36,8 +36,8 @@ export function MakePublicConfirmation({
         <AlertDialogTitle>Make these prompts public?</AlertDialogTitle>
         <AlertDialogDescription>
           {replacement ? "Applying this file" : "Saving"} makes{" "}
-          {namePrompts(prompts)} public. Readers can read them at once, in this
-          version and earlier ones.
+          {namePrompts(prompts)} public. Once you publish, visitors can read
+          them in this version and older ones.
           {keepsAPrivatePrompt
             ? ""
             : " With no private prompts left, this preset downloads as a file again."}

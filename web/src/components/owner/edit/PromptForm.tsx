@@ -157,7 +157,8 @@ export function PromptForm({
         <AlertDialogContent>
           <AlertDialogTitle>Make this prompt public?</AlertDialogTitle>
           <AlertDialogDescription>
-            Visitors can read it right away, in this version and older ones.
+            Once you publish, visitors can read it in this version and older
+            ones.
           </AlertDialogDescription>
           <AlertDialogFooter>
             <AlertDialogCancel asChild>
