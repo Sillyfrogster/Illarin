@@ -153,13 +153,6 @@ export function GardenChoices() {
             }))}
             value={planting.side}
           />
-          {view.figure?.kind === "cut" ? (
-            <Switch
-              checked={planting.whole}
-              label="Show the whole cover"
-              onCheckedChange={(whole) => set({ whole }, "move")}
-            />
-          ) : null}
         </Group>
       ) : null}
       <Group name="Movement">

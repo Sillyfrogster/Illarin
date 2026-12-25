@@ -2,7 +2,6 @@ import type { ImageSetContent, WorkDetail, WorkElement } from "@/lib/api/query";
 import type { Focus } from "./cover-focus";
 import type { Tone } from "./dress";
 import type { Dyes } from "./dyes";
-import type { Figure } from "./figure";
 
 type Texts = { texts: { id?: string; name?: string; text: string }[] };
 type Entry = {
@@ -279,7 +278,6 @@ export type Picture = {
 };
 
 export type StageView = {
-  figure?: Figure;
   // whether the creator supports Illarin
   supports?: boolean;
   dyes?: Dyes;

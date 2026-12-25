@@ -3,7 +3,7 @@
 import { usePage } from "@/components/work-page/page-context";
 import { workDisplayName } from "@/lib/work-name";
 import type { Order } from "./bake";
-import { cropped, Standing } from "./Someone";
+import { Standing } from "./Someone";
 import type { Lay } from "./scenes";
 import { useBaked } from "./use-baked";
 import { useBedding } from "./use-bedding";
@@ -19,7 +19,7 @@ const ROOM = {
 
 export function Glimpse() {
   const { source, theme, view } = usePage();
-  const { cover, figure, lay, look } = useBedding();
+  const { cover, lay, look } = useBedding();
   const garden = useGarden();
   const drawn = (lay: Lay): Order => ({
     as: "scene",
@@ -37,10 +37,10 @@ export function Glimpse() {
       {/* biome-ignore lint/performance/noImgElement: The flowers were drawn at the size they are shown. */}
       {behind ? <img alt="" className="glimpse-bed" src={behind} /> : null}
       {cover ? (
-        <Standing cover={cover} figure={figure}>
-          <div className="garden-picture" data-cut={cropped(figure)}>
+        <Standing cover={cover}>
+          <div className="garden-picture">
             {/* biome-ignore lint/performance/noImgElement: The picture is already sized. */}
-            <img alt="" src={figure ? figure.art : source(cover.thumb)} />
+            <img alt="" src={source(cover.thumb)} />
           </div>
         </Standing>
       ) : null}

@@ -12,51 +12,27 @@ import { Button } from "@/components/ui/button";
 import { ImageZoom } from "@/components/ui/image-zoom";
 import { usePage } from "@/components/work-page/page-context";
 import { leaveCover, onGoingBack } from "@/lib/cover-return";
-import type { Figure } from "@/lib/figure";
 import { workCoverTransition } from "@/lib/view-transitions";
 import type { Picture } from "@/lib/work-view";
-
-const CUT = 0.03;
-const SIDES = ["top", "right", "bottom", "left"];
-
-export const cropped = (figure?: Figure) =>
-  figure && SIDES.filter((_, side) => figure.cut[side] > CUT).join(" ");
 
 export function Standing({
   children,
   cover,
-  figure,
 }: {
   children: ReactNode;
   cover: Picture;
-  figure?: Figure;
 }) {
-  const place = figure
-    ? {
-        "--ratio": figure.width / figure.height,
-        "--middle": figure.axis,
-        "--head": figure.box[1],
-        "--foot": figure.box[3],
-      }
-    : { "--ratio": cover.width / cover.height };
   return (
     <div
       className="garden-someone"
-      data-whole={!figure}
-      style={place as CSSProperties}
+      style={{ "--ratio": cover.width / cover.height } as CSSProperties}
     >
       {children}
     </div>
   );
 }
 
-export function Someone({
-  cover,
-  figure,
-}: {
-  cover?: Picture;
-  figure?: Figure;
-}) {
+export function Someone({ cover }: { cover?: Picture }) {
   const { clear, editing, pick, picked, show, source, view } = usePage();
   const picture = useRef<HTMLDivElement>(null);
   useEffect(
@@ -65,24 +41,16 @@ export function Someone({
   );
   if (!cover) return null;
   return (
-    <Standing cover={cover} figure={figure}>
+    <Standing cover={cover}>
       <ViewTransition {...workCoverTransition(view.id)}>
-        <div
-          className="garden-picture"
-          data-card-art=""
-          data-cut={cropped(figure) || undefined}
-          ref={picture}
-        >
+        <div className="garden-picture" data-card-art="" ref={picture}>
           <ImageZoom
             alt={view.name}
             detailSrc={source(cover.url)}
-            {...(figure ? { plain: true } : { revealOnHover: true })}
+            revealOnHover
           >
             {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
-            <img
-              alt={view.name}
-              src={figure ? figure.art : source(cover.url)}
-            />
+            <img alt={view.name} src={source(cover.url)} />
           </ImageZoom>
           {clear ? null : (
             <Button

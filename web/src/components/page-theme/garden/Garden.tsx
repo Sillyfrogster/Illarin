@@ -37,10 +37,9 @@ export function Garden({
   info,
 }: TopParts) {
   const { content, editing, Lead, theme, view } = usePage();
-  const { bed, cover, figure, lay, look } = useBedding();
+  const { bed, cover, lay, look } = useBedding();
   const { flower } = useGarden();
   const { butterfly, side } = theme.garden;
-  const own = view.figure?.kind === "wings" ? view.figure : undefined;
   const { now, told } = useGrowing(view.id, 2);
   const grows = GROWS[now];
   const quoted = theme.added.some(({ kind }) => kind === "quote");
@@ -63,7 +62,7 @@ export function Garden({
       <div className="garden-open garden-field" data-now={now}>
         <div className="garden-scene">
           <Bed grows={grows} lay={lay.behind} onTold={told} />
-          <Someone cover={cover} figure={figure} />
+          <Someone cover={cover} />
           <div aria-hidden="true" className="garden-dusk" />
           <Bed grows={grows} lay={lay.around} onTold={told} />
           {butterfly ? (
@@ -72,8 +71,8 @@ export function Garden({
                 now === "there" ? "here" : now === "waiting" ? "never" : "now"
               }
               others={bed.others}
-              picture={own?.art ?? "/support/bill.webp"}
-              shape={own ? own.width / own.height : 712 / 619}
+              picture="/support/bill.webp"
+              shape={712 / 619}
               facing={side === "left" ? -1 : 1}
               {...bed.perch}
             />

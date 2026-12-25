@@ -57,21 +57,17 @@
 
 .garden-someone {
   position: absolute;
-  bottom: calc(var(--s) * -0.3);
-  left: var(--axis);
-  height: calc(var(--s) * var(--stands) / (var(--foot) - var(--head)));
-  aspect-ratio: var(--ratio);
-  translate: calc(var(--middle) * -100%) calc((1 - var(--foot)) * 100%);
-}
-
-.garden-someone[data-whole="true"] {
   bottom: calc(var(--s) * var(--stand));
+  left: var(--axis);
   height: calc(var(--s) * var(--stands));
+  aspect-ratio: var(--ratio);
   translate: -50% 0;
 }
 
 .garden-picture {
   position: relative;
+  overflow: hidden;
+  border-radius: var(--corner);
 }
 
 .garden-picture,
@@ -81,42 +77,8 @@
   height: 100%;
 }
 
-[data-whole="true"] .garden-picture {
-  overflow: hidden;
-  border-radius: var(--corner);
-}
-
-[data-whole="true"] .garden-picture img {
+.garden-picture img {
   object-fit: cover;
-}
-
-.garden-picture[data-cut] {
-  --t: #000;
-  --r: #000;
-  --l: #000;
-  --b: #000;
-  mask-image:
-    linear-gradient(to right, var(--l), #000 11%, #000 89%, var(--r) 99.5%),
-    linear-gradient(to bottom, var(--t), #000 7%, #000 84%, var(--b) 97%);
-  mask-composite: intersect;
-  mask-repeat: no-repeat;
-  clip-path: inset(2px);
-}
-
-.garden-picture[data-cut~="top"] {
-  --t: transparent;
-}
-
-.garden-picture[data-cut~="right"] {
-  --r: transparent;
-}
-
-.garden-picture[data-cut~="bottom"] {
-  --b: transparent;
-}
-
-.garden-picture[data-cut~="left"] {
-  --l: transparent;
 }
 
 .garden-dusk {

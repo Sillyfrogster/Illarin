@@ -1,4 +1,3 @@
-import { aspect, type Figure } from "@/lib/figure";
 import type { Garden, Planting, Role } from "@/lib/garden";
 import { PLANTS } from "./plants";
 
@@ -12,7 +11,6 @@ export type Spot = {
   dim?: number;
   soft?: number;
   late?: number;
-  turn?: number;
 };
 
 type Bloom = Omit<Spot, "x" | "y"> & { head: number; out: number };
@@ -33,11 +31,7 @@ export type Bed = {
 };
 
 const TALL = 7;
-const SHADED = 6.55;
-const CUT = 0.03;
-const WIDEST = 5.7;
 const ROOM = 0.24;
-const SUNK = 0.3;
 const HANGS = 5.5;
 const SPANS = 6;
 const FOOT = 0.75;
@@ -123,30 +117,17 @@ export const END: Rising[] = [
   },
 ];
 
-const middle = (values: number[]) =>
-  [...values].sort((a, b) => a - b)[values.length >> 1];
-
 export const risen = (roles: Garden["roles"], plants: Rising[]): Spot[] =>
   plants.map(({ top, ...spot }) => ({
     ...spot,
     y: top - (PLANTS[roles[spot.plant].plant]?.h ?? 0) * (spot.size ?? 1),
   }));
 
-const turned = (figure?: Figure): Figure | undefined =>
-  figure && {
-    ...figure,
-    axis: 1 - figure.axis,
-    left: figure.right.map((one) => 1 - one),
-    right: figure.left.map((one) => 1 - one),
-  };
-
 export function bedFor(
   { roles }: Garden,
-  { full, side }: Pick<Planting, "full" | "side">,
-  drawn: Figure | undefined,
+  full: Planting["full"],
   cover: { height: number; width: number } | undefined,
 ): Bed {
-  const figure = side === "left" ? turned(drawn) : drawn;
   const bloom = ({ head, out, ...spot }: Bloom, from = 0): Spot[] => {
     const one = PLANTS[roles[spot.plant].plant];
     if (!one?.tip) return [];
@@ -162,7 +143,7 @@ export function bedFor(
     ];
   };
 
-  if (!figure && !cover)
+  if (!cover)
     return {
       behind: FAR_RIGHT.flatMap((one) => bloom(one, 1.5)),
       around: [
@@ -179,55 +160,26 @@ export function bedFor(
       others: [],
     };
 
-  const ratio = cover ? cover.width / cover.height : 1;
-  const cropped = figure && figure.cut[0] > CUT;
-  const tall = figure
-    ? Math.min(cropped ? SHADED : TALL, WIDEST / aspect(figure))
-    : Math.min(HANGS, SPANS / ratio);
-  const half = figure ? 0 : (tall * ratio) / 2;
+  const ratio = cover.width / cover.height;
+  const tall = Math.min(HANGS, SPANS / ratio);
+  const half = (tall * ratio) / 2;
   const foot = FOOT + (HANGS - tall) * 0.15;
-  const edge = (side: "left" | "right", height: number): number => {
-    if (!figure) return half * (side === "left" ? TUCKED - 1 : 1 - TUCKED);
-    const [, top, , bottom] = figure.box;
-    const unit = tall / (bottom - top);
-    const wide = (unit * figure.width) / figure.height;
-    const rows = figure[side];
-    const row = (high: number) =>
-      Math.round((bottom - (high + SUNK) / unit) * rows.length);
-    const near = rows.slice(
-      Math.max(0, row(height + 0.35)),
-      Math.max(1, row(height - 0.35)),
-    );
-    return ((near.length ? middle(near) : figure.axis) - figure.axis) * wide;
-  };
+  const edge = half * (1 - TUCKED);
   const few = full === "few";
   const left = LEFT.slice(few ? 1 : 0).flatMap((one) =>
-    bloom({ ...one, out: -one.out }, edge("left", Math.max(one.head, 1.2))),
+    bloom({ ...one, out: -one.out }, -edge),
   );
   const right = RIGHT.filter((one) => !few || one.plant !== "a2").flatMap(
-    (one) => bloom(one, edge("right", Math.max(one.head, 1.2))),
+    (one) => bloom(one, edge),
   );
   const wild = full === "wild";
   const behindLeft = (wild ? WILD_LEFT : []).flatMap((one) =>
-    bloom({ ...one, out: -one.out }, edge("left", one.head)),
+    bloom({ ...one, out: -one.out }, -edge),
   );
   const behind = [
     ...(wild ? WILD : []),
     ...FAR_RIGHT.slice(0, few ? 2 : 3),
-  ].flatMap((one) => bloom(one, edge("right", one.head)));
-  const [sprig] = FAR_RIGHT;
-  const arch = cropped
-    ? [
-        ...boughs(figure, tall, roles, [
-          edge("right", sprig.head) + sprig.out,
-          sprig.head,
-        ]),
-        ...bloom({ ...sprig, dim: 0.9 }, edge("right", sprig.head)),
-      ]
-    : [];
-  const covered = figure ? covering(figure, tall) : [];
-  const outer = (side: "left" | "right", ...heights: number[]) =>
-    Math.max(...heights.map((high) => Math.abs(edge(side, high))));
+  ].flatMap((one) => bloom(one, edge));
   const spread = (spots: Spot[], from: number, to: number) =>
     Math.max(
       0,
@@ -241,13 +193,7 @@ export function bedFor(
         });
       }),
     );
-  const perch = covered.find((one) => one.out < 0) ?? {
-    head: LEFT[1].head,
-    out: edge("left", LEFT[1].head) - LEFT[1].out,
-  };
-  const over = covered.flatMap((one) => bloom(one));
-  const near = [...over, ...left];
-  const beyond = [...near, ...behindLeft];
+  const beyond = [...left, ...behindLeft];
   const beside = (
     side: "left" | "right",
     plant: Role,
@@ -256,130 +202,37 @@ export function bedFor(
     look: Partial<Spot>,
   ): Spot => ({
     ...risen(roles, [{ ...look, plant, top, x: 0 }])[0],
-    x: edge(side, 1.5) + out,
+    x: (side === "left" ? -edge : edge) + out,
   });
   return {
     behind: [...behindLeft, ...behind],
     around: [
       beside("left", "grass", -1.1, 2.05, { dim: 0.6, late: 120 }),
       beside("left", "mist", -1.25, 0.95, { dim: 0.8, late: 140, size: 0.9 }),
-      ...near,
-      ...arch,
+      ...left,
       beside("right", "gum", 0.7, 1.15, { dim: 0.7, late: 120, size: 0.8 }),
       ...right,
       beside("right", "mist", 0.5, 0.7, { dim: 0.86, late: 220, size: 0.86 }),
     ],
     reach: {
-      left: Math.max(
-        spread(beyond, 0.9, 4.5) + ROOM,
-        outer("left", 3, 4) + ROOM,
-        half + ROOM,
-        2.5,
-      ),
+      left: Math.max(spread(beyond, 0.9, 4.5) + ROOM, half + ROOM, 2.5),
       name: Math.max(
         spread(beyond, 4.6, 6.1) + ROOM,
-        outer("left", 4.6, 5.2, 5.8) + ROOM,
-        foot + tall > NAMED ? half + ROOM : 0,
+        (foot + tall > NAMED ? half : edge) + ROOM,
         2,
       ),
-      right: figure
-        ? Math.min(4.4, Math.max(outer("right", 2.2, 3, 4) + 1.35, 2.8))
-        : half + 0.7,
+      right: half + 0.7,
     },
     tall,
     foot,
-    perch: { x: perch.out - 0.12, y: perch.head + 0.3, wide: 0.78 },
+    perch: {
+      x: -edge - LEFT[1].out - 0.12,
+      y: LEFT[1].head + 0.3,
+      wide: 0.78,
+    },
     others: [RIGHT[0], RIGHT[2]].map(({ head, out }) => ({
-      x: edge("right", Math.max(head, 1.2)) + out + 0.1,
+      x: edge + out + 0.1,
       y: head + 0.32,
     })),
   };
-}
-
-const EDGE = 0.012;
-const APART = 1.15;
-
-function covering(figure: Figure, tall: number): Bloom[] {
-  const [, top, , bottom] = figure.box;
-  const unit = tall / (bottom - top);
-  const wide = (unit * figure.width) / figure.height;
-  return (["left", "right"] as const).flatMap((side) => {
-    const rows = figure[side];
-    const cut = rows.flatMap((at, row) =>
-      (side === "left" ? at : 1 - at) < EDGE ? [(row + 0.5) / rows.length] : [],
-    );
-    if (cut.length < rows.length * 0.08) return [];
-    const high = (share: number) => (bottom - share) * unit - SUNK;
-    const from = high(cut[0]) - 0.35;
-    const to = Math.max(high(cut[cut.length - 1]), 3.2);
-    const line = ((side === "left" ? 0 : 1) - figure.axis) * wide;
-    const kinds: Role[] =
-      side === "left" ? ["a2", "b2", "a1"] : ["a1", "b1", "a2"];
-    const many = Math.max(1, Math.round((from - to) / APART) + 1);
-    return Array.from({ length: Math.min(3, many) }, (_, at): Bloom => {
-      const head = many > 1 ? from - ((from - to) * at) / (many - 1) : from;
-      return {
-        plant: kinds[at % kinds.length],
-        head,
-        out: line + (side === "left" ? -1 : 1) * (at % 2 ? 0.2 : -0.05),
-        size: 0.96,
-        dim: 0.94,
-        late: 260 - at * 40,
-      };
-    });
-  });
-}
-
-const LONGEST = 4.4;
-
-type Place = [x: number, y: number];
-
-function boughs(
-  { axis, box, ...figure }: Figure,
-  tall: number,
-  roles: Garden["roles"],
-  [x, y]: Place,
-): Spot[] {
-  const wide = ((tall / (box[3] - box[1])) * figure.width) / figure.height;
-  const tip = (figure.left[0] - axis) * wide - 0.45;
-  const top = tall - SUNK + 0.14;
-  const parts = Math.ceil((x - tip) / LONGEST);
-  const reaching = (
-    plant: Role,
-    [fromX, fromY]: Place,
-    [toX, toY]: Place,
-    look: Partial<Spot>,
-  ): Spot => {
-    const { h, root, w } = PLANTS[roles[plant].plant] ?? {
-      h: 1,
-      root: 0,
-      w: 1,
-    };
-    const turn =
-      Math.atan2(toX - fromX, toY - fromY) + Math.atan2(w - root * w, h);
-    return {
-      ...look,
-      flip: true,
-      plant,
-      size: Math.hypot(toX - fromX, toY - fromY) / Math.hypot(w - root * w, h),
-      turn: (turn * 180) / Math.PI,
-      x: fromX,
-      y: fromY,
-    };
-  };
-  const along = (part: number, up = 0): Place => [
-    x + ((tip - x) * part) / parts,
-    y + (top - y) * Math.min(1, (1.6 * part) / parts) + up,
-  ];
-  return Array.from({ length: parts }, (_, at) => parts - 1 - at).flatMap(
-    (part) => [
-      reaching("branch1", along(part, 0.1), along(part + 0.95, 0.22), {
-        dim: 0.5,
-        late: 330,
-      }),
-      reaching("twig1", along(part), along(part + 1), {
-        late: 260 + part * 60,
-      }),
-    ],
-  );
 }

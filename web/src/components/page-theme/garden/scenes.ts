@@ -129,12 +129,11 @@ function stands(
   soil: [number, number],
   across: (x: number) => number,
 ): Stand[] {
-  return spots.map(({ plant, size = 1, turn = 0, x, y, ...look }) => ({
+  return spots.map(({ plant, size = 1, x, y, ...look }) => ({
     ...look,
     ...roles[plant],
     size,
-    soil: turn ? undefined : soil,
-    turn: (turn * Math.PI) / 180,
+    soil,
     x: across(x),
     y: ground + y * unit,
   }));
@@ -142,11 +141,10 @@ function stands(
 
 const topOf = (plants: Stand[], unit: number) =>
   Math.max(
-    ...plants.map(({ plant, size, turn = 0, y }) => {
-      const { h = 0, w = 0 } = PLANTS[plant] ?? {};
-      const up = h * Math.cos(turn) + w * Math.abs(Math.sin(turn));
-      return y + (up * size + 0.45) * unit;
-    }),
+    ...plants.map(
+      ({ plant, size, y }) =>
+        y + ((PLANTS[plant]?.h ?? 0) * size + 0.45) * unit,
+    ),
   );
 
 // layers that share a canvas get one height, so it never has to change size
@@ -184,7 +182,6 @@ const mirrored = (scene: Scene): Scene => ({
   plants: scene.plants.map((one) => ({
     ...one,
     flip: !one.flip,
-    turn: -(one.turn ?? 0),
     x: scene.wide - one.x,
   })),
 });

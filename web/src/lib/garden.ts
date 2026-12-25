@@ -37,7 +37,6 @@ export type Planting = {
   colors: Partial<Record<Colored, string>>;
   full: keyof typeof FULL;
   side: keyof typeof SIDES;
-  whole: boolean;
   butterfly: boolean;
   breeze: boolean;
   gallery: boolean;
@@ -48,7 +47,6 @@ export const PLANTING: Planting = {
   colors: {},
   full: "many",
   side: "right",
-  whole: false,
   butterfly: true,
   breeze: true,
   gallery: true,

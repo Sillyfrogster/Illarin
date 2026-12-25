@@ -23,7 +23,6 @@ import { readCover } from "@/lib/cover-tones";
 import { BRAND_TONE } from "@/lib/dress";
 import { installedVersionsLine } from "@/lib/installed-app-versions";
 import { type Asked, startingTheme } from "@/lib/page-theme";
-import { readFigure } from "@/lib/read-figure";
 import type { SetupsWith } from "@/lib/setups";
 import { supporter } from "@/lib/support";
 import { isFrozen } from "@/lib/takedown";
@@ -81,10 +80,7 @@ export async function WorkPageParts({
   const supports =
     process.env.NODE_ENV === "development" || Boolean(supporter(work.creator));
   const dressed = supports && (work.isOwner || start.worn !== "none");
-  const [figure, dyes] = await Promise.all([
-    readFigure(work.id),
-    dressed ? coverDyes(cover?.thumbUrl) : undefined,
-  ]);
+  const dyes = dressed ? await coverDyes(cover?.thumbUrl) : undefined;
   const creatorName = creator?.displayName || work.creator;
   const updated = new Date(work.latestVersion?.recordedAt ?? work.createdAt);
   const typeName = TYPE_LABELS[work.type].toLowerCase();
@@ -216,7 +212,6 @@ export async function WorkPageParts({
               view: {
                 ...stageView(work, tones),
                 dyes,
-                figure,
                 focus,
                 supports,
               },
