@@ -291,7 +291,7 @@ func TestDiscordCanDetachOnlyAfterAVerifiedEmailHasAPassword(t *testing.T) {
 		t.Errorf("account after detach = %+v", current)
 	}
 
-	signedIn := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/sign-in", `{
+	signedIn := apitest.SendFromSite(t, r, http.MethodPost, "/v1/auth/sign-in", `{
 		"email":"detachable@example.com",
 		"password":"a new private password"
 	}`)
@@ -327,7 +327,7 @@ func TestPasswordResetSetsTheFirstPasswordForADiscordAccount(t *testing.T) {
 	r, outbox := harness.NewRouterWithDiscordAndOutbox(t, provider)
 	completeDiscordSignIn(t, r)
 
-	requested := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/password-reset", `{
+	requested := apitest.SendFromSite(t, r, http.MethodPost, "/v1/auth/password-reset", `{
 		"email":"recover@example.com"
 	}`)
 	if requested.Code != http.StatusNoContent {
@@ -343,7 +343,7 @@ func TestPasswordResetSetsTheFirstPasswordForADiscordAccount(t *testing.T) {
 		t.Fatalf("parse password reset link: %v", err)
 	}
 	token := resetURL.Query().Get("token")
-	completed := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/password-reset/complete", `{
+	completed := apitest.SendFromSite(t, r, http.MethodPost, "/v1/auth/password-reset/complete", `{
 		"token":"`+token+`",
 		"password":"first account password"
 	}`)
@@ -351,7 +351,7 @@ func TestPasswordResetSetsTheFirstPasswordForADiscordAccount(t *testing.T) {
 		t.Fatalf("reset completion status = %d, want 204. body: %s",
 			completed.Code, completed.Body.String())
 	}
-	reused := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/password-reset/complete", `{
+	reused := apitest.SendFromSite(t, r, http.MethodPost, "/v1/auth/password-reset/complete", `{
 		"token":"`+token+`",
 		"password":"replacement"
 	}`)
@@ -359,7 +359,7 @@ func TestPasswordResetSetsTheFirstPasswordForADiscordAccount(t *testing.T) {
 		t.Errorf("reused reset status = %d, want 400", reused.Code)
 	}
 
-	signedIn := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/sign-in", `{
+	signedIn := apitest.SendFromSite(t, r, http.MethodPost, "/v1/auth/sign-in", `{
 		"email":"recover@example.com",
 		"password":"first account password"
 	}`)
@@ -521,7 +521,7 @@ func verifyMessage(
 	if err != nil {
 		t.Fatalf("parse verification link: %v", err)
 	}
-	verified := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/verify-email",
+	verified := apitest.SendFromSite(t, r, http.MethodPost, "/v1/auth/verify-email",
 		`{"token":"`+verificationURL.Query().Get("token")+`"}`)
 	if verified.Code != http.StatusOK {
 		t.Fatalf("verify status = %d, want 200. body: %s", verified.Code, verified.Body.String())

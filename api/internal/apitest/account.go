@@ -26,7 +26,7 @@ func SignUp(t *testing.T, r http.Handler, email, handle string) *http.Cookie {
 
 func SignUpRequest(t *testing.T, r http.Handler, email, handle string) *httptest.ResponseRecorder {
 	t.Helper()
-	return SendJSON(t, r, http.MethodPost, "/v1/auth/sign-up", `{
+	return SendFromSite(t, r, http.MethodPost, "/v1/auth/sign-up", `{
 		"email":"`+email+`",
 		"password":"correct horse battery staple",
 		"handle":"`+handle+`"
@@ -45,7 +45,7 @@ func VerifiedSignUp(
 	if err != nil {
 		t.Fatalf("parse verification link: %v", err)
 	}
-	rec := SendJSON(t, setupRouter, http.MethodPost, "/v1/auth/verify-email",
+	rec := SendFromSite(t, setupRouter, http.MethodPost, "/v1/auth/verify-email",
 		`{"token":"`+verificationURL.Query().Get("token")+`"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("verify %s: %d %s", email, rec.Code, rec.Body.String())

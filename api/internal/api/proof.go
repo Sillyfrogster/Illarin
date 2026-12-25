@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -12,7 +13,7 @@ const BrowserHeader = "X-Illarin-Request"
 
 const openFromIllarin = "Open this action from Illarin and try again."
 
-// GuardBrowserMutations refuses a change made with a session cookie unless the site sent it
+// a sign-in carries no session yet, but another site must not be able to send one either
 func GuardBrowserMutations(origin string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if c.Request.Method == http.MethodGet ||
@@ -23,11 +24,12 @@ func GuardBrowserMutations(origin string) gin.HandlerFunc {
 		}
 
 		_, err := c.Cookie(SessionCookie)
-		if errors.Is(err, http.ErrNoCookie) {
+		signingIn := strings.HasPrefix(c.FullPath(), "/v1/auth/")
+		if errors.Is(err, http.ErrNoCookie) && !signingIn {
 			c.Next()
 			return
 		}
-		if err != nil || !FromBrowser(c, origin) {
+		if !FromBrowser(c, origin) {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": openFromIllarin})
 			return
 		}

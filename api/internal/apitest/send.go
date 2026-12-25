@@ -93,7 +93,7 @@ func (h Harness) NewConnectRouterWith(
 	if err != nil {
 		t.Fatalf("parse verification link: %v", err)
 	}
-	rec := SendJSON(t, router, http.MethodPost, "/v1/auth/verify-email",
+	rec := SendFromSite(t, router, http.MethodPost, "/v1/auth/verify-email",
 		`{"token":"`+link.Query().Get("token")+`"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("verify creator: %d %s", rec.Code, rec.Body.String())

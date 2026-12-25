@@ -39,15 +39,17 @@ func TestCookieAuthenticatedMutationsRequireTheIllarinBrowserOrigin(t *testing.T
 	}
 }
 
-func TestBrowserMutationGuardLeavesPublicAccountEntryPointsAvailable(t *testing.T) {
+func TestAnotherSiteCannotSignAVisitorIn(t *testing.T) {
 	t.Parallel()
 	router := harness.NewRouter(t)
-	req := httptest.NewRequest(http.MethodPost, "/v1/auth/sign-in", nil)
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, req)
+	apitest.SignUp(t, router, "stranger@example.com", "stranger")
+	body := `{"email":"stranger@example.com","password":"correct horse battery staple"}`
 
-	if rec.Code == http.StatusForbidden {
-		t.Fatalf("public sign-in was rejected by browser mutation guard: %s", rec.Body.String())
+	fromElsewhere := apitest.SendJSON(t, router, http.MethodPost, "/v1/auth/sign-in", body)
+	if fromElsewhere.Code != http.StatusForbidden || len(fromElsewhere.Result().Cookies()) != 0 {
+		t.Fatalf("sign-in from another site = %d %s, want 403 and no cookie", fromElsewhere.Code, fromElsewhere.Body.String())
+	}
+	if signedIn := apitest.SendFromSite(t, router, http.MethodPost, "/v1/auth/sign-in", body); signedIn.Code != http.StatusOK {
+		t.Fatalf("sign-in from the site = %d %s, want 200", signedIn.Code, signedIn.Body.String())
 	}
 }

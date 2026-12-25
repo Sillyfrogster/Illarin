@@ -372,7 +372,7 @@ func (h Harness) NewVerifiedUploadRouterWithStoreFactory(
 	if err != nil {
 		t.Fatalf("parse verification link: %v", err)
 	}
-	verified := SendJSON(t, setup, http.MethodPost, "/v1/auth/verify-email",
+	verified := SendFromSite(t, setup, http.MethodPost, "/v1/auth/verify-email",
 		`{"token":"`+verificationURL.Query().Get("token")+`"}`)
 	if verified.Code != http.StatusOK {
 		t.Fatalf("verify test account: %d %s", verified.Code, verified.Body.String())

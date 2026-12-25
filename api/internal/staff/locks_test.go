@@ -27,7 +27,7 @@ func (s restrictedStack) lock(t *testing.T, session *http.Cookie) *account.Accou
 
 func (s restrictedStack) signIn(t *testing.T) *http.Cookie {
 	t.Helper()
-	entered := apitest.SendJSON(t, s.router, http.MethodPost, "/v1/auth/sign-in",
+	entered := apitest.SendFromSite(t, s.router, http.MethodPost, "/v1/auth/sign-in",
 		`{"email":"owner@example.com","password":"`+password+`"}`)
 	if entered.Code != http.StatusOK {
 		t.Fatalf("sign in = %d: %s", entered.Code, entered.Body.String())

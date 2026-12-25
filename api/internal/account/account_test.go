@@ -21,7 +21,7 @@ func TestSignUpStartsAnUnverifiedSessionAndSendsAVerificationLink(t *testing.T) 
 	outbox := &apitest.VerificationOutbox{}
 	r := harness.NewRouterWithSender(t, 1<<20, api.DefaultDeadlines(), outbox)
 
-	rec := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/sign-up", `{
+	rec := apitest.SendFromSite(t, r, http.MethodPost, "/v1/auth/sign-up", `{
 		"email":"reader@example.com",
 		"password":"correct horse battery staple",
 		"handle":"book.worm"
@@ -108,7 +108,7 @@ func accountAttempt(t *testing.T, r http.Handler, path, remoteAddress string) *h
 	request := httptest.NewRequest(http.MethodPost, path, strings.NewReader("{"))
 	request.Header.Set("Content-Type", "application/json")
 	request.RemoteAddr = remoteAddress
-	return apitest.Send(t, r, request)
+	return apitest.Send(t, r, apitest.BrowserMutation(request))
 }
 
 func TestSignUpAcceptsOnlyTheHandleVocabulary(t *testing.T) {
@@ -154,7 +154,7 @@ func TestTheFirstAccountToVerifyAnAddressClaimsIt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse verification link: %v", err)
 	}
-	verified := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/verify-email",
+	verified := apitest.SendFromSite(t, r, http.MethodPost, "/v1/auth/verify-email",
 		`{"token":"`+verificationURL.Query().Get("token")+`"}`)
 	if verified.Code != http.StatusOK {
 		t.Fatalf("verify status = %d, want 200. body: %s", verified.Code, verified.Body.String())
@@ -173,7 +173,7 @@ func TestTheFirstAccountToVerifyAnAddressClaimsIt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse second verification link: %v", err)
 	}
-	losingVerification := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/verify-email",
+	losingVerification := apitest.SendFromSite(t, r, http.MethodPost, "/v1/auth/verify-email",
 		`{"token":"`+losingURL.Query().Get("token")+`"}`)
 	if losingVerification.Code != http.StatusBadRequest {
 		t.Errorf("losing verification status = %d, want 400", losingVerification.Code)
@@ -225,7 +225,7 @@ func TestConcurrentVerificationProducesOneWinnerWithoutDeadlock(t *testing.T) {
 				strings.NewReader(`{"token":"`+token+`"}`))
 			req.Header.Set("Content-Type", "application/json")
 			rec := httptest.NewRecorder()
-			r.ServeHTTP(rec, req)
+			r.ServeHTTP(rec, apitest.BrowserMutation(req))
 			statuses <- rec.Code
 		}()
 	}
@@ -285,7 +285,7 @@ func TestAnUnverifiedAccountCanSignOutAndBackIn(t *testing.T) {
 		t.Errorf("signed-out session still reaches %+v", current)
 	}
 
-	wrongPassword := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/sign-in", `{
+	wrongPassword := apitest.SendFromSite(t, r, http.MethodPost, "/v1/auth/sign-in", `{
 		"email":"return.reader@example.com",
 		"password":"this is not the password"
 	}`)
@@ -293,7 +293,7 @@ func TestAnUnverifiedAccountCanSignOutAndBackIn(t *testing.T) {
 		t.Errorf("wrong password status = %d, want 401", wrongPassword.Code)
 	}
 
-	signedIn := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/sign-in", `{
+	signedIn := apitest.SendFromSite(t, r, http.MethodPost, "/v1/auth/sign-in", `{
 		"email":"RETURN.READER@example.com",
 		"password":"correct horse battery staple"
 	}`)
@@ -325,7 +325,7 @@ func TestRenamingAHandleRetiresTheOldProfileWithoutARedirect(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse verification link: %v", err)
 	}
-	verified := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/verify-email",
+	verified := apitest.SendFromSite(t, r, http.MethodPost, "/v1/auth/verify-email",
 		`{"token":"`+verificationURL.Query().Get("token")+`"}`)
 	if verified.Code != http.StatusOK {
 		t.Fatalf("verify status = %d, want 200. body: %s", verified.Code, verified.Body.String())
@@ -383,7 +383,7 @@ func TestOnlyAVerifiedAccountCanUpload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse verification link: %v", err)
 	}
-	verified := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/verify-email",
+	verified := apitest.SendFromSite(t, r, http.MethodPost, "/v1/auth/verify-email",
 		`{"token":"`+verificationURL.Query().Get("token")+`"}`)
 	if verified.Code != http.StatusOK {
 		t.Fatalf("verify status = %d, want 200. body: %s", verified.Code, verified.Body.String())
@@ -434,14 +434,14 @@ func TestAnUnverifiedAccountCanCorrectItsEmail(t *testing.T) {
 		t.Errorf("account after correction = %+v", state)
 	}
 
-	oldAddress := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/sign-in", `{
+	oldAddress := apitest.SendFromSite(t, r, http.MethodPost, "/v1/auth/sign-in", `{
 		"email":"mistyped@example.com",
 		"password":"correct horse battery staple"
 	}`)
 	if oldAddress.Code != http.StatusUnauthorized {
 		t.Errorf("old address sign in = %d, want 401", oldAddress.Code)
 	}
-	newAddress := apitest.SendJSON(t, r, http.MethodPost, "/v1/auth/sign-in", `{
+	newAddress := apitest.SendFromSite(t, r, http.MethodPost, "/v1/auth/sign-in", `{
 		"email":"correct@example.com",
 		"password":"correct horse battery staple"
 	}`)

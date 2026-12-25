@@ -160,7 +160,7 @@ func TestAccountStorageCapChargesSharedBytesPerAccountButNotRepeatedUse(t *testi
 	if err != nil {
 		t.Fatalf("parse second verification link: %v", err)
 	}
-	verified := apitest.SendJSON(t, limitedRouter, http.MethodPost, "/v1/auth/verify-email",
+	verified := apitest.SendFromSite(t, limitedRouter, http.MethodPost, "/v1/auth/verify-email",
 		`{"token":"`+verificationURL.Query().Get("token")+`"}`)
 	if verified.Code != http.StatusOK {
 		t.Fatalf("verify second account: %d %s", verified.Code, verified.Body.String())

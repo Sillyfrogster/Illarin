@@ -26,6 +26,13 @@ func SendJSON(t *testing.T, handler http.Handler, method, target, body string) *
 	return Send(t, handler, req)
 }
 
+func SendFromSite(t *testing.T, handler http.Handler, method, target, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(method, target, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	return Send(t, handler, BrowserMutation(req))
+}
+
 func Authorized(req *http.Request, session *http.Cookie) *http.Request {
 	req.AddCookie(session)
 	if req.Method != http.MethodGet && req.Method != http.MethodHead && req.Method != http.MethodOptions {
