@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { ArtFilters } from "@/components/art/ArtFilters";
 import { AnalyticsScript } from "@/components/layout/AnalyticsScript";
 import { StoredTheme } from "@/components/layout/StoredTheme";
 import { Toaster } from "@/components/ui/toast";
 import { FONT_VARIABLES } from "@/lib/fonts";
+import { NONCE_HEADER } from "@/lib/page-policy";
 import { siteAddress } from "@/lib/site-address";
 import {
   SITE_DESCRIPTION,
@@ -43,12 +45,13 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const nonce = (await headers()).get(NONCE_HEADER) ?? undefined;
   return (
     <html lang="en" className={FONT_VARIABLES} suppressHydrationWarning>
       <head>
-        <script>{THEME_BOOTSTRAP_SCRIPT}</script>
-        <AnalyticsScript />
+        <script nonce={nonce}>{THEME_BOOTSTRAP_SCRIPT}</script>
+        <AnalyticsScript nonce={nonce} />
       </head>
       <body>
         <StoredTheme />
