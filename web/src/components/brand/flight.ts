@@ -2,6 +2,8 @@ export const WING_SHAPE = 434 / 294;
 const PULL = 20;
 const DRAG = 8.4;
 const TILT = 13;
+// however fast the screen is, a butterfly moves at most 250 times a second
+const LEAST_MS = 4;
 
 export const within = (value: number, least: number, most: number) =>
   Math.min(Math.max(value, least), Math.max(least, most));
@@ -49,6 +51,7 @@ export function takeFlight(
   const goal = { x: 0, y: 0, size: 1, stir: 0, fold: 0 };
   let frame = 0;
   let last = 0;
+  let timer: ReturnType<typeof setTimeout>;
 
   const step = (now: number) => {
     const gap = Math.min((now - last) / 1000, 1 / 30);
@@ -69,7 +72,11 @@ export function takeFlight(
       Math.abs(goal.fold - at.fold) > 0.01 ||
       goal.stir + at.stir > 0.01;
     draw(at, !moving);
-    frame = moving ? requestAnimationFrame(step) : 0;
+    if (!moving) frame = 0;
+    else
+      timer = setTimeout(() => {
+        frame = requestAnimationFrame(step);
+      }, LEAST_MS);
   };
   const land = () => {
     Object.assign(at, {
@@ -85,7 +92,10 @@ export function takeFlight(
     at,
     goal,
     land,
-    stop: () => cancelAnimationFrame(frame),
+    stop: () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+    },
     wake: () => {
       if (frame || still) return;
       last = performance.now();
