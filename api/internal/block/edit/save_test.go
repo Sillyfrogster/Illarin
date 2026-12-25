@@ -123,6 +123,9 @@ func TestSeveralPrivatePromptsCanReturnToPublicContent(t *testing.T) {
 		t.Fatalf("prompt made public policy = has private prompts %t, allowed apps %v", owner.HasPrivatePrompts, owner.AllowedApps)
 	}
 
+	if got := apitest.PublishWorkVersion(t, r, session, started.ID, `{}`); got.Code != http.StatusOK {
+		t.Fatalf("publish the public prompt: %d %s", got.Code, got.Body.String())
+	}
 	reader = apitest.Send(t, r, httptest.NewRequest(http.MethodGet, "/v1/works/"+started.ID, nil))
 	if reader.Code != http.StatusOK {
 		t.Fatalf("reader after making it public status = %d, want 200: %s", reader.Code, reader.Body.String())

@@ -142,7 +142,20 @@ func TestRecordedPromptsAreReadUnderTheCurrentPrivatePrompts(t *testing.T) {
 		t.Fatalf("make the prompt public: %d %s", got.Code, got.Body.String())
 	}
 
-	reader = compareVersions(t, router, started.ID, "", nil)
+	public := func() string {
+		page := apitest.Send(t, router, httptest.NewRequest(http.MethodGet, "/v1/works/"+started.ID, nil))
+		return page.Body.String() + compareVersions(t, router, started.ID, "", nil).Body.String()
+	}
+	before := public()
+	for _, secret := range []string{firstSecret, secondSecret} {
+		if strings.Contains(before, secret) {
+			t.Fatalf("%q showed before the owner published making it public", secret)
+		}
+	}
+	if got := apitest.PublishWorkVersion(t, router, session, started.ID, `{"summary":"Shared the house rule"}`); got.Code != http.StatusOK {
+		t.Fatalf("publish the public prompt: %d %s", got.Code, got.Body.String())
+	}
+	reader = compareVersions(t, router, started.ID, "?from=1&to=2", nil)
 	for _, secret := range []string{firstSecret, secondSecret} {
 		if !strings.Contains(reader.Body.String(), secret) {
 			t.Fatalf("history stayed private after the owner made %q public", secret)
@@ -248,6 +261,9 @@ func TestChangedPromptIdsHoldRecordedPromptsUntilTheOwnerSettlesThem(t *testing.
 	core.MakePromptsPublic = &confirmed
 	if got := apitest.SaveBlock(t, router, session, started.ID, owner.Blocks[0].ID, core); got.Code != http.StatusOK {
 		t.Fatalf("make the settled prompt public: %d %s", got.Code, got.Body.String())
+	}
+	if got := apitest.PublishWorkVersion(t, router, session, started.ID, `{}`); got.Code != http.StatusOK {
+		t.Fatalf("publish the public prompt: %d %s", got.Code, got.Body.String())
 	}
 	page = apitest.Send(t, router, httptest.NewRequest(http.MethodGet, "/v1/works/"+started.ID, nil))
 	if !strings.Contains(page.Body.String(), secret) {

@@ -24,6 +24,7 @@ func ApplyPublishedPolicy(ctx context.Context, q Querier, workID uuid.UUID, bloc
 	return err
 }
 
+// a prompt that was published as private stays private until the change is published too
 func ApplyRecordedPolicy(
 	ctx context.Context,
 	q Querier,
@@ -31,7 +32,11 @@ func ApplyRecordedPolicy(
 	versionID *uuid.UUID,
 	blocks []block.Block,
 ) (bool, error) {
-	uncertain, err := markCurrentPrivacy(ctx, q, workID, versionID, blocks)
+	published, err := promptsIn(ctx, q, workID, "work_public.work_blocks")
+	if err != nil {
+		return false, err
+	}
+	uncertain, err := markCurrentPrivacy(ctx, q, workID, versionID, blocks, published)
 	if err != nil {
 		return false, err
 	}
@@ -49,8 +54,9 @@ func markCurrentPrivacy(
 	workID uuid.UUID,
 	versionID *uuid.UUID,
 	blocks []block.Block,
+	published map[uuid.UUID]promptState,
 ) (bool, error) {
-	current, err := currentPrompts(ctx, q, workID)
+	current, err := promptsIn(ctx, q, workID, "public.work_blocks")
 	if err != nil {
 		return false, err
 	}
@@ -62,18 +68,20 @@ func markCurrentPrivacy(
 	forEachFragment(blocks, func(fragment *block.PromptFragment) {
 		recorded[fragment.ID] = true
 	})
+	isPrivate := func(id uuid.UUID) bool { return current[id].isPrivate || published[id].isPrivate }
 	uncertain := false
-	for id, prompt := range current {
-		if prompt.isPrivate && !recorded[id] && !settled[id] {
+	for id := range current {
+		if isPrivate(id) && !recorded[id] && !settled[id] {
 			uncertain = true
 		}
 	}
 	forEachFragment(blocks, func(fragment *block.PromptFragment) {
-		prompt, matched := current[fragment.ID]
+		_, matched := current[fragment.ID]
+		held := isPrivate(fragment.ID)
 		if stands, answered := standsFor[fragment.ID]; answered {
-			prompt, matched = current[stands], true
+			matched, held = true, isPrivate(stands) || published[fragment.ID].isPrivate
 		}
-		fragment.Private = uncertain || prompt.isPrivate || (!matched && fragment.Private)
+		fragment.Private = uncertain || held || (!matched && fragment.Private)
 	})
 	return uncertain, nil
 }
@@ -120,7 +128,7 @@ func PrepareRestoration(
 	if err := RestoreRecordedPrompts(payloads, blocks); err != nil {
 		return err
 	}
-	if _, err := markCurrentPrivacy(ctx, tx, workID, &versionID, blocks); err != nil {
+	if _, err := markCurrentPrivacy(ctx, tx, workID, &versionID, blocks, nil); err != nil {
 		return err
 	}
 	privateValues := map[uuid.UUID]promptValue{}
@@ -187,7 +195,7 @@ func ReplacementMakesPublic(
 	identities map[uuid.UUID]string,
 	imports []format.PrivatePrompt,
 ) ([]string, error) {
-	current, err := currentPrompts(ctx, q, workID)
+	current, err := promptsIn(ctx, q, workID, "public.work_blocks")
 	if err != nil {
 		return nil, err
 	}
@@ -249,7 +257,7 @@ func ReplacementMakesPublic(
 }
 
 func PrivatePromptNames(ctx context.Context, q Querier, workID uuid.UUID) (map[uuid.UUID]string, error) {
-	current, err := currentPrompts(ctx, q, workID)
+	current, err := promptsIn(ctx, q, workID, "public.work_blocks")
 	if err != nil {
 		return nil, err
 	}
@@ -267,14 +275,13 @@ type promptState struct {
 	name      string
 }
 
-func currentPrompts(ctx context.Context, q Querier, workID uuid.UUID) (map[uuid.UUID]promptState, error) {
-	rows, err := q.Query(ctx,
-		`select elements from public.work_blocks where work_id = $1`, workID)
+func promptsIn(ctx context.Context, q Querier, workID uuid.UUID, table string) (map[uuid.UUID]promptState, error) {
+	rows, err := q.Query(ctx, `select elements from `+table+` where work_id = $1`, workID)
 	if err != nil {
-		return nil, fmt.Errorf("read current private prompts: %w", err)
+		return nil, fmt.Errorf("read private prompts: %w", err)
 	}
 	defer rows.Close()
-	current := map[uuid.UUID]promptState{}
+	found := map[uuid.UUID]promptState{}
 	for rows.Next() {
 		var data []byte
 		if err := rows.Scan(&data); err != nil {
@@ -290,13 +297,13 @@ func currentPrompts(ctx context.Context, q Querier, workID uuid.UUID) (map[uuid.
 				continue
 			}
 			for _, fragment := range list.Fragments {
-				current[fragment.ID] = promptState{
+				found[fragment.ID] = promptState{
 					isPrivate: fragment.Private, name: PromptName(fragment),
 				}
 			}
 		}
 	}
-	return current, rows.Err()
+	return found, rows.Err()
 }
 
 func correspondence(

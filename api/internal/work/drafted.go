@@ -62,6 +62,11 @@ func (s *Service) workDigest(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (
 			if err != nil {
 				return versionDigest{}, err
 			}
+			if prompts, ok := element.Content.(block.PromptList); ok {
+				for _, fragment := range prompts.Fragments {
+					fmt.Fprintf(whole, "private\x00%t\n", fragment.Private)
+				}
+			}
 			if element.Role == block.RoleCreatorNotes {
 				notes, err := element.ContentJSON()
 				if err != nil {

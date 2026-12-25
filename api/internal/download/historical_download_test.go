@@ -283,6 +283,13 @@ func TestAHistoricalDownloadHoldsTheCurrentPrivatePrompts(t *testing.T) {
 		t.Fatalf("make the prompt public: %d %s", got.Code, got.Body.String())
 	}
 
+	early := downloadVersion(t, router, nil, started.ID, "preset_lumiverse", "?version=2")
+	if early.Code != http.StatusNotFound {
+		t.Fatalf("download before the public prompt is published = %d, want 404", early.Code)
+	}
+	if got := apitest.PublishWorkVersion(t, router, session, started.ID, `{}`); got.Code != http.StatusOK {
+		t.Fatalf("publish the public prompt: %d %s", got.Code, got.Body.String())
+	}
 	first := downloadVersion(t, router, nil, started.ID, "preset_lumiverse", "?version=1")
 	if first.Code != http.StatusOK {
 		t.Fatalf("download version 1 once public: %d %s", first.Code, first.Body.String())
