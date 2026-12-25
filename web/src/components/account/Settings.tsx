@@ -21,6 +21,7 @@ import {
 } from "./BrowseChoices";
 import { DataRows } from "./DataRows";
 import { DeviceRows } from "./DeviceRows";
+import { NotificationRows } from "./NotificationRows";
 import { ask } from "./request";
 import { RowAction, SettingsRow, SettingsSection } from "./SettingsRow";
 import { TwoStepRow } from "./TwoStepRow";
@@ -149,6 +150,7 @@ export function Settings({
             </p>
           ) : null}
         </SettingsSection>
+        <NotificationRows handle={account.handle} />
         <SettingsSection id="connected-apps" title="Linked apps">
           <ConnectedApps />
         </SettingsSection>

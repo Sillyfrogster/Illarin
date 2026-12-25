@@ -2,28 +2,35 @@
 
 import {
   type InfiniteData,
-  useMutation,
+  useInfiniteQuery,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { toast } from "@/components/ui/toast";
 import {
   clearNotifications,
   markAllNotificationsRead,
-  markNotificationRead,
-  type Notification,
+  type NotificationCursor,
   type NotificationList,
   notificationKeys,
+  readNotifications,
   readUnreadCount,
   removeNotification,
 } from "@/lib/api/notifications";
 import { useAuth } from "@/lib/auth";
-import { allMarkedRead, markedRead, removed } from "@/lib/notification-inbox";
+import { allMarkedRead, removed } from "@/lib/notification-inbox";
 
-/** The signed-in account's unread count, which refreshes whenever the tab regains focus. */
+const PAGE_SIZE = 20;
+
+type Pages = InfiniteData<NotificationList, NotificationCursor | null>;
+
 export function useUnreadCount(): number {
   const { account } = useAuth();
+  const queryClient = useQueryClient();
+  const pathname = usePathname();
+  const previous = useRef(pathname);
   const handle = account?.handle ?? "";
   const query = useQuery({
     queryKey: notificationKeys.unread(handle),
@@ -32,16 +39,6 @@ export function useUnreadCount(): number {
     staleTime: 0,
     refetchOnWindowFocus: "always",
   });
-  return account ? (query.data ?? 0) : 0;
-}
-
-/** Asks for the unread count again each time the reader moves to another page. */
-export function useUnreadRefreshOnNavigation() {
-  const { account } = useAuth();
-  const queryClient = useQueryClient();
-  const pathname = usePathname();
-  const previous = useRef(pathname);
-  const handle = account?.handle;
 
   useEffect(() => {
     if (previous.current === pathname) return;
@@ -51,104 +48,98 @@ export function useUnreadRefreshOnNavigation() {
       queryKey: notificationKeys.unread(handle),
     });
   }, [pathname, handle, queryClient]);
+
+  return account ? (query.data ?? 0) : 0;
 }
 
-/** Marks an entry read on screen at once, tells the server, and settles every count against its answer. */
-export function useOpenEntry() {
-  const { account } = useAuth();
-  const queryClient = useQueryClient();
-  const handle = account?.handle;
-
-  return useCallback(
-    (entry: Notification) => {
-      if (!handle || entry.readAt) return;
-      const at = new Date().toISOString();
-      queryClient.setQueryData<number>(
-        notificationKeys.unread(handle),
-        (count) => (count === undefined ? count : Math.max(0, count - 1)),
-      );
-      rewriteLists(queryClient, handle, (page) =>
-        markedRead(page, entry.id, at),
-      );
-      const settle = () =>
-        queryClient.invalidateQueries({ queryKey: notificationKeys.all });
-      void markNotificationRead(entry.id).then(settle, settle);
-    },
-    [handle, queryClient],
-  );
-}
-
-/** Marks every entry read on screen at once and settles against the server's answer. */
-export function useMarkAllRead() {
-  const { account } = useAuth();
-  const queryClient = useQueryClient();
-  const handle = account?.handle;
-
-  return useMutation({
-    mutationFn: markAllNotificationsRead,
-    onMutate: () => {
-      if (!handle) return;
-      const at = new Date().toISOString();
-      queryClient.setQueryData<number>(notificationKeys.unread(handle), 0);
-      rewriteLists(queryClient, handle, (page) => allMarkedRead(page, at));
-    },
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
-  });
-}
-
-/** Takes an entry off the screen at once, tells the server, and settles every count against its answer. */
-export function useRemoveEntry() {
-  const { account } = useAuth();
-  const queryClient = useQueryClient();
-  const handle = account?.handle;
-
-  return useCallback(
-    (entry: Notification) => {
-      if (!handle) return;
-      if (!entry.readAt) {
-        queryClient.setQueryData<number>(
-          notificationKeys.unread(handle),
-          (count) => (count === undefined ? count : Math.max(0, count - 1)),
-        );
-      }
-      rewriteLists(queryClient, handle, (page) => removed(page, entry.id));
-      const settle = () =>
-        queryClient.invalidateQueries({ queryKey: notificationKeys.all });
-      void removeNotification(entry.id).then(settle, settle);
-    },
-    [handle, queryClient],
-  );
-}
-
-/** Empties the inbox on screen at once and settles against the server's answer. */
-export function useClearAll() {
-  const { account } = useAuth();
-  const queryClient = useQueryClient();
-  const handle = account?.handle;
-
-  return useMutation({
-    mutationFn: clearNotifications,
-    onMutate: () => {
-      if (!handle) return;
-      queryClient.setQueryData<number>(notificationKeys.unread(handle), 0);
-      queryClient.setQueryData<InfiniteData<NotificationList>>(
-        notificationKeys.inbox(handle),
-        (data) => data && { pageParams: [null], pages: [{ items: [] }] },
-      );
-    },
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
-  });
-}
-
-function rewriteLists(
-  queryClient: ReturnType<typeof useQueryClient>,
-  handle: string,
-  rewrite: (page: NotificationList) => NotificationList,
+// looking marks everything read, but what was new is shown as new until the menu closes
+export function useInbox(
+  clearing: boolean,
+  setClearing: (clearing: boolean) => void,
 ) {
-  queryClient.setQueryData<InfiniteData<NotificationList>>(
-    notificationKeys.inbox(handle),
-    (data) => data && { ...data, pages: data.pages.map(rewrite) },
+  const { account } = useAuth();
+  const queryClient = useQueryClient();
+  const handle = account?.handle ?? "";
+  const key = notificationKeys.inbox(handle);
+  const inbox = useInfiniteQuery({
+    queryKey: key,
+    queryFn: ({ pageParam, signal }) =>
+      readNotifications(PAGE_SIZE, pageParam, signal),
+    initialPageParam: null as NotificationCursor | null,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    enabled: Boolean(account),
+    refetchOnMount: "always",
+    refetchOnWindowFocus: false,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  const entries = useMemo(
+    () => inbox.data?.pages.flatMap((page) => page.items) ?? [],
+    [inbox.data],
   );
+
+  const looked = inbox.isFetchedAfterMount && inbox.isSuccess;
+  useEffect(() => {
+    if (!looked || !handle) return;
+    const unread = notificationKeys.unread(handle);
+    void markAllNotificationsRead().then(
+      () => queryClient.setQueryData<number>(unread, 0),
+      () => queryClient.invalidateQueries({ queryKey: unread }),
+    );
+    return () => {
+      const at = new Date().toISOString();
+      queryClient.setQueryData<Pages>(
+        notificationKeys.inbox(handle),
+        (data) =>
+          data && {
+            ...data,
+            pages: data.pages.map((page) => allMarkedRead(page, at)),
+          },
+      );
+    };
+  }, [looked, handle, queryClient]);
+
+  function remove(ids: string[]) {
+    queryClient.setQueryData<Pages>(
+      key,
+      (data) =>
+        data && {
+          ...data,
+          pages: data.pages.map((page) => removed(page, ids)),
+        },
+    );
+    void Promise.all(ids.map(removeNotification)).catch(() => {
+      toast.error("That message wasn’t removed. Try again.");
+      void queryClient.invalidateQueries({ queryKey: key });
+    });
+  }
+
+  // nothing is deleted until the time to undo it has passed
+  function clear() {
+    let kept = false;
+    setClearing(true);
+    toast("Notifications cleared", {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          kept = true;
+          setClearing(false);
+        },
+      },
+      onClose: () => {
+        if (kept) return;
+        void clearNotifications()
+          .catch(() =>
+            toast.error("Your notifications weren’t cleared. Try again."),
+          )
+          .finally(() => {
+            setClearing(false);
+            void queryClient.invalidateQueries({
+              queryKey: notificationKeys.all,
+            });
+          });
+      },
+    });
+  }
+
+  return { clear, entries: clearing ? [] : entries, inbox, remove };
 }

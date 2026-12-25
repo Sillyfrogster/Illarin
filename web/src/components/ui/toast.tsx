@@ -15,17 +15,19 @@ type Options = {
   action?: { label: string; onClick: () => void };
   duration?: number;
   id?: string;
+  onClose?: () => void;
 };
 
 const show =
   (type: "error" | "plain" | "success", usual: number) =>
-  (title: string, { action, duration, id }: Options = {}) =>
+  (title: string, { action, duration, id, onClose }: Options = {}) =>
     manager.add({
       actionProps: action && {
         children: action.label,
         onClick: action.onClick,
       },
       id,
+      onClose,
       priority: type === "error" ? "high" : "low",
       timeout: duration ?? (action ? UNDO_MS : usual),
       title,

@@ -1,0 +1,64 @@
+/* the bell opens out sideways to hold its number, and closes again once it has been looked at */
+.bell-count {
+  display: grid;
+  grid-template-columns: 0fr;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  transition:
+    grid-template-columns 320ms var(--ease-wipe),
+    opacity 200ms;
+}
+
+.bell-count > span {
+  overflow: hidden;
+  font-weight: 600;
+}
+
+.bell-count > span::before {
+  content: "";
+  display: inline-block;
+  width: 0.375rem;
+}
+
+.bell svg {
+  fill: transparent;
+  transition: fill 240ms;
+}
+
+.bell[data-new="true"] svg {
+  fill: currentColor;
+}
+
+.bell[data-new="true"] .bell-count {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+
+/* the last lines fade, so a long list shows that it goes on */
+.message-list {
+  mask-image: linear-gradient(to top, transparent, black 2.5rem);
+}
+
+.message-review {
+  background: var(--v-fill);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .message {
+    animation: message 420ms var(--ease-wipe) backwards;
+    animation-delay: calc(40ms + var(--n) * 35ms);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bell-count {
+    transition: none;
+  }
+}
+
+@keyframes message {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}

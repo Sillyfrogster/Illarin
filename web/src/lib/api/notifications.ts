@@ -4,6 +4,8 @@ import type {
   Notification,
   NotificationCursor,
   NotificationList,
+  NotificationType,
+  StoppedNotifications,
   WorkFollow,
 } from "./shapes";
 export type { WorkFollow, Notification, NotificationCursor, NotificationList };
@@ -12,6 +14,7 @@ export const notificationKeys = {
   all: ["notifications"] as const,
   unread: (handle: string) => ["notifications", handle, "unread"] as const,
   inbox: (handle: string) => ["notifications", handle, "inbox"] as const,
+  stopped: (handle: string) => ["notifications", handle, "stopped"] as const,
 };
 
 const UNREADABLE = "Your notifications could not be loaded.";
@@ -40,16 +43,6 @@ export async function readUnreadCount(signal?: AbortSignal): Promise<number> {
   });
   if (answer.value) return answer.value.count;
   throw new Error(answer.error ?? UNREADABLE);
-}
-
-/** Marks one entry read, and keeps the request alive if the page moves on before it lands. */
-export async function markNotificationRead(id: string): Promise<void> {
-  const answer = await ask<void>(
-    "POST",
-    `/notifications/${encodeURIComponent(id)}/read`,
-    { keepalive: true },
-  );
-  if (answer.error) throw new Error(answer.error);
 }
 
 /** Takes one entry out of the inbox, keeping the request alive if the page moves on before it lands. */
@@ -90,4 +83,23 @@ async function changeFollow(
 export async function markAllNotificationsRead(): Promise<void> {
   const answer = await ask<void>("POST", "/notifications/read");
   if (answer.error) throw new Error(answer.error);
+}
+
+export async function readStoppedNotifications(
+  signal?: AbortSignal,
+): Promise<NotificationType[]> {
+  const answer = await ask<StoppedNotifications>(
+    "GET",
+    "/notifications/stopped",
+    { signal },
+  );
+  if (answer.value) return answer.value.types;
+  throw new Error(answer.error ?? UNREADABLE);
+}
+
+export function stopNotifications(type: NotificationType, stopped: boolean) {
+  return ask<void>(
+    stopped ? "PUT" : "DELETE",
+    `/notifications/stopped/${type}`,
+  );
 }

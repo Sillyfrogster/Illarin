@@ -35,6 +35,7 @@ export function FollowButton({
     );
   return (
     <FollowToggle
+      brings="their new works"
       change={async (start) => {
         const { error, value } = await (start
           ? followCreator(handle)

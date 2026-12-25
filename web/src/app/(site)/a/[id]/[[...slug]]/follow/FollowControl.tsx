@@ -8,6 +8,7 @@ export function FollowControl() {
   if (!work) return null;
   return (
     <FollowToggle
+      brings={`new versions of this ${work.typeName}`}
       change={work.change}
       following={work.follow.state === "following"}
     />
