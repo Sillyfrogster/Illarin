@@ -19,6 +19,12 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .wings[data-motion="beat"] {
+    opacity: 0.45;
+  }
+}
+
 .wing[data-side="right"] {
   --lean: -1;
 }

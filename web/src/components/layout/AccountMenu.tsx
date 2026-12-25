@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -17,6 +16,7 @@ import {
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { portraitGround } from "@/lib/portrait-tone";
+import { signInHref } from "@/lib/sign-in";
 import { AppearanceChoices } from "./AppearanceChoices";
 import { DestinationIcon } from "./DestinationIcon";
 import { accountDestinations, isCurrentPage } from "./destinations";
@@ -30,17 +30,24 @@ export function AccountMenu() {
 
   if (account === undefined) return <span className="block size-control" />;
   if (!account) return <SignInButton pathname={pathname} />;
-  const groups = accountDestinations(account, writer);
+  const destinations = accountDestinations(account, writer);
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button className="rounded-full text-ink" size="icon" variant="ghost">
+        <Button
+          className="relative rounded-full text-ink"
+          size="icon"
+          variant="ghost"
+        >
           <Portrait
             className="size-7"
             handle={account.handle}
             picture={identity.avatarUrl}
           />
+          {account.emailVerified ? null : (
+            <Waiting className="absolute top-1 right-1 ring-2 ring-field" />
+          )}
           <span className="sr-only">Account menu</span>
         </Button>
       </DropdownMenuTrigger>
@@ -57,38 +64,30 @@ export function AccountMenu() {
               <span className="block truncate font-medium">
                 {identity.displayName || `@${account.handle}`}
               </span>
-              {identity.displayName ? (
-                <span className="block truncate text-meta text-mute">
-                  @{account.handle}
-                </span>
-              ) : null}
+              <span className="block truncate text-meta text-mute">
+                Your works and profile
+              </span>
             </span>
           </Link>
         </DropdownMenuItem>
 
-        {groups.map((group) => (
-          <DropdownMenuGroup key={group[0].id}>
-            <DropdownMenuSeparator />
-            {group.map((destination) => {
-              const current = isCurrentPage(pathname, destination.href);
-              return (
-                <DropdownMenuItem
-                  key={destination.href}
-                  asChild
-                  data-current={current ? "page" : undefined}
-                >
-                  <Link
-                    aria-current={current ? "page" : undefined}
-                    href={destination.href}
-                  >
-                    <DestinationIcon id={destination.id} />
-                    {destination.label}
-                  </Link>
-                </DropdownMenuItem>
-              );
-            })}
-          </DropdownMenuGroup>
-        ))}
+        <DropdownMenuSeparator />
+        {destinations.map(({ href, id, label }) => {
+          const current = isCurrentPage(pathname, href);
+          return (
+            <DropdownMenuItem
+              key={id}
+              asChild
+              data-current={current ? "page" : undefined}
+            >
+              <Link aria-current={current ? "page" : undefined} href={href}>
+                <DestinationIcon id={id} />
+                {label}
+                {id === "verify" ? <Waiting className="ml-auto" /> : null}
+              </Link>
+            </DropdownMenuItem>
+          );
+        })}
 
         <DropdownMenuSeparator />
         <AppearanceChoices />
@@ -114,6 +113,14 @@ export function AccountMenu() {
   );
 }
 
+// marks the one thing left to do before someone can publish
+const Waiting = ({ className }: { className: string }) => (
+  <span
+    aria-hidden="true"
+    className={cn("size-2 rounded-full bg-accent", className)}
+  />
+);
+
 const DOORS = ["/sign-in", "/sign-up", "/forgot-password", "/reset-password"];
 
 function SignInButton({ pathname }: { pathname: string }) {
@@ -122,9 +129,7 @@ function SignInButton({ pathname }: { pathname: string }) {
     <Button asChild>
       <Link
         aria-current={pathname === "/sign-in" ? "page" : undefined}
-        href={
-          back ? `/sign-in?returnTo=${encodeURIComponent(back)}` : "/sign-in"
-        }
+        href={back ? signInHref(back) : "/sign-in"}
       >
         Sign in
       </Link>

@@ -10,47 +10,32 @@ export const BROWSE: Destination = { label: "Browse", href: "/browse" };
 export const UPLOAD: Destination = { label: "Upload", href: "/upload" };
 
 export type AccountDestination = Destination & {
-  id: "work" | "settings" | "posts" | "blog-admin" | "staff" | "verify";
+  id: "settings" | "posts" | "staff" | "verify";
 };
 
 export function accountDestinations(
   account: SignedInAccount,
   writer: boolean,
-): AccountDestination[][] {
+): AccountDestination[] {
   const staff = account.role === "admin" || account.role === "moderator";
-  const groups: AccountDestination[][] = [
-    [
-      { id: "work", label: "Your work", href: "/work" },
-      ...(writer
-        ? [{ id: "posts" as const, label: "Your posts", href: "/posts" }]
-        : []),
-      { id: "settings", label: "Settings", href: "/settings" },
-      ...(account.emailVerified
-        ? []
-        : [
-            {
-              id: "verify" as const,
-              label: "Verify your email",
-              href: `/verify-email?returnTo=${UPLOAD_RETURN}`,
-            },
-          ]),
-    ],
-    [
-      ...(account.role === "admin"
-        ? [
-            {
-              id: "blog-admin" as const,
-              label: "Blog admin",
-              href: "/admin/blog",
-            },
-          ]
-        : []),
-      ...(staff
-        ? [{ id: "staff" as const, label: "Staff", href: "/staff" }]
-        : []),
-    ],
+  return [
+    ...(account.emailVerified
+      ? []
+      : [
+          {
+            id: "verify" as const,
+            label: "Verify your email",
+            href: `/verify-email?returnTo=${UPLOAD_RETURN}`,
+          },
+        ]),
+    ...(writer
+      ? [{ id: "posts" as const, label: "Your posts", href: "/posts" }]
+      : []),
+    { id: "settings", label: "Settings", href: "/settings" },
+    ...(staff
+      ? [{ id: "staff" as const, label: "Staff", href: "/staff" }]
+      : []),
   ];
-  return groups.filter((group) => group.length > 0);
 }
 
 export function isCurrentPage(pathname: string, href: string) {

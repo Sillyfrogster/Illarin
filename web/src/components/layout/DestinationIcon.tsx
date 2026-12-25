@@ -1,19 +1,15 @@
 import {
-  Library,
   type LucideIcon,
   Mail,
   NotebookPen,
   Settings,
   ShieldCheck,
-  Signature,
 } from "lucide-react";
 import type { AccountDestination } from "./destinations";
 
 const icons: Record<AccountDestination["id"], LucideIcon> = {
-  work: Library,
   settings: Settings,
   posts: NotebookPen,
-  "blog-admin": Signature,
   staff: ShieldCheck,
   verify: Mail,
 };

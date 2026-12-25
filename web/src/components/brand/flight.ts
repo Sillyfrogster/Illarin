@@ -109,12 +109,12 @@ export function takeFlight(
     // starts from the mark in the header, as if it had just left it
     fromHeader: (room: DOMRect, wide: number) => {
       const mark = document
-        .querySelector("header a svg")
+        .querySelector("header .wings")
         ?.getBoundingClientRect();
       if (still || !mark || window.scrollY > 80) return;
-      at.x = mark.left + mark.height / 2 - room.left;
+      at.x = mark.left + mark.width / 2 - room.left;
       at.y = mark.top + mark.height / 2 - room.top;
-      at.size = Math.max(0.04, mark.height / wide);
+      at.size = Math.max(0.04, mark.width / wide);
       at.vy = 420;
       draw(at, false);
     },

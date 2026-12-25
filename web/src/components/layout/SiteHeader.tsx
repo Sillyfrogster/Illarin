@@ -1,18 +1,18 @@
 "use client";
 
 import { useMotionValueEvent, useScroll } from "framer-motion";
-import { Plus } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BrandLogo } from "@/components/brand/BrandLogo";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { cn, navLink } from "@/lib/cn";
 import { AccountMenu } from "./AccountMenu";
 import { BROWSE, UPLOAD } from "./destinations";
-import { HeaderSearch } from "./HeaderSearch";
+import { HeaderSearch, SearchBar } from "./HeaderSearch";
+import { HomeLink } from "./HomeLink";
 import { shellClasses } from "./Shell";
 
 const ROW =
@@ -27,6 +27,7 @@ export function SiteHeader() {
   const scrollDirection = useRef({ direction: 0, anchor: 0 });
   const [hidden, setHidden] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [searching, setSearching] = useState(false);
 
   useMotionValueEvent(scrollY, "change", (current) => {
     const previous = scrollY.getPrevious() ?? 0;
@@ -52,6 +53,7 @@ export function SiteHeader() {
   useEffect(() => {
     shownFor.current = pathname;
     setHidden(false);
+    setSearching(false);
   }, [pathname]);
 
   useEffect(() => setScrolled(scrollY.get() > 0), [scrollY]);
@@ -70,15 +72,9 @@ export function SiteHeader() {
       onFocusCapture={() => setHidden(false)}
       ref={header}
     >
-      <div className={cn(shellClasses, ROW)}>
-        <Link
-          href="/"
-          aria-label="Illarin home"
-          className="flex min-h-control items-center text-ink"
-        >
-          <BrandLogo className="w-8 sm:hidden" shape="mark" />
-          <BrandLogo className="w-28 max-sm:hidden" />
-        </Link>
+      {searching ? <SearchBar onClose={() => setSearching(false)} /> : null}
+      <div className={cn(shellClasses, ROW, searching && "max-md:hidden")}>
+        <HomeLink />
         {shut ? null : (
           <>
             <Link
@@ -92,10 +88,21 @@ export function SiteHeader() {
               {BROWSE.label}
             </Link>
             <HeaderSearch />
-            <div className="ml-auto flex items-center gap-2 sm:gap-3">
+            <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
+              {pathname === BROWSE.href ? null : (
+                <Button
+                  className="text-ink md:hidden"
+                  onClick={() => setSearching(true)}
+                  size="icon"
+                  variant="ghost"
+                >
+                  <Search aria-hidden="true" />
+                  <span className="sr-only">Search</span>
+                </Button>
+              )}
               <Button
                 asChild
-                className="publish max-sm:px-3 sm:mr-1 max-[380px]:size-control max-[380px]:p-0"
+                className="publish max-sm:px-3 sm:mr-1 max-[400px]:size-control max-[400px]:p-0"
                 variant="primary"
               >
                 <Link
@@ -104,9 +111,9 @@ export function SiteHeader() {
                 >
                   <Plus
                     aria-hidden="true"
-                    className="min-[381px]:max-sm:hidden"
+                    className="min-[401px]:max-sm:hidden"
                   />
-                  <span className="max-[380px]:sr-only">{UPLOAD.label}</span>
+                  <span className="max-[400px]:sr-only">{UPLOAD.label}</span>
                 </Link>
               </Button>
               <NotificationBell />

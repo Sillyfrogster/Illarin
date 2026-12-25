@@ -186,11 +186,13 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .support-bill .support-butterfly {
+  .support-bill .support-butterfly,
+  .footer-bill[data-seen="true"] .support-butterfly {
     animation: support-fill 1.8s cubic-bezier(0.25, 0.6, 0.2, 1) 0.25s backwards;
   }
 
-  .support-bill .support-wing {
+  .support-bill .support-wing,
+  .footer-bill[data-seen="true"] .support-wing {
     animation: support-open 1.5s cubic-bezier(0.3, 0, 0.2, 1) backwards;
   }
 

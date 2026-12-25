@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { BrowseSearch } from "@/components/browse/BrowseSearch";
+import { Button } from "@/components/ui/button";
 import { buildBrowseHref, readBrowseFilters } from "@/lib/browse-url";
 
 export function HeaderSearch() {
@@ -25,17 +26,48 @@ export function PhoneSearch() {
   );
 }
 
-function Field({ id }: { id: string }) {
+export function SearchBar({ onClose }: { onClose: () => void }) {
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: Escape closes the bar from anywhere in it.
+    <div
+      className="flex h-[var(--header-height)] animate-fade items-center gap-1 pr-2 pl-(--gutter) md:hidden"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.defaultPrevented) onClose();
+      }}
+    >
+      <div className="min-w-0 flex-1">
+        <Suspense fallback={null}>
+          <Field autoFocus id="header-search" onDone={onClose} />
+        </Suspense>
+      </div>
+      <Button className="px-3" onClick={onClose} variant="ghost">
+        Cancel
+      </Button>
+    </div>
+  );
+}
+
+function Field({
+  autoFocus,
+  id,
+  onDone,
+}: {
+  autoFocus?: boolean;
+  id: string;
+  onDone?: () => void;
+}) {
   const router = useRouter();
   const params = useSearchParams();
   const type = readBrowseFilters(Object.fromEntries(params)).type;
   return (
     <BrowseSearch
+      autoFocus={autoFocus}
       id={id}
       label="Search Illarin"
-      onSearch={(q) =>
-        router.push(buildBrowseHref({ q, type: q ? undefined : type }))
-      }
+      onSearch={(q) => {
+        router.push(buildBrowseHref({ q, type: q ? undefined : type }));
+        onDone?.();
+      }}
       placeholder="Search works, creators and tags"
       suggest
       value={params.get("q") ?? ""}

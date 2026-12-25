@@ -1,7 +1,13 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import {
+  type FormEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/button";
 import {
   InputGroup,
@@ -15,6 +21,7 @@ import {
 } from "./SearchSuggestions";
 
 export function BrowseSearch({
+  autoFocus = false,
   hint,
   id,
   label,
@@ -23,6 +30,7 @@ export function BrowseSearch({
   suggest = false,
   value,
 }: {
+  autoFocus?: boolean;
   hint?: string;
   id: string;
   label: string;
@@ -35,6 +43,9 @@ export function BrowseSearch({
   const field = useRef<HTMLInputElement>(null);
 
   useEffect(() => setWritten(value), [value]);
+  useLayoutEffect(() => {
+    if (autoFocus) field.current?.focus();
+  }, [autoFocus]);
 
   useEffect(() => {
     function focusOnSlash(event: KeyboardEvent) {

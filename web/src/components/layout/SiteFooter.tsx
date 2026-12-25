@@ -1,62 +1,42 @@
 import { SiDiscord } from "@icons-pack/react-simple-icons";
 import Link from "next/link";
-import { BrandLogo } from "@/components/brand/BrandLogo";
-import { FooterAppearance } from "@/components/layout/FooterAppearance";
 import { shellClasses } from "@/components/layout/Shell";
-import { SupportButterfly } from "@/components/support/SupportButterfly";
 import { BLOG_HOME } from "@/lib/blog-paths";
-import { navLink } from "@/lib/cn";
+import { cn, navLink } from "@/lib/cn";
 import { DISCORD_INVITE } from "@/lib/contact";
 import { LEGAL_DOCUMENTS } from "@/lib/legal-documents";
 import { supportAt } from "@/lib/support";
+import { FooterAppearance } from "./FooterAppearance";
+import { FooterBill } from "./FooterBill";
+
+const PLACES = [
+  { label: "About Illarin", href: "/about" },
+  { label: "Blog", href: BLOG_HOME },
+  { label: "Docs", href: "/docs" },
+];
+
+const QUIET =
+  "flex min-h-control items-center text-meta text-mute hover:text-ink";
 
 export function SiteFooter() {
   const { month, share } = supportAt("some");
-  const destinations = [
-    { label: "Guide", href: "/docs" },
-    { label: "Blog", href: BLOG_HOME },
-    { label: "About Illarin", href: "/about" },
-  ];
   return (
-    <footer className="mt-chapter bg-field pb-16">
+    <footer className="mt-chapter bg-field pb-8">
       <div className={shellClasses}>
-        <div className="h-px w-full bg-edge" />
-        <div className="grid gap-group pt-10 sm:grid-cols-2 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] md:gap-x-14">
-          <div className="min-w-0">
-            <BrandLogo className="w-40" />
-            <a
-              className="mt-3 flex min-h-control w-fit items-center text-meta text-ink hover:text-accent"
-              download
-              href="/brand/illarin-brandkit.zip"
-            >
-              Download the brand kit
-            </a>
-            <div className="mt-4">
-              <FooterAppearance />
-            </div>
-            <Link
-              className="mt-3 flex min-h-control w-fit items-center gap-2.5 text-ui text-ink hover:text-accent"
-              href="/support"
-            >
-              <SupportButterfly className="w-7" fill={share} />
-              {month} is {share}% paid for
-            </Link>
-            <p className="mt-4 text-meta text-mute">© 2026 Illarin</p>
-          </div>
-
+        <div className="flex flex-wrap items-center justify-between gap-x-14 gap-y-8">
+          <FooterBill month={month} share={share} />
           <nav aria-label="Site">
-            <h2 className="text-meta text-mute">Site</h2>
-            <ul className="mt-1 grid list-none">
-              {destinations.map((item) => (
-                <li key={item.href}>
-                  <Link className={navLink} href={item.href}>
-                    {item.label}
+            <ul className="-my-1 flex list-none flex-wrap gap-x-7">
+              {PLACES.map(({ href, label }) => (
+                <li key={href}>
+                  <Link className={navLink} href={href}>
+                    {label}
                   </Link>
                 </li>
               ))}
               <li>
                 <a
-                  className="flex min-h-control w-fit items-center gap-2 text-ui font-medium text-ink decoration-accent underline-offset-4 hover:underline"
+                  className={cn(navLink, "gap-2")}
                   href={DISCORD_INVITE}
                   rel="noopener"
                   target="_blank"
@@ -67,19 +47,33 @@ export function SiteFooter() {
               </li>
             </ul>
           </nav>
+        </div>
 
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-x-10 border-t border-edge/60 pt-4">
           <nav aria-label="Legal documents">
-            <h2 className="text-meta text-mute">Legal</h2>
-            <ul className="mt-1 grid list-none">
-              {LEGAL_DOCUMENTS.map((document) => (
-                <li key={document.href}>
-                  <Link className={navLink} href={document.href}>
-                    {document.title}
+            <ul className="flex list-none flex-wrap gap-x-6">
+              {LEGAL_DOCUMENTS.map(({ href, title }) => (
+                <li key={href}>
+                  <Link className={QUIET} href={href}>
+                    {title}
                   </Link>
                 </li>
               ))}
+              <li>
+                <a
+                  className={QUIET}
+                  download
+                  href="/brand/illarin-brandkit.zip"
+                >
+                  Brand kit
+                </a>
+              </li>
             </ul>
           </nav>
+          <div className="flex items-center gap-4 max-sm:w-full max-sm:justify-between">
+            <p className="text-meta text-mute">© 2026 Illarin</p>
+            <FooterAppearance />
+          </div>
         </div>
       </div>
     </footer>

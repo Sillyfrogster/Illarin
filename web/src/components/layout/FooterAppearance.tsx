@@ -13,7 +13,7 @@ export function FooterAppearance() {
   const [preference, setPreference] = useState<ThemePreference>();
   useEffect(() => setPreference(readThemePreference()), []);
   return (
-    <fieldset className="-ml-2.5 flex border-0 p-0">
+    <fieldset className="-mr-2.5 flex border-0 p-0">
       <legend className="sr-only">Appearance</legend>
       {APPEARANCES.map(({ Icon, label, value }) => (
         <Button

@@ -1,45 +1,60 @@
-import Image from "next/image";
 import { cn } from "@/lib/cn";
+import { Wings } from "./Wings";
 
-const SHAPES = {
-  wordmark: { file: "illarin-horizontal", width: 429, height: 144 },
-  mark: { file: "illarin-mark", width: 118, height: 82 },
-} as const;
+const LETTERS = [
+  { at: 0, path: "M8.09 0L8.09 -84.72L27 -84.72L27 0Z" },
+  { at: 32, path: "M6.48 0L6.48 -87.12L24.84 -87.12L24.84 0Z" },
+  { at: 60, path: "M6.48 0L6.48 -87.12L24.84 -87.12L24.84 0Z" },
+  {
+    at: 88,
+    path: "M30.84 1.2C25.48 1.2 20.69 -0.11 16.47 -2.75C12.25 -5.39 8.93 -9 6.5 -13.56C4.08 -18.12 2.88 -23.3 2.88 -29.09C2.88 -34.94 4.08 -40.14 6.5 -44.72C8.93 -49.3 12.25 -52.91 16.47 -55.55C20.69 -58.19 25.48 -59.52 30.84 -59.52C34.76 -59.52 38.3 -58.75 41.45 -57.23C44.62 -55.71 47.19 -53.61 49.17 -50.94C51.15 -48.26 52.28 -45.2 52.56 -41.77L52.56 -16.56C52.28 -13.12 51.16 -10.06 49.2 -7.38C47.24 -4.7 44.67 -2.6 41.48 -1.08C38.3 0.44 34.76 1.2 30.84 1.2ZM34.56 -15.36C38.48 -15.36 41.63 -16.64 44.03 -19.22C46.44 -21.8 47.64 -25.11 47.64 -29.16C47.64 -31.88 47.1 -34.27 46.02 -36.33C44.94 -38.39 43.42 -40.01 41.45 -41.19C39.49 -42.36 37.22 -42.95 34.62 -42.95C32.06 -42.95 29.8 -42.36 27.84 -41.19C25.88 -40.01 24.33 -38.38 23.19 -36.3C22.05 -34.22 21.48 -31.84 21.48 -29.16C21.48 -26.48 22.04 -24.1 23.16 -22.02C24.28 -19.94 25.83 -18.31 27.81 -17.12C29.79 -15.95 32.04 -15.36 34.56 -15.36ZM46.86 0L46.86 -15.66L49.62 -29.88L46.86 -43.98L46.86 -58.31L64.92 -58.31L64.92 0Z",
+  },
+  {
+    at: 156,
+    path: "M6.48 0L6.48 -58.31L24.84 -58.31L24.84 0ZM24.84 -31.98L17.09 -37.98C18.61 -44.82 21.19 -50.11 24.83 -53.88C28.47 -57.63 33.46 -59.52 39.78 -59.52C42.58 -59.52 45.05 -59.09 47.19 -58.25C49.33 -57.41 51.2 -56.12 52.8 -54.36L41.88 -40.56C41.08 -41.44 40.09 -42.1 38.91 -42.56C37.72 -43.03 36.35 -43.27 34.8 -43.27C31.75 -43.27 29.33 -42.33 27.53 -40.45C25.74 -38.59 24.84 -35.77 24.84 -31.98Z",
+  },
+  {
+    at: 204,
+    path: "M6.48 0L6.48 -58.31L24.84 -58.31L24.84 0ZM15.66 -66.36C12.82 -66.36 10.46 -67.33 8.58 -69.27C6.7 -71.21 5.77 -73.6 5.77 -76.44C5.77 -79.28 6.7 -81.67 8.58 -83.61C10.46 -85.55 12.82 -86.52 15.66 -86.52C18.58 -86.52 20.96 -85.55 22.8 -83.61C24.64 -81.67 25.56 -79.28 25.56 -76.44C25.56 -73.6 24.64 -71.21 22.8 -69.27C20.96 -67.33 18.58 -66.36 15.66 -66.36Z",
+  },
+  {
+    at: 232,
+    path: "M45 0L45 -33.19C45 -36.26 44.05 -38.72 42.17 -40.58C40.3 -42.44 37.91 -43.38 35 -43.38C33.02 -43.38 31.26 -42.95 29.72 -42.11C28.19 -41.27 26.99 -40.09 26.12 -38.55C25.27 -37 24.84 -35.22 24.84 -33.19L17.7 -36.66C17.7 -41.26 18.71 -45.27 20.73 -48.69C22.75 -52.1 25.54 -54.76 29.09 -56.66C32.64 -58.56 36.68 -59.52 41.19 -59.52C45.45 -59.52 49.24 -58.49 52.58 -56.45C55.92 -54.42 58.55 -51.72 60.47 -48.36C62.39 -44.99 63.36 -41.31 63.36 -37.31L63.36 0ZM6.48 0L6.48 -58.31L24.84 -58.31L24.84 0Z",
+  },
+];
 
 /** BrandLogo is the violet butterfly, with the Illarin wordmark beside it unless only the mark is asked for. */
 export function BrandLogo({
+  beating = false,
   className,
   shape = "wordmark",
 }: {
+  beating?: boolean;
   className?: string;
-  shape?: keyof typeof SHAPES;
+  shape?: "mark" | "wordmark";
 }) {
-  const { file, width, height } = SHAPES[shape];
-
   return (
     <span
       aria-label="Illarin"
-      className={cn("inline-grid w-32 shrink-0 align-middle", className)}
+      className={cn("inline-flex shrink-0 items-center text-ink", className)}
       role="img"
     >
-      <Image
-        alt=""
-        aria-hidden="true"
-        className="col-start-1 row-start-1 h-auto w-full dark:invisible"
-        height={height}
-        loading="eager"
-        src={`/brand/${file}-on-light.svg`}
-        width={width}
+      <Wings
+        className="h-full w-auto text-accent"
+        motion={beating ? "beat" : "still"}
       />
-      <Image
-        alt=""
-        aria-hidden="true"
-        className="invisible col-start-1 row-start-1 h-auto w-full dark:visible"
-        height={height}
-        loading="eager"
-        src={`/brand/${file}-on-dark.svg`}
-        width={width}
-      />
+      {shape === "wordmark" ? (
+        <svg
+          aria-hidden="true"
+          className="ml-1.5 h-full w-auto"
+          fill="currentColor"
+          viewBox="6 32 292 91"
+        >
+          {LETTERS.map(({ at, path }) => (
+            <path d={path} key={at} transform={`translate(${at} 120)`} />
+          ))}
+        </svg>
+      ) : null}
     </span>
   );
 }
