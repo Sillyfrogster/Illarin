@@ -2,9 +2,9 @@
 
 import { ImagePlus } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { useOwner } from "@/components/owner/owner-context";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { useWriterPictures } from "@/components/ui/writer/use-writer-pictures";
 import type { WriterPictures } from "@/components/ui/writer/Writer";
 

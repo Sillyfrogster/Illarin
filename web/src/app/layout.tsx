@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { ArtFilters } from "@/components/art/ArtFilters";
 import { AnalyticsScript } from "@/components/layout/AnalyticsScript";
 import { StoredTheme } from "@/components/layout/StoredTheme";
-import { Toaster } from "@/components/ui/sonner";
+import { Toaster } from "@/components/ui/toast";
 import { FONT_VARIABLES } from "@/lib/fonts";
 import { siteAddress } from "@/lib/site-address";
 import {

@@ -4,7 +4,6 @@ import { Flag, Link2, MoreHorizontal, Paintbrush } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import {
@@ -13,6 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { toast } from "@/components/ui/toast";
 import { PageFrame } from "@/components/work-page/PageFrame";
 import { type Built, usePage } from "@/components/work-page/page-context";
 import {

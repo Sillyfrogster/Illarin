@@ -2,7 +2,6 @@
 
 import { Flag, Link2, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { ReportDialog } from "@/components/report/ReportDialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { toast } from "@/components/ui/toast";
 import type { WorkDetail } from "@/lib/api/query";
 import { ask } from "@/lib/api/request";
 import type { ReportReason } from "@/lib/api/shapes";

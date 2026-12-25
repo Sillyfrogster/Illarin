@@ -2,9 +2,9 @@
 
 import { FilePlus2, X } from "lucide-react";
 import { useRef } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
+import { toast } from "@/components/ui/toast";
 import type { ThemeFile, ThemeStylesheet } from "@/lib/api/query";
 import { fileWeight } from "@/lib/file-weight";
 import { CodeField, NameField, RemoveButton } from "./fields";

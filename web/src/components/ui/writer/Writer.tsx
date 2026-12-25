@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { useOrigins } from "@/lib/origins";
 import { type FindPicture, pictureAt } from "../written-picture";

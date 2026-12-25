@@ -54,3 +54,37 @@
     transition: inset 140ms var(--ease-wipe);
   }
 }
+
+/* a message rises from the bottom of the page and follows a finger that swipes it away */
+.toast:not([data-state="closed"]) {
+  animation: none;
+}
+
+.toast {
+  translate: var(--toast-swipe-movement-x, 0) var(--toast-swipe-movement-y, 0);
+  transition:
+    opacity 200ms,
+    scale 280ms var(--ease-wipe),
+    translate 280ms var(--ease-wipe);
+}
+
+.toast[data-swiping] {
+  transition: none;
+}
+
+.toast[data-starting-style],
+.toast[data-ending-style] {
+  opacity: 0;
+}
+
+.toast[data-starting-style] {
+  scale: 0.96;
+  translate: 0 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast[data-starting-style] {
+    scale: 1;
+    translate: 0;
+  }
+}

@@ -10,12 +10,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { toast } from "sonner";
 import { useNotePictures } from "@/components/owner/edit/use-pictures";
 import { useMaybeOwner, useOwner } from "@/components/owner/owner-context";
 import { NOTES } from "@/components/owner/save-part";
 import { Button } from "@/components/ui/button";
 import { RichText } from "@/components/ui/RichText";
+import { toast } from "@/components/ui/toast";
 import { scrolls, Writer } from "@/components/ui/writer/Writer";
 import { cn } from "@/lib/cn";
 import type { Spot } from "@/lib/text-spot";

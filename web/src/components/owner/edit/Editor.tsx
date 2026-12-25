@@ -2,12 +2,12 @@
 
 import { Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { type Opened, useOwner } from "@/components/owner/owner-context";
 import type { EditPart, PartContent } from "@/components/owner/save-part";
 import { Trouble } from "@/components/owner/Trouble";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toast";
 import { FullPage, FullPageHeader } from "@/components/work-page/Reader";
 import { Workbench } from "./Workbench";
 
