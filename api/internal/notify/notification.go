@@ -27,18 +27,20 @@ const (
 	WorkUnmarkedAdult Type = "work_unmarked_adult"
 	ReportActed       Type = "report_acted"
 	ReportCleared     Type = "report_cleared"
+	WorkRecommended   Type = "work_recommended"
+	DeliveryFailed    Type = "delivery_failed"
 )
 
 // Words is what a notification shows, kept as it read when the change happened.
 type Words struct {
-	WorkName     string     `json:"workName,omitempty"`
-	Reason       string     `json:"reason,omitempty"`
-	UpdateNumber int        `json:"updateNumber,omitempty"`
-	VersionLabel string     `json:"versionLabel,omitempty"`
-	Summary      string     `json:"summary,omitempty"`
-	Creator      string     `json:"creator,omitempty"`
-	CreatorName  string     `json:"creatorName,omitempty"`
-	ReportedAt   *time.Time `json:"reportedAt,omitempty"`
+	WorkName       string     `json:"workName,omitempty"`
+	Reason         string     `json:"reason,omitempty"`
+	UpdateNumber   int        `json:"updateNumber,omitempty"`
+	VersionLabel   string     `json:"versionLabel,omitempty"`
+	Summary        string     `json:"summary,omitempty"`
+	ReportedAt     *time.Time `json:"reportedAt,omitempty"`
+	AppName        string     `json:"appName,omitempty"`
+	ConnectedAppID *uuid.UUID `json:"connectedAppId,omitempty"`
 }
 
 // Event is one change to tell people about. Without an account, the fan-out tells the work's followers about an update and the creator's followers about a first publication.
@@ -46,6 +48,8 @@ type Event struct {
 	Type    Type
 	Account *uuid.UUID
 	Work    *uuid.UUID
+	By      *uuid.UUID
+	Wait    time.Duration
 	Words   Words
 }
 
@@ -56,9 +60,9 @@ func Record(ctx context.Context, tx pgx.Tx, event Event) error {
 		return fmt.Errorf("encode the notification's words: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `
-		insert into notification_events (id, type, account_id, work_id, words)
-		values ($1, $2, $3, $4, $5)
-	`, uuid.New(), event.Type, event.Account, event.Work, words); err != nil {
+		insert into notification_events (id, type, account_id, work_id, words, by_id, recorded_at)
+		values ($1, $2, $3, $4, $5, $6, now() + $7::interval)
+	`, uuid.New(), event.Type, event.Account, event.Work, words, event.By, event.Wait); err != nil {
 		return fmt.Errorf("record a notification event: %w", err)
 	}
 	return nil

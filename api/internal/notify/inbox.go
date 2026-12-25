@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Sillyfrogster/Illarin/api/internal/account"
+	"github.com/Sillyfrogster/Illarin/api/internal/media"
+	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 )
 
@@ -21,10 +24,20 @@ type Entry struct {
 	ID        uuid.UUID
 	Type      Type
 	Work      *uuid.UUID
+	WorkType  string
+	Cover     string
+	By        *Person
+	Review    string
 	Words     Words
 	Count     int
 	CreatedAt time.Time
 	ReadAt    *time.Time
+}
+
+type Person struct {
+	Handle  string
+	Name    string
+	Picture string
 }
 
 // Cursor is the last entry on the previous page.
@@ -38,8 +51,16 @@ type Page struct {
 	Next    *Cursor
 }
 
+const (
+	shownEntries = `inbox_entries entry left join work_public.works subject on subject.id = entry.work_id`
+	// $2 is the account's adult content setting, which never hides news about its own works
+	allowsAdult = `($2::text <> 'hidden' or not coalesce(subject.is_nsfw, false) or subject.owner_id = entry.account_id)`
+)
+
 // Inbox lists an account's visible entries newest first, starting after the cursor when there is one.
-func (s *Service) Inbox(ctx context.Context, account uuid.UUID, after *Cursor, limit int) (Page, error) {
+func (s *Service) Inbox(
+	ctx context.Context, reader uuid.UUID, preference work.NSFWPreference, after *Cursor, limit int,
+) (Page, error) {
 	if limit < 1 || limit > MaxPageSize {
 		return Page{}, ErrPageSize
 	}
@@ -49,13 +70,22 @@ func (s *Service) Inbox(ctx context.Context, account uuid.UUID, after *Cursor, l
 		before, beforeID = &after.Before, &after.BeforeID
 	}
 	rows, err := s.pool.Query(ctx, `
-		select id, type, work_id, words, update_count, created_at, read_at
-		  from inbox_entries
-		 where account_id = $1
-		   and ($2::timestamptz is null or (created_at, id) < ($2, $3::uuid))
-		 order by created_at desc, id desc
-		 limit $4
-	`, account, before, beforeID, limit+1)
+		select entry.id, entry.type, entry.work_id, entry.words, entry.update_count, entry.created_at, entry.read_at,
+		       coalesce(subject.type, ''), cover.id, coalesce(subject.is_nsfw, false),
+		       coalesce(person.username, ''), coalesce(profile.display_name, ''), portrait.id,
+		       coalesce(recommendation.review, '')
+		  from `+shownEntries+`
+		  left join work_media cover on cover.id = subject.cover_media_id and cover.is_current and cover.blob_id is not null
+		  left join users person on person.id = coalesce(entry.by_id, case when entry.type = 'work_published' then subject.owner_id end)
+		  left join public_profiles profile on profile.user_id = person.id
+		  left join profile_media portrait on portrait.id = profile.avatar_media_id and portrait.blob_id is not null
+		  left join profile_recommendations recommendation
+		         on recommendation.user_id = entry.by_id and recommendation.work_id = entry.work_id
+		 where entry.account_id = $1 and `+allowsAdult+`
+		   and ($3::timestamptz is null or (entry.created_at, entry.id) < ($3, $4::uuid))
+		 order by entry.created_at desc, entry.id desc
+		 limit $5
+	`, reader, preference, before, beforeID, limit+1)
 	if err != nil {
 		return Page{}, fmt.Errorf("list the inbox: %w", err)
 	}
@@ -63,10 +93,23 @@ func (s *Service) Inbox(ctx context.Context, account uuid.UUID, after *Cursor, l
 	page := Page{Entries: make([]Entry, 0, limit)}
 	for rows.Next() {
 		var entry Entry
+		var person Person
+		var cover, portrait *uuid.UUID
+		var adult bool
 		if err := rows.Scan(
 			&entry.ID, &entry.Type, &entry.Work, &entry.Words, &entry.Count, &entry.CreatedAt, &entry.ReadAt,
+			&entry.WorkType, &cover, &adult, &person.Handle, &person.Name, &portrait, &entry.Review,
 		); err != nil {
 			return Page{}, fmt.Errorf("read an inbox entry: %w", err)
+		}
+		if cover != nil {
+			entry.Cover = s.works.ImageAddress(*cover, "thumb", adult && preference != work.NSFWShown, false)
+		}
+		if portrait != nil {
+			person.Picture = account.PictureURL(account.Avatar, *portrait, media.ImageSizeVersion)
+		}
+		if person.Handle != "" {
+			entry.By = &person
 		}
 		page.Entries = append(page.Entries, entry)
 	}
@@ -81,34 +124,24 @@ func (s *Service) Inbox(ctx context.Context, account uuid.UUID, after *Cursor, l
 	return page, nil
 }
 
-// Unread counts the visible entries the account has not opened.
-func (s *Service) Unread(ctx context.Context, account uuid.UUID) (int, error) {
+// everything one creator published counts once, as the inbox shows it
+func (s *Service) Unread(ctx context.Context, reader uuid.UUID, preference work.NSFWPreference) (int, error) {
 	var count int
 	if err := s.pool.QueryRow(ctx, `
-		select count(*) from inbox_entries where account_id = $1 and read_at is null
-	`, account).Scan(&count); err != nil {
+		select count(distinct case when entry.type = 'work_published' then subject.owner_id else entry.id end)
+		  from `+shownEntries+`
+		 where entry.account_id = $1 and entry.read_at is null and `+allowsAdult+`
+	`, reader, preference).Scan(&count); err != nil {
 		return 0, fmt.Errorf("count unread notifications: %w", err)
 	}
 	return count, nil
 }
 
-// MarkRead marks one of the account's entries read and reports whether the account has that entry.
-func (s *Service) MarkRead(ctx context.Context, account, id uuid.UUID) (bool, error) {
-	tag, err := s.pool.Exec(ctx, `
-		update inbox_entries set read_at = coalesce(read_at, now())
-		 where id = $1 and account_id = $2
-	`, id, account)
-	if err != nil {
-		return false, fmt.Errorf("mark a notification read: %w", err)
-	}
-	return tag.RowsAffected() == 1, nil
-}
-
 // MarkAllRead marks every entry the account has as read.
-func (s *Service) MarkAllRead(ctx context.Context, account uuid.UUID) error {
+func (s *Service) MarkAllRead(ctx context.Context, reader uuid.UUID) error {
 	if _, err := s.pool.Exec(ctx, `
 		update inbox_entries set read_at = now() where account_id = $1 and read_at is null
-	`, account); err != nil {
+	`, reader); err != nil {
 		return fmt.Errorf("mark every notification read: %w", err)
 	}
 	return nil
@@ -124,8 +157,8 @@ func (s *Service) Remove(ctx context.Context, account, id uuid.UUID) (bool, erro
 }
 
 // Clear takes every entry the account can see out of its inbox.
-func (s *Service) Clear(ctx context.Context, account uuid.UUID) error {
-	if _, err := s.pool.Exec(ctx, `delete from inbox_entries where account_id = $1`, account); err != nil {
+func (s *Service) Clear(ctx context.Context, reader uuid.UUID) error {
+	if _, err := s.pool.Exec(ctx, `delete from inbox_entries where account_id = $1`, reader); err != nil {
 		return fmt.Errorf("clear the inbox: %w", err)
 	}
 	return nil

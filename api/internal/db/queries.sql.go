@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const abandonExhaustedSends = `-- name: AbandonExhaustedSends :execrows
+const abandonExhaustedSends = `-- name: AbandonExhaustedSends :many
 update sends
    set state = 'failed', settled_at = now(), settled_reason = 'abandoned',
        lease_expires_at = null
@@ -19,6 +19,7 @@ update sends
    and state = 'released'
    and lease_expires_at <= now()
    and attempts >= $2
+returning work_id
 `
 
 type AbandonExhaustedSendsParams struct {
@@ -26,12 +27,24 @@ type AbandonExhaustedSendsParams struct {
 	MaxAttempts    int32
 }
 
-func (q *Queries) AbandonExhaustedSends(ctx context.Context, arg AbandonExhaustedSendsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, abandonExhaustedSends, arg.ConnectedAppID, arg.MaxAttempts)
+func (q *Queries) AbandonExhaustedSends(ctx context.Context, arg AbandonExhaustedSendsParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, abandonExhaustedSends, arg.ConnectedAppID, arg.MaxAttempts)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var work_id pgtype.UUID
+		if err := rows.Scan(&work_id); err != nil {
+			return nil, err
+		}
+		items = append(items, work_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const acknowledgeSends = `-- name: AcknowledgeSends :execrows
@@ -780,7 +793,7 @@ func (q *Queries) DeleteExpiredSecondSteps(ctx context.Context) error {
 	return err
 }
 
-const deleteExpiredSends = `-- name: DeleteExpiredSends :execrows
+const deleteExpiredSends = `-- name: DeleteExpiredSends :many
 with expired as (
     select id
       from sends
@@ -788,18 +801,50 @@ with expired as (
      order by expires_at
      limit $1
      for update skip locked
+), gone as (
+    delete from sends as send
+     using expired
+     where send.id = expired.id
+    returning send.work_id, send.connected_app_id, send.state
 )
-delete from sends as send
- using expired
- where send.id = expired.id
+select gone.work_id, app.id as app_id, app.user_id, app.app_name,
+       (gone.state in ('queued', 'released') and app.revoked_at is null)::boolean as undelivered
+  from gone
+  join connected_apps as app on app.id = gone.connected_app_id
 `
 
-func (q *Queries) DeleteExpiredSends(ctx context.Context, batchSize int32) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteExpiredSends, batchSize)
+type DeleteExpiredSendsRow struct {
+	WorkID      pgtype.UUID
+	AppID       pgtype.UUID
+	UserID      pgtype.UUID
+	AppName     string
+	Undelivered bool
+}
+
+func (q *Queries) DeleteExpiredSends(ctx context.Context, batchSize int32) ([]DeleteExpiredSendsRow, error) {
+	rows, err := q.db.Query(ctx, deleteExpiredSends, batchSize)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	var items []DeleteExpiredSendsRow
+	for rows.Next() {
+		var i DeleteExpiredSendsRow
+		if err := rows.Scan(
+			&i.WorkID,
+			&i.AppID,
+			&i.UserID,
+			&i.AppName,
+			&i.Undelivered,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const deleteExpiredSessions = `-- name: DeleteExpiredSessions :exec

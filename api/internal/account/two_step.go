@@ -136,7 +136,7 @@ func (s *Service) TurnOffTwoStep(ctx context.Context, userID uuid.UUID, code str
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit two-step removal: %w", err)
 	}
-	s.tell(ctx, userID, noticeTwoStepOff)
+	s.Tell(ctx, userID, noticeTwoStepOff)
 	return nil
 }
 

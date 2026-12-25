@@ -183,7 +183,7 @@ func run() error {
 	limits := limit.NewService(pool, cfg.LinkingHMACKey)
 	apps := connect.NewApps(pool, cfg.SiteURL, cfg.LinkingHMACKey, limits)
 	sends := connect.NewSends(pool, svc, apps, connect.DefaultSettings())
-	notifications := notify.NewService(pool)
+	notifications := notify.NewService(pool, svc, accounts, sends)
 	background.Add(7)
 	go func() {
 		defer background.Done()

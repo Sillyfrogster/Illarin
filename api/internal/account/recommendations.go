@@ -2,10 +2,12 @@ package account
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 const recommendationLimit = 4
@@ -19,18 +21,18 @@ func (s *Service) AddRecommendation(ctx context.Context, owner api.Account, work
 	if err := lockProfileForEdit(ctx, tx, owner.ID); err != nil {
 		return PublicProfile{}, err
 	}
-	var eligible bool
+	var creator uuid.UUID
 	err = tx.QueryRow(ctx, `
-		select exists (select 1 from works
+		select owner_id from works
 		 where id = $2 and owner_id <> $1
 		   and lifecycle = 'published' and visibility = 'listed'
-		   and deleted_at is null and taken_down_at is null)
-	`, owner.ID, workID).Scan(&eligible)
+		   and deleted_at is null and taken_down_at is null
+	`, owner.ID, workID).Scan(&creator)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return PublicProfile{}, FieldError{Field: "workId", Message: "Choose another creator's published work that is in Browse."}
+	}
 	if err != nil {
 		return PublicProfile{}, fmt.Errorf("check the work to recommend: %w", err)
-	}
-	if !eligible {
-		return PublicProfile{}, FieldError{Field: "workId", Message: "Choose another creator's published work that is in Browse."}
 	}
 	if _, err := tx.Exec(ctx, `
 		delete from profile_recommendations recommendation using works work
@@ -57,6 +59,11 @@ func (s *Service) AddRecommendation(ctx context.Context, owner api.Account, work
 		on conflict (user_id, work_id) do nothing
 	`, owner.ID, workID); err != nil {
 		return PublicProfile{}, fmt.Errorf("add recommendation: %w", err)
+	}
+	if !alreadyAdded && s.recommended != nil {
+		if err := s.recommended(ctx, tx, owner.ID, creator, workID); err != nil {
+			return PublicProfile{}, err
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return PublicProfile{}, fmt.Errorf("commit recommendation: %w", err)

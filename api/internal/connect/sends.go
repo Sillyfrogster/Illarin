@@ -71,6 +71,26 @@ type Sends struct {
 	settings Settings
 	waiting  *hub
 	now      func() time.Time
+	onFailed FailureListener
+}
+
+type FailedDelivery struct {
+	UserID         uuid.UUID
+	ConnectedAppID uuid.UUID
+	AppName        string
+	WorkID         uuid.UUID
+	Reason         Reason
+}
+
+type FailureListener func(ctx context.Context, tx pgx.Tx, failed FailedDelivery) error
+
+func (s *Sends) OnFailed(listener FailureListener) { s.onFailed = listener }
+
+func (s *Sends) tellFailed(ctx context.Context, tx pgx.Tx, failed FailedDelivery) error {
+	if s.onFailed == nil {
+		return nil
+	}
+	return s.onFailed(ctx, tx, failed)
 }
 
 func NewSends(

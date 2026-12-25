@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Sillyfrogster/Illarin/api/internal/account"
+	"github.com/Sillyfrogster/Illarin/api/internal/connect"
+	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -17,12 +20,17 @@ const (
 
 // Service fans recorded events out to inboxes and answers the inbox queries.
 type Service struct {
-	pool *pgxpool.Pool
-	now  func() time.Time
+	pool     *pgxpool.Pool
+	works    *work.Service
+	accounts *account.Service
+	sends    *connect.Sends
+	now      func() time.Time
 }
 
-func NewService(pool *pgxpool.Pool) *Service {
-	return &Service{pool: pool, now: time.Now}
+func NewService(pool *pgxpool.Pool, works *work.Service, accounts *account.Service, sends *connect.Sends) *Service {
+	accounts.OnRecommended(recordRecommendation)
+	sends.OnFailed(recordFailedDelivery)
+	return &Service{pool: pool, works: works, accounts: accounts, sends: sends, now: time.Now}
 }
 
 // RunFanOut turns recorded events into inbox entries until the context ends.
@@ -71,6 +79,11 @@ func (s *Service) fanOutBatch(ctx context.Context, now time.Time) (int, error) {
 	if err := tx.Commit(ctx); err != nil {
 		return 0, fmt.Errorf("commit a notification fan-out: %w", err)
 	}
+	for _, event := range due {
+		if err := s.email(ctx, event); err != nil {
+			return len(due), err
+		}
+	}
 	return len(due), nil
 }
 
@@ -79,6 +92,7 @@ type recorded struct {
 	Type       Type
 	Account    *uuid.UUID
 	Work       *uuid.UUID
+	By         *uuid.UUID
 	Words      []byte
 	RecordedAt time.Time
 }
@@ -94,7 +108,7 @@ func takeDueEvents(ctx context.Context, tx pgx.Tx, now time.Time) ([]recorded, e
 			 for update skip locked
 			 limit $2
 		 )
-		returning type, account_id, work_id, words, recorded_at
+		returning type, account_id, work_id, by_id, words, recorded_at
 	`, now, fanOutBatch)
 	if err != nil {
 		return nil, fmt.Errorf("take notification events off the queue: %w", err)
@@ -104,7 +118,7 @@ func takeDueEvents(ctx context.Context, tx pgx.Tx, now time.Time) ([]recorded, e
 	for rows.Next() {
 		var event recorded
 		if err := rows.Scan(
-			&event.Type, &event.Account, &event.Work, &event.Words, &event.RecordedAt,
+			&event.Type, &event.Account, &event.Work, &event.By, &event.Words, &event.RecordedAt,
 		); err != nil {
 			return nil, fmt.Errorf("read a notification event: %w", err)
 		}
@@ -116,11 +130,11 @@ func takeDueEvents(ctx context.Context, tx pgx.Tx, now time.Time) ([]recorded, e
 	return due, nil
 }
 
-// writeEntries gives one event to everyone it is for, folding repeated updates together.
+// a recommendation taken back and made again is told once
 func writeEntries(ctx context.Context, tx pgx.Tx, event recorded) error {
 	if _, err := tx.Exec(ctx, `
-		insert into notifications (id, account_id, type, work_id, words, created_at)
-		select gen_random_uuid(), hearer.account_id, $1, $2, $3, $4
+		insert into notifications (id, account_id, type, work_id, words, created_at, by_id)
+		select gen_random_uuid(), hearer.account_id, $1, $2, $3, $4, $6
 		  from (
 			select $5::uuid where $5::uuid is not null
 			union all
@@ -131,11 +145,16 @@ func writeEntries(ctx context.Context, tx pgx.Tx, event recorded) error {
 			select account_id from work_follows
 			 where work_id = $2 and state = 'following' and $5::uuid is null and $1 <> 'work_published'
 		  ) hearer (account_id)
+		 where not exists (select from stopped_notifications stopped
+		                    where stopped.account_id = hearer.account_id and stopped.type = $1)
+		   and ($1 <> 'work_recommended' or not exists (
+			select from notifications told
+			 where told.account_id = hearer.account_id and told.type = $1 and told.work_id = $2 and told.by_id = $6))
 		on conflict (account_id, work_id) where type = 'work_updated' and read_at is null
 		do update set words = excluded.words,
 		              created_at = excluded.created_at,
 		              update_count = notifications.update_count + 1
-	`, event.Type, event.Work, event.Words, event.RecordedAt, event.Account); err != nil {
+	`, event.Type, event.Work, event.Words, event.RecordedAt, event.Account, event.By); err != nil {
 		return fmt.Errorf("write the inbox entries for a notification event: %w", err)
 	}
 	return nil

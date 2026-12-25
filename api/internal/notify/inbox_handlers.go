@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/connect"
+	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
@@ -38,7 +40,11 @@ func (h *Handlers) ListNotifications(c *gin.Context) {
 	if params.Before != nil {
 		after = &Cursor{Before: *params.Before, BeforeID: uuid.UUID(*params.BeforeId)}
 	}
-	page, err := h.notifications.Inbox(c.Request.Context(), current.ID, after, limit)
+	preference, ok := h.preference(c)
+	if !ok {
+		return
+	}
+	page, err := h.notifications.Inbox(c.Request.Context(), current.ID, preference, after, limit)
 	if errors.Is(err, ErrPageSize) {
 		api.Refuse(c, http.StatusBadRequest, "Ask for between 1 and 50 notifications.")
 		return
@@ -62,37 +68,29 @@ func (h *Handlers) ListNotifications(c *gin.Context) {
 	c.JSON(http.StatusOK, listed)
 }
 
+func (h *Handlers) preference(c *gin.Context) (work.NSFWPreference, bool) {
+	preference, err := h.notifications.accounts.NSFWPreference(c.Request.Context(), api.SessionToken(c))
+	if err != nil {
+		api.Fail(c, err, "Could not read your notifications.")
+	}
+	return work.NSFWPreference(preference), err == nil
+}
+
 func (h *Handlers) CountUnreadNotifications(c *gin.Context) {
 	current, ok := api.SignedIn(c, "reading your notifications")
 	if !ok {
 		return
 	}
-	count, err := h.notifications.Unread(c.Request.Context(), current.ID)
+	preference, ok := h.preference(c)
+	if !ok {
+		return
+	}
+	count, err := h.notifications.Unread(c.Request.Context(), current.ID, preference)
 	if err != nil {
 		api.Fail(c, err, "Could not count your notifications.")
 		return
 	}
 	c.JSON(http.StatusOK, UnreadNotifications{Count: count})
-}
-
-func (h *Handlers) MarkNotificationRead(c *gin.Context) {
-	id, ok := api.PathID(c, "id")
-	if !ok {
-		return
-	}
-	current, ok := api.SignedIn(c, "marking a notification read")
-	if !ok {
-		return
-	}
-	found, err := h.notifications.MarkRead(c.Request.Context(), current.ID, id)
-	switch {
-	case err != nil:
-		api.Fail(c, err, "Could not mark the notification read.")
-	case !found:
-		api.Refuse(c, http.StatusNotFound, "no such notification")
-	default:
-		c.Status(http.StatusNoContent)
-	}
 }
 
 func (h *Handlers) MarkAllNotificationsRead(c *gin.Context) {
@@ -139,7 +137,6 @@ func (h *Handlers) ClearNotifications(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
-// sendAppsFor gathers the connected apps that can take each update entry on one page.
 func (h *Handlers) sendAppsFor(
 	c *gin.Context,
 	account uuid.UUID,
@@ -154,23 +151,49 @@ func (h *Handlers) sendAppsFor(
 		seen[*entry.Work] = true
 		updated = append(updated, *entry.Work)
 	}
-	holders, err := h.sends.UpdatableApps(c.Request.Context(), account, updated)
+	holders, err := h.notifications.sends.UpdatableApps(c.Request.Context(), account, updated)
 	if err != nil {
 		return nil, err
 	}
-	offered := make(map[uuid.UUID][]NotificationSendApp, len(holders))
-	for workID, apps := range holders {
+	offered := make(map[uuid.UUID][]NotificationSendApp, len(entries))
+	for _, entry := range entries {
+		var apps []connect.AppState
+		switch {
+		case entry.Work == nil:
+			continue
+		case entry.Type == WorkUpdated:
+			apps = holders[*entry.Work]
+		case entry.Type == DeliveryFailed:
+			if apps, err = h.retryable(c.Request.Context(), account, entry); err != nil {
+				return nil, err
+			}
+		}
 		for _, state := range apps {
-			offered[workID] = append(offered[workID], NotificationSendApp{
+			offered[entry.ID] = append(offered[entry.ID], NotificationSendApp{
 				ConnectedAppId: state.ConnectedAppID,
 				Name:           state.Name,
 				AppName:        state.AppName,
 				Waiting:        waitingToCollect(state),
 			})
 		}
-		slices.SortFunc(offered[workID], byName)
+		slices.SortFunc(offered[entry.ID], byName)
 	}
 	return offered, nil
+}
+
+// a delivery that arrived since the failure leaves nothing to send again
+func (h *Handlers) retryable(ctx context.Context, account uuid.UUID, entry Entry) ([]connect.AppState, error) {
+	found, err := h.notifications.sends.WorkApps(ctx, account, *entry.Work)
+	if errors.Is(err, connect.ErrWorkNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(found.Items, func(state connect.AppState) bool {
+		arrived := state.Send != nil && state.Send.State == connect.StateDelivered
+		return !state.CanReceive || arrived || entry.Words.ConnectedAppID == nil || state.ConnectedAppID != *entry.Words.ConnectedAppID
+	}), nil
 }
 
 // waitingToCollect says whether a send of the work is already waiting for the connected app.
@@ -197,33 +220,37 @@ func toAPINotification(
 		Id: entry.ID, Type: NotificationType(entry.Type), CreatedAt: entry.CreatedAt, ReadAt: entry.ReadAt,
 	}
 	if entry.Work != nil {
-		shown.Work = &NotificationWork{Id: *entry.Work, Name: entry.Words.WorkName}
+		shown.Work = &NotificationWork{
+			Id: *entry.Work, Name: entry.Words.WorkName, Type: entry.WorkType, Cover: optional(entry.Cover),
+		}
 	}
 	if entry.Type == WorkErased {
 		shown.ErasedName = &entry.Words.WorkName
 	}
 	shown.ReportedAt = entry.Words.ReportedAt
-	if entry.Words.Reason != "" {
-		reason := entry.Words.Reason
-		shown.Reason = &reason
+	shown.Reason = optional(entry.Words.Reason)
+	shown.AppName = optional(entry.Words.AppName)
+	shown.Review = optional(entry.Review)
+	if entry.By != nil {
+		shown.By = &NotificationPerson{
+			Handle: entry.By.Handle, Name: entry.By.Name, Picture: optional(entry.By.Picture),
+		}
 	}
-	if entry.Words.Creator != "" {
-		shown.Creator = &NotificationCreator{Handle: entry.Words.Creator, Name: entry.Words.CreatorName}
+	if offered := sends[entry.ID]; len(offered) > 0 {
+		shown.SendTo = &offered
 	}
 	if entry.Type == WorkUpdated {
 		shown.Update = &NotificationUpdate{
 			Number: entry.Words.UpdateNumber, Summary: entry.Words.Summary, Count: entry.Count,
-		}
-		if entry.Words.VersionLabel != "" {
-			label := entry.Words.VersionLabel
-			shown.Update.VersionLabel = &label
-		}
-		if entry.Work == nil {
-			return shown
-		}
-		if offered := sends[*entry.Work]; len(offered) > 0 {
-			shown.SendTo = &offered
+			VersionLabel: optional(entry.Words.VersionLabel),
 		}
 	}
 	return shown
+}
+
+func optional(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
 }

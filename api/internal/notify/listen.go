@@ -1,0 +1,80 @@
+package notify
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/Sillyfrogster/Illarin/api/internal/account"
+	"github.com/Sillyfrogster/Illarin/api/internal/connect"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// a review is usually written just after the work is added, so this waits for it
+const reviewWait = 10 * time.Minute
+
+func recordRecommendation(ctx context.Context, tx pgx.Tx, by, owner, work uuid.UUID) error {
+	name, err := nameOf(ctx, tx, work)
+	if err != nil {
+		return err
+	}
+	return Record(ctx, tx, Event{
+		Type: WorkRecommended, Account: &owner, Work: &work, By: &by, Wait: reviewWait, Words: Words{WorkName: name},
+	})
+}
+
+func recordFailedDelivery(ctx context.Context, tx pgx.Tx, failed connect.FailedDelivery) error {
+	name, err := nameOf(ctx, tx, failed.WorkID)
+	if err != nil {
+		return err
+	}
+	return Record(ctx, tx, Event{
+		Type: DeliveryFailed, Account: &failed.UserID, Work: &failed.WorkID,
+		Words: Words{
+			WorkName: name, Reason: string(failed.Reason), AppName: failed.AppName, ConnectedAppID: &failed.ConnectedAppID,
+		},
+	})
+}
+
+func nameOf(ctx context.Context, tx pgx.Tx, work uuid.UUID) (string, error) {
+	var name string
+	if err := tx.QueryRow(ctx, `select name from work_public.works where id = $1`, work).Scan(&name); err != nil {
+		return "", fmt.Errorf("read the name of a work to tell someone about: %w", err)
+	}
+	return name, nil
+}
+
+// only decisions that cost a creator their work are emailed
+func (s *Service) email(ctx context.Context, event recorded) error {
+	if event.Account == nil {
+		return nil
+	}
+	var words Words
+	if err := json.Unmarshal(event.Words, &words); err != nil {
+		return fmt.Errorf("read the words of a notification to email: %w", err)
+	}
+	notice := account.Notice{Action: "Open Illarin", Path: "/"}
+	switch event.Type {
+	case WorkTakenDown:
+		notice.Subject = "Illarin staff took down " + words.WorkName
+		notice.Line = "Nobody else can open it now. You can change it and ask staff to look again."
+	case WorkKeptDown:
+		notice.Subject = words.WorkName + " stays down"
+		notice.Line = "Illarin staff looked again, and this decision is final. You can still download it."
+	case WorkErased:
+		notice.Subject = "Illarin staff erased " + words.WorkName
+		notice.Line = "Every version and picture is gone for good."
+	default:
+		return nil
+	}
+	if words.Reason != "" {
+		notice.Line += " They wrote: " + words.Reason
+	}
+	if event.Work != nil {
+		notice.Action, notice.Path = "Open "+words.WorkName, "/a/"+event.Work.String()
+	}
+	s.accounts.Tell(ctx, *event.Account, notice)
+	return nil
+}

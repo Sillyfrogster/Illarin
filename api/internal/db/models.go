@@ -344,6 +344,7 @@ type InboxEntry struct {
 	CreatedAt   pgtype.Timestamptz
 	ReadAt      pgtype.Timestamptz
 	UpdateCount int32
+	ByID        pgtype.UUID
 }
 
 type LimitCount struct {
@@ -403,6 +404,7 @@ type Notification struct {
 	CreatedAt   pgtype.Timestamptz
 	ReadAt      pgtype.Timestamptz
 	UpdateCount int32
+	ByID        pgtype.UUID
 }
 
 type NotificationEvent struct {
@@ -412,6 +414,7 @@ type NotificationEvent struct {
 	WorkID     pgtype.UUID
 	Words      []byte
 	RecordedAt pgtype.Timestamptz
+	ByID       pgtype.UUID
 }
 
 type OauthIdentity struct {
@@ -446,8 +449,7 @@ type Post struct {
 	Slug             pgtype.Text
 	Title            string
 	Summary          string
-	Body             []byte
-	BodyVersion      int32
+	Body             string
 	WorkingVersion   int32
 	PublishedAt      pgtype.Timestamptz
 	UpdatedPublicAt  pgtype.Timestamptz
@@ -504,8 +506,7 @@ type PostRevision struct {
 	Summary         string
 	Slug            string
 	CategoryID      pgtype.UUID
-	Body            []byte
-	BodyVersion     int32
+	Body            string
 	CapturedBy      pgtype.UUID
 	CapturedAt      pgtype.Timestamptz
 	HeaderMediaID   pgtype.UUID
@@ -686,6 +687,11 @@ type StaffRecord struct {
 	Reason     string
 	RecordedAt pgtype.Timestamptz
 	Until      pgtype.Timestamptz
+}
+
+type StoppedNotification struct {
+	AccountID pgtype.UUID
+	Type      string
 }
 
 type UploadOperation struct {

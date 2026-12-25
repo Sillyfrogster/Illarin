@@ -24,6 +24,7 @@ const (
 	ReasonWithdrawn   Reason = "withdrawn"
 	ReasonUnsupported Reason = "unsupported"
 	ReasonAbandoned   Reason = "abandoned"
+	ReasonExpired     Reason = "expired"
 )
 
 var (

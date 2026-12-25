@@ -49,6 +49,9 @@ func TestTakingDownAWorkTellsItsOwnerWhyOnceTheFanOutRuns(t *testing.T) {
 	if staffInbox := s.inbox(t, s.staff, ""); len(staffInbox.Items) != 0 {
 		t.Fatalf("the staff member who acted has %d entries, want none", len(staffInbox.Items))
 	}
+	if emailed := s.outbox.Notices; len(emailed) != 1 || emailed[0] != "creator@example.com: Illarin staff took down Moonlit Archive" {
+		t.Fatalf("emails after a takedown = %q, want one that names the work", emailed)
+	}
 }
 
 func TestNothingTheOwnerReadsNamesTheStaffMemberWhoActed(t *testing.T) {
@@ -95,7 +98,12 @@ func TestAnAccountRemovesOneEntryOrClearsItsWholeInbox(t *testing.T) {
 	if len(entries) != 3 {
 		t.Fatalf("inbox has %d entries, want 3", len(entries))
 	}
-	s.markRead(t, s.creator, entries[1].ID)
+	if got := s.unread(t, s.creator); got != 3 {
+		t.Fatalf("unread before opening the inbox = %d, want 3", got)
+	}
+	if got := s.markRead(t, s.creator); got != http.StatusNoContent {
+		t.Fatalf("mark read = %d, want 204", got)
+	}
 
 	if got := s.remove(t, s.staff, entries[0].ID); got != http.StatusNotFound {
 		t.Fatalf("another account removing the entry = %d, want 404", got)
@@ -110,8 +118,8 @@ func TestAnAccountRemovesOneEntryOrClearsItsWholeInbox(t *testing.T) {
 	if len(kept) != 2 || kept[0].ID != entries[1].ID || kept[1].ID != entries[2].ID {
 		t.Fatalf("after removing one entry the inbox holds %+v", kept)
 	}
-	if got := s.unread(t, s.creator); got != 1 {
-		t.Fatalf("unread after removing an unread entry = %d, want 1", got)
+	if got := s.unread(t, s.creator); got != 0 {
+		t.Fatalf("unread after opening the inbox = %d, want 0", got)
 	}
 
 	cleared := apitest.Send(t, s.router, apitest.Authorized(httptest.NewRequest(http.MethodDelete, "/v1/notifications", nil), s.creator))
@@ -133,9 +141,8 @@ func TestTheInboxNeedsAnAccount(t *testing.T) {
 		httptest.NewRequest(http.MethodGet, "/v1/notifications", nil),
 		httptest.NewRequest(http.MethodGet, "/v1/notifications/unread", nil),
 		apitest.BrowserMutation(httptest.NewRequest(http.MethodPost, "/v1/notifications/read", nil)),
-		apitest.BrowserMutation(httptest.NewRequest(
-			http.MethodPost, "/v1/notifications/44444444-4444-4444-8444-444444444444/read", nil,
-		)),
+		httptest.NewRequest(http.MethodGet, "/v1/notifications/stopped", nil),
+		apitest.BrowserMutation(httptest.NewRequest(http.MethodPut, "/v1/notifications/stopped/work_recommended", nil)),
 		apitest.BrowserMutation(httptest.NewRequest(http.MethodDelete, "/v1/notifications", nil)),
 		apitest.BrowserMutation(httptest.NewRequest(
 			http.MethodDelete, "/v1/notifications/44444444-4444-4444-8444-444444444444", nil,
@@ -145,6 +152,47 @@ func TestTheInboxNeedsAnAccount(t *testing.T) {
 			t.Errorf("%s %s status = %d, want 401", request.Method, request.URL.Path, response.Code)
 		}
 	}
+}
+
+func TestACreatorHearsOnceWhoRecommendsTheirWorkUntilTheyStopIt(t *testing.T) {
+	t.Parallel()
+	s := newInboxStack(t)
+	workID := apitest.PublishedCharacter(t, s.router, s.creator)
+	recommend := func(method string) {
+		t.Helper()
+		path, body := "/v1/account/profile/recommendations", `{"workId":"`+workID+`"}`
+		if method == http.MethodDelete {
+			path, body = path+"/"+workID, ""
+		}
+		if got := apitest.Send(t, s.router, apitest.AuthorizedJSONRequest(t, method, path, body, s.staff)); got.Code != http.StatusOK {
+			t.Fatalf("%s a recommendation = %d: %s", method, got.Code, got.Body.String())
+		}
+	}
+	hears := func(want int, when string) {
+		t.Helper()
+		s.fanOut(t, time.Now().Add(time.Hour))
+		if got := s.inbox(t, s.creator, "").Items; len(got) != want {
+			t.Fatalf("%s the creator has %d entries, want %d: %+v", when, len(got), want, got)
+		}
+	}
+
+	recommend(http.MethodPost)
+	hears(1, "after a recommendation")
+	recommend(http.MethodDelete)
+	hears(0, "after it was taken back")
+	recommend(http.MethodPost)
+	hears(1, "after it was made again")
+
+	stop := apitest.Authorized(httptest.NewRequest(http.MethodPut, "/v1/notifications/stopped/work_recommended", nil), s.creator)
+	if got := apitest.Send(t, s.router, stop); got.Code != http.StatusNoContent {
+		t.Fatalf("stopping recommendations = %d: %s", got.Code, got.Body.String())
+	}
+	s.markRead(t, s.creator)
+	cleared := apitest.Authorized(httptest.NewRequest(http.MethodDelete, "/v1/notifications", nil), s.creator)
+	apitest.Send(t, s.router, cleared)
+	recommend(http.MethodDelete)
+	recommend(http.MethodPost)
+	hears(0, "after stopping them")
 }
 
 const (
@@ -266,10 +314,10 @@ func (s inboxStack) unread(t *testing.T, session *http.Cookie) int {
 	return counted.Count
 }
 
-func (s inboxStack) markRead(t *testing.T, session *http.Cookie, entryID string) int {
+func (s inboxStack) markRead(t *testing.T, session *http.Cookie) int {
 	t.Helper()
 	return apitest.Send(t, s.router, apitest.Authorized(
-		httptest.NewRequest(http.MethodPost, "/v1/notifications/"+entryID+"/read", nil), session,
+		httptest.NewRequest(http.MethodPost, "/v1/notifications/read", nil), session,
 	)).Code
 }
 

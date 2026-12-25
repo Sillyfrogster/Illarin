@@ -94,10 +94,16 @@ func (s *Sends) claim(ctx context.Context, app ConnectedApp) (Collected, error) 
 	}
 	defer tx.Rollback(ctx)
 	queries := db.New(tx)
-	if _, err := queries.AbandonExhaustedSends(ctx, db.AbandonExhaustedSendsParams{
+	abandoned, err := queries.AbandonExhaustedSends(ctx, db.AbandonExhaustedSendsParams{
 		ConnectedAppID: uuidValue(app.ID), MaxAttempts: int32(s.settings.MaxAttempts),
-	}); err != nil {
+	})
+	if err != nil {
 		return Collected{}, fmt.Errorf("abandon exhausted sends: %w", err)
+	}
+	for _, workID := range abandoned {
+		if err := s.tellFailed(ctx, tx, app.failed(workID, ReasonAbandoned)); err != nil {
+			return Collected{}, err
+		}
 	}
 	claimed, err := queries.ClaimSends(ctx, db.ClaimSendsParams{
 		LeaseExpiresAt: timestamptz(s.now().Add(s.settings.Lease)),
@@ -148,7 +154,10 @@ func (s *Sends) release(
 		app.AcceptedFormats, sendable.Formats, sendable.HasOriginal,
 	)
 	if !chosen || !installs(app.Declared, sendable) {
-		return nil, stop(ctx, queries, row.ID, ReasonUnsupported)
+		if err := stop(ctx, queries, row.ID, ReasonUnsupported); err != nil {
+			return nil, err
+		}
+		return nil, s.tellFailed(ctx, tx, app.failed(row.WorkID, ReasonUnsupported))
 	}
 	if err := queries.SetSendFormat(ctx, db.SetSendFormatParams{
 		ChosenFormat: textValue(chosenFormat), ID: row.ID,
@@ -163,6 +172,12 @@ func (s *Sends) release(
 		QueuedAt: row.QueuedAt.Time, LeaseExpiresAt: row.LeaseExpiresAt.Time,
 		Files: s.files(sendID, sendable),
 	}, nil
+}
+
+func (a ConnectedApp) failed(workID pgtype.UUID, reason Reason) FailedDelivery {
+	return FailedDelivery{
+		UserID: a.UserID, ConnectedAppID: a.ID, AppName: a.AppName, WorkID: workID.Bytes, Reason: reason,
+	}
 }
 
 func stop(

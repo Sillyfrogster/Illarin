@@ -115,7 +115,7 @@ func (s *Service) TellSuspended(ctx context.Context, userID uuid.UUID, reason st
 	if until != nil {
 		line = "You can't use your account until " + until.UTC().Format(noticeDay) + "."
 	}
-	s.tell(ctx, userID, Notice{
+	s.Tell(ctx, userID, Notice{
 		Subject: "Your Illarin account is suspended",
 		Line:    line + " Your works stay up. Illarin staff wrote: " + reason,
 		Action:  "Open Illarin", Path: "/sign-in",
@@ -123,7 +123,7 @@ func (s *Service) TellSuspended(ctx context.Context, userID uuid.UUID, reason st
 }
 
 func (s *Service) TellSuspensionEnded(ctx context.Context, userID uuid.UUID) {
-	s.tell(ctx, userID, Notice{
+	s.Tell(ctx, userID, Notice{
 		Subject: "You can use your Illarin account again",
 		Line:    "Illarin staff ended the suspension.",
 		Action:  "Open Illarin", Path: "/sign-in",
@@ -135,7 +135,7 @@ func (s *Service) TellClosed(ctx context.Context, userID uuid.UUID, reason strin
 	if mayCopy {
 		line += " Until then you can sign in and download your data."
 	}
-	s.tell(ctx, userID, Notice{
+	s.Tell(ctx, userID, Notice{
 		Subject: "Your Illarin account was closed",
 		Line:    line + " Illarin staff wrote: " + reason,
 		Action:  "Open Illarin", Path: "/sign-in",
@@ -143,7 +143,7 @@ func (s *Service) TellClosed(ctx context.Context, userID uuid.UUID, reason strin
 }
 
 func (s *Service) TellReopened(ctx context.Context, userID uuid.UUID) {
-	s.tell(ctx, userID, Notice{
+	s.Tell(ctx, userID, Notice{
 		Subject: "Your Illarin account is open again",
 		Line:    "Your works and profile are back.",
 		Action:  "Open Illarin", Path: "/sign-in",

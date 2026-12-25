@@ -411,6 +411,12 @@ func TestASendTakenTooManyTimesWithoutAcknowledgementStops(t *testing.T) {
 	if state != "failed" || reason != "abandoned" {
 		t.Fatalf("send = %s/%s, want failed/abandoned", state, reason)
 	}
+	var told int
+	if err := pool.QueryRow(context.Background(),
+		`select count(*) from notification_events where type = 'delivery_failed' and work_id = $1`, workID,
+	).Scan(&told); err != nil || told != 1 {
+		t.Fatalf("the sender is told %d times (%v), want once", told, err)
+	}
 }
 
 func changeTheWork(t *testing.T, r *gin.Engine, session *http.Cookie, workID string) {

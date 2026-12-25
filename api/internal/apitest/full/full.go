@@ -51,7 +51,7 @@ func Register(r *gin.Engine, s apitest.Services, d api.Deadlines) error {
 
 	account.Register(routes, account.NewHandlers(s.Accounts, s.Blog, s.Limits))
 	profile.Register(routes, profile.NewHandlers(s.Accounts, s.Pages, s.Versions, s.Notifications, s.MaxUploadBytes))
-	notify.Register(routes, notify.NewHandlers(s.Notifications, s.Sends))
+	notify.Register(routes, notify.NewHandlers(s.Notifications))
 	page.Register(routes, page.NewHandlers(s.Pages, s.Accounts, s.Sends, s.Notifications))
 	edit.Register(routes, edit.NewHandlers(s.Blocks))
 	version.Register(routes, version.NewHandlers(s.Versions, s.Accounts))

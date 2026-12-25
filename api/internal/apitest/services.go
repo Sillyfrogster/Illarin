@@ -17,7 +17,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/integration"
 	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
-	"github.com/Sillyfrogster/Illarin/api/internal/notify"
 	"github.com/Sillyfrogster/Illarin/api/internal/secrets"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -34,10 +33,6 @@ func Registry(t *testing.T) *format.Registry {
 		t.Fatalf("register Lumiverse preset format: %v", err)
 	}
 	return registry
-}
-
-func NewNotifications(pool *pgxpool.Pool) *notify.Service {
-	return notify.NewService(pool)
 }
 
 func NewAccounts(

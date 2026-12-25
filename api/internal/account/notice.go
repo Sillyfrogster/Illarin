@@ -49,7 +49,7 @@ var (
 
 // TellStaffTurnedOffTwoStep emails the owner after an admin turned off their two-step sign-in
 func (s *Service) TellStaffTurnedOffTwoStep(ctx context.Context, userID uuid.UUID) {
-	s.tell(ctx, userID, noticeStaffTurnedOffTwoStep)
+	s.Tell(ctx, userID, noticeStaffTurnedOffTwoStep)
 }
 
 // TellModerator emails someone who joined or left the staff
@@ -66,10 +66,11 @@ func (s *Service) TellModerator(ctx context.Context, userID uuid.UUID, joined bo
 			Action:  "Open Illarin", Path: "/",
 		}
 	}
-	s.tell(ctx, userID, notice)
+	s.Tell(ctx, userID, notice)
 }
 
-func (s *Service) tell(ctx context.Context, userID uuid.UUID, notice Notice) {
+// an account without a verified address is told nothing
+func (s *Service) Tell(ctx context.Context, userID uuid.UUID, notice Notice) {
 	owner, err := db.New(s.pool).TwoStepForUser(ctx, uuidValue(userID))
 	if err != nil {
 		log.Print("account notice failed: could not read the account")

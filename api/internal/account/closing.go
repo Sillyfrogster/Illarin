@@ -56,7 +56,7 @@ func (s *Service) Close(ctx context.Context, current api.Account, password strin
 	if err := tx.Commit(ctx); err != nil {
 		return time.Time{}, fmt.Errorf("commit account closing: %w", err)
 	}
-	s.tell(ctx, current.ID, noticeClosing)
+	s.Tell(ctx, current.ID, noticeClosing)
 	return since.Add(closingPeriod), nil
 }
 

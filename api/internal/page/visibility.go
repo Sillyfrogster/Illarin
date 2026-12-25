@@ -79,17 +79,12 @@ func (s *Service) Publish(
 		return nil, err
 	}
 
-	var workType, name, lifecycle, creator, creatorName string
+	var workType, name, lifecycle string
 	var visibility work.Visibility
 	var isNSFW *bool
 	err = tx.QueryRow(ctx, `
-		select owned.type, owned.name, owned.is_nsfw, owned.lifecycle, owned.visibility,
-		       coalesce(owner.username, ''), coalesce(profile.display_name, '')
-		  from works owned
-		  left join users owner on owner.id = owned.owner_id
-		  left join public_profiles profile on profile.user_id = owner.id
-		 where owned.id = $1
-	`, workID).Scan(&workType, &name, &isNSFW, &lifecycle, &visibility, &creator, &creatorName)
+		select type, name, is_nsfw, lifecycle, visibility from works where id = $1
+	`, workID).Scan(&workType, &name, &isNSFW, &lifecycle, &visibility)
 	if err != nil {
 		return nil, fmt.Errorf("read work to publish: %w", err)
 	}
@@ -128,7 +123,7 @@ func (s *Service) Publish(
 	if visibility == work.VisibilityListed {
 		if err := notify.Record(ctx, tx, notify.Event{
 			Type: notify.WorkPublished, Work: &workID,
-			Words: notify.Words{WorkName: name, Creator: creator, CreatorName: creatorName},
+			Words: notify.Words{WorkName: name},
 		}); err != nil {
 			return nil, err
 		}

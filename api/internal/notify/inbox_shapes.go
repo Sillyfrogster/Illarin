@@ -9,7 +9,9 @@ import (
 type Notification struct {
 	Work       *NotificationWork      `json:"work,omitempty"`
 	ErasedName *string                `json:"erasedName,omitempty"`
-	Creator    *NotificationCreator   `json:"creator,omitempty"`
+	By         *NotificationPerson    `json:"by,omitempty"`
+	AppName    *string                `json:"appName,omitempty"`
+	Review     *string                `json:"review,omitempty"`
 	CreatedAt  time.Time              `json:"createdAt"`
 	Id         uuid.UUID              `json:"id"`
 	ReadAt     *time.Time             `json:"readAt,omitempty"`
@@ -21,13 +23,16 @@ type Notification struct {
 }
 
 type NotificationWork struct {
-	Id   uuid.UUID `json:"id"`
-	Name string    `json:"name"`
+	Id    uuid.UUID `json:"id"`
+	Name  string    `json:"name"`
+	Type  string    `json:"type"`
+	Cover *string   `json:"cover,omitempty"`
 }
 
-type NotificationCreator struct {
-	Handle string `json:"handle"`
-	Name   string `json:"name"`
+type NotificationPerson struct {
+	Handle  string  `json:"handle"`
+	Name    string  `json:"name"`
+	Picture *string `json:"picture,omitempty"`
 }
 
 type NotificationCursor struct {
@@ -63,6 +68,8 @@ const (
 	NotificationTypeWorkUnmarkedAdult NotificationType = "work_unmarked_adult"
 	NotificationTypeReportActed       NotificationType = "report_acted"
 	NotificationTypeReportCleared     NotificationType = "report_cleared"
+	NotificationTypeWorkRecommended   NotificationType = "work_recommended"
+	NotificationTypeDeliveryFailed    NotificationType = "delivery_failed"
 )
 
 type NotificationUpdate struct {
@@ -74,6 +81,10 @@ type NotificationUpdate struct {
 
 type UnreadNotifications struct {
 	Count int `json:"count"`
+}
+
+type StoppedNotifications struct {
+	Types []NotificationType `json:"types"`
 }
 
 type ListNotificationsParams struct {

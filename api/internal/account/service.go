@@ -78,7 +78,13 @@ type Service struct {
 	sealing      secrets.Key
 	siteURL      string
 	passwordCost passwordCost
+	recommended  RecommendationListener
 }
+
+// an error from the listener undoes the recommendation
+type RecommendationListener func(ctx context.Context, tx pgx.Tx, by, owner, work uuid.UUID) error
+
+func (s *Service) OnRecommended(listener RecommendationListener) { s.recommended = listener }
 
 func NewService(
 	pool *pgxpool.Pool,
@@ -696,7 +702,7 @@ func (s *Service) SetPassword(ctx context.Context, sessionToken, currentPassword
 		return api.Account{}, err
 	}
 	if current.HasPassword {
-		s.tell(ctx, current.ID, noticePasswordChanged)
+		s.Tell(ctx, current.ID, noticePasswordChanged)
 	}
 	current.HasPassword = true
 	return *current, nil
@@ -774,7 +780,7 @@ func (s *Service) CompletePasswordReset(ctx context.Context, token, password str
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit password reset completion: %w", err)
 	}
-	s.tell(ctx, uuid.UUID(userID.Bytes), noticePasswordChanged)
+	s.Tell(ctx, uuid.UUID(userID.Bytes), noticePasswordChanged)
 	return nil
 }
 

@@ -145,6 +145,7 @@ func NewServicesWithSends(
 	works := work.NewService(pool, Registry(t), blob)
 	accounts := NewAccounts(pool, sender, nil, MediaLibrary(blob))
 	apps := NewAppsService(pool)
+	sends := connect.NewSends(pool, works, apps, settings)
 	integrations := NewIntegrations(pool, nil)
 	versions := version.NewService(pool, works)
 	versions.OnPublished(integrations.Announce, version.TellFollowers)
@@ -161,14 +162,14 @@ func NewServicesWithSends(
 		Downloads:      download.NewService(pool, works),
 		Accounts:       accounts,
 		Apps:           apps,
-		Sends:          connect.NewSends(pool, works, apps, settings),
+		Sends:          sends,
 		Blog:           blog.NewService(pool, MediaLibrary(blob), integrations, Site),
 		Integrations:   integrations,
 		Alerts:         NewAlerts(pool, sender, nil),
 		Failures:       failure.NewService(pool),
 		Health:         health.NewService(pool, health.Disk{Path: "/"}),
 		Limits:         limit.NewService(pool, ProofKey),
-		Notifications:  NewNotifications(pool),
+		Notifications:  notify.NewService(pool, works, accounts, sends),
 		MaxUploadBytes: maxUploadBytes,
 	}
 }
@@ -182,6 +183,8 @@ func NewServicesOver(
 	provider account.DiscordProvider,
 ) Services {
 	apps := NewAppsService(pool)
+	accounts := NewAccounts(pool, sender, provider, MediaLibrary(blobs))
+	sends := NewSendsService(pool, works, apps)
 	integrations := NewIntegrations(pool, nil)
 	versions := version.NewService(pool, works)
 	versions.OnPublished(integrations.Announce, version.TellFollowers)
@@ -196,16 +199,16 @@ func NewServicesOver(
 		Uploads:        uploads,
 		GitHubReleases: upload.NewGitHubReleases(uploads, versions, ProofKey),
 		Downloads:      download.NewService(pool, works),
-		Accounts:       NewAccounts(pool, sender, provider, MediaLibrary(blobs)),
+		Accounts:       accounts,
 		Apps:           apps,
-		Sends:          NewSendsService(pool, works, apps),
+		Sends:          sends,
 		Blog:           blog.NewService(pool, MediaLibrary(blobs), integrations, Site),
 		Integrations:   integrations,
 		Alerts:         NewAlerts(pool, sender, nil),
 		Failures:       failure.NewService(pool),
 		Health:         health.NewService(pool, health.Disk{Path: "/"}),
 		Limits:         limit.NewService(pool, ProofKey),
-		Notifications:  NewNotifications(pool),
+		Notifications:  notify.NewService(pool, works, accounts, sends),
 		MaxUploadBytes: 1 << 20,
 	}
 }

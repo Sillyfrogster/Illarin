@@ -1227,14 +1227,15 @@ select count(*)::bigint
   from sends
  where connected_app_id = sqlc.arg('connected_app_id') and state in ('queued', 'released');
 
--- name: AbandonExhaustedSends :execrows
+-- name: AbandonExhaustedSends :many
 update sends
    set state = 'failed', settled_at = now(), settled_reason = 'abandoned',
        lease_expires_at = null
  where connected_app_id = sqlc.arg('connected_app_id')
    and state = 'released'
    and lease_expires_at <= now()
-   and attempts >= sqlc.arg('max_attempts');
+   and attempts >= sqlc.arg('max_attempts')
+returning work_id;
 
 -- name: ClaimSends :many
 with candidates as (
@@ -1299,7 +1300,7 @@ select send.work_id, send.chosen_format, app.user_id
    and app.revoked_at is null
    and app.permissions @> array['work:receive'];
 
--- name: DeleteExpiredSends :execrows
+-- name: DeleteExpiredSends :many
 with expired as (
     select id
       from sends
@@ -1307,10 +1308,16 @@ with expired as (
      order by expires_at
      limit sqlc.arg('batch_size')
      for update skip locked
+), gone as (
+    delete from sends as send
+     using expired
+     where send.id = expired.id
+    returning send.work_id, send.connected_app_id, send.state
 )
-delete from sends as send
- using expired
- where send.id = expired.id;
+select gone.work_id, app.id as app_id, app.user_id, app.app_name,
+       (gone.state in ('queued', 'released') and app.revoked_at is null)::boolean as undelivered
+  from gone
+  join connected_apps as app on app.id = gone.connected_app_id;
 
 -- name: WorkConnectedAppStates :many
 select app.id, app.app_name, app.name,
