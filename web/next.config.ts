@@ -17,6 +17,7 @@ const privateRequestPaths = [
 const nextConfig: NextConfig = {
   distDir: process.env.WEB_DIST_DIR ?? ".next",
   experimental: { proxyClientMaxBodySize: uploadBodyCeiling },
+  images: { unoptimized: true },
   output: "standalone",
   deploymentId: process.env.ILLARIN_VERSION,
   logging: {

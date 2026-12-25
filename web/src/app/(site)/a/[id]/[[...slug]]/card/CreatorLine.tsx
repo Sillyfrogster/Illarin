@@ -33,7 +33,6 @@ export function CreatorLine({
               className="size-full object-cover"
               height={48}
               src={profile.avatar.url}
-              unoptimized
               width={48}
             />
           ) : (

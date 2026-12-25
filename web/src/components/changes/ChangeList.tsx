@@ -129,7 +129,6 @@ function Picture({ address, words }: { address: string; words: string }) {
         className="max-h-40 w-auto rounded-control bg-media"
         height={160}
         src={address}
-        unoptimized
         width={160}
       />
       <figcaption className="text-meta text-mute">{words}</figcaption>

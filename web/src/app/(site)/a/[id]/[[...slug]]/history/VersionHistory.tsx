@@ -100,7 +100,6 @@ export function VersionHistory({
                 className="size-full object-cover"
                 height={88}
                 src={work.media.find((image) => image.isCover)?.thumbUrl ?? ""}
-                unoptimized
                 width={88}
               />
             ) : (
