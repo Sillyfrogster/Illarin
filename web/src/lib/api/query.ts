@@ -191,6 +191,8 @@ export type WorkListParams = BrowseFilters &
     | "beforeCount"
     | "rankedOn"
     | "nsfw"
+    | "id"
+    | "app"
   >;
 
 /** Creates an isolated cache for each server render. */

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ScopedArchive } from "@/components/blog/Archive";
+import { Front } from "@/components/blog/Front";
 import { archiveDescription, blogMetadata } from "@/lib/blog-metadata";
 import { categoryArchive } from "@/lib/category-archive";
 
@@ -21,16 +21,5 @@ export default async function CategoryArchivePage({
 }: PageProps<"/blog/category/[slug]/[[...paging]]">) {
   const { slug, paging } = await params;
   const { archive, found, address } = await categoryArchive(slug, paging);
-  return (
-    <ScopedArchive
-      archive={archive}
-      scope={{
-        kind: "Category",
-        heading: found.label,
-        statement: archiveDescription(found.label),
-        address,
-        home: null,
-      }}
-    />
-  );
+  return <Front address={address} archive={archive} here={found.label} />;
 }

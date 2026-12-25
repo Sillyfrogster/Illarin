@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BlogFront } from "@/components/blog/Archive";
-import { fetchPostArchive, fetchPublishedPost } from "@/lib/api/query";
+import { Front } from "@/components/blog/Front";
+import { fetchPostArchive } from "@/lib/api/query";
 import { blogAddress } from "@/lib/blog-address";
 import { BLOG_DESCRIPTION, BLOG_TITLE, feedTypes } from "@/lib/blog-metadata";
 import { BLOG_HOME } from "@/lib/blog-paths";
-import { postCover } from "@/lib/post-cover";
 import { pageMetadata } from "@/lib/site-metadata";
 
 export const metadata: Metadata = {
@@ -20,7 +19,5 @@ export const metadata: Metadata = {
 export default async function BlogHomePage() {
   const archive = await fetchPostArchive({ page: 1 });
   if (!archive) notFound();
-  const lead = archive.posts[0];
-  const led = lead ? await fetchPublishedPost(lead.slug) : null;
-  return <BlogFront archive={archive} cover={postCover(led)} />;
+  return <Front address={BLOG_HOME} archive={archive} />;
 }

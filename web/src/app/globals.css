@@ -11,6 +11,7 @@
 @import "../components/profile/profile.css";
 @import "../components/staff/staff.css";
 @import "../components/support/support.css";
+@import "../components/blog/blog.css";
 @import "../components/notifications/notifications.css";
 @source "../app";
 @source "../components";

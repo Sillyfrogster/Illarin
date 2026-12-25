@@ -1,12 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { ScopedArchive } from "@/components/blog/Archive";
+import { Front } from "@/components/blog/Front";
 import { fetchPostArchive } from "@/lib/api/query";
-import {
-  BLOG_DESCRIPTION,
-  BLOG_HEADING,
-  blogMetadata,
-} from "@/lib/blog-metadata";
+import { BLOG_DESCRIPTION, blogMetadata } from "@/lib/blog-metadata";
 import { BLOG_HOME, pageAddress } from "@/lib/blog-paths";
 
 export async function generateMetadata({
@@ -28,18 +24,7 @@ export default async function BlogArchivePage({
   if (page === 1) permanentRedirect(BLOG_HOME);
   const archive = await fetchPostArchive({ page });
   if (!archive || archive.posts.length === 0) notFound();
-  return (
-    <ScopedArchive
-      archive={archive}
-      scope={{
-        kind: "Blog",
-        heading: BLOG_HEADING,
-        statement: BLOG_DESCRIPTION,
-        address: BLOG_HOME,
-        home: null,
-      }}
-    />
-  );
+  return <Front address={BLOG_HOME} archive={archive} />;
 }
 
 function readPage(number: string): number {

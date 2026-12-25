@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import { Article } from "@/components/blog/Article";
 import { fetchPublishedPost } from "@/lib/api/query";
 import { postMetadata, postStructuredData } from "@/lib/blog-metadata";
 import { postPath } from "@/lib/blog-paths";
-import { metadataFor } from "@/lib/site-metadata";
+import { readPostWorks, worksIn } from "@/lib/post-works";
+import { metadataFor, siteUrl } from "@/lib/site-metadata";
 
 const loadPost = cache(async (slug: string) =>
   fetchPublishedPost(decodeURIComponent(slug)),
@@ -27,7 +29,14 @@ export default async function PostPage({ params }: PageProps<"/blog/[slug]">) {
   return (
     <>
       <script type="application/ld+json">{postStructuredData(post)}</script>
-      <Article post={post} />
+      <Article
+        post={post}
+        works={
+          await readPostWorks(worksIn(post.body, siteUrl), {
+            cookie: (await cookies()).toString(),
+          })
+        }
+      />
     </>
   );
 }

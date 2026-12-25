@@ -38,6 +38,7 @@ import type {
 } from "@/lib/api/query";
 import { useAuth } from "@/lib/auth";
 import { readableDate } from "@/lib/dates";
+import { useOrigins } from "@/lib/origins";
 import {
   type Draft,
   draftFromPost,
@@ -63,6 +64,7 @@ type Rail = "details" | "history" | "publish" | null;
 
 export function PostWriter({ id }: { id: string }) {
   const { account } = useAuth();
+  const { site } = useOrigins();
   const router = useRouter();
   const [post, setPost] = useState<Post | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -267,7 +269,7 @@ export function PostWriter({ id }: { id: string }) {
               updatedAt={post.updatedPublicAt ?? null}
             />
             <div className="mt-group max-w-[70ch]">
-              <ArticleBody body={draft.body} media={media} />
+              <ArticleBody body={draft.body} media={media} site={site} />
             </div>
           </article>
         ) : null}

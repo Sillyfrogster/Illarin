@@ -22,6 +22,8 @@ const POST: PostSummary = {
     historical: false,
   },
   publishedAt: "2026-08-29T10:33:48Z",
+  pictureAlt: "",
+  works: [],
 };
 
 test("text that would break the document is escaped", () => {

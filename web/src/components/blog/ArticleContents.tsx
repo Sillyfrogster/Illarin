@@ -14,7 +14,7 @@ import { useReadingMark } from "@/lib/use-reading-mark";
 /** ArticleContents lists a long page's headings, folded away on a phone and beside the text on a wide screen. */
 export function ArticleContents({
   entries,
-  label = "In this article",
+  label = "In this post",
 }: {
   entries: PostContentsEntry[];
   label?: string;
@@ -22,16 +22,16 @@ export function ArticleContents({
   const [open, setOpen] = useState("");
   const here = useReadingMark(entries.map((entry) => entry.anchor));
 
+  const nested = entries.some((entry) => entry.level === 1);
   const list = (
-    <ol className="list-none">
+    <ol className="contents-rail m-0 list-none p-0">
       {entries.map((entry) => (
         <li data-level={entry.level} key={entry.anchor}>
           <a
             aria-current={entry.anchor === here ? "location" : undefined}
             className={cn(
-              "flex min-h-control items-center py-1 text-ui text-mute transition-colors duration-80 hover:text-ink motion-reduce:transition-none",
-              "aria-[current=location]:font-medium aria-[current=location]:text-accent",
-              entry.level === 2 ? "pl-4" : null,
+              "text-ui leading-snug text-mute transition-colors duration-160 hover:text-ink aria-[current=location]:text-ink",
+              entry.level === 2 && nested && "pl-8!",
             )}
             href={`#${entry.anchor}`}
             onClick={() => setOpen("")}
@@ -54,12 +54,12 @@ export function ArticleContents({
       >
         <AccordionItem value="contents">
           <AccordionTrigger>{label}</AccordionTrigger>
-          <AccordionContent className="pb-2 pl-6">{list}</AccordionContent>
+          <AccordionContent className="pb-2">{list}</AccordionContent>
         </AccordionItem>
       </Accordion>
       <div className="hidden lg:block">
-        <p className="text-meta font-medium text-mute">{label}</p>
-        <div className="mt-3">{list}</div>
+        <p className="mb-2.5 text-meta text-mute">{label}</p>
+        {list}
       </div>
     </nav>
   );

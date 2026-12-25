@@ -1,0 +1,207 @@
+.post-picture {
+  position: relative;
+  overflow: clip;
+  border-radius: 20px;
+  background: var(--v-inset);
+}
+
+.post-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.post-wide {
+  aspect-ratio: 21 / 9;
+}
+
+/* the writer's name stands in a notch cut from the picture's corner */
+.post-notch {
+  --cut: 20px;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  max-width: calc(100% - 3rem);
+  padding: 0.875rem 1.25rem 0 0;
+  border-top-right-radius: var(--cut);
+  background: var(--v-field);
+}
+
+.post-notch::before,
+.post-notch::after {
+  content: "";
+  position: absolute;
+  width: var(--cut);
+  height: var(--cut);
+  background: radial-gradient(
+    circle at 100% 0,
+    transparent calc(var(--cut) - 0.5px),
+    var(--v-field) var(--cut)
+  );
+}
+
+.post-notch::before {
+  bottom: 100%;
+  left: 0;
+}
+
+.post-notch::after {
+  bottom: 0;
+  left: 100%;
+}
+
+@media (max-width: 767px) {
+  .post-wide {
+    aspect-ratio: 5 / 4;
+  }
+
+  .post-notch {
+    --cut: 16px;
+    padding: 0.625rem 1rem 0 0;
+  }
+}
+
+/* a post with no picture is shown by the works in it, spread like a hand of cards */
+.post-hand {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.5rem 0.75rem;
+}
+
+.post-hand > * {
+  width: 6.25rem;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  border-radius: 8px;
+  object-fit: cover;
+  object-position: top;
+  box-shadow: 0 0 0 3px var(--v-field);
+  rotate: calc((var(--at) - (var(--many) - 1) / 2) * 5deg);
+  transform-origin: 50% 160%;
+  transition:
+    rotate 360ms var(--ease-wipe),
+    translate 360ms var(--ease-wipe);
+}
+
+.post-hand > * + * {
+  margin-left: -2rem;
+}
+
+@media (hover: hover) {
+  .post-row:hover .post-hand > * {
+    rotate: calc((var(--at) - (var(--many) - 1) / 2) * 9deg);
+    translate: 0 -0.25rem;
+  }
+
+  .post-row:hover .post-picture img,
+  .post-lead:hover .post-picture img {
+    filter: brightness(1.1);
+  }
+}
+
+.post-picture img {
+  transition: filter 200ms;
+}
+
+.post-columns {
+  display: grid;
+  gap: 1.25rem 4rem;
+}
+
+@media (min-width: 1024px) {
+  .post-columns {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+}
+
+.post-month {
+  display: grid;
+  gap: 1.75rem 4rem;
+}
+
+.post-row {
+  position: relative;
+  display: grid;
+  gap: 1.25rem 3rem;
+}
+
+@media (min-width: 768px) {
+  .post-row {
+    grid-template-columns: minmax(0, 1fr) clamp(14rem, 24vw, 20rem);
+    align-items: start;
+  }
+}
+
+@media (min-width: 1024px) {
+  .post-month {
+    grid-template-columns: 11rem minmax(0, 1fr);
+  }
+
+  .post-month-name {
+    position: sticky;
+    top: calc(var(--header-height) + 1.5rem);
+    align-self: start;
+  }
+}
+
+@media (max-width: 767px) {
+  .post-row > .post-picture {
+    order: -1;
+  }
+
+  .post-hand {
+    justify-content: flex-start;
+  }
+}
+
+.post-works {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.75rem 1rem;
+}
+
+@media (min-width: 640px) {
+  .post-works[data-many="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .post-works[data-many="4"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.post-works,
+.post-work {
+  margin-block: 2rem;
+}
+
+.post-body > :not(.post-works) {
+  max-width: 44rem;
+}
+
+.post-body > .post-works[data-many="2"] {
+  max-width: 32rem;
+}
+
+.post-body {
+  font-size: 1.0625rem;
+  line-height: 1.75;
+}
+
+/* the headings of a post beside its text, with a mark on the one being read */
+.contents-rail a {
+  position: relative;
+  display: block;
+  padding: 0.375rem 0 0.375rem 1.125rem;
+  border-left: 1px solid var(--v-rule);
+}
+
+.contents-rail a[aria-current]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.25rem;
+  left: -1.5px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--v-accent);
+}
