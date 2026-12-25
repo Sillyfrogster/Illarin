@@ -1,10 +1,10 @@
 "use client";
 
-import { motion, useInView } from "framer-motion";
+import { motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePage } from "@/components/work-page/page-context";
-import { Fold, Section } from "@/components/work-page/Section";
+import { Fold, Section, useArrived } from "@/components/work-page/Section";
 import { Told } from "@/components/work-page/Told";
 import { cn, focusRing } from "@/lib/cn";
 import { timing } from "@/lib/timing";
@@ -19,12 +19,7 @@ export function Greetings() {
   const display = theme.display.greetings;
   const beside = view.pictures.length > 0 && theme.layout === "sidebar";
   const text = useRef<HTMLDivElement>(null);
-  const seen = useInView(text, { once: true, amount: 0.15 });
-  const [below, setBelow] = useState(false);
-  useLayoutEffect(() => {
-    const top = text.current?.getBoundingClientRect().top ?? 0;
-    setBelow(top > innerHeight);
-  }, []);
+  const arrived = useArrived(text, 0.15);
   useEffect(() => {
     if (!beside || display === "all") return;
     setArt(shown?.id);
@@ -108,7 +103,7 @@ export function Greetings() {
         <div
           className={cn(
             "max-w-[46rem] @4xl:min-h-60",
-            below && !seen ? "motion-safe:opacity-0" : "stream",
+            arrived ? "stream" : "motion-safe:opacity-0",
           )}
           key={at}
           ref={text}

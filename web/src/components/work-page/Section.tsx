@@ -1,8 +1,10 @@
 "use client";
 
+import { useInView } from "framer-motion";
 import {
   type CSSProperties,
   type ReactNode,
+  type RefObject,
   useLayoutEffect,
   useRef,
   useState,
@@ -93,6 +95,20 @@ export function Deal({
       {children}
     </As>
   );
+}
+
+// true at once for a part that is on the screen when the page opens
+export function useArrived(
+  box: RefObject<HTMLElement | null>,
+  amount: number,
+): boolean {
+  const seen = useInView(box, { once: true, amount });
+  const [below, setBelow] = useState(false);
+  useLayoutEffect(() => {
+    const top = box.current?.getBoundingClientRect().top ?? 0;
+    setBelow(top > innerHeight);
+  }, [box]);
+  return seen || !below;
 }
 
 export function Heading({ children }: { children: ReactNode }) {
