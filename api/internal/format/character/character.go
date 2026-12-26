@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
 	"github.com/Sillyfrogster/Illarin/api/internal/media"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
@@ -53,7 +54,8 @@ func declaration(id string) format.Declaration {
 		part.RoleDescription, part.RolePersonality, part.RoleScenario,
 		part.RoleGroupGreetings, part.RoleSystemPrompt,
 		part.RolePostHistoryInstructions, part.RoleCreatorNotes,
-		part.RoleLorebookEntries, part.RoleGallery, part.RoleExpressions,
+		part.RoleLorebookEntries, part.RoleRegexScripts, part.RoleExampleDialogue,
+		part.RoleGallery, part.RoleExpressions,
 	} {
 		roles[role] = format.DirectionalRoleSupport{
 			Read:  format.RoleSupport{Grade: format.SupportFull},
@@ -67,16 +69,6 @@ func declaration(id string) format.Declaration {
 			Condition: &format.ContentCondition{
 				Description: "a name written on a greeting, because a card holds greetings as plain text",
 				Matches:     hasNamedText,
-			},
-		},
-	}
-	roles[part.RoleExampleDialogue] = format.DirectionalRoleSupport{
-		Read: format.RoleSupport{Grade: format.SupportFull},
-		Write: format.RoleSupport{
-			Grade: format.SupportPartial,
-			Condition: &format.ContentCondition{
-				Description: "the line breaks inside a message, because a card holds the example as one line per turn",
-				Matches:     hasMultilineTurn,
 			},
 		},
 	}
@@ -116,7 +108,7 @@ func declaration(id string) format.Declaration {
 		}
 	}
 	consumedKeys := []string{
-		"name", "nickname", "character_version", "creator", "description",
+		"name", "character_version", "creator", "description",
 		"personality", "scenario", "first_mes", "alternate_greetings",
 		"mes_example", "system_prompt", "post_history_instructions",
 		"creator_notes", "character_book",
@@ -130,6 +122,7 @@ func declaration(id string) format.Declaration {
 	if id != V2 {
 		header = append(header, format.HeaderNickname)
 	}
+	keptLosses := map[string]func([]format.Remainder) []format.KeptLoss{V2: olderCardLosses, V3: cardLosses}
 	return format.Declaration{
 		ID: id, Label: labels[id], Type: Type,
 		Direction:   format.Direction{Read: true, Write: true},
@@ -149,11 +142,15 @@ func declaration(id string) format.Declaration {
 			Body: cardNamespace, Container: []string{extensionsKey},
 		},
 		TestedOriginalFormats: []string{V2, V3, CharX, format.OriginalFormatIllarin, format.OriginalFormatV1},
+		KeptLosses:            keptLosses[id],
 	}
 }
 
 type card struct {
 	fields map[string]json.RawMessage
+	// bundled says the modules came beside the card in a CharX
+	modules modules
+	bundled bool
 }
 
 func readCard(file format.Inspection, match format.Match, implemented int, moduleID string) (card, error) {
@@ -168,7 +165,9 @@ func readCard(file format.Inspection, match format.Match, implemented int, modul
 	if !ok {
 		return card{}, fmt.Errorf("%s data: missing or not an object", moduleID)
 	}
-	return card{fields: fields}, nil
+	read := card{fields: fields}
+	read.modules = keys.Object(read.extensions()[modulesKey])
+	return read, nil
 }
 
 func readableVersion(payload format.Payload, implemented int) error {
@@ -201,7 +200,8 @@ func (c card) parsed(formatID string, pictures []format.Media) (format.Parsed, e
 		}
 	}
 	book := c.lorebook()
-	parts := c.parts(formatID, book)
+	parts, spacing := c.parts(formatID, book)
+	remainder := append(c.remainder(formatID, book, parts), spacing...)
 	return format.Parsed{
 		Type:      Type,
 		Format:    formatID,
@@ -214,7 +214,7 @@ func (c card) parsed(formatID string, pictures []format.Media) (format.Parsed, e
 			CreditedAuthor: c.text("creator"), Nickname: c.text("nickname"),
 		},
 		Parts:     parts,
-		Remainder: c.remainder(formatID, book, parts),
+		Remainder: remainder,
 	}, nil
 }
 
@@ -245,6 +245,7 @@ func (c card) remainder(
 		})
 	}
 
+	c.dropScripts(extensions)
 	if consumed[bookKey] {
 		delete(extensions, bookKey)
 		remainder = append(remainder, book.preserved(parts)...)
@@ -281,13 +282,14 @@ func (c card) consumed(formatID string, book lorebook) map[string]bool {
 	return consumed
 }
 
-func (c card) parts(formatID string, book lorebook) []part.Part {
+func (c card) parts(formatID string, book lorebook) ([]part.Part, []format.Remainder) {
+	turns, rows := readDialogue(c.text(dialogueKey))
 	parts := []part.Part{
 		{Type: part.TypeProse, Role: part.RoleDescription, Content: part.Prose{Text: c.text("description")}},
 		{Type: part.TypeProse, Role: part.RolePersonality, Content: part.Prose{Text: c.text("personality")}},
 		{Type: part.TypeProse, Role: part.RoleScenario, Content: part.Prose{Text: c.text("scenario")}},
 		{Type: part.TypeTextSet, Role: part.RoleGreetings, Content: part.TextSet{Texts: c.greetings("first_mes", "alternate_greetings")}},
-		{Type: part.TypeDialogueSample, Role: part.RoleExampleDialogue, Content: part.DialogueSample{Turns: dialogueTurns(c.text("mes_example"))}},
+		{Type: part.TypeDialogueSample, Role: part.RoleExampleDialogue, Content: part.DialogueSample{Turns: turns}},
 	}
 	optionalProse := []struct {
 		field string
@@ -315,10 +317,16 @@ func (c card) parts(formatID string, book lorebook) []part.Part {
 			Type: part.TypeEntryTable, Role: part.RoleLorebookEntries, Content: book.table,
 		})
 	}
+	if scripts, kept := c.readScripts(); len(scripts) > 0 {
+		parts = append(parts, part.Part{
+			Type: part.TypeScriptList, Role: part.RoleRegexScripts, Content: part.ScriptList{Scripts: scripts},
+		})
+		rows = append(rows, kept...)
+	}
 	for i := range parts {
 		parts[i].ID = uuid.New()
 	}
-	return parts
+	return parts, rows
 }
 
 func (c card) greetings(primary, alternates string) []part.TextItem {
@@ -334,27 +342,6 @@ func (c card) greetings(primary, alternates string) []part.TextItem {
 		items = append(items, part.TextItem{ID: part.NewItemID(), Text: value})
 	}
 	return items
-}
-
-func dialogueTurns(sample string) []part.DialogueTurn {
-	lines := strings.Split(strings.ReplaceAll(sample, "\r\n", "\n"), "\n")
-	turns := make([]part.DialogueTurn, 0, len(lines))
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if line == "" || line == "<START>" {
-			continue
-		}
-		speaker, text, found := strings.Cut(line, ":")
-		if !found {
-			speaker = ""
-			text = line
-		}
-		turns = append(turns, part.DialogueTurn{
-			ID:      part.NewItemID(),
-			Speaker: strings.TrimSpace(speaker), Text: strings.TrimSpace(text),
-		})
-	}
-	return turns
 }
 
 func (c card) text(name string) string {
@@ -460,17 +447,4 @@ func hasUnnamedImage(content part.Content) bool {
 	return ok && slices.ContainsFunc(set.Images, func(image part.ImageItem) bool {
 		return strings.TrimSpace(image.Name) == ""
 	})
-}
-
-func hasMultilineTurn(content part.Content) bool {
-	sample, ok := content.(part.DialogueSample)
-	if !ok {
-		return false
-	}
-	for _, turn := range sample.Turns {
-		if strings.ContainsAny(turn.Text, "\r\n") {
-			return true
-		}
-	}
-	return false
 }

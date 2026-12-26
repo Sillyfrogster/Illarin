@@ -28,6 +28,7 @@ var definitions = map[string][]Definition{
 		{Role: RoleGroupGreetings, Type: TypeTextSet, Options: rich},
 		{Role: RoleExpressions, Type: TypeImageSet, Options: Options{ItemSize: ItemSmall}},
 		{Role: RoleLorebookEntries, Type: TypeEntryTable},
+		{Role: RoleRegexScripts, Type: TypeScriptList},
 		{Role: RoleSystemPrompt, Type: TypeProse, Options: verbatim},
 		{Role: RolePostHistoryInstructions, Type: TypeProse, Options: verbatim},
 	},

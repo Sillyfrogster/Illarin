@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"path"
-	"slices"
 	"strings"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
@@ -39,16 +38,23 @@ func (m CharXModule) Parse(
 	if err != nil {
 		return format.Parsed{}, err
 	}
-	lumiverse, err := readLumiverseNames(ctx, file)
+	held, err := readModules(ctx, file)
 	if err != nil {
 		return format.Parsed{}, err
 	}
-	pictures := archivedImages(read, file, lumiverse)
+	if held != nil {
+		read.modules, read.bundled = held, true
+	}
+	pictures := archivedImages(read, file, held.names())
 	parsed, err := read.parsed(m.ID(), pictures)
 	if err != nil {
 		return format.Parsed{}, err
 	}
-	members, err := archivedMembers(ctx, file, pictures)
+	replaced := make(map[string][]byte)
+	if left := held.unread(); left != nil {
+		replaced[lumiverseModulesEntry] = left
+	}
+	members, err := archivedMembers(ctx, file, pictures, replaced)
 	if err != nil {
 		return format.Parsed{}, err
 	}
@@ -62,11 +68,12 @@ const (
 	MemberNamespace = "archive:"
 )
 
-// archivedMembers keeps every archived file except the pictures Illarin read into the work.
+// archivedMembers keeps every archived file except the pictures already read into the work
 func archivedMembers(
 	ctx context.Context,
 	file format.Inspection,
 	read []format.Media,
+	replaced map[string][]byte,
 ) ([]format.Remainder, error) {
 	taken := make(map[uint32]bool, len(read))
 	for _, picture := range read {
@@ -78,19 +85,25 @@ func archivedMembers(
 			pictures[image.Location.Name] = true
 		}
 	}
+	if hasStillCover(file) {
+		pictures[stillCoverEntry] = true
+	}
 	kept := make([]format.Remainder, 0)
 	for _, entry := range file.ZIPEntries {
 		if entry.Directory || entry.Name == cardEntry || pictures[entry.Name] {
 			continue
 		}
-		payload, err := readArchivedMember(ctx, file, entry.Name)
-		if err != nil {
-			return nil, err
+		held, changed := replaced[entry.Name]
+		if !changed {
+			var err error
+			if held, err = readArchivedMember(ctx, file, entry.Name); err != nil {
+				return nil, err
+			}
 		}
 		kept = append(kept, format.Remainder{
 			Owner:     format.OwnerWork,
 			Namespace: MemberNamespace + entry.Name,
-			Payload:   payload,
+			Payload:   keys.Must(archivedMember{Bytes: base64.StdEncoding.EncodeToString(held)}),
 		})
 	}
 	return kept, nil
@@ -100,7 +113,7 @@ func readArchivedMember(
 	ctx context.Context,
 	file format.Inspection,
 	name string,
-) (json.RawMessage, error) {
+) ([]byte, error) {
 	opened, err := file.OpenZIPEntry(ctx, name)
 	if err != nil {
 		return nil, fmt.Errorf("open the archived %s: %w", name, err)
@@ -110,13 +123,7 @@ func readArchivedMember(
 	if err != nil {
 		return nil, fmt.Errorf("read the archived %s: %w", name, err)
 	}
-	payload, err := json.Marshal(archivedMember{
-		Bytes: base64.StdEncoding.EncodeToString(held),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("keep the archived %s: %w", name, err)
-	}
-	return payload, nil
+	return held, nil
 }
 
 type archivedMember struct {
@@ -158,117 +165,6 @@ type cardFile struct {
 	Ext  string `json:"ext"`
 }
 
-const lumiverseModulesEntry = "lumiverse_modules.json"
-
-type lumiverseNames struct {
-	// expressions holds each expression's label by archive path.
-	expressions map[string]string
-	// untouched holds the alternate avatars and perspective layers, which only Lumiverse reads.
-	untouched map[string]bool
-}
-
-// readLumiverseNames reads the pictures Lumiverse lists outside card.json, by archive path.
-func readLumiverseNames(ctx context.Context, file format.Inspection) (lumiverseNames, error) {
-	named := lumiverseNames{expressions: make(map[string]string), untouched: make(map[string]bool)}
-	if !slices.ContainsFunc(file.ZIPEntries, func(entry format.ZIPEntry) bool {
-		return entry.Name == lumiverseModulesEntry
-	}) {
-		return named, nil
-	}
-	opened, err := file.OpenZIPEntry(ctx, lumiverseModulesEntry)
-	if err != nil {
-		return named, fmt.Errorf("open the archived %s: %w", lumiverseModulesEntry, err)
-	}
-	defer opened.Close()
-	var modules struct {
-		Expressions struct {
-			Mappings map[string]string `json:"mappings"`
-		} `json:"expressions"`
-		ExpressionGroups struct {
-			Groups map[string]map[string]string `json:"groups"`
-		} `json:"expression_groups"`
-		AlternateAvatars []struct {
-			Path string `json:"path"`
-		} `json:"alternate_avatars"`
-		PerspectiveLayers []struct {
-			Path string `json:"path"`
-		} `json:"landing_perspective_layers"`
-	}
-	if json.NewDecoder(opened).Decode(&modules) != nil {
-		return named, nil
-	}
-	for label, entry := range modules.Expressions.Mappings {
-		named.expressions[archivePath(entry)] = label
-	}
-	for group, labels := range modules.ExpressionGroups.Groups {
-		for label, entry := range labels {
-			named.expressions[archivePath(entry)] = group + "/" + label
-		}
-	}
-	for _, avatar := range modules.AlternateAvatars {
-		named.untouched[archivePath(avatar.Path)] = true
-	}
-	for _, layer := range modules.PerspectiveLayers {
-		named.untouched[archivePath(layer.Path)] = true
-	}
-	return named, nil
-}
-
-// lumiverseModules lists the written expressions in the file Lumiverse reads them from
-func lumiverseModules(records []cardFileRecord, preserved []format.Remainder) (archivedFile, bool) {
-	mappings := make(map[string]string)
-	groups := make(map[string]map[string]string)
-	for _, record := range records {
-		if record.Type != emotionFileType {
-			continue
-		}
-		entry := strings.TrimPrefix(record.URI, embeddedPrefix)
-		group, label, grouped := strings.Cut(record.Name, "/")
-		if !grouped {
-			mappings[record.Name] = entry
-			continue
-		}
-		if groups[group] == nil {
-			groups[group] = make(map[string]string)
-		}
-		groups[group][label] = entry
-	}
-	if len(mappings) == 0 && len(groups) == 0 {
-		return archivedFile{}, false
-	}
-	modules := map[string]json.RawMessage{"version": keys.Must(1)}
-	var kept struct {
-		Expressions struct {
-			Enabled           *bool  `json:"enabled"`
-			DefaultExpression string `json:"defaultExpression"`
-		} `json:"expressions"`
-	}
-	for _, row := range preserved {
-		if name, archived := ArchivedMemberName(row.Namespace); archived && name == lumiverseModulesEntry {
-			if data, readable := ArchivedMember(row.Payload); readable {
-				_ = json.Unmarshal(data, &modules)
-				_ = json.Unmarshal(data, &kept)
-			}
-		}
-	}
-	delete(modules, "expressions")
-	delete(modules, "expression_groups")
-	if len(mappings) > 0 {
-		enabled := kept.Expressions.Enabled == nil || *kept.Expressions.Enabled
-		fallback := kept.Expressions.DefaultExpression
-		if _, mapped := mappings[fallback]; !mapped {
-			fallback = ""
-		}
-		modules["expressions"] = keys.Must(map[string]any{
-			"enabled": enabled, "defaultExpression": fallback, "mappings": mappings,
-		})
-	}
-	if len(groups) > 0 {
-		modules["expression_groups"] = keys.Must(map[string]any{"groups": groups})
-	}
-	return archivedFile{path: lumiverseModulesEntry, data: keys.Must(modules)}, true
-}
-
 func archivePath(name string) string {
 	return strings.TrimPrefix(strings.ReplaceAll(name, "\\", "/"), "./")
 }
@@ -281,7 +177,7 @@ func archivedImages(read card, file format.Inspection, lumiverse lumiverseNames)
 	}
 	named := make(map[uint32]bool)
 	found := make([]format.Media, 0, len(file.Images))
-	hasAvatar := false
+	hasAvatar, hasStill := false, hasStillCover(file)
 	spareIcons := make([]uint32, 0)
 	for _, entry := range files {
 		path, embedded := strings.CutPrefix(entry.URI, embeddedPrefix)
@@ -293,8 +189,11 @@ func archivedImages(read card, file format.Inspection, lumiverse lumiverseNames)
 			continue
 		}
 		named[image] = true
-		if lumiverse.untouched[archivePath(path)] {
+		if lumiverse.untouched[archivePath(path)] || hasStill && archivePath(path) == stillCoverEntry {
 			continue
+		}
+		if hasStill && archivePath(path) == coverEntry {
+			entry.Name = mainIconFileName
 		}
 		if entry.Type == iconFileType && (hasAvatar || entry.Name != mainIconFileName) {
 			spareIcons = append(spareIcons, image)
@@ -313,7 +212,8 @@ func archivedImages(read card, file format.Inspection, lumiverse lumiverseNames)
 	}
 	for _, image := range file.Images {
 		path := archivePath(image.Location.Name)
-		if image.Location.Container != format.ZIP || named[image.ID] || lumiverse.untouched[path] {
+		if image.Location.Container != format.ZIP || named[image.ID] || lumiverse.untouched[path] ||
+			hasStill && path == stillCoverEntry {
 			continue
 		}
 		role := archivedRole(path)

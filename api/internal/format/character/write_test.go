@@ -109,7 +109,7 @@ func TestCardIsWrittenIntoItsPNG(t *testing.T) {
 	}
 }
 
-func TestJPEGCoverIsKept(t *testing.T) {
+func TestUnreadableCoverIsInlined(t *testing.T) {
 	t.Parallel()
 	work := format.ExportWork{
 		Type:   Type,

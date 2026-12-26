@@ -135,7 +135,7 @@ func TestWorldInfoSurvivesRoundTrip(t *testing.T) {
 	parsed := parse(t, worldInfo)
 	table := onlyEntryTable(t, parsed.Parts)
 
-	artifact, err := SillyTavernModule{}.Write(context.Background(), format.ExportWork{
+	artifact, err := SillyTavern.Write(context.Background(), format.ExportWork{
 		Type: Type,
 		Parts: []part.Part{{
 			Role: part.RoleLorebookEntries, Type: part.TypeEntryTable, Content: table,
@@ -204,4 +204,47 @@ func entryLeftovers(
 	}
 	t.Fatalf("nothing was preserved for entry %s", entry)
 	return nil
+}
+
+func TestEveryBookGetsMatchingUIDs(t *testing.T) {
+	t.Parallel()
+	for name, body := range map[string]string{
+		"a book with a gap": `{"entries":{"0":{"uid":0,"key":["a"],"content":"x"},"7":{"uid":7,"key":["b"],"content":"y"}}}`,
+		"a plain book":      twoEntries,
+		"Lumiverse's own":   lumiverseBook,
+	} {
+		for key, entry := range tavernEntries(t, parse(t, body)) {
+			if string(entry["uid"]) != key {
+				t.Errorf("%s: entry %s has uid %s", name, key, entry["uid"])
+			}
+		}
+	}
+}
+
+func TestLumiverseBookFitsSillyTavern(t *testing.T) {
+	t.Parallel()
+	entry := tavernEntries(t, parse(t, lumiverseBook))["0"]
+	for name, want := range map[string]string{
+		"key": `["tower"]`, "comment": `"Bell tower"`, "order": "90", "position": "4",
+		"depth": "2", "role": "1", "disable": "true", "probability": "80",
+	} {
+		if string(entry[name]) != want {
+			t.Errorf("%s = %s, want %s", name, entry[name], want)
+		}
+	}
+}
+
+func tavernEntries(t *testing.T, parsed format.Parsed) map[string]map[string]json.RawMessage {
+	t.Helper()
+	written, err := SillyTavern.Write(context.Background(), exportOf(parsed))
+	if err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	var file struct {
+		Entries map[string]map[string]json.RawMessage `json:"entries"`
+	}
+	if err := json.Unmarshal(written.Body, &file); err != nil || len(file.Entries) == 0 {
+		t.Fatalf("read the written entries: %v", err)
+	}
+	return file.Entries
 }

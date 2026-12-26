@@ -17,13 +17,13 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/book"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/media"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 )
 
 const (
 	v2SpecVersion  = "2.0"
 	v3SpecVersion  = "3.0"
-	dialogueStart  = "<START>"
 	defaultFileURI = "ccdefault:"
 )
 
@@ -45,14 +45,12 @@ func (CharXModule) Write(_ context.Context, work format.ExportWork) (format.Main
 }
 
 func writeCard(work format.ExportWork, formatID string) (format.MainFile, error) {
-	picture := embeddablePicture(work)
-	body, entries := cardFields(work, formatID)
+	picture := pngCover(work.Cover)
+	body := cardFields(work, formatID)
 	if formatID != V2 {
 		body["assets"] = inlineFiles(work, picture != nil)
 	}
-	if err := RestorePreserved(body, entries, work.Preserved); err != nil {
-		return format.MainFile{}, err
-	}
+	restorePreserved(body, work.Preserved)
 	if formatID == V2 {
 		for _, key := range v3OnlyKeys {
 			delete(body, key)
@@ -79,7 +77,7 @@ func writeCard(work format.ExportWork, formatID string) (format.MainFile, error)
 		}
 		return format.MainFile{Body: card, MediaType: "application/json", Extension: ".json"}, nil
 	}
-	written, err := embedCardsInPNG(picture.Data, copies)
+	written, err := embedCardsInPNG(picture, copies)
 	if err != nil {
 		return format.MainFile{}, err
 	}
@@ -118,17 +116,15 @@ func withLegacyFields(card []byte, body map[string]json.RawMessage) ([]byte, err
 }
 
 func writeCharX(work format.ExportWork) (format.MainFile, error) {
-	body, entries := cardFields(work, CharX)
+	body := cardFields(work, CharX)
 	files, records := archivedFiles(work)
-	if modules, named := lumiverseModules(records, work.Preserved); named {
-		files = append(files, modules)
+	if held, needed := writtenModules(records, work); needed {
+		files = append(files, held)
 	}
 	members := archivedMemberFiles(work.Preserved, files)
 	files = append(files, members...)
-	body["assets"] = keys.Must(slices.Concat(listedRecords(records), keptRecords(work.Preserved, members)))
-	if err := RestorePreserved(body, entries, work.Preserved); err != nil {
-		return format.MainFile{}, err
-	}
+	body["assets"] = keys.Must(slices.Concat(listedRecords(records), keptRecords(work, members)))
+	restorePreserved(body, work.Preserved)
 	card, err := marshalCard(V3, body)
 	if err != nil {
 		return format.MainFile{}, err
@@ -183,21 +179,19 @@ func listedRecords(records []cardFileRecord) []json.RawMessage {
 }
 
 // keptRecords lists the card's own records for the files given back untouched and for pictures held elsewhere.
-func keptRecords(preserved []format.Remainder, members []archivedFile) []json.RawMessage {
+func keptRecords(work format.ExportWork, members []archivedFile) []json.RawMessage {
 	given := make(map[string]bool, len(members))
 	for _, member := range members {
 		given[member.path] = true
 	}
-	var original []json.RawMessage
-	for _, row := range preserved {
-		if row.Owner == format.OwnerWork && row.Namespace == cardNamespace {
-			_ = json.Unmarshal(keys.Object(row.Payload)["assets"], &original)
-		}
-	}
+	original := cardRecords(work.Preserved)
 	kept := make([]json.RawMessage, 0, len(original))
 	for _, raw := range original {
 		var record cardFileRecord
 		if json.Unmarshal(raw, &record) != nil || record.URI == defaultFileURI {
+			continue
+		}
+		if work.Cover != nil && record.Type == iconFileType && record.Name == mainIconFileName {
 			continue
 		}
 		if entry, embedded := strings.CutPrefix(record.URI, embeddedPrefix); embedded && !given[entry] {
@@ -206,6 +200,31 @@ func keptRecords(preserved []format.Remainder, members []archivedFile) []json.Ra
 		kept = append(kept, raw)
 	}
 	return kept
+}
+
+func cardRecords(preserved []format.Remainder) []json.RawMessage {
+	var records []json.RawMessage
+	for _, row := range preserved {
+		if row.Owner == format.OwnerWork && row.Namespace == cardNamespace {
+			_ = json.Unmarshal(keys.Object(row.Payload)["assets"], &records)
+		}
+	}
+	return records
+}
+
+// galleryTypes gives the card's own type for each gallery picture, such as a background
+func galleryTypes(preserved []format.Remainder) map[string]string {
+	types := make(map[string]string)
+	for _, raw := range cardRecords(preserved) {
+		var record cardFile
+		if json.Unmarshal(raw, &record) != nil {
+			continue
+		}
+		if role, shown := cardFileRole(record); shown && role == media.Gallery {
+			types[record.Name] = record.Type
+		}
+	}
+	return types
 }
 
 func writeArchiveFile(archive *zip.Writer, name string, data []byte) error {
@@ -249,7 +268,7 @@ func chunkName(formatID string) string {
 func cardFields(
 	work format.ExportWork,
 	formatID string,
-) (map[string]json.RawMessage, []part.Entry) {
+) map[string]json.RawMessage {
 	greetings := textItems(work, part.RoleGreetings)
 	first := ""
 	if len(greetings) > 0 {
@@ -275,11 +294,15 @@ func cardFields(
 			textsOf(textItems(work, part.RoleGroupGreetings)),
 		)
 	}
-	entries := bookEntries(work)
-	if len(entries) > 0 {
-		body[bookKey] = writtenBook(entries)
+	if entries := book.Entries(work); len(entries) > 0 {
+		body[bookKey] = keys.Must(map[string]any{
+			"entries": book.Write(book.Card, entries, keptEntries(work.Preserved)),
+		})
 	}
-	return body, entries
+	if extensions := writtenExtensions(work, formatID); len(extensions) > 0 {
+		body[extensionsKey] = keys.Must(extensions)
+	}
+	return body
 }
 
 func textItems(work format.ExportWork, role part.Role) []part.TextItem {
@@ -302,43 +325,6 @@ func textsOf(items []part.TextItem) []string {
 	return texts
 }
 
-func dialogueText(work format.ExportWork) string {
-	content, ok := work.Content(part.RoleExampleDialogue)
-	if !ok {
-		return ""
-	}
-	sample, isSample := content.(part.DialogueSample)
-	if !isSample || len(sample.Turns) == 0 {
-		return ""
-	}
-	lines := make([]string, 0, len(sample.Turns)+1)
-	lines = append(lines, dialogueStart)
-	for _, turn := range sample.Turns {
-		if turn.Speaker == "" {
-			lines = append(lines, turn.Text)
-			continue
-		}
-		lines = append(lines, turn.Speaker+": "+turn.Text)
-	}
-	return strings.Join(lines, "\n")
-}
-
-func bookEntries(work format.ExportWork) []part.Entry {
-	content, ok := work.Content(part.RoleLorebookEntries)
-	if !ok {
-		return nil
-	}
-	table, isTable := content.(part.EntryTable)
-	if !isTable {
-		return nil
-	}
-	return table.Entries
-}
-
-func writtenBook(entries []part.Entry) json.RawMessage {
-	return keys.Must(map[string]any{"entries": book.Write(entries)})
-}
-
 type cardFileRecord struct {
 	Type string `json:"type"`
 	URI  string `json:"uri"`
@@ -354,16 +340,16 @@ type archivedFile struct {
 func inlineFiles(work format.ExportWork, embedded bool) json.RawMessage {
 	records := make([]cardFileRecord, 0)
 	for _, picture := range exportedPictures(work) {
-		uri := dataURI(picture.media.MediaType, picture.media.Data)
+		record := cardFileRecord{Type: picture.workType, Name: picture.name}
 		if picture.workType == iconFileType && embedded {
-			uri = defaultFileURI
+			record.URI, record.Ext = defaultFileURI, mediaExtension(pngMediaType)
+		} else {
+			record.URI = dataURI(picture.media.MediaType, picture.media.Data)
+			record.Ext = mediaExtension(picture.media.MediaType)
 		}
-		records = append(records, cardFileRecord{
-			Type: picture.workType, URI: uri, Name: picture.name,
-			Ext: mediaExtension(picture.media.MediaType),
-		})
+		records = append(records, record)
 	}
-	return keys.Must(records)
+	return keys.Must(slices.Concat(listedRecords(records), keptRecords(work, nil)))
 }
 
 func archivedFiles(work format.ExportWork) ([]archivedFile, []cardFileRecord) {
@@ -382,6 +368,16 @@ func archivedFiles(work format.ExportWork) ([]archivedFile, []cardFileRecord) {
 			continue
 		}
 		taken[entry] = true
+		if entry == coverEntry {
+			if still, moving := stillPicture(picture.media.Data); moving {
+				files = append(files, archivedFile{path: stillCoverEntry, data: still})
+				records = append(records, cardFileRecord{
+					Type: iconFileType, URI: embeddedPrefix + stillCoverEntry,
+					Name: mainIconFileName, Ext: extension,
+				})
+				picture.name = movingCoverName
+			}
+		}
 		files = append(files, archivedFile{path: entry, data: picture.media.Data})
 		records = append(records, cardFileRecord{
 			Type: picture.workType, URI: embeddedPrefix + entry,
@@ -424,6 +420,7 @@ func exportedPictures(work format.ExportWork) []exportedPicture {
 			workType: iconFileType, name: mainIconFileName, media: *work.Cover,
 		})
 	}
+	types := galleryTypes(work.Preserved)
 	for _, role := range []struct {
 		role     part.Role
 		workType string
@@ -444,8 +441,12 @@ func exportedPictures(work format.ExportWork) []exportedPicture {
 				if !held {
 					continue
 				}
+				workType := role.workType
+				if own := types[image.Name]; own != "" && workType == galleryFileType {
+					workType = own
+				}
 				pictures = append(pictures, exportedPicture{
-					workType: role.workType,
+					workType: workType,
 					name:     pictureName(image.Name, index),
 					media:    found,
 				})
@@ -462,13 +463,6 @@ func pictureName(name string, index int) string {
 	return fmt.Sprintf("%s-%d", fallbackPictureName, index+1)
 }
 
-func embeddablePicture(work format.ExportWork) *format.ExportMedia {
-	if work.Cover == nil || !bytes.HasPrefix(work.Cover.Data, pngSignature) {
-		return nil
-	}
-	return work.Cover
-}
-
 func dataURI(mediaType string, data []byte) string {
 	if mediaType == "" {
 		mediaType = "application/octet-stream"
@@ -478,7 +472,7 @@ func dataURI(mediaType string, data []byte) string {
 
 func mediaExtension(mediaType string) string {
 	switch mediaType {
-	case "image/png":
+	case pngMediaType:
 		return "png"
 	case "image/jpeg":
 		return "jpg"

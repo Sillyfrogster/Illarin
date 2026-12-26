@@ -1,73 +1,135 @@
 package lorebook
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/book"
+	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
 const (
-	ID   = "lorebook"
-	Type = "lorebook"
+	ID            = "lorebook"
+	SillyTavernID = "lorebook_sillytavern"
+	LumiverseID   = "lorebook_lumiverse"
+	Type          = "lorebook"
 )
 
 const (
-	bookNamespace  = "lorebook"
-	entryNamespace = "lorebook_entry"
-	extensionsKey  = "extensions"
-	entriesKey     = "entries"
+	bookNamespace = "lorebook"
+	extensionsKey = "extensions"
+	entriesKey    = "entries"
+	nameKey       = "name"
+	markerKey     = "type"
+	lumiverseMark = "lumiverse_world_book"
 )
 
-type Module struct{}
+// entryNamespaces says which layout an entry's kept data is in
+var entryNamespaces = map[string]book.Layout{
+	"lorebook_entry":             book.Card,
+	"lorebook_sillytavern_entry": book.SillyTavern,
+	"lorebook_lumiverse_entry":   book.Lumiverse,
+}
 
-func (Module) ID() string { return ID }
+type Module struct {
+	id, label      string
+	layout         book.Layout
+	entryNamespace string
+	recognition    format.Recognition
+	origins        []string
+}
 
-func (Module) Declaration() format.Declaration {
-	return format.Declaration{
-		ID: ID, Label: "Lorebook", Type: Type,
-		Direction: format.Direction{Read: true, Write: true},
-		Recognition: []format.Recognition{{
-			Type:       format.RecognitionShape,
-			Containers: []format.Container{format.JSON},
-			Required:   map[string]format.ValueType{entriesKey: format.ValueArray},
-		}},
+var (
+	Plain = Module{
+		id: ID, label: "Lorebook", layout: book.Card, entryNamespace: "lorebook_entry",
+		recognition: format.Recognition{
+			Type:     format.RecognitionShape,
+			Required: map[string]format.ValueType{entriesKey: format.ValueArray},
+		},
+		origins: []string{ID, format.OriginalFormatIllarin, format.OriginalFormatV1},
+	}
+	SillyTavern = Module{
+		id: SillyTavernID, label: "SillyTavern lorebook", layout: book.SillyTavern,
+		entryNamespace: "lorebook_sillytavern_entry",
+		recognition: format.Recognition{
+			Type:     format.RecognitionShape,
+			Required: map[string]format.ValueType{entriesKey: format.ValueObject},
+		},
+		origins: []string{
+			SillyTavernID, ID, LumiverseID, format.OriginalFormatIllarin, format.OriginalFormatV1,
+		},
+	}
+	Lumiverse = Module{
+		id: LumiverseID, label: "Lumiverse lorebook", layout: book.Lumiverse,
+		entryNamespace: "lorebook_lumiverse_entry",
+		recognition: format.Recognition{
+			Type: format.RecognitionMarker, Path: []string{markerKey}, Values: []string{lumiverseMark},
+		},
+		origins: []string{LumiverseID},
+	}
+)
+
+func Modules() []format.Reader { return []format.Reader{Plain, SillyTavern, Lumiverse} }
+
+func (m Module) ID() string { return m.id }
+
+func (m Module) Declaration() format.Declaration {
+	recognition := m.recognition
+	recognition.Containers = []format.Container{format.JSON}
+	none := format.DirectionalRoleSupport{
+		Read:  format.RoleSupport{Grade: format.SupportNone},
+		Write: format.RoleSupport{Grade: format.SupportNone},
+	}
+	declared := format.Declaration{
+		ID: m.id, Label: m.label, Type: Type,
+		Direction:   format.Direction{Read: true, Write: true},
+		Recognition: []format.Recognition{recognition},
 		Roles: map[part.Role]format.DirectionalRoleSupport{
 			part.RoleLorebookEntries: {
 				Read:  format.RoleSupport{Grade: format.SupportFull},
 				Write: format.RoleSupport{Grade: format.SupportFull},
 			},
-			part.RoleGallery: {
-				Read:  format.RoleSupport{Grade: format.SupportNone},
-				Write: format.RoleSupport{Grade: format.SupportNone},
-			},
-			part.RoleCreatorNotes: {
-				Read:  format.RoleSupport{Grade: format.SupportNone},
-				Write: format.RoleSupport{Grade: format.SupportNone},
-			},
+			part.RoleGallery: none, part.RoleCreatorNotes: none,
 		},
 		Header: []format.HeaderField{format.HeaderName},
-		Slots:  nil,
 		Limits: format.ContentLimits{
 			PayloadBytes: part.MaxPayloadBytes, CollectionItems: part.MaxCollectionItems,
 			ItemBytes: part.MaxItemBytes,
 		},
-		ConsumedKeys: []string{entriesKey, "name"},
-		Boilerplate:  nil,
+		ConsumedKeys: []string{entriesKey, nameKey},
 		Preservation: format.PreservationDeclaration{
 			Body: bookNamespace, Container: []string{extensionsKey},
 		},
-		TestedOriginalFormats:    []string{ID, format.OriginalFormatIllarin, format.OriginalFormatV1},
-		PreservesOriginalFormats: []string{format.OriginalFormatV1},
+		TestedOriginalFormats: m.origins,
 	}
+	if slices.Contains(m.origins, format.OriginalFormatV1) {
+		declared.PreservesOriginalFormats = []string{format.OriginalFormatV1}
+	}
+	if m.layout != book.Lumiverse {
+		declared.KeptLosses = lostFolders
+	}
+	return declared
+}
+
+func lostFolders(rows []format.Remainder) []format.KeptLoss {
+	count := 0
+	for _, row := range rows {
+		if row.Owner == format.OwnerItem && entryNamespaces[row.Namespace] == book.Lumiverse &&
+			book.Filed(row.Payload) {
+			count++
+		}
+	}
+	return book.FolderLoss(count)
 }
 
 func (m Module) Match(file format.Inspection) (format.Match, bool) {
@@ -81,38 +143,63 @@ func (m Module) Parse(
 ) (format.Parsed, error) {
 	payload, ok := match.Payload(file)
 	if !ok {
-		return format.Parsed{}, fmt.Errorf("%s payload: the matched payload is missing", ID)
+		return format.Parsed{}, fmt.Errorf("%s payload: the matched payload is missing", m.id)
 	}
 	source := maps.Clone(payload.Root)
-
-	var entryPayloads []json.RawMessage
-	if raw, present := source[entriesKey]; !present || json.Unmarshal(raw, &entryPayloads) != nil {
+	listed, readable := m.listed(source[entriesKey])
+	if !readable {
 		return format.Parsed{}, format.MalformedInput(
-			fmt.Errorf("%s entries: a lorebook's entries have to be a list", ID),
+			fmt.Errorf("%s entries: the file holds no list of entries", m.id),
 		)
 	}
 	delete(source, entriesKey)
 
-	entries, entryFields := book.Read(entryPayloads)
-	element := part.Part{
-		ID: uuid.New(), Type: part.TypeEntryTable, Role: part.RoleLorebookEntries,
-		Content: part.EntryTable{Entries: entries},
-	}
-
-	name, named := text(source, "name")
-	if named {
-		delete(source, "name")
-	}
-	seeded := blurb(source)
+	entries, entryFields := book.Read(m.layout, listed)
+	var name string
+	keys.Take(source, nameKey, &name)
 	return format.Parsed{
-		Type: Type, Format: ID,
-		Header:    format.Header{Name: strings.TrimSpace(name), Blurb: seeded},
-		Parts:     []part.Part{element},
-		Remainder: remainder(source, entries, entryFields),
+		Type: Type, Format: m.id,
+		Header: format.Header{Name: strings.TrimSpace(name), Blurb: blurb(source)},
+		Parts: []part.Part{{
+			ID: uuid.New(), Type: part.TypeEntryTable, Role: part.RoleLorebookEntries,
+			Content: part.EntryTable{Entries: entries},
+		}},
+		Remainder: m.remainder(source, entries, entryFields),
 	}, nil
 }
 
-func remainder(
+// listed also reads SillyTavern's object of numbered entries
+func (m Module) listed(raw json.RawMessage) ([]json.RawMessage, bool) {
+	var entries []json.RawMessage
+	if m.layout != book.SillyTavern {
+		return entries, json.Unmarshal(raw, &entries) == nil
+	}
+	var keyed map[string]json.RawMessage
+	if json.Unmarshal(raw, &keyed) != nil {
+		return nil, false
+	}
+	for _, key := range slices.SortedFunc(maps.Keys(keyed), byNumber) {
+		entries = append(entries, keyed[key])
+	}
+	return entries, true
+}
+
+func byNumber(a, b string) int {
+	first, firstWord := strconv.Atoi(a)
+	second, secondWord := strconv.Atoi(b)
+	switch {
+	case firstWord == nil && secondWord == nil:
+		return cmp.Compare(first, second)
+	case firstWord == nil:
+		return -1
+	case secondWord == nil:
+		return 1
+	default:
+		return strings.Compare(a, b)
+	}
+}
+
+func (m Module) remainder(
 	source map[string]json.RawMessage,
 	entries []part.Entry,
 	entryFields map[uuid.UUID]json.RawMessage,
@@ -151,27 +238,16 @@ func remainder(
 		}
 		rows = append(rows, format.Remainder{
 			Owner: format.OwnerItem, OwnerID: entry.ID,
-			Namespace: entryNamespace, Payload: fields,
+			Namespace: m.entryNamespace, Payload: fields,
 		})
 	}
 	return rows
 }
 
 func blurb(source map[string]json.RawMessage) string {
-	description, _ := text(source, "description")
+	var description string
+	_ = json.Unmarshal(source["description"], &description)
 	return truncate(strings.TrimSpace(description), format.MaxBlurbRunes)
-}
-
-func text(source map[string]json.RawMessage, name string) (string, bool) {
-	raw, present := source[name]
-	if !present {
-		return "", false
-	}
-	var value string
-	if json.Unmarshal(raw, &value) != nil {
-		return "", false
-	}
-	return value, true
 }
 
 func truncate(text string, limit int) string {
@@ -185,5 +261,3 @@ func truncate(text string, limit int) string {
 	}
 	return strings.TrimSpace(cut)
 }
-
-func Modules() []format.Reader { return []format.Reader{Module{}, SillyTavernModule{}} }

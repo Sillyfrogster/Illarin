@@ -20,7 +20,9 @@ type lorebook struct {
 	insideExtensions bool
 	table            part.EntryTable
 	bookFields       json.RawMessage
-	entryFields      map[uuid.UUID]json.RawMessage
+	entryRows        []format.Remainder
+	// books describes the lorebooks the entries came from, where Lumiverse keeps its own
+	books json.RawMessage
 }
 
 func (l lorebook) preserved(parts []part.Part) []format.Remainder {
@@ -34,27 +36,31 @@ func (l lorebook) preserved(parts []part.Part) []format.Remainder {
 			break
 		}
 	}
-	rows := make([]format.Remainder, 0, len(l.entryFields)+1)
+	rows := make([]format.Remainder, 0, len(l.entryRows)+2)
 	if len(l.bookFields) > 0 {
 		rows = append(rows, format.Remainder{
 			Owner: format.OwnerElement, OwnerID: holder,
 			Namespace: bookKey, Payload: l.bookFields,
 		})
 	}
-	for _, entry := range l.table.Entries {
-		fields, ok := l.entryFields[entry.ID]
-		if !ok {
-			continue
-		}
+	if len(l.books) > 0 {
 		rows = append(rows, format.Remainder{
-			Owner: format.OwnerItem, OwnerID: entry.ID,
-			Namespace: bookKey, Payload: fields,
+			Owner: format.OwnerElement, OwnerID: holder,
+			Namespace: lumiverseBookKey, Payload: l.books,
 		})
 	}
-	return rows
+	return append(rows, l.entryRows...)
 }
 
 func (c card) lorebook() lorebook {
+	read := c.cardLorebook()
+	if c.bundled {
+		return c.modules.lumiverseLorebook(read)
+	}
+	return read
+}
+
+func (c card) cardLorebook() lorebook {
 	raw := c.fields[bookKey]
 	insideExtensions := false
 	if len(raw) == 0 {
@@ -71,12 +77,18 @@ func (c card) lorebook() lorebook {
 	}
 	delete(source, "entries")
 
-	entries, entryFields := book.Read(entryPayloads)
+	entries, entryFields := book.Read(book.Card, entryPayloads)
 	read := lorebook{
 		found:            true,
 		insideExtensions: insideExtensions,
 		table:            part.EntryTable{Entries: entries},
-		entryFields:      entryFields,
+	}
+	for _, entry := range entries {
+		if fields, held := entryFields[entry.ID]; held {
+			read.entryRows = append(read.entryRows, format.Remainder{
+				Owner: format.OwnerItem, OwnerID: entry.ID, Namespace: bookKey, Payload: fields,
+			})
+		}
 	}
 	if len(source) > 0 {
 		read.bookFields, _ = json.Marshal(source)

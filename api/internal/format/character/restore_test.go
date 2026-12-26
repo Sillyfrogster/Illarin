@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 )
@@ -29,22 +30,12 @@ func TestPreservedDataComesBack(t *testing.T) {
 		}
 	}`
 	parsed := resolveAndParse(t, jsonCard(t, source))
-	content, ok := elementContent(parsed.Parts, part.RoleLorebookEntries)
-	if !ok {
-		t.Fatal("the book did not become content")
+	for index := range parsed.Parts {
+		if parsed.Parts[index].Role == part.RoleDescription {
+			parsed.Parts[index].Content = part.Prose{Text: "Quieter than she was."}
+		}
 	}
-	entries := content.(part.EntryTable).Entries
-
-	written := map[string]json.RawMessage{
-		"name":        json.RawMessage(`"Ana"`),
-		"description": json.RawMessage(`"Quieter than she was."`),
-		"first_mes":   json.RawMessage(`"Hello"`),
-		"character_book": bookAsWritten(t, entries,
-			map[string]json.RawMessage{"name": json.RawMessage(`"Ana's world"`)}),
-	}
-	if err := RestorePreserved(written, entries, parsed.Remainder); err != nil {
-		t.Fatalf("restore preserved data: %v", err)
-	}
+	written := rewritten(t, parsed)
 
 	original := cardBody(t, source)
 	for _, key := range []string{"tags", "creation_date"} {
@@ -93,13 +84,12 @@ func TestDeletedEntryTakesItsData(t *testing.T) {
 	content, _ := elementContent(parsed.Parts, part.RoleLorebookEntries)
 	entries := content.(part.EntryTable).Entries
 
-	kept := entries[1:]
-	written := map[string]json.RawMessage{
-		"character_book": bookAsWritten(t, kept, map[string]json.RawMessage{}),
+	for index := range parsed.Parts {
+		if parsed.Parts[index].Role == part.RoleLorebookEntries {
+			parsed.Parts[index].Content = part.EntryTable{Entries: entries[1:]}
+		}
 	}
-	if err := RestorePreserved(written, kept, parsed.Remainder); err != nil {
-		t.Fatalf("restore preserved data: %v", err)
-	}
+	written := rewritten(t, parsed)
 	var restored []map[string]json.RawMessage
 	if err := json.Unmarshal(keys.Object(written["character_book"])["entries"], &restored); err != nil {
 		t.Fatalf("read the restored entries: %v", err)
@@ -112,34 +102,12 @@ func TestDeletedEntryTakesItsData(t *testing.T) {
 	}
 }
 
-func bookAsWritten(
-	t *testing.T,
-	entries []part.Entry,
-	book map[string]json.RawMessage,
-) json.RawMessage {
+func rewritten(t *testing.T, parsed format.Parsed) map[string]json.RawMessage {
 	t.Helper()
-	written := make([]map[string]json.RawMessage, len(entries))
-	for index, entry := range entries {
-		keys, err := json.Marshal(entry.Keys)
-		if err != nil {
-			t.Fatalf("write entry keys: %v", err)
-		}
-		text, err := json.Marshal(entry.Text)
-		if err != nil {
-			t.Fatalf("write entry text: %v", err)
-		}
-		written[index] = map[string]json.RawMessage{"keys": keys, "content": text}
-	}
-	entriesJSON, err := json.Marshal(written)
-	if err != nil {
-		t.Fatalf("write entries: %v", err)
-	}
-	book["entries"] = entriesJSON
-	body, err := json.Marshal(book)
-	if err != nil {
-		t.Fatalf("write book: %v", err)
-	}
-	return body
+	file := write(t, CCv3Module{}, format.ExportWork{
+		Type: Type, Header: parsed.Header, Parts: parsed.Parts, Preserved: parsed.Remainder,
+	})
+	return writtenBody(t, file.Body, V3)
 }
 
 func cardBody(t *testing.T, source string) map[string]json.RawMessage {

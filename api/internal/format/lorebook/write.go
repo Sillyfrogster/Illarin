@@ -4,91 +4,76 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/book"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
-	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
-func (Module) Write(_ context.Context, work format.ExportWork) (format.MainFile, error) {
-	entries := bookEntries(work)
-	body := map[string]json.RawMessage{
-		"name":     keys.Must(work.Header.Name),
-		entriesKey: keys.Must(book.Write(entries)),
+// SillyTavern finds an entry by its uid, so the uid has to be the key it sits under
+func (m Module) Write(_ context.Context, work format.ExportWork) (format.MainFile, error) {
+	written := book.Write(m.layout, book.Entries(work), keptEntries(work.Preserved))
+	body := make(map[string]json.RawMessage)
+	keys.WriteIfSet(body, nameKey, work.Header.Name != "", work.Header.Name)
+	switch m.layout {
+	case book.SillyTavern:
+		keyed := make(map[string]map[string]json.RawMessage, len(written))
+		for index, fields := range written {
+			fields["uid"] = keys.Must(index)
+			keyed[strconv.Itoa(index)] = fields
+		}
+		body[entriesKey] = keys.Must(keyed)
+	case book.Lumiverse:
+		body["version"], body[markerKey] = keys.Must(1), keys.Must(lumiverseMark)
+		body[entriesKey] = keys.Must(written)
+	default:
+		body[entriesKey] = keys.Must(written)
 	}
-	if err := restorePreserved(body, entries, work.Preserved); err != nil {
-		return format.MainFile{}, err
-	}
+	m.restoreBook(body, work.Preserved)
 	document, err := json.Marshal(body)
 	if err != nil {
-		return format.MainFile{}, fmt.Errorf("write the lorebook: %w", err)
+		return format.MainFile{}, fmt.Errorf("write the %s file: %w", m.id, err)
 	}
-	return format.MainFile{
-		Body: document, MediaType: "application/json", Extension: ".json",
-	}, nil
+	return format.MainFile{Body: document, MediaType: "application/json", Extension: ".json"}, nil
 }
 
-func bookEntries(work format.ExportWork) []part.Entry {
-	content, ok := work.Content(part.RoleLorebookEntries)
-	if !ok {
-		return nil
-	}
-	table, isTable := content.(part.EntryTable)
-	if !isTable {
-		return nil
-	}
-	return table.Entries
-}
-
-func restorePreserved(
-	body map[string]json.RawMessage,
-	entries []part.Entry,
-	rows []format.Remainder,
-) error {
-	extensions := keys.Object(body[extensionsKey])
-	written, err := writtenEntries(body)
-	if err != nil {
-		return err
-	}
-	position := make(map[uuid.UUID]int, len(entries))
-	for index, entry := range entries {
-		position[entry.ID] = index
-	}
-
+func keptEntries(rows []format.Remainder) map[uuid.UUID]book.Kept {
+	kept := make(map[uuid.UUID]book.Kept)
 	for _, row := range rows {
-		var fields map[string]json.RawMessage
-		if json.Unmarshal(row.Payload, &fields) != nil {
-			fields = nil
-		}
-		switch {
-		case row.Owner == format.OwnerWork && row.Namespace == bookNamespace:
-			keys.MergeAbsent(body, fields)
-		case row.Owner == format.OwnerWork:
-			if _, held := extensions[row.Namespace]; !held {
-				extensions[row.Namespace] = row.Payload
-			}
-		case row.Owner == format.OwnerItem && row.Namespace == entryNamespace:
-			index, kept := position[row.OwnerID]
-			if !kept || index >= len(written) {
-				continue
-			}
-			keys.MergeAbsent(written[index], fields)
+		if layout, known := entryNamespaces[row.Namespace]; known && row.Owner == format.OwnerItem {
+			kept[row.OwnerID] = book.Kept{Layout: layout, Fields: keys.Object(row.Payload)}
 		}
 	}
-
-	if len(extensions) > 0 {
-		body[extensionsKey], _ = json.Marshal(extensions)
-	}
-	body[entriesKey], _ = json.Marshal(written)
-	return nil
+	return kept
 }
 
-func writtenEntries(body map[string]json.RawMessage) ([]map[string]json.RawMessage, error) {
-	var entries []map[string]json.RawMessage
-	if err := json.Unmarshal(body[entriesKey], &entries); err != nil {
-		return nil, fmt.Errorf("read the written entries: %w", err)
+// restoreBook leaves Lumiverse's own marker out of other files
+func (m Module) restoreBook(body map[string]json.RawMessage, rows []format.Remainder) {
+	extensions := make(map[string]json.RawMessage)
+	for _, row := range rows {
+		if row.Owner != format.OwnerWork {
+			continue
+		}
+		if row.Namespace != bookNamespace {
+			extensions[row.Namespace] = row.Payload
+			continue
+		}
+		fields := keys.Object(row.Payload)
+		var marker string
+		_ = json.Unmarshal(fields[markerKey], &marker)
+		if m.layout != book.Lumiverse && marker == lumiverseMark {
+			for _, own := range []string{markerKey, "version", "metadata", "exported_at"} {
+				delete(fields, own)
+			}
+		}
+		keys.MergeAbsent(body, fields)
 	}
-	return entries, nil
+	if len(extensions) == 0 {
+		return
+	}
+	held := keys.Object(body[extensionsKey])
+	keys.MergeAbsent(held, extensions)
+	body[extensionsKey] = keys.Must(held)
 }

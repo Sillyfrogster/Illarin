@@ -117,7 +117,7 @@ func TestLorebookIsRead(t *testing.T) {
 	if _, held := preserved(parsed.Remainder, format.OwnerWork, "risuai"); !held {
 		t.Error("the extensions namespace was not preserved as its own namespace")
 	}
-	entry := preservedPayload(t, parsed.Remainder, format.OwnerItem, entryNamespace)
+	entry := preservedPayload(t, parsed.Remainder, format.OwnerItem, Plain.entryNamespace)
 	if _, held := entry["uid"]; !held {
 		t.Error("the entry's own identifier was not preserved beside it")
 	}
@@ -171,7 +171,7 @@ func TestBadEntryFieldIsKept(t *testing.T) {
 func TestBadEntryListRefused(t *testing.T) {
 	t.Parallel()
 	file := document(t, `{"entries": {"0": {"content": "x"}}}`)
-	_, err := Module{}.Parse(context.Background(), file, format.CompatibilityMatch(file.Payloads[0]))
+	_, err := Plain.Parse(context.Background(), file, format.CompatibilityMatch(file.Payloads[0]))
 	if reason, classified := format.FailureOf(err); !classified ||
 		reason != format.FailureMalformedInput {
 		t.Fatalf("parse error = %v, want a malformed input refusal", err)
@@ -181,7 +181,7 @@ func TestBadEntryListRefused(t *testing.T) {
 func TestLorebookSurvivesRoundTrip(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, twoEntries)
-	written, err := Module{}.Write(context.Background(), format.ExportWork{
+	written, err := Plain.Write(context.Background(), format.ExportWork{
 		Type: Type, Header: parsed.Header, Parts: parsed.Parts,
 		Preserved: parsed.Remainder,
 	})
@@ -248,8 +248,9 @@ func TestLorebookLossesAreShown(t *testing.T) {
 			},
 		},
 	})
-	if len(targets) != 1 || targets[0].Format != ID || !targets[0].Recommended {
-		t.Fatalf("offered %+v, want the lorebook format alone and recommended", targets)
+	if len(targets) != 2 || targets[0].Format != ID ||
+		targets[1].Format != SillyTavernID || !targets[1].Recommended {
+		t.Fatalf("offered %+v, want both files, with the one both apps read recommended", targets)
 	}
 	verdicts := make(map[part.Role]format.Verdict)
 	for _, loss := range targets[0].Roles {
