@@ -60,6 +60,7 @@ export const TOOLS: Record<string, Tool> = {
   },
   people: { title: "characters", parts: ["pack_items"] },
   prompts: PROMPTS,
+  regex: SCRIPTS,
   reply: SCRIPTS,
   scripts: SCRIPTS,
   settings: SETTINGS,

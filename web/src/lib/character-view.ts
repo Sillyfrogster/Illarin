@@ -13,6 +13,8 @@ import {
   element,
   fill,
   openings,
+  type Script,
+  scripts,
   shortName,
   spokenLines,
   type Turn,
@@ -39,6 +41,7 @@ export type Chapter = {
 export type CharacterView = PageView & {
   openings: Opening[];
   turns: Turn[];
+  scripts: Script[];
   chapters: Chapter[];
   blank: { role: string; label: string }[];
   // how many greetings and turns the file holds, so a new one goes after them
@@ -165,6 +168,7 @@ export function characterView(work: WorkDetail): CharacterView {
     turns: talk(work)
       .map((turn) => ({ ...turn, text: readable(turn.text) }))
       .filter((turn) => turn.text),
+    scripts: scripts(work).filter((one) => one.find),
     lines: spokenLines(work),
     captions: captionsOf(work),
     notes: notesOf(work, name),

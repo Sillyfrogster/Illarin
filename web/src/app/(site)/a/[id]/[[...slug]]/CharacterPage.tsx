@@ -1,10 +1,8 @@
 import { CharacterFrame } from "@/components/character/CharacterFrame";
-import { Regex } from "@/components/reading/Regex";
-import { Section } from "@/components/work-page/Section";
 import type { WorkDetail } from "@/lib/api/query";
 import { characterView } from "@/lib/character-view";
 import { tokenCount } from "@/lib/page-view";
-import { prose, scripts } from "@/lib/work-view";
+import { prose } from "@/lib/work-view";
 import {
   COMPACT,
   COUNT,
@@ -29,17 +27,9 @@ export function CharacterPage(page: WorkPageProps) {
   const { work } = page;
   const character = characterView(work);
   const { lore, openings } = character;
-  const regex = scripts(work);
   return (
     <WorkPageParts
       {...page}
-      end={
-        regex.length ? (
-          <Section id="regex" title="Regex scripts">
-            <Regex scripts={regex} />
-          </Section>
-        ) : null
-      }
       facts={[
         ...(openings.length
           ? [

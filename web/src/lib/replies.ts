@@ -41,7 +41,9 @@ function patternOf({ find, flags }: Script): RegExp | undefined {
 
 const seen = (one: Script) =>
   one.enabled &&
-  (!one.affects?.length || one.affects.includes("display")) &&
+  (!one.affects?.length ||
+    one.affects.includes("display") ||
+    one.affects.includes("message")) &&
   (!one.targets?.length || one.targets.includes("model_output"));
 
 // a panel is mostly small pieces, while a rule caught by mistake is mostly writing

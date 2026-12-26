@@ -72,7 +72,17 @@ export function openings(
     .filter((one) => one.text);
 }
 
-export type Turn = { at: number; mine: boolean; text: string };
+export type Turn = {
+  at: number;
+  mine: boolean;
+  opens: boolean;
+  text: string;
+};
+
+// cards put this line above each example chat
+export const NEW_CHAT = "<START>";
+export const startsChat = (text: string) =>
+  text.trim().toUpperCase() === NEW_CHAT;
 
 export function talk(work: WorkDetail): Turn[] {
   const name = shortName(work.name);
@@ -82,13 +92,17 @@ export function talk(work: WorkDetail): Turn[] {
         turns?: { speaker: string | null; text: string }[];
       }
     )?.turns ?? [];
-  return turns
-    .map((turn, at) => ({
-      at,
-      mine: /user/i.test(turn.speaker ?? ""),
-      text: fill(turn.text, name).trim(),
-    }))
-    .filter((turn) => turn.text);
+  const lines: Turn[] = [];
+  let opens = false;
+  for (const [at, turn] of turns.entries()) {
+    const text = fill(turn.text, name).trim();
+    if (startsChat(text)) opens = lines.length > 0;
+    else if (text) {
+      lines.push({ at, mine: /user/i.test(turn.speaker ?? ""), opens, text });
+      opens = false;
+    }
+  }
+  return lines;
 }
 
 export function entries(work: WorkDetail): Entry[] {

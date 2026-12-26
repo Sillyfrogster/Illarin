@@ -66,14 +66,12 @@ export async function WorkPageParts({
   children,
   connectedApps,
   creator,
-  end,
   facts,
   others,
   used,
   work,
 }: WorkPageProps & {
   children: (frame: FrameParts) => ReactNode;
-  end?: ReactNode;
   facts: Fact[];
 }) {
   const cover = work.media.find((one) => one.isCover);
@@ -196,28 +194,26 @@ export async function WorkPageParts({
                   ) : null}
                 </>
               ),
-              end: asksAge ? null : (
-                <>
-                  {end}
-                  {work.latestVersion && work.latestVersion.number > 1 ? (
-                    <Section id="versions" title="Versions">
-                      <VersionTimeline
-                        download={
-                          <>
-                            <GetInBar />
-                            <p className="mt-2 text-meta text-mute empty:hidden">
-                              {installedVersionsLine(work)}
-                            </p>
-                          </>
-                        }
-                        typeLabel={TYPE_LABELS[work.type]}
-                        typeName={typeName}
-                        work={light}
-                      />
-                    </Section>
-                  ) : null}
-                </>
-              ),
+              end:
+                !asksAge &&
+                work.latestVersion &&
+                work.latestVersion.number > 1 ? (
+                  <Section id="versions" title="Versions">
+                    <VersionTimeline
+                      download={
+                        <>
+                          <GetInBar />
+                          <p className="mt-2 text-meta text-mute empty:hidden">
+                            {installedVersionsLine(work)}
+                          </p>
+                        </>
+                      }
+                      typeLabel={TYPE_LABELS[work.type]}
+                      typeName={typeName}
+                      work={light}
+                    />
+                  </Section>
+                ) : null,
               inBar:
                 isFrozen(work) || asksAge ? null : work.isOwner ? (
                   <OwnerInBar />

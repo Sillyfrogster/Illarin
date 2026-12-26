@@ -10,6 +10,7 @@ import { CharacterProvider } from "./character-context";
 import { GreetingPictures } from "./GreetingPictures";
 import { Greetings } from "./Greetings";
 import { Lorebook } from "./Lorebook";
+import { Scripts } from "./Scripts";
 
 function partsOf({ chapters, notes, turns }: CharacterView): Parts {
   const parts = new Map(
@@ -29,7 +30,7 @@ export function CharacterFrame({
 }: FrameParts & { character: CharacterView }) {
   const pictures = frame.view.pictures.length;
   const built = useMemo(() => {
-    const { blank, chapters, lore, notes, openings } = character;
+    const { blank, chapters, lore, notes, openings, scripts } = character;
     const written = chapters.length > 0 || notes.length > 0;
     const card: Built[] =
       written || blank.length
@@ -40,6 +41,9 @@ export function CharacterFrame({
     const lorebook = lore.length
       ? [{ id: "lorebook", label: "Lorebook", Draw: Lorebook }]
       : [];
+    const regex = scripts.length
+      ? [{ id: "regex", label: "Regex scripts", Draw: Scripts }]
+      : [];
     const last = (list: Built[]) => list.map((one) => ({ ...one, last: true }));
     const greetings: Built = {
       id: "greetings",
@@ -49,8 +53,8 @@ export function CharacterFrame({
       unlisted: !openings.length,
     };
     if (!openings.length)
-      return [...card, greetings, ...lorebook, ...last(gallery)];
-    return [...card, greetings, ...gallery, ...last(lorebook)];
+      return [...card, greetings, ...lorebook, ...last([...gallery, ...regex])];
+    return [...card, greetings, ...gallery, ...last([...lorebook, ...regex])];
   }, [character, pictures]);
   const parts = useMemo(() => partsOf(character), [character]);
   return (

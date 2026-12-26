@@ -20,17 +20,27 @@ const TARGETS = [
   { value: "user_input", label: "What you write" },
   { value: "slash_command", label: "What a command writes" },
   { value: "lorebook", label: "Lorebook entries" },
+  { value: "reasoning", label: "What the AI thinks" },
 ] as const;
 
 const AFFECTS = [
   { value: "display", label: "What you see" },
   { value: "prompt", label: "What the AI is sent" },
+  { value: "message", label: "The saved message" },
 ] as const;
 
 const toggled = <T,>(all: T[], one: T, on: boolean) =>
   on
     ? [...all.filter((other) => other !== one), one]
     : all.filter((other) => other !== one);
+
+type Affect = (typeof AFFECTS)[number]["value"];
+
+// the saved message covers the other two
+const changed = (all: Affect[], one: Affect, on: boolean): Affect[] =>
+  on && one === "message"
+    ? [one]
+    : toggled(all, one, on).filter((other) => !on || other !== "message");
 
 // a script whose pattern can't be read never runs
 function wrong({ find, flags }: RegexScript): string | undefined {
@@ -76,7 +86,7 @@ export function ScriptForm({
                 key={value}
                 label={label}
                 onCheckedChange={(on) =>
-                  onChange({ affects: toggled(affects, value, on) })
+                  onChange({ affects: changed(affects, value, on) })
                 }
               />
             ))}

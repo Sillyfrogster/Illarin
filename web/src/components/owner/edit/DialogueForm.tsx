@@ -11,6 +11,7 @@ import {
 import { usePage } from "@/components/work-page/page-context";
 import type { DialogueSampleContent } from "@/lib/api/query";
 import { movedTo } from "@/lib/item-list";
+import { NEW_CHAT, startsChat } from "@/lib/work-view";
 import { TextField } from "./fields";
 import type { PartFormProps } from "./PartForm";
 
@@ -39,6 +40,11 @@ export function DialogueForm({
       },
       `${ids[at]} ${Object.keys(part)}`,
     );
+  const add = (speaker: string, text: string) =>
+    onChange(
+      { turns: [...turns, { id: crypto.randomUUID(), speaker, text }] },
+      "add",
+    );
   return (
     <div className="max-w-[46rem]">
       <Sortable
@@ -52,13 +58,19 @@ export function DialogueForm({
           {turns.map((one, at) => (
             <SortableItem id={ids[at]} key={ids[at]}>
               <div className="mb-1 flex items-center gap-1">
-                <Select
-                  aria-label={`Who says line ${at + 1}`}
-                  className="mr-auto w-auto min-w-36"
-                  onValueChange={(speaker) => change(at, { speaker })}
-                  options={speakers}
-                  value={one.speaker}
-                />
+                {startsChat(one.text) ? (
+                  <p className="mr-auto text-ui font-semibold text-ink">
+                    New chat
+                  </p>
+                ) : (
+                  <Select
+                    aria-label={`Who says line ${at + 1}`}
+                    className="mr-auto w-auto min-w-36"
+                    onValueChange={(speaker) => change(at, { speaker })}
+                    options={speakers}
+                    value={one.speaker}
+                  />
+                )}
                 {turns.length > 1 ? (
                   <SortableItemHandle label={`Move line ${at + 1}`} />
                 ) : null}
@@ -76,38 +88,30 @@ export function DialogueForm({
                   <X aria-hidden="true" />
                 </Button>
               </div>
-              <TextField
-                aria-label={`Line ${at + 1}`}
-                className="min-h-0"
-                counted={false}
-                onText={(text) => change(at, { text })}
-                placeholder="What they say"
-                value={one.text}
-              />
+              {startsChat(one.text) ? null : (
+                <TextField
+                  aria-label={`Line ${at + 1}`}
+                  className="min-h-0"
+                  counted={false}
+                  onText={(text) => change(at, { text })}
+                  placeholder="What they say"
+                  value={one.text}
+                />
+              )}
             </SortableItem>
           ))}
         </ol>
       </Sortable>
-      <Button
-        className="mt-6"
-        onClick={() =>
-          onChange(
-            {
-              turns: [
-                ...turns,
-                {
-                  id: crypto.randomUUID(),
-                  speaker: turns.at(-1)?.speaker === YOU ? THEM : YOU,
-                  text: "",
-                },
-              ],
-            },
-            "add",
-          )
-        }
-      >
-        <Plus aria-hidden="true" /> New line
-      </Button>
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Button
+          onClick={() => add(turns.at(-1)?.speaker === YOU ? THEM : YOU, "")}
+        >
+          <Plus aria-hidden="true" /> New line
+        </Button>
+        <Button onClick={() => add("", NEW_CHAT)} variant="ghost">
+          <Plus aria-hidden="true" /> New chat
+        </Button>
+      </div>
     </div>
   );
 }

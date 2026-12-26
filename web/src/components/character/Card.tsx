@@ -92,6 +92,11 @@ function useParts(): Part[] {
           {turns.map((turn, at) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: Turns follow the writing.
             <div className="turn" data-mine={turn.mine} key={at}>
+              {turn.opens ? (
+                <p className="mb-6 flex items-center gap-4 text-ui text-mute after:h-px after:flex-1 after:bg-rule">
+                  New chat
+                </p>
+              ) : null}
               <p className="mb-1 text-ui font-semibold text-mute">
                 {turn.mine ? "You" : short}
               </p>
