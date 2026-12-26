@@ -11,7 +11,7 @@ function work(over: Partial<WorkDetail> = {}): WorkDetail {
     name: "Christine Novak",
     blurb: "She closes the book on a ribbon.",
     tags: [],
-    creator: "nimhloth",
+    creator: "mossy.lantern",
     extensionDependencies: [],
     installedAppVersions: [],
     readerApp: null,
@@ -54,7 +54,7 @@ test("an unlisted work is not indexed", () => {
 test("an adult work is marked as adult", () => {
   const metadata = workMetadata(work({ isNsfw: true, blurb: "" }));
   expect(metadata.other).toEqual({ rating: "adult" });
-  expect(metadata.description).toBe("Character by nimhloth, on Illarin.");
+  expect(metadata.description).toBe("Character by mossy.lantern, on Illarin.");
 });
 
 test("private prompts stay out of metadata", () => {
