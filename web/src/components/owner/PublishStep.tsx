@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { CoverWings } from "@/components/brand/CoverWings";
 import { carry, coverPicture, shownCover } from "@/components/brand/carry";
 import { Wings } from "@/components/brand/Wings";
-import { ChangeList } from "@/components/changes/ChangeList";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { InputCopy } from "@/components/ui/input-copy";
@@ -12,14 +11,12 @@ import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { FIELD } from "@/components/work-page/controls";
 import {
-  compareDraftedChanges,
   publishWork,
   publishWorkVersion,
   type ReadinessItem,
-  type VersionChangeGroup,
   type WorkDetail,
 } from "@/lib/api/query";
-import { cn, focusRing } from "@/lib/cn";
+import { cn } from "@/lib/cn";
 import { useDraftedChanges } from "@/lib/drafted-changes";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
@@ -54,7 +51,6 @@ export function PublishStep({
   const kind = TYPE_LABELS[work.type].toLowerCase();
   const next = (work.latestVersion?.number ?? 0) + 1;
   const [place, setPlace] = useState<Place>(work.visibility);
-  const [groups, setGroups] = useState<VersionChangeGroup[]>([]);
   const [note, setNote] = useState("");
   const [label, setLabel] = useState("");
   const [tell, setTell] = useState(true);
@@ -68,11 +64,6 @@ export function PublishStep({
       (item) => !item.met && item.id !== "adult_content",
     ),
   );
-
-  useEffect(() => {
-    if (!first)
-      void compareDraftedChanges(candidate, work.id).then(setGroups, () => {});
-  }, [candidate, first, work.id]);
 
   async function publish() {
     setBusy(true);
@@ -236,21 +227,6 @@ export function PublishStep({
                       value={label}
                     />
                   </div>
-                  {groups.length ? (
-                    <details className="group/changes">
-                      <summary
-                        className={cn(
-                          "w-fit cursor-pointer rounded-chip text-ui font-semibold text-accent hover:underline",
-                          focusRing,
-                        )}
-                      >
-                        See every change
-                      </summary>
-                      <div className="pt-4">
-                        <ChangeList groups={groups} />
-                      </div>
-                    </details>
-                  ) : null}
                 </>
               )}
               {work.takedown || first ? null : (

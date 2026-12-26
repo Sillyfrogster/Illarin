@@ -4,7 +4,6 @@ import (
 	"errors"
 	"io"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/version"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -60,7 +59,7 @@ type Failure struct {
 
 type Preview struct {
 	Format          string
-	Groups          []version.ChangeGroup
+	Groups          []ChangeGroup
 	Conflicts       []string
 	Unrepresentable []string
 	MissingWording  []string

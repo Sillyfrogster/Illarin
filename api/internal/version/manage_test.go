@@ -267,12 +267,6 @@ func TestWithdrawnVersionIsHidden(t *testing.T) {
 	if directMedia.Code != http.StatusNotFound {
 		t.Fatalf("withdrawn media = %d, want 404", directMedia.Code)
 	}
-	comparison := apitest.Send(t, r, httptest.NewRequest(http.MethodGet,
-		"/v1/works/"+started.ID+"/versions/comparison?from=1&to=2", nil))
-	if comparison.Code != http.StatusOK || !strings.Contains(comparison.Body.String(), "This version was withdrawn.") || strings.Contains(comparison.Body.String(), "Second secret history") {
-		t.Fatalf("withdrawn comparison was not blocked: %d %s", comparison.Code, comparison.Body.String())
-	}
-
 	current := apitest.AuthorizedJSONRequest(t, http.MethodPost,
 		"/v1/works/"+started.ID+"/versions/3/withdraw", `{"explanation":"Not alone."}`, session)
 	if got := apitest.Send(t, r, current); got.Code != http.StatusConflict {

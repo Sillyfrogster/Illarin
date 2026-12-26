@@ -10,12 +10,9 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
-	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
-
-var ErrNoEarlierVersion = errors.New("nothing was recorded before that version")
 
 type Version struct {
 	ID                    uuid.UUID
@@ -42,21 +39,6 @@ func RedactWithdrawn(version *Version) {
 	version.Notes = ""
 	version.NotesEditedAt = nil
 	version.WithdrawnAt = nil
-}
-
-func (v FullVersion) HoldPrompts(
-	ctx context.Context,
-	tx pgx.Tx,
-	workID uuid.UUID,
-	asOwner bool,
-) (bool, error) {
-	if err := private.RestorePrompts(ctx, tx, v.ID, v.Blocks); err != nil {
-		return false, err
-	}
-	if asOwner {
-		return false, nil
-	}
-	return private.ApplyRecordedPolicy(ctx, tx, workID, &v.ID, v.Blocks)
 }
 
 type FullVersion struct {

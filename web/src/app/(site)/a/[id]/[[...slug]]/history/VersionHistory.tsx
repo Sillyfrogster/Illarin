@@ -187,7 +187,6 @@ export function VersionHistory({
                 onChanged={() => void read()}
                 owner={owner}
                 version={shown}
-                versions={listed}
               />
             ) : null}
             {shown && work.hasPrivatePrompts && published ? (

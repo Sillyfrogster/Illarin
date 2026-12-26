@@ -1,13 +1,9 @@
-package version
+package upload
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
-	"fmt"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,237 +12,31 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
-
-var (
-	ErrAccessRequired = errors.New("a comparison needs the reader's access rules")
-)
-
-type ChangeType string
 
 const (
-	ChangeAdded   ChangeType = "addition"
-	ChangeRemoved ChangeType = "removal"
-	ChangeEdited  ChangeType = "change"
+	preservedSubject = "preserved_data"
+	picturesSubject  = "pictures"
 )
 
-type Change struct {
-	Type         ChangeType
-	Name         string
-	Note         string
-	PreviousName string
-	Before       string
-	After        string
-	BeforeMedia  *uuid.UUID
-	AfterMedia   *uuid.UUID
-	BeforeImage  string
-	AfterImage   string
-}
-
-type ChangeGroup struct {
-	Subject string
-	Label   string
-	Changes []Change
-}
-
-type Comparison struct {
-	From          work.Version
-	To            work.Version
-	Groups        []ChangeGroup
-	Unavailable   string
-	PromptsHidden bool
-}
-
-type VersionAccess func(work.Version) string
-
-type ComparisonRequest struct {
-	WorkID         uuid.UUID
-	From           int
-	To             int
-	Access         VersionAccess
-	AsOwner        bool
-	NSFWPreference work.NSFWPreference
-}
-
-const (
-	MetadataSubject     = "metadata"
-	PresentationSubject = "presentation"
-	PreservedSubject    = "preserved_data"
-	PicturesSubject     = "pictures"
-)
-
-func resolveVersions(ctx context.Context, tx pgx.Tx, workID uuid.UUID, from, to int) (int, int, error) {
-	if to == 0 {
-		err := tx.QueryRow(ctx, `
-			select s.number from work_versions s
-			  join works a on a.published_version_id = s.id and a.id = s.work_id
-			 where a.id = $1
-		`, workID).Scan(&to)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return 0, 0, work.ErrNotFound
-		}
-		if err != nil {
-			return 0, 0, fmt.Errorf("read the published version: %w", err)
-		}
-	}
-	if from == 0 {
-		var earlier *int
-		err := tx.QueryRow(ctx, `
-			select max(number) from work_versions where work_id = $1 and number < $2
-		`, workID, to).Scan(&earlier)
-		if err != nil {
-			return 0, 0, fmt.Errorf("read the version before %d: %w", to, err)
-		}
-		if earlier == nil {
-			return 0, 0, work.ErrNoEarlierVersion
-		}
-		from = *earlier
-	}
-	return from, to, nil
-}
-
-func AddressPictures(
-	ctx context.Context,
-	tx pgx.Tx,
-	works *work.Service,
-	in ComparisonRequest,
-	groups []ChangeGroup,
-) error {
-	var flagged *bool
-	if err := tx.QueryRow(ctx,
-		`select is_nsfw from shown_works where id = $1`, in.WorkID).Scan(&flagged); err != nil {
-		return fmt.Errorf("read the work to address its pictures: %w", err)
-	}
-	blurred := flagged != nil && *flagged && in.NSFWPreference != work.NSFWShown
+func (s *Service) addressPictures(groups []ChangeGroup) {
 	for _, group := range groups {
 		for index, change := range group.Changes {
-			if change.BeforeMedia != nil {
-				group.Changes[index].BeforeImage = works.ImageAddress(*change.BeforeMedia, "thumb", blurred, false)
+			if change.beforeMedia != nil {
+				group.Changes[index].BeforeImage = s.works.ImageAddress(*change.beforeMedia, "thumb", false, false)
 			}
-			if change.AfterMedia != nil {
-				group.Changes[index].AfterImage = works.ImageAddress(*change.AfterMedia, "thumb", blurred, false)
+			if change.afterMedia != nil {
+				group.Changes[index].AfterImage = s.works.ImageAddress(*change.afterMedia, "thumb", false, false)
 			}
 		}
 	}
-	return nil
 }
 
-func (s *Service) Compare(ctx context.Context, in ComparisonRequest) (Comparison, error) {
-	if in.Access == nil {
-		return Comparison{}, ErrAccessRequired
-	}
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		return Comparison{}, err
-	}
-	defer tx.Rollback(ctx)
-	from, to, err := resolveVersions(ctx, tx, in.WorkID, in.From, in.To)
-	if err != nil {
-		return Comparison{}, err
-	}
-	earlier, err := work.ReadVersion(ctx, tx, in.WorkID, from)
-	if err != nil {
-		return Comparison{}, err
-	}
-	later, err := work.ReadVersion(ctx, tx, in.WorkID, to)
-	if err != nil {
-		return Comparison{}, err
-	}
-	compared := Comparison{From: earlier.Version, To: later.Version}
-	for _, version := range []work.FullVersion{earlier, later} {
-		if refusal := in.Access(version.Version); refusal != "" {
-			compared.Unavailable = refusal
-			if !in.AsOwner {
-				work.RedactWithdrawn(&compared.From)
-				work.RedactWithdrawn(&compared.To)
-			}
-			return compared, nil
-		}
-	}
-	for _, version := range []work.FullVersion{earlier, later} {
-		hidden, err := version.HoldPrompts(ctx, tx, in.WorkID, in.AsOwner)
-		if err != nil {
-			return Comparison{}, err
-		}
-		compared.PromptsHidden = compared.PromptsHidden || hidden
-	}
-	compared.Groups = compareVersions(earlier, later, s.works.Registry().FileFields(later.Type))
-	if err := AddressPictures(ctx, tx, s.works, in, compared.Groups); err != nil {
-		return Comparison{}, err
-	}
-	return compared, nil
-}
-
-// compareVersions leaves out page edits, which reach readers without a version
-func compareVersions(earlier, later work.FullVersion, fileFields []string) []ChangeGroup {
-	groups := make([]ChangeGroup, 0, 8)
-	groups = AddGroup(groups, MetadataSubject, "Details",
-		compareMetadata(earlier.Metadata, later.Metadata, fileFields))
-	groups = append(groups, compareContent(earlier.Blocks, later.Blocks)...)
-	groups = AddGroup(groups, PresentationSubject, "Page",
-		ComparePresentation(later.Type, earlier.Blocks, later.Blocks))
-	groups = AddGroup(groups, PreservedSubject, "File extras",
-		ComparePreserved(earlier.Preserved, later.Preserved))
-	return groups
-}
-
-func AddGroup(groups []ChangeGroup, subject, label string, changes []Change) []ChangeGroup {
+func addGroup(groups []ChangeGroup, subject, label string, changes []Change) []ChangeGroup {
 	if len(changes) == 0 {
 		return groups
 	}
 	return append(groups, ChangeGroup{Subject: subject, Label: label, Changes: changes})
-}
-
-func compareMetadata(earlier, later work.VersionMetadata, fileFields []string) []Change {
-	changes := make([]Change, 0, 8)
-	for _, field := range []struct {
-		name, before, after string
-		recorded            bool
-	}{
-		{"Name", earlier.Name, later.Name, slices.Contains(fileFields, "name")},
-		{"Blurb", earlier.Blurb, later.Blurb, slices.Contains(fileFields, "blurb")},
-		{"Adult content", nsfwFlag(earlier.IsNSFW), nsfwFlag(later.IsNSFW), true},
-		{"Credited author", earlier.CreditedAuthor, later.CreditedAuthor, true},
-		{"Nickname", earlier.Nickname, later.Nickname, true},
-		{"Version", earlier.WorkVersion, later.WorkVersion, true},
-	} {
-		if change, changed := textChange(field.name, field.before, field.after); changed && field.recorded {
-			changes = append(changes, change)
-		}
-	}
-	if slices.Contains(fileFields, "cover") && !sameMedia(earlier.Cover, later.Cover) {
-		changes = append(changes, Change{
-			Type: mediaChangeType(earlier.Cover, later.Cover), Name: "Cover picture",
-			BeforeMedia: earlier.Cover, AfterMedia: later.Cover,
-		})
-	}
-	return changes
-}
-
-func nsfwFlag(answered *bool) string {
-	if answered == nil {
-		return ""
-	}
-	return strconv.FormatBool(*answered)
-}
-
-func sameMedia(earlier, later *uuid.UUID) bool {
-	if earlier == nil || later == nil {
-		return earlier == later
-	}
-	return *earlier == *later
-}
-
-func mediaChangeType(earlier, later *uuid.UUID) ChangeType {
-	switch {
-	case earlier == nil:
-		return ChangeAdded
-	case later == nil:
-		return ChangeRemoved
-	default:
-		return ChangeEdited
-	}
 }
 
 func textChange(name, before, after string) (Change, bool) {
@@ -283,12 +73,8 @@ func (i versionItem) mediaRef() *uuid.UUID {
 	return &i.media
 }
 
-func compareContent(earlier, later []block.Block) []ChangeGroup {
-	return CompareContentKeyed(earlier, later, nil)
-}
-
-// CompareContentKeyed compares content, matching items whose ids changed by a stable name.
-func CompareContentKeyed(earlier, later []block.Block, names map[uuid.UUID]string) []ChangeGroup {
+// compareContent matches items whose ids changed by the stable names given
+func compareContent(earlier, later []block.Block, names map[uuid.UUID]string) []ChangeGroup {
 	before := contentSubjects(earlier, names)
 	after := contentSubjects(later, names)
 	groups := make([]ChangeGroup, 0, len(before)+len(after))
@@ -297,7 +83,7 @@ func CompareContentKeyed(earlier, later []block.Block, names map[uuid.UUID]strin
 		if label == "" {
 			label = before[subject].label
 		}
-		groups = AddGroup(groups, subject, label, compareItems(before[subject].items, after[subject].items))
+		groups = addGroup(groups, subject, label, compareItems(before[subject].items, after[subject].items))
 	}
 	return groups
 }
@@ -522,7 +308,7 @@ func compareItems(earlier, later []versionItem) []Change {
 		if partner[index] < 0 {
 			changes = append(changes, Change{
 				Type: ChangeAdded, Name: item.name, Note: item.note,
-				After: item.text, AfterMedia: item.mediaRef(),
+				After: item.text, afterMedia: item.mediaRef(),
 			})
 			continue
 		}
@@ -536,7 +322,7 @@ func compareItems(earlier, later []versionItem) []Change {
 		if !taken[index] {
 			changes = append(changes, Change{
 				Type: ChangeRemoved, Name: item.name, Note: item.note,
-				Before: item.text, BeforeMedia: item.mediaRef(),
+				Before: item.text, beforeMedia: item.mediaRef(),
 			})
 		}
 	}
@@ -584,94 +370,12 @@ func editedItem(was, now versionItem) Change {
 		edited.Before, edited.After = was.text, now.text
 	}
 	if was.media != now.media {
-		edited.BeforeMedia, edited.AfterMedia = was.mediaRef(), now.mediaRef()
+		edited.beforeMedia, edited.afterMedia = was.mediaRef(), now.mediaRef()
 	}
 	return edited
 }
 
-func ComparePresentation(workType string, earlier, later []block.Block) []Change {
-	before := blocksByID(earlier)
-	after := blocksByID(later)
-	changes := make([]Change, 0, len(later))
-	for _, holder := range later {
-		was, kept := before[holder.ID]
-		if !kept {
-			changes = append(changes, Change{Type: ChangeAdded, Name: blockName(workType, holder)})
-			continue
-		}
-		changes = append(changes, blockChanges(workType, was, holder)...)
-	}
-	for _, holder := range earlier {
-		if _, kept := after[holder.ID]; !kept {
-			changes = append(changes, Change{Type: ChangeRemoved, Name: blockName(workType, holder)})
-		}
-	}
-	return changes
-}
-
-func blocksByID(blocks []block.Block) map[uuid.UUID]block.Block {
-	held := make(map[uuid.UUID]block.Block, len(blocks))
-	for _, holder := range blocks {
-		held[holder.ID] = holder
-	}
-	return held
-}
-
-func blockChanges(workType string, was, now block.Block) []Change {
-	name := blockName(workType, now)
-	changes := make([]Change, 0, 2)
-	if change, changed := textChange(name+" visibility", shownWord(was.Hidden), shownWord(now.Hidden)); changed {
-		changes = append(changes, change)
-	}
-	priorElements := make(map[uuid.UUID]block.Element, len(was.Elements))
-	for _, element := range was.Elements {
-		priorElements[element.ID] = element
-	}
-	for _, element := range now.Elements {
-		prior, kept := priorElements[element.ID]
-		if !kept || prior.Options == element.Options {
-			continue
-		}
-		changes = append(changes, Change{
-			Type: ChangeEdited, Name: element.Label() + " display",
-			Before: optionWords(prior.Options), After: optionWords(element.Options),
-		})
-	}
-	return changes
-}
-
-func blockName(workType string, holder block.Block) string {
-	definitions, known := block.Definitions(workType)
-	if !known {
-		return string(holder.Definition)
-	}
-	for _, definition := range definitions {
-		if definition.ID == holder.Definition {
-			return definition.Title
-		}
-	}
-	return string(holder.Definition)
-}
-
-func shownWord(hidden bool) string {
-	if hidden {
-		return "hidden"
-	}
-	return "shown"
-}
-
-func optionWords(options block.Options) string {
-	words := make([]string, 0, 2)
-	if options.Display != "" {
-		words = append(words, string(options.Display))
-	}
-	if options.ItemSize != "" {
-		words = append(words, string(options.ItemSize))
-	}
-	return strings.Join(words, " ")
-}
-
-func ComparePreserved(earlier, later []work.VersionPreserved) []Change {
+func comparePreserved(earlier, later []work.VersionPreserved) []Change {
 	before := preservedDigests(earlier)
 	after := preservedDigests(later)
 	namespaces := make([]string, 0, len(before)+len(after))

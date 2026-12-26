@@ -36,7 +36,7 @@ Features, one per thing the product has:
 - `page` — a work's page and its listings: details, visibility, following,
   deletion, browse, preserved data.
 - `block` — the page's blocks and elements; `block/edit` saves changes to them.
-- `version` — versions, drafted changes, history, comparison.
+- `version` — versions, drafted changes, history.
 - `upload` — reading a file in, found images, replacement preview.
 - `download` — formats, the main file, download records, format comparison.
 - `image` — the pictures a work, a profile or a post owns.

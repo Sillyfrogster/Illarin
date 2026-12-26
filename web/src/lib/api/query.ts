@@ -16,6 +16,8 @@ import type {
   BlogWorkspace,
   BrowseCursor,
   BrowseWork,
+  Change,
+  ChangeGroup,
   ColorSetContent,
   DeletedWork,
   DeletedWorkList,
@@ -65,9 +67,6 @@ import type {
   TypedValue,
   UploadOperation,
   VariableSchemaContent,
-  VersionChange,
-  VersionChangeGroup,
-  VersionComparison,
   WorkConnectedApp,
   WorkConnectedAppList,
   WorkDetail,
@@ -81,6 +80,8 @@ import type {
   WriterResponse,
 } from "./shapes";
 export type {
+  Change,
+  ChangeGroup,
   AppName,
   AppFormat,
   WorkDetail,
@@ -133,9 +134,6 @@ export type {
   SuggestedCreator,
   TypedValue,
   VariableSchemaContent,
-  VersionChange,
-  VersionChangeGroup,
-  VersionComparison,
 };
 
 export type LorebookEntry = EntryTableContent["entries"][number];
@@ -367,20 +365,6 @@ export async function saveWorkPart(
   );
   if (error)
     throw writeRefusal(error, "Your changes weren’t saved. Try again.");
-}
-
-export async function compareDraftedChanges(
-  candidate: Candidate,
-  workId: string,
-) {
-  const { data, error } = await api<VersionChangeGroup[]>(
-    "GET",
-    `/v1/works/${workId}/versions/drafted-changes`,
-    { candidate, cache: "no-store" },
-  );
-  if (error || !data)
-    throw writeRefusal(error, "Could not load your changes. Try again.");
-  return data;
 }
 
 // goes through Illarin, since a browser may not read another site's picture
@@ -691,46 +675,6 @@ export async function fetchRecordedVersionDownloads(
       offered: null,
       refusal: "This version is not available to download.",
       retry: false,
-    };
-  }
-  return unreadable;
-}
-
-export async function compareWorkVersions(
-  id: string,
-  from: number,
-  to: number,
-  cookie?: string,
-): Promise<
-  { compared: VersionComparison } | { compared: null; refusal: string }
-> {
-  const unreadable = {
-    compared: null,
-    refusal: "That comparison could not be read. Try again.",
-  } as const;
-  let data: VersionComparison | undefined;
-  let response: Response;
-  try {
-    ({ data, response } = await api<VersionComparison>(
-      "GET",
-      `/v1/works/${id}/versions/comparison`,
-      { query: { from, to }, headers: cookie ? { cookie } : undefined },
-    ));
-  } catch {
-    return unreadable;
-  }
-  if (data) return { compared: data };
-  if (response.status === 409) {
-    return {
-      compared: null,
-      refusal:
-        "This is the first recorded version, so there is no earlier version to compare it with.",
-    };
-  }
-  if (response.status === 404) {
-    return {
-      compared: null,
-      refusal: "That version is not available to read.",
     };
   }
   return unreadable;

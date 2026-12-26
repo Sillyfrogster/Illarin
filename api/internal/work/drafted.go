@@ -44,7 +44,9 @@ func (s *Service) workDigest(ctx context.Context, tx pgx.Tx, version FullVersion
 			}
 			if prompts, ok := element.Content.(block.PromptList); ok {
 				for _, fragment := range prompts.Fragments {
-					fmt.Fprintf(whole, "private\x00%t\n", fragment.Private)
+					if fragment.Private {
+						fmt.Fprintf(whole, "private\x00%s\n", fragment.ID)
+					}
 				}
 			}
 			if element.Role == block.RoleCreatorNotes {

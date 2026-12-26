@@ -107,12 +107,10 @@ packages:
     preserve_comments: "none"
     frontmatter: |
       import type { WorkPart } from "./block";
-      import type { VersionChangeGroup } from "./version";
       import type { AppName } from "./work";
     type_mappings:
       time.Time: "string"
       uuid.UUID: "string"
-      version.VersionChangeGroup: "VersionChangeGroup"
       page.AppName: "AppName"
       block.WorkPart: "WorkPart"
     include_files:

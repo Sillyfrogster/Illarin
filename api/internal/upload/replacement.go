@@ -13,7 +13,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
-	"github.com/Sillyfrogster/Illarin/api/internal/version"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -130,18 +129,11 @@ func (s *Service) replacementPreview(ctx context.Context, tx pgx.Tx, workID uuid
 	if err != nil {
 		return Preview{}, err
 	}
-	groups := version.CompareContentKeyed(working, arriving, names)
-	groups = version.AddGroup(groups, version.PresentationSubject, "Page",
-		version.ComparePresentation(prepared.Type, working, arriving))
-	groups = version.AddGroup(groups, version.PreservedSubject, "File extras",
-		version.ComparePreserved(asVersionPreserved(currentRemainder), asVersionPreserved(prepared.Remainder)))
-	groups = version.AddGroup(groups, version.PicturesSubject, "Pictures",
-		comparePictureSets(currentImages, incomingImages))
-	if err := version.AddressPictures(ctx, tx, s.works, version.ComparisonRequest{
-		WorkID: workID, NSFWPreference: work.NSFWShown,
-	}, groups); err != nil {
-		return Preview{}, err
-	}
+	groups := compareContent(working, arriving, names)
+	groups = addGroup(groups, preservedSubject, "File extras",
+		comparePreserved(asVersionPreserved(currentRemainder), asVersionPreserved(prepared.Remainder)))
+	groups = addGroup(groups, picturesSubject, "Pictures", comparePictureSets(currentImages, incomingImages))
+	s.addressPictures(groups)
 
 	conflicts := replacementConflicts(working, public, arriving,
 		currentRemainder, publicRemainder, prepared.Remainder,
@@ -247,7 +239,7 @@ func asVersionPreserved(records []format.Remainder) []work.VersionPreserved {
 	return held
 }
 
-func comparePictureSets(current, incoming []uuid.UUID) []version.Change {
+func comparePictureSets(current, incoming []uuid.UUID) []Change {
 	held := make(map[uuid.UUID]bool, len(current))
 	for _, id := range current {
 		held[id] = true
@@ -256,15 +248,15 @@ func comparePictureSets(current, incoming []uuid.UUID) []version.Change {
 	for _, id := range incoming {
 		arriving[id] = true
 	}
-	changes := make([]version.Change, 0)
+	changes := make([]Change, 0)
 	for _, id := range incoming {
 		if !held[id] {
-			changes = append(changes, version.Change{Type: version.ChangeAdded, Name: "Picture", AfterMedia: &id})
+			changes = append(changes, Change{Type: ChangeAdded, Name: "Picture", afterMedia: &id})
 		}
 	}
 	for _, id := range current {
 		if !arriving[id] {
-			changes = append(changes, version.Change{Type: version.ChangeRemoved, Name: "Picture", BeforeMedia: &id})
+			changes = append(changes, Change{Type: ChangeRemoved, Name: "Picture", beforeMedia: &id})
 		}
 	}
 	return changes
@@ -302,10 +294,10 @@ func replacementConflicts(
 	}
 	if !reflect.DeepEqual(currentRemainder, incomingRemainder) &&
 		!reflect.DeepEqual(publicRemainder, currentRemainder) {
-		conflicts = append(conflicts, version.PreservedSubject)
+		conflicts = append(conflicts, preservedSubject)
 	}
 	if !sameImageSet(publicImages, currentImages) && !sameImageSet(currentImages, incomingImages) {
-		conflicts = append(conflicts, version.PicturesSubject)
+		conflicts = append(conflicts, picturesSubject)
 	}
 	slices.Sort(conflicts)
 	return conflicts
@@ -404,13 +396,15 @@ func mergeReplacementBlocks(existing, incoming []block.Block, supplied []block.R
 		replacement.ID = holder.ID
 		replacement.Hidden = holder.Hidden
 		for _, prior := range holder.Elements {
-			if decisions[string(prior.Role)] != "keep" {
-				continue
-			}
 			at := slices.IndexFunc(replacement.Elements, func(one block.Element) bool { return one.Role == prior.Role })
-			if at < 0 {
+			switch {
+			case decisions[string(prior.Role)] != "keep":
+				if at >= 0 {
+					replacement.Elements[at].Options = prior.Options
+				}
+			case at < 0:
 				replacement.Elements = append(replacement.Elements, prior)
-			} else {
+			default:
 				replacement.Elements[at] = prior
 			}
 		}

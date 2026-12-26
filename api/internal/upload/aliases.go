@@ -27,12 +27,18 @@ var (
 	uploadedWorkAliases = map[string]string{"type": "kind", "visibility": "discovery"}
 	createWorkAliases   = map[string]string{"visibility": "discovery"}
 	startWorkAliases    = map[string]string{"type": "kind"}
+	changeAliases       = map[string]string{"type": "kind"}
 	acceptanceAliases   = map[string]string{"makePromptsPublic": "exposeProtected"}
 )
 
 func (w Work) MarshalJSON() ([]byte, error) {
 	type plain Work
 	return api.MarshalAliased(plain(w), uploadedWorkAliases)
+}
+
+func (c Change) MarshalJSON() ([]byte, error) {
+	type plain Change
+	return api.MarshalAliased(plain(c), changeAliases)
 }
 
 // aliasUploadKeys repeats an upload's answer under the key it had before the rename

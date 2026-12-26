@@ -8,33 +8,33 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import type { VersionChange, VersionChangeGroup } from "@/lib/api/query";
+import type { Change, ChangeGroup } from "@/lib/api/query";
 import { cn } from "@/lib/cn";
 import { wordDiff } from "@/lib/text-diff";
 
-const MARKS: Record<VersionChange["type"], string> = {
+const MARKS: Record<Change["type"], string> = {
   addition: "Added",
   removal: "Removed",
   change: "Changed",
 };
 
-const MARK_TONES: Record<VersionChange["type"], string> = {
+const MARK_TONES: Record<Change["type"], string> = {
   addition: "text-accent",
   removal: "text-stop",
   change: "text-mute",
 };
 
-export function ChangeList({ groups }: { groups: VersionChangeGroup[] }) {
+export function ChangeList({ groups }: { groups: ChangeGroup[] }) {
   return (
     <div className="grid gap-6">
       {groups.map((group) => (
-        <ChangeGroup group={group} key={group.subject} />
+        <Group group={group} key={group.subject} />
       ))}
     </div>
   );
 }
 
-function ChangeGroup({ group }: { group: VersionChangeGroup }) {
+function Group({ group }: { group: ChangeGroup }) {
   return (
     <section>
       <h4 className="text-meta font-medium text-mute">{group.label}</h4>
@@ -49,13 +49,7 @@ function ChangeGroup({ group }: { group: VersionChangeGroup }) {
   );
 }
 
-function ChangeRow({
-  change,
-  subject,
-}: {
-  change: VersionChange;
-  subject: string;
-}) {
+function ChangeRow({ change, subject }: { change: Change; subject: string }) {
   const hasText = Boolean(change.before || change.after);
   const hasImage = Boolean(change.beforeImage || change.afterImage);
 

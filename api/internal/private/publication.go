@@ -12,53 +12,36 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// ApplyPublishedPolicy keeps a published private prompt private until the change is published too
 func ApplyPublishedPolicy(ctx context.Context, q db.DBTX, workID uuid.UUID, blocks []block.Block) error {
 	if err := restorePrompts(ctx, q, "shown_of($1)", workID, blocks); err != nil {
 		return err
 	}
-	_, err := ApplyRecordedPolicy(ctx, q, workID, nil, blocks)
-	return err
-}
-
-// a prompt that was published as private stays private until the change is published too
-func ApplyRecordedPolicy(
-	ctx context.Context,
-	q db.DBTX,
-	workID uuid.UUID,
-	versionID *uuid.UUID,
-	blocks []block.Block,
-) (bool, error) {
 	published, err := promptsIn(ctx, q, workID, block.ReadShown)
 	if err != nil {
-		return false, err
+		return err
 	}
-	uncertain, err := markCurrentPrivacy(ctx, q, workID, versionID, blocks, published)
-	if err != nil {
-		return false, err
+	if err := markCurrentPrivacy(ctx, q, workID, blocks, published); err != nil {
+		return err
 	}
 	forEachFragment(blocks, func(fragment *block.PromptFragment) {
 		if fragment.Private {
 			fragment.Text = ""
 		}
 	})
-	return uncertain, nil
+	return nil
 }
 
 func markCurrentPrivacy(
 	ctx context.Context,
 	q db.DBTX,
 	workID uuid.UUID,
-	versionID *uuid.UUID,
 	blocks []block.Block,
 	published map[uuid.UUID]promptState,
-) (bool, error) {
+) error {
 	current, err := promptsIn(ctx, q, workID, block.ReadWorking)
 	if err != nil {
-		return false, err
-	}
-	settled, standsFor, err := correspondence(ctx, q, workID, versionID)
-	if err != nil {
-		return false, err
+		return err
 	}
 	recorded := map[uuid.UUID]bool{}
 	forEachFragment(blocks, func(fragment *block.PromptFragment) {
@@ -67,19 +50,15 @@ func markCurrentPrivacy(
 	isPrivate := func(id uuid.UUID) bool { return current[id].isPrivate || published[id].isPrivate }
 	uncertain := false
 	for id := range current {
-		if isPrivate(id) && !recorded[id] && !settled[id] {
+		if isPrivate(id) && !recorded[id] {
 			uncertain = true
 		}
 	}
 	forEachFragment(blocks, func(fragment *block.PromptFragment) {
 		_, matched := current[fragment.ID]
-		held := isPrivate(fragment.ID)
-		if stands, answered := standsFor[fragment.ID]; answered {
-			matched, held = true, isPrivate(stands) || published[fragment.ID].isPrivate
-		}
-		fragment.Private = uncertain || held || (!matched && fragment.Private)
+		fragment.Private = uncertain || isPrivate(fragment.ID) || (!matched && fragment.Private)
 	})
-	return uncertain, nil
+	return nil
 }
 
 // PrepareRestoration keeps private every prompt that is private now or was when the version was made
@@ -97,7 +76,7 @@ func PrepareRestoration(
 	forEachFragment(blocks, func(fragment *block.PromptFragment) {
 		wasPrivate[fragment.ID] = fragment.Private
 	})
-	if _, err := markCurrentPrivacy(ctx, tx, workID, &versionID, blocks, nil); err != nil {
+	if err := markCurrentPrivacy(ctx, tx, workID, blocks, nil); err != nil {
 		return err
 	}
 	privateValues := map[uuid.UUID]promptValue{}
@@ -224,20 +203,6 @@ func ReplacementMakesPublic(
 	return exposed, rows.Err()
 }
 
-func PrivatePromptNames(ctx context.Context, q db.DBTX, workID uuid.UUID) (map[uuid.UUID]string, error) {
-	current, err := promptsIn(ctx, q, workID, block.ReadWorking)
-	if err != nil {
-		return nil, err
-	}
-	isPrivate := map[uuid.UUID]string{}
-	for id, prompt := range current {
-		if prompt.isPrivate {
-			isPrivate[id] = prompt.name
-		}
-	}
-	return isPrivate, nil
-}
-
 type promptState struct {
 	isPrivate bool
 	name      string
@@ -258,38 +223,6 @@ func promptsIn(
 		found[fragment.ID] = promptState{isPrivate: fragment.Private, name: PromptName(*fragment)}
 	})
 	return found, nil
-}
-
-func correspondence(
-	ctx context.Context,
-	q db.DBTX,
-	workID uuid.UUID,
-	versionID *uuid.UUID,
-) (map[uuid.UUID]bool, map[uuid.UUID]uuid.UUID, error) {
-	rows, err := q.Query(ctx, `
-		select match.current_fragment_id, match.recorded_fragment_id
-		  from work_version_prompt_matches match
-		  join works owner on owner.id = $1
-		 where match.version_id = coalesce($2, owner.published_version_id)
-	`, workID, versionID)
-	if err != nil {
-		return nil, nil, fmt.Errorf("read recorded prompt correspondence: %w", err)
-	}
-	defer rows.Close()
-	settled := map[uuid.UUID]bool{}
-	standsFor := map[uuid.UUID]uuid.UUID{}
-	for rows.Next() {
-		var current uuid.UUID
-		var recorded *uuid.UUID
-		if err := rows.Scan(&current, &recorded); err != nil {
-			return nil, nil, fmt.Errorf("read a recorded prompt match: %w", err)
-		}
-		settled[current] = true
-		if recorded != nil {
-			standsFor[*recorded] = current
-		}
-	}
-	return settled, standsFor, rows.Err()
 }
 
 func forEachFragment(blocks []block.Block, visit func(*block.PromptFragment)) {

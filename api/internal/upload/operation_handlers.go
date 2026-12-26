@@ -12,7 +12,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
-	"github.com/Sillyfrogster/Illarin/api/internal/version"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/gin-gonic/gin"
 )
@@ -282,7 +281,7 @@ func toAPIUpload(operation Operation) gin.H {
 	}
 	if operation.Preview != nil {
 		response["preview"] = gin.H{
-			"format": operation.Preview.Format, "groups": version.ToChangeGroups(operation.Preview.Groups),
+			"format": operation.Preview.Format, "groups": operation.Preview.Groups,
 			"conflicts":       nonNilStrings(operation.Preview.Conflicts),
 			"unrepresentable": nonNilStrings(operation.Preview.Unrepresentable),
 			"missingWording":  nonNilStrings(operation.Preview.MissingWording),

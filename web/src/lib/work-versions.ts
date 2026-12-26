@@ -46,15 +46,6 @@ export function isLongNote(notes: string): boolean {
   return notes.length > NOTE_FOLD;
 }
 
-export function earlierVersions(
-  versions: RecordedVersion[],
-  version: RecordedVersion,
-): RecordedVersion[] {
-  return versions
-    .filter((one) => one.number < version.number)
-    .sort((one, other) => other.number - one.number);
-}
-
 export function versionAnchor(version: RecordedVersion): string {
   return `version-${version.number}`;
 }

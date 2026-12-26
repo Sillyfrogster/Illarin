@@ -52,28 +52,6 @@ func (s *Service) VersionHistory(
 	return history, rows.Err()
 }
 
-func (s *Service) CompareVersions(
-	ctx context.Context,
-	workID uuid.UUID,
-	viewerID *uuid.UUID,
-	from, to int,
-	preference work.NSFWPreference,
-) (Comparison, error) {
-	owner, err := s.readerRole(ctx, workID, viewerID)
-	if err != nil {
-		return Comparison{}, err
-	}
-	return s.Compare(ctx, ComparisonRequest{
-		WorkID: workID, From: from, To: to, AsOwner: owner, NSFWPreference: preference,
-		Access: func(version work.Version) string {
-			if version.WithdrawnAt != nil && !owner {
-				return "This version was withdrawn."
-			}
-			return ""
-		},
-	})
-}
-
 func (s *Service) readerRole(
 	ctx context.Context,
 	workID uuid.UUID,
@@ -90,7 +68,7 @@ func (s *Service) readerRole(
 		return false, work.ErrNotFound
 	}
 	if err != nil {
-		return false, fmt.Errorf("read the work to compare: %w", err)
+		return false, fmt.Errorf("read who may see the versions: %w", err)
 	}
 	return owner, nil
 }

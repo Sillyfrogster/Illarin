@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import {
   correctWorkVersionNotes,
   type RecordedVersion,
@@ -23,7 +22,6 @@ import type { Candidate } from "@/lib/drafted-changes";
 import { versionTag } from "@/lib/version-label";
 import { workHref } from "@/lib/work-url";
 import {
-  earlierVersions,
   isLongNote,
   isWithdrawn,
   versionAnchor,
@@ -31,7 +29,6 @@ import {
   versionSummary,
   versionTitle,
 } from "@/lib/work-versions";
-import { VersionChanges } from "./VersionChanges";
 
 export type HistoryOwner = {
   workName: string;
@@ -47,12 +44,10 @@ const downloadedLine = (times: number) =>
       ? `Downloaded ${times.toLocaleString("en-US")} times`
       : "No downloads yet";
 
-/** Shows a version's notes, changes, downloads and owner controls. */
 export function VersionDetail({
   workId,
   typeName,
   version,
-  versions,
   current,
   download,
   onChanged,
@@ -61,15 +56,11 @@ export function VersionDetail({
   workId: string;
   typeName: string;
   version: RecordedVersion;
-  versions: RecordedVersion[];
   current: boolean;
   download: ReactNode;
   onChanged: () => void;
   owner: HistoryOwner;
 }) {
-  const earlier = earlierVersions(versions, version);
-  const [baseline, setBaseline] = useState(earlier[0]?.number ?? 0);
-  const against = earlier.find((one) => one.number === baseline);
   const withdrawn = isWithdrawn(version);
 
   return (
@@ -109,9 +100,7 @@ export function VersionDetail({
           <p className="text-prose text-mute">
             {version.withdrawalExplanation}
           </p>
-          <p className="mt-3 text-meta text-mute">
-            Its content, comparisons and downloads are unavailable.
-          </p>
+          <p className="mt-3 text-meta text-mute">You can’t download it.</p>
         </div>
       ) : (
         <>
@@ -119,41 +108,6 @@ export function VersionDetail({
             {versionSummary(version, typeName)}
           </p>
           {version.notes ? <Note notes={version.notes} /> : null}
-
-          <section
-            aria-labelledby={`${versionAnchor(version)}-changes`}
-            className="mt-8 border-t border-rule pt-6"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-              <h4
-                className="text-section font-medium text-ink"
-                id={`${versionAnchor(version)}-changes`}
-              >
-                What changed
-              </h4>
-              {against ? (
-                <Baseline
-                  chosen={baseline}
-                  earlier={earlier}
-                  onChoose={setBaseline}
-                  version={version}
-                />
-              ) : null}
-            </div>
-            {against ? (
-              <VersionChanges
-                workId={workId}
-                from={baseline}
-                typeName={typeName}
-                to={version.number}
-              />
-            ) : (
-              <p className="mt-3 max-w-[60ch] text-meta text-mute">
-                This is the first recorded version, so there is no earlier
-                version to compare it with.
-              </p>
-            )}
-          </section>
         </>
       )}
 
@@ -382,36 +336,6 @@ function ActionRow({
         Cancel
       </Button>
     </div>
-  );
-}
-
-function Baseline({
-  earlier,
-  chosen,
-  version,
-  onChoose,
-}: {
-  earlier: RecordedVersion[];
-  chosen: number;
-  version: RecordedVersion;
-  onChoose: (number: number) => void;
-}) {
-  const field = `baseline-${version.number}`;
-
-  return (
-    <p className="flex flex-wrap items-center gap-2 text-meta text-mute">
-      <label htmlFor={field}>Since</label>
-      <Select
-        className="h-control-compact w-auto text-meta"
-        id={field}
-        onValueChange={(number) => onChoose(Number(number))}
-        options={earlier.map((one) => ({
-          value: String(one.number),
-          label: `${versionTitle(one)} · ${versionDate(one)}`,
-        }))}
-        value={String(chosen)}
-      />
-    </p>
   );
 }
 

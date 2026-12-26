@@ -3,7 +3,6 @@ package upload
 import (
 	"time"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/version"
 	"github.com/google/uuid"
 )
 
@@ -78,13 +77,40 @@ const (
 )
 
 type ReplacementPreview struct {
-	Conflicts       []string                     `json:"conflicts"`
-	Format          string                       `json:"format"`
-	Groups          []version.VersionChangeGroup `json:"groups"`
-	MissingWording  []string                     `json:"missingWording"`
-	PrivatePrompts  int                          `json:"privatePrompts"`
-	Unrepresentable []string                     `json:"unrepresentable"`
+	Conflicts       []string      `json:"conflicts"`
+	Format          string        `json:"format"`
+	Groups          []ChangeGroup `json:"groups"`
+	MissingWording  []string      `json:"missingWording"`
+	PrivatePrompts  int           `json:"privatePrompts"`
+	Unrepresentable []string      `json:"unrepresentable"`
 }
+
+type ChangeGroup struct {
+	Subject string   `json:"subject"`
+	Label   string   `json:"label"`
+	Changes []Change `json:"changes"`
+}
+
+type Change struct {
+	Type         ChangeType `json:"type"`
+	Name         string     `json:"name"`
+	Note         string     `json:"note,omitempty"`
+	PreviousName string     `json:"previousName,omitempty"`
+	Before       string     `json:"before,omitempty"`
+	After        string     `json:"after,omitempty"`
+	BeforeImage  string     `json:"beforeImage,omitempty"`
+	AfterImage   string     `json:"afterImage,omitempty"`
+	beforeMedia  *uuid.UUID
+	afterMedia   *uuid.UUID
+}
+
+type ChangeType string
+
+const (
+	ChangeAdded   ChangeType = "addition"
+	ChangeRemoved ChangeType = "removal"
+	ChangeEdited  ChangeType = "change"
+)
 
 type CreateWorkRequest struct {
 	Blurb      *string                      `json:"blurb,omitempty"`

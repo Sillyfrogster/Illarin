@@ -53,7 +53,7 @@ func Register(r *gin.Engine, s apitest.Services, d api.Deadlines) error {
 	notify.Register(routes, notify.NewHandlers(s.Notifications))
 	page.Register(routes, page.NewHandlers(s.Pages, s.Accounts, s.Sends, s.Notifications))
 	edit.Register(routes, edit.NewHandlers(s.Blocks))
-	version.Register(routes, version.NewHandlers(s.Versions, s.Accounts))
+	version.Register(routes, version.NewHandlers(s.Versions))
 	upload.Register(routes, upload.NewHandlers(s.Uploads, s.Pages, s.MaxUploadBytes))
 	upload.RegisterGitHubReleases(routes, s.GitHubReleases)
 	download.Register(routes, downloads)
