@@ -8,7 +8,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/staff"
 )
 
-func TestErasingAWorkTakesItsFilesEverywhereAndKeepsThemOut(t *testing.T) {
+func TestErasedFilesStayGone(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	helper := stack.moderator(t)

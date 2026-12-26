@@ -17,7 +17,7 @@ import (
 
 const creatorHandle = "moon.creator"
 
-func TestFeaturingRefusesADraftAnUnlistedWorkAndAnotherCreatorsWork(t *testing.T) {
+func TestOnlyOwnPublicWorksFeatured(t *testing.T) {
 	t.Parallel()
 	s := newPortfolioStack(t)
 	draft := apitest.StartCharacter(t, s.router, s.creator).ID
@@ -33,7 +33,7 @@ func TestFeaturingRefusesADraftAnUnlistedWorkAndAnotherCreatorsWork(t *testing.T
 	}
 }
 
-func TestAFeaturedWorkThatIsUnlistedOrDeletedLeavesTheProfile(t *testing.T) {
+func TestHiddenWorkLeavesFeatured(t *testing.T) {
 	t.Parallel()
 	s := newPortfolioStack(t)
 	kept := apitest.PublishedCharacter(t, s.router, s.creator)
@@ -56,7 +56,7 @@ func TestAFeaturedWorkThatIsUnlistedOrDeletedLeavesTheProfile(t *testing.T) {
 	}
 }
 
-func TestARestrictedProfileHidesItsBannerAndFeaturedWorks(t *testing.T) {
+func TestRestrictedProfileHidesFeatured(t *testing.T) {
 	t.Parallel()
 	s := newPortfolioStack(t)
 	apitest.Send(t, s.router, apitest.Authorized(apitest.BannerUploadRequest(t, apitest.PNG(t, 600, 200)), s.creator))

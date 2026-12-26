@@ -60,7 +60,7 @@ func (s site) alerts(t *testing.T) (titles []string) {
 	return titles
 }
 
-func TestAnAdminFindsWhatBrokeByTheCodeAVisitorWasShown(t *testing.T) {
+func TestErrorCodeFindsFailure(t *testing.T) {
 	t.Parallel()
 	s := newSite(t)
 	if _, err := s.pool.Exec(t.Context(), `alter table staff_record rename to staff_record_gone`); err != nil {
@@ -107,7 +107,7 @@ func TestAnAdminFindsWhatBrokeByTheCodeAVisitorWasShown(t *testing.T) {
 	}
 }
 
-func TestAPageThatFailsInTheBrowserIsKeptWithoutItsSecrets(t *testing.T) {
+func TestPageFailureHidesSecrets(t *testing.T) {
 	t.Parallel()
 	s := newSite(t)
 	sent := apitest.SendJSON(t, s.router, http.MethodPost, "/v1/failures",
@@ -127,7 +127,7 @@ func (brokenSender) SendVerification(context.Context, string, string) error {
 	return errors.New("SMTP 535")
 }
 
-func TestStaffHearAboutAFailedBackupAndEmailsThatStopSending(t *testing.T) {
+func TestStaffHearOfBrokenBackupAndEmail(t *testing.T) {
 	t.Parallel()
 	s := newSite(t)
 	running := health.NewService(s.pool, health.Disk{Path: t.TempDir()})

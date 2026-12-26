@@ -10,7 +10,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 )
 
-func TestRecommendationsRefuseUnauthorizedAndUnavailableWorks(t *testing.T) {
+func TestCannotRecommendHiddenWorks(t *testing.T) {
 	t.Parallel()
 	s := newPortfolioStack(t)
 	other := s.reader(t, "other@example.com", "other.creator")
@@ -64,7 +64,7 @@ func TestRecommendationsRefuseUnauthorizedAndUnavailableWorks(t *testing.T) {
 	}
 }
 
-func TestRecommendationsRespectAdultSettingsAndLaterVisibilityChanges(t *testing.T) {
+func TestHiddenWorkLeavesRecommendations(t *testing.T) {
 	t.Parallel()
 	s := newPortfolioStack(t)
 	other := s.reader(t, "other@example.com", "other.creator")

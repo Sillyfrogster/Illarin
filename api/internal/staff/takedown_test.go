@@ -16,7 +16,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestNobodyButOtherStaffTakesDownAWorkAndTheDecisionIsRecordedTogether(t *testing.T) {
+func TestStaffCannotTakeDownOwnWork(t *testing.T) {
 	t.Parallel()
 	router, session, works, pool := harness.NewVerifiedUploadRouterWithPool(t, format.NewRegistry())
 	workID := apitest.UploadVisibilityTestWork(t, router, session, works, "")
@@ -87,7 +87,7 @@ func TestNobodyButOtherStaffTakesDownAWorkAndTheDecisionIsRecordedTogether(t *te
 	}
 }
 
-func TestOwnerCanViewAndDownloadATakenDownWorkWithItsDecision(t *testing.T) {
+func TestOwnerStillSeesTakenDownWork(t *testing.T) {
 	t.Parallel()
 	router, session, works, pool := harness.NewVerifiedUploadRouterWithPool(t, format.NewRegistry())
 	workID := apitest.UploadVisibilityTestWork(t, router, session, works, "")
@@ -145,7 +145,7 @@ func TestOwnerCanViewAndDownloadATakenDownWorkWithItsDecision(t *testing.T) {
 	}
 }
 
-func TestUnavailableWorksAnswerTheSameAcrossEveryPublicRead(t *testing.T) {
+func TestHiddenWorksLookMissing(t *testing.T) {
 	t.Parallel()
 	router, session, works, pool := harness.NewVerifiedUploadRouterWithPool(t, format.NewRegistry())
 	takenDownID := apitest.UploadVisibilityTestWork(t, router, session, works, "")
@@ -212,7 +212,7 @@ func TestUnavailableWorksAnswerTheSameAcrossEveryPublicRead(t *testing.T) {
 	}
 }
 
-func TestAFinalTakedownRefusesCreatorMutations(t *testing.T) {
+func TestFinalTakedownStopsEdits(t *testing.T) {
 	t.Parallel()
 	router, session, works, pool := harness.NewVerifiedUploadRouterWithPool(t, format.NewRegistry())
 	workID := apitest.UploadVisibilityTestWork(t, router, session, works, "")
@@ -250,7 +250,7 @@ func TestAFinalTakedownRefusesCreatorMutations(t *testing.T) {
 	}
 }
 
-func TestAFinalTakedownRefusesEveryPrivatePromptMutation(t *testing.T) {
+func TestFinalTakedownLocksPrompts(t *testing.T) {
 	t.Parallel()
 	_, router, session, _, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())
 	started := apitest.StartPreset(t, router, session, "lumiverse")

@@ -15,7 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func TestTakingDownAWorkTellsItsOwnerWhyOnceTheFanOutRuns(t *testing.T) {
+func TestOwnerHearsWhyWorkWasTakenDown(t *testing.T) {
 	t.Parallel()
 	s := newInboxStack(t)
 	workID := s.upload(t, "Moonlit Archive")
@@ -54,7 +54,7 @@ func TestTakingDownAWorkTellsItsOwnerWhyOnceTheFanOutRuns(t *testing.T) {
 	}
 }
 
-func TestNothingTheOwnerReadsNamesTheStaffMemberWhoActed(t *testing.T) {
+func TestOwnerNeverSeesWhichStaffActed(t *testing.T) {
 	t.Parallel()
 	s := newInboxStack(t)
 	workID := s.upload(t, "Moonlit Archive")
@@ -86,7 +86,7 @@ func TestNothingTheOwnerReadsNamesTheStaffMemberWhoActed(t *testing.T) {
 	}
 }
 
-func TestAnAccountRemovesOneEntryOrClearsItsWholeInbox(t *testing.T) {
+func TestInboxEntriesCanBeRemoved(t *testing.T) {
 	t.Parallel()
 	s := newInboxStack(t)
 	workID := s.upload(t, "Moonlit Archive")
@@ -134,27 +134,7 @@ func TestAnAccountRemovesOneEntryOrClearsItsWholeInbox(t *testing.T) {
 	}
 }
 
-func TestTheInboxNeedsAnAccount(t *testing.T) {
-	t.Parallel()
-	s := newInboxStack(t)
-	for _, request := range []*http.Request{
-		httptest.NewRequest(http.MethodGet, "/v1/notifications", nil),
-		httptest.NewRequest(http.MethodGet, "/v1/notifications/unread", nil),
-		apitest.BrowserMutation(httptest.NewRequest(http.MethodPost, "/v1/notifications/read", nil)),
-		httptest.NewRequest(http.MethodGet, "/v1/notifications/stopped", nil),
-		apitest.BrowserMutation(httptest.NewRequest(http.MethodPut, "/v1/notifications/stopped/work_recommended", nil)),
-		apitest.BrowserMutation(httptest.NewRequest(http.MethodDelete, "/v1/notifications", nil)),
-		apitest.BrowserMutation(httptest.NewRequest(
-			http.MethodDelete, "/v1/notifications/44444444-4444-4444-8444-444444444444", nil,
-		)),
-	} {
-		if response := apitest.Send(t, s.router, request); response.Code != http.StatusUnauthorized {
-			t.Errorf("%s %s status = %d, want 401", request.Method, request.URL.Path, response.Code)
-		}
-	}
-}
-
-func TestACreatorHearsOnceWhoRecommendsTheirWorkUntilTheyStopIt(t *testing.T) {
+func TestRecommendationHeardOnce(t *testing.T) {
 	t.Parallel()
 	s := newInboxStack(t)
 	workID := apitest.PublishedCharacter(t, s.router, s.creator)

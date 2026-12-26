@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestWhatStaffReadHoldsNothingThatNamesAPersonOrOpensAnAccount(t *testing.T) {
+func TestFailureTextHidesPrivateDetails(t *testing.T) {
 	t.Parallel()
 	for raw, private := range map[string]string{
 		`send to wren.ash@example.com: refused`:                                  "wren.ash",

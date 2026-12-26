@@ -10,7 +10,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/staff"
 )
 
-func TestOnlyAnAdminChoosesModerators(t *testing.T) {
+func TestOnlyAdminChoosesModerators(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	helper := stack.moderator(t)
@@ -43,7 +43,7 @@ func (d *discordChannel) RoundTrip(request *http.Request) (*http.Response, error
 	return &http.Response{StatusCode: http.StatusNoContent, Body: http.NoBody}, err
 }
 
-func TestStaffHearAboutAReportOnceAndNeverWhoSentIt(t *testing.T) {
+func TestReportAlertNamesNobody(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	helper := stack.moderator(t)

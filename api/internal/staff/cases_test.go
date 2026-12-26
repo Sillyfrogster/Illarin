@@ -44,7 +44,7 @@ func (s restrictedStack) told(t *testing.T, handle string) string {
 	return types
 }
 
-func TestAReportIsRefusedWithoutWhatStaffNeed(t *testing.T) {
+func TestBadReportsRefused(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	reader := stack.member(t, "reader@example.com", "moon.reader")
@@ -74,7 +74,7 @@ func TestAReportIsRefusedWithoutWhatStaffNeed(t *testing.T) {
 	}
 }
 
-func TestReportsOfOneWorkAreOneCaseThatAModeratorEndsAndEveryReporterHears(t *testing.T) {
+func TestReportsOfOneWorkShareACase(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	moderator := stack.moderator(t)
@@ -116,7 +116,7 @@ func TestReportsOfOneWorkAreOneCaseThatAModeratorEndsAndEveryReporterHears(t *te
 	}
 }
 
-func TestACreatorFixesATakenDownWorkAndAsksOnce(t *testing.T) {
+func TestCreatorAsksForReviewOnce(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	moderator := stack.moderator(t)
@@ -166,7 +166,7 @@ func TestACreatorFixesATakenDownWorkAndAsksOnce(t *testing.T) {
 	}
 }
 
-func TestAModeratorNeitherSeesNorDecidesWhatIsAboutThem(t *testing.T) {
+func TestModeratorCannotJudgeThemselves(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	moderator := stack.moderator(t)
@@ -184,7 +184,7 @@ func TestAModeratorNeitherSeesNorDecidesWhatIsAboutThem(t *testing.T) {
 	stack.act(t, moderator, http.MethodDelete, work+"/takedown", ``, http.StatusForbidden)
 }
 
-func TestAPassedCaseLeavesTheModeratorsAndAClearedOneSaysSo(t *testing.T) {
+func TestPassedCaseGoesToAdmins(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	moderator := stack.moderator(t)
@@ -207,7 +207,7 @@ func TestAPassedCaseLeavesTheModeratorsAndAClearedOneSaysSo(t *testing.T) {
 	}
 }
 
-func TestOnlyStaffRemoveTheAdultMarkTheySet(t *testing.T) {
+func TestCreatorCannotRemoveAdultMark(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	moderator := stack.moderator(t)
@@ -245,7 +245,7 @@ func TestOnlyStaffRemoveTheAdultMarkTheySet(t *testing.T) {
 	}
 }
 
-func TestStaffReadAReportedFileWithoutItsPrivatePrompts(t *testing.T) {
+func TestStaffCannotReadPrivatePrompts(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	moderator := stack.moderator(t)

@@ -11,7 +11,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 )
 
-func TestOnlyFollowersHearAboutAnUpdate(t *testing.T) {
+func TestOnlyFollowersHearOfUpdate(t *testing.T) {
 	t.Parallel()
 	s := newUpdateInboxStack(t)
 	follower := s.reader(t, "follower@example.com", "moon.follower")
@@ -51,7 +51,7 @@ func TestOnlyFollowersHearAboutAnUpdate(t *testing.T) {
 	}
 }
 
-func TestAQuietUpdateOrLiveArrangementTellsNoOne(t *testing.T) {
+func TestQuietUpdateTellsNobody(t *testing.T) {
 	t.Parallel()
 	s := newUpdateInboxStack(t)
 	follower := s.reader(t, "follower@example.com", "moon.follower")
@@ -85,7 +85,7 @@ func TestAQuietUpdateOrLiveArrangementTellsNoOne(t *testing.T) {
 	}
 }
 
-func TestAnEntryAboutATakenDownOrDeletedWorkLeavesEveryInboxButTheOwners(t *testing.T) {
+func TestHiddenWorkLeavesInboxes(t *testing.T) {
 	t.Parallel()
 	s := newUpdateInboxStack(t)
 	follower := s.reader(t, "follower@example.com", "moon.follower")

@@ -19,7 +19,7 @@ func (s restrictedStack) get(t *testing.T, session *http.Cookie, path string, st
 	return response
 }
 
-func TestOnlyStaffLookUpPeopleAndOnlyAdminsSeeOrSearchEmails(t *testing.T) {
+func TestOnlyAdminsSeeEmails(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	moderator := stack.member(t, "helper@example.com", "site.helper")
@@ -48,7 +48,7 @@ func TestOnlyStaffLookUpPeopleAndOnlyAdminsSeeOrSearchEmails(t *testing.T) {
 	}
 }
 
-func TestAnAdminTurnsOffALostTwoStepSignInWithAReasonOnRecord(t *testing.T) {
+func TestAdminTurnsOffTwoStep(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	ctx := context.Background()
@@ -93,7 +93,7 @@ func TestAnAdminTurnsOffALostTwoStepSignInWithAReasonOnRecord(t *testing.T) {
 	}
 }
 
-func TestEveryDecisionStaysOnRecordAfterItIsLifted(t *testing.T) {
+func TestDecisionsStayOnRecord(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	workID := apitest.PublishedCharacter(t, stack.router, stack.owner)

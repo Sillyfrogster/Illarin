@@ -40,7 +40,7 @@ func (s restrictedStack) app(t *testing.T, token string) int {
 	return apitest.Send(t, s.router, apitest.AsApp(t, http.MethodGet, "/v1/connected-apps/me", token, nil)).Code
 }
 
-func TestOnlyAnAdminLocksAnAccountAndNeverAStaffOne(t *testing.T) {
+func TestStaffAccountsCannotBeLocked(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	helper := stack.moderator(t)
@@ -58,7 +58,7 @@ func TestOnlyAnAdminLocksAnAccountAndNeverAStaffOne(t *testing.T) {
 	}
 }
 
-func TestASuspendedPersonCanOnlyReadWhyCopyTheirDataAndDeleteTheirAccount(t *testing.T) {
+func TestSuspendedAccountIsLimited(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	workID := apitest.PublishedCharacter(t, stack.router, stack.owner)
@@ -99,7 +99,7 @@ func TestASuspendedPersonCanOnlyReadWhyCopyTheirDataAndDeleteTheirAccount(t *tes
 	stack.act(t, stack.owner, http.MethodPost, "/v1/account/closing", `{"password":"`+password+`"}`, http.StatusNoContent)
 }
 
-func TestAClosedAccountDisappearsAndOnlyAnAdminBringsItBack(t *testing.T) {
+func TestOnlyAdminReopensClosedAccount(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	workID := apitest.PublishedCharacter(t, stack.router, stack.owner)
@@ -142,7 +142,7 @@ func TestAClosedAccountDisappearsAndOnlyAnAdminBringsItBack(t *testing.T) {
 	}
 }
 
-func TestAnAccountClosedOverMinorsGetsNoCopyAndNobodySignsUpWithItsEmailAgain(t *testing.T) {
+func TestBarredEmailCannotReturn(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	stack.act(t, stack.admin, http.MethodPut, closing, `{"reason":"Sexual content involving minors.","noCopy":true}`, http.StatusNoContent)
@@ -169,7 +169,7 @@ func TestAnAccountClosedOverMinorsGetsNoCopyAndNobodySignsUpWithItsEmailAgain(t 
 	}
 }
 
-func TestThePeoplePageCountsAndFindsLockedAccounts(t *testing.T) {
+func TestLockedAccountsListed(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	stack.member(t, "reader@example.com", "moon.reader")

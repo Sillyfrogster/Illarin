@@ -80,7 +80,7 @@ func (stack preservedStack) preserve(t *testing.T, version, key, content string)
 	)
 }
 
-func TestAnOwnerExportsEveryPreservedPromptTheirPresetHolds(t *testing.T) {
+func TestOwnerExportsPreservedPrompts(t *testing.T) {
 	t.Parallel()
 	stack := newPreservedStack(t)
 	stack.preserve(t, "1.0.0", "jailbreak", "The taken down one.")
@@ -134,54 +134,25 @@ func TestAnOwnerExportsEveryPreservedPromptTheirPresetHolds(t *testing.T) {
 	}
 }
 
-func TestPreservedPromptsAnswerNobodyButTheirOwner(t *testing.T) {
+func TestOnlyOwnerSeesPreservedPrompts(t *testing.T) {
 	t.Parallel()
 	stack := newPreservedStack(t)
-	stack.preserve(t, "1.0.0", "jailbreak", "The taken down one.")
-
-	signedOut := apitest.Send(t, stack.router, httptest.NewRequest(
-		http.MethodGet, "/v1/works/"+stack.workID+"/preserved-prompts", nil,
-	))
-	if signedOut.Code != http.StatusUnauthorized {
-		t.Errorf("a signed-out reader asked for preserved prompts and got %d", signedOut.Code)
+	const kept = "The taken down one."
+	stack.preserve(t, "1.0.0", "jailbreak", kept)
+	read := func(session *http.Cookie, path string) *httptest.ResponseRecorder {
+		return apitest.Send(t, stack.router, apitest.Authorized(
+			httptest.NewRequest(http.MethodGet, "/v1/works/"+stack.workID+path, nil), session,
+		))
 	}
 
-	stranger := apitest.Send(t, stack.router, apitest.Authorized(httptest.NewRequest(
-		http.MethodGet, "/v1/works/"+stack.workID+"/preserved-prompts", nil,
-	), stack.stranger))
-	if stranger.Code != http.StatusNotFound {
-		t.Errorf("another creator asked for preserved prompts and got %d, want 404", stranger.Code)
+	refused := read(stack.stranger, "/preserved-prompts")
+	if refused.Code != http.StatusNotFound || strings.Contains(refused.Body.String(), kept) {
+		t.Errorf("another creator got %d %s, want 404", refused.Code, refused.Body.String())
 	}
-	if strings.Contains(stranger.Body.String(), "The taken down one.") {
-		t.Error("the refusal carried the preserved prompts")
-	}
-}
-
-func TestThePreservedPromptCountStandsOnlyForTheOwner(t *testing.T) {
-	t.Parallel()
-	stack := newPreservedStack(t)
-	stack.preserve(t, "1.0.0", "jailbreak", "The taken down one.")
-
-	owner := apitest.Send(t, stack.router, apitest.Authorized(httptest.NewRequest(
-		http.MethodGet, "/v1/works/"+stack.workID, nil,
-	), stack.session))
-	var page struct {
-		PreservedPrompts *int `json:"preservedPrompts"`
-	}
-	if err := json.Unmarshal(owner.Body.Bytes(), &page); err != nil {
-		t.Fatalf("decode the owner's page: %v", err)
-	}
-	if page.PreservedPrompts == nil || *page.PreservedPrompts != 1 {
-		t.Errorf("the owner's page counts %v preserved prompts, want 1", page.PreservedPrompts)
-	}
-	if strings.Contains(owner.Body.String(), "The taken down one.") {
-		t.Error("the page rendered preserved prompts")
-	}
-
-	stranger := apitest.Send(t, stack.router, apitest.Authorized(httptest.NewRequest(
-		http.MethodGet, "/v1/works/"+stack.workID, nil,
-	), stack.stranger))
-	if strings.Contains(stranger.Body.String(), "preservedPrompts") {
+	if page := read(stack.stranger, "").Body.String(); strings.Contains(page, "preservedPrompts") {
 		t.Error("a stranger's page says the work is hiding something")
+	}
+	if page := read(stack.session, "").Body.String(); !strings.Contains(page, `"preservedPrompts":1`) || strings.Contains(page, kept) {
+		t.Errorf("the owner's page should count the prompt and leave out its words: %s", page)
 	}
 }

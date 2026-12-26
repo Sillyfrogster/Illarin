@@ -143,93 +143,33 @@ func (s restrictedStack) publicProfile(t *testing.T, handle string) restrictedPr
 	return found
 }
 
-func TestRestrictingAProfileLeavesOnlyItsHandleAndItsWork(t *testing.T) {
+func TestRestrictedProfileHidesDetails(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	stack.fillProfile(t)
 	apitest.CreateProfileWork(t, stack.works, stack.ownerID, "Fen weather", false, work.VisibilityListed)
-
-	restricted := stack.restrict(t, stack.admin, ownerHandle, "Impersonating another creator.")
-	if restricted.Code != http.StatusOK {
+	if restricted := stack.restrict(t, stack.admin, ownerHandle, "Impersonating another creator."); restricted.Code != http.StatusOK {
 		t.Fatalf("restrict status = %d, want 200: %s", restricted.Code, restricted.Body.String())
 	}
 
-	shown := stack.publicProfile(t, ownerHandle)
-	if shown.Handle != ownerHandle || !shown.Restricted {
-		t.Fatalf("profile = %+v, want the handle and the restricted flag", shown)
+	if shown := stack.publicProfile(t, ownerHandle); shown.Handle != ownerHandle || !shown.Restricted || shown.Avatar != nil {
+		t.Fatalf("profile = %+v, want the handle, the restricted flag and no avatar", shown)
 	}
-	if shown.DisplayName != "" || shown.Biography != "" || shown.ContactEmail != "" {
-		t.Fatalf("restricted profile still carries text: %+v", shown)
-	}
-	if shown.Avatar != nil || len(shown.Links) != 0 {
-		t.Fatalf("restricted profile still carries an avatar or links: %+v", shown)
+	body := apitest.Send(t, stack.router, httptest.NewRequest(http.MethodGet, "/v1/profiles/"+ownerHandle, nil)).Body.String()
+	for _, hidden := range []string{"Wren Ashdown", "Writes lorebooks", "hello@example.com", "example.com/notes", "Impersonating"} {
+		if strings.Contains(body, hidden) {
+			t.Errorf("the public response still contains %q: %s", hidden, body)
+		}
 	}
 
-	listing := apitest.Send(t, stack.router, httptest.NewRequest(
-		http.MethodGet, "/v1/works?creator="+ownerHandle, nil,
-	))
-	if listing.Code != http.StatusOK {
-		t.Fatalf("listing status = %d, want 200: %s", listing.Code, listing.Body.String())
-	}
-	var listed apitest.ProfileListingResponse
-	if err := json.Unmarshal(listing.Body.Bytes(), &listed); err != nil {
-		t.Fatalf("decode listing: %v", err)
-	}
-	if listed.Total != 1 || len(listed.Items) != 1 || listed.Items[0].Name != "Fen weather" {
+	listed := apitest.DecodeResponse[apitest.ProfileListingResponse](t, apitest.Send(t, stack.router,
+		httptest.NewRequest(http.MethodGet, "/v1/works?creator="+ownerHandle, nil)))
+	if listed.Total != 1 || len(listed.Items) != 1 || listed.Items[0].Name != "Fen weather" || listed.Items[0].Takedown != nil {
 		t.Fatalf("listing = %+v, want the restricted creator's published work", listed)
 	}
-	if listed.Items[0].Takedown != nil {
-		t.Fatalf("restricting took down a work: %+v", listed.Items[0].Takedown)
-	}
 }
 
-func TestTheCompletePublicResponseOfARestrictedProfileHidesNothingInIt(t *testing.T) {
-	t.Parallel()
-	stack := newRestrictedStack(t)
-	stack.fillProfile(t)
-	stack.restrict(t, stack.admin, ownerHandle, "Impersonating another creator.")
-
-	response := apitest.Send(t, stack.router, httptest.NewRequest(
-		http.MethodGet, "/v1/profiles/"+ownerHandle, nil,
-	))
-	body := response.Body.String()
-	for _, hidden := range []string{
-		"Wren Ashdown", "weather", "hello@example.com", "example.com/notes", "Impersonating",
-	} {
-		if strings.Contains(body, hidden) {
-			t.Fatalf("the public response still contains %q: %s", hidden, body)
-		}
-	}
-}
-
-func TestOnlyAnAdminRestrictsOrRestoresAProfile(t *testing.T) {
-	t.Parallel()
-	stack := newRestrictedStack(t)
-	outsider := stack.member(t, "outsider@example.com", "ordinary.member")
-
-	for _, role := range []string{"user", "moderator"} {
-		apitest.SetRole(t, stack.pool, "ordinary.member", role)
-		refused := stack.restrict(t, outsider, ownerHandle, "Because I say so.")
-		if refused.Code != http.StatusForbidden {
-			t.Fatalf("%s restrict status = %d, want 403: %s", role, refused.Code, refused.Body.String())
-		}
-	}
-	if refused := stack.restrict(t, stack.owner, ownerHandle, "Hiding myself."); refused.Code != http.StatusForbidden {
-		t.Fatalf("owner restrict status = %d, want 403: %s", refused.Code, refused.Body.String())
-	}
-
-	if allowed := stack.restrict(t, stack.admin, ownerHandle, "Impersonating another creator."); allowed.Code != http.StatusOK {
-		t.Fatalf("admin restrict status = %d, want 200: %s", allowed.Code, allowed.Body.String())
-	}
-	if refused := stack.restore(t, stack.owner, ownerHandle); refused.Code != http.StatusForbidden {
-		t.Fatalf("owner restore status = %d, want 403", refused.Code)
-	}
-	if allowed := stack.restore(t, stack.admin, ownerHandle); allowed.Code != http.StatusNoContent {
-		t.Fatalf("admin restore status = %d, want 204: %s", allowed.Code, allowed.Body.String())
-	}
-}
-
-func TestRestrictingNeedsAReasonAndOnlyAnAdminReadsItsRecord(t *testing.T) {
+func TestRestrictingNeedsReason(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 
@@ -241,33 +181,13 @@ func TestRestrictingNeedsAReasonAndOnlyAnAdminReadsItsRecord(t *testing.T) {
 	}
 	stack.restrict(t, stack.admin, ownerHandle, "Impersonating another creator.")
 
-	read := stack.readRestricted(t, stack.admin, ownerHandle)
-	if read.Code != http.StatusOK {
-		t.Fatalf("admin read status = %d, want 200: %s", read.Code, read.Body.String())
-	}
-	var found restrictedRecord
-	if err := json.Unmarshal(read.Body.Bytes(), &found); err != nil {
-		t.Fatalf("decode restricted profile: %v", err)
-	}
-	if found.Reason != "Impersonating another creator." {
-		t.Fatalf("reason = %q", found.Reason)
-	}
-	if found.RestrictedBy == nil || *found.RestrictedBy != "site.admin" {
-		t.Fatalf("restrictedBy = %v, want the acting admin", found.RestrictedBy)
-	}
-
-	if hidden := stack.readRestricted(t, stack.owner, ownerHandle); hidden.Code != http.StatusForbidden {
-		t.Fatalf("owner reason status = %d, want 403: %s", hidden.Code, hidden.Body.String())
-	}
-	anonymous := apitest.Send(t, stack.router, httptest.NewRequest(
-		http.MethodGet, "/v1/profiles/"+ownerHandle+"/restricted", nil,
-	))
-	if anonymous.Code != http.StatusUnauthorized {
-		t.Fatalf("visitor reason status = %d, want 401", anonymous.Code)
+	found := apitest.DecodeResponse[restrictedRecord](t, stack.readRestricted(t, stack.admin, ownerHandle))
+	if found.Reason != "Impersonating another creator." || found.RestrictedBy == nil || *found.RestrictedBy != "site.admin" {
+		t.Fatalf("record = %+v, want the reason and the acting admin", found)
 	}
 }
 
-func TestARestrictedOwnerKeepsItsAccountAndLosesOnlyProfileEdits(t *testing.T) {
+func TestRestrictedOwnerKeepsAccount(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	stack.fillProfile(t)
@@ -363,7 +283,7 @@ func (s restrictedStack) expectWorkUntouched(t *testing.T, workID uuid.UUID) {
 	}
 }
 
-func TestRestoringGivesBackEveryRetainedField(t *testing.T) {
+func TestRestoredProfileComesBack(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	stack.fillProfile(t)

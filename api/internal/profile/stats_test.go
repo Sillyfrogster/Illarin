@@ -10,7 +10,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/profile"
 )
 
-func TestStatsShowACreatorOnlyTheirOwnNumbers(t *testing.T) {
+func TestStatsShowOnlyOwnWorks(t *testing.T) {
 	t.Parallel()
 	s := newPortfolioStack(t)
 	other := s.reader(t, "other@example.com", "other.creator")

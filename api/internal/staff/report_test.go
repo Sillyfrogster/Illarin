@@ -16,7 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func TestADownloadASendASignUpAndAPublishEachRecordOneEventWithNoIdentity(t *testing.T) {
+func TestEventsNameNobody(t *testing.T) {
 	t.Parallel()
 	router, session, pool := harness.NewConnectRouter(t)
 	reader := apitest.AddVerifiedUser(t, router, pool, "reader@example.com", "quiet.reader")
@@ -69,7 +69,7 @@ func TestADownloadASendASignUpAndAPublishEachRecordOneEventWithNoIdentity(t *tes
 	}
 }
 
-func TestTheNightlyRollupKeepsDailyTotalsAndDropsEventsAfterThirtyDays(t *testing.T) {
+func TestRollupDropsOldEvents(t *testing.T) {
 	t.Parallel()
 	pool := testdb.Connect(t)
 	ctx := t.Context()
@@ -125,7 +125,7 @@ func TestTheNightlyRollupKeepsDailyTotalsAndDropsEventsAfterThirtyDays(t *testin
 	}
 }
 
-func TestOnlyStaffReadTheReportAndItCoversThirtyDaysThroughToday(t *testing.T) {
+func TestReportCoversThirtyDays(t *testing.T) {
 	t.Parallel()
 	router, session, pool := harness.NewConnectRouter(t)
 	ctx := context.Background()

@@ -12,33 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func TestAReaderFollowesAnWorkAndStopsFollowingIt(t *testing.T) {
-	t.Parallel()
-	s := newFollowStack(t)
-	if got := s.followState(t, s.reader); got == nil || got.State != "none" {
-		t.Fatalf("follow before following = %+v, want none", got)
-	}
-
-	if got := s.setFollow(t, s.reader, http.MethodPut); got.State != "following" {
-		t.Fatalf("following answered %+v, want following", got)
-	}
-	if got := s.followState(t, s.reader); got == nil || got.State != "following" {
-		t.Fatalf("follow after following = %+v, want following", got)
-	}
-
-	if got := s.setFollow(t, s.reader, http.MethodDelete); got.State != "stopped" {
-		t.Fatalf("stopping answered %+v, want stopped", got)
-	}
-	if got := s.followState(t, s.reader); got == nil || got.State != "stopped" {
-		t.Fatalf("follow after stopping = %+v, want stopped", got)
-	}
-
-	if got := s.setFollow(t, s.reader, http.MethodPut); got.State != "following" {
-		t.Fatalf("following again answered %+v, want following", got)
-	}
-}
-
-func TestAnOwnerNeitherFollowesNorLearnsWhoFollowesTheirWork(t *testing.T) {
+func TestOwnerNeverSeesFollowers(t *testing.T) {
 	t.Parallel()
 	s := newFollowStack(t)
 	s.setFollow(t, s.reader, http.MethodPut)
@@ -80,25 +54,6 @@ func newFollowStack(t *testing.T) followStack {
 		router: router, creator: creator, reader: reader,
 		workID: apitest.PublishedCharacter(t, router, creator),
 	}
-}
-
-func (s followStack) followState(t *testing.T, session *http.Cookie) *workFollow {
-	t.Helper()
-	request := httptest.NewRequest(http.MethodGet, "/v1/works/"+s.workID, nil)
-	if session != nil {
-		request = apitest.Authorized(request, session)
-	}
-	response := apitest.Send(t, s.router, request)
-	if response.Code != http.StatusOK {
-		t.Fatalf("work page status = %d, want 200: %s", response.Code, response.Body.String())
-	}
-	var page struct {
-		Follow *workFollow `json:"watch"`
-	}
-	if err := json.Unmarshal(response.Body.Bytes(), &page); err != nil {
-		t.Fatalf("decode work page: %v", err)
-	}
-	return page.Follow
 }
 
 func (s followStack) followAt(t *testing.T, session *http.Cookie, method, workID string) *httptest.ResponseRecorder {

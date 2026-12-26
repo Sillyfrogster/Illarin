@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
+	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -30,12 +31,13 @@ func settledSend(t *testing.T, pool *pgxpool.Pool, workID string) (string, strin
 	return state, reason
 }
 
-func TestMakingAPromptPrivateStopsAQueuedSendTheAppCanNoLongerReceive(t *testing.T) {
-	t.Parallel()
+// newOrdinarySend queues a preset with no private prompts and returns a way to make them private
+func newOrdinarySend(t *testing.T) (r *gin.Engine, token string, pool *pgxpool.Pool, workID string, makePrivate func()) {
+	t.Helper()
 	router, session, works, pool := harness.NewVerifiedUploadRouterWithPool(t, apitest.Registry(t))
 	metadata := apitest.ExampleMetadata("Ordinary preset")
 	metadata["filename"] = "ordinary.json"
-	workID := apitest.WorkIDFromUpload(
+	workID = apitest.WorkIDFromUpload(
 		t, apitest.UploadAndFinish(t, router, session, works, metadata, []byte(ordinaryPreset)),
 	)
 	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{apitest.ReceivePermission})
@@ -43,21 +45,25 @@ func TestMakingAPromptPrivateStopsAQueuedSendTheAppCanNoLongerReceive(t *testing
 	if queued := apitest.SendToApp(t, router, session, workID, credentials.ConnectedApp.ID); queued.Code != http.StatusAccepted {
 		t.Fatalf("queue status = %d, want 202: %s", queued.Code, queued.Body.String())
 	}
-
-	page := apitest.FetchStartedWork(t, router, session, workID)
-	core := apitest.BlockNamed(t, page.Blocks, "preset_core")
-	madePrivate := apitest.MakeEveryFragmentPrivate(t, apitest.EditableBlock(core), []string{"lumiverse"})
-	if got := apitest.SaveBlock(t, router, session, workID, core.ID, madePrivate); got.Code != http.StatusOK {
-		t.Fatalf("make the prompt private status = %d, want 200: %s", got.Code, got.Body.String())
+	return router, credentials.AccessToken, pool, workID, func() {
+		t.Helper()
+		core := apitest.BlockNamed(t, apitest.FetchStartedWork(t, router, session, workID).Blocks, "preset_core")
+		private := apitest.MakeEveryFragmentPrivate(t, apitest.EditableBlock(core), []string{"lumiverse"})
+		if got := apitest.SaveBlock(t, router, session, workID, core.ID, private); got.Code != http.StatusOK {
+			t.Fatalf("make the prompt private status = %d, want 200: %s", got.Code, got.Body.String())
+		}
 	}
+}
 
-	rec := apitest.Collect(t, router, credentials.AccessToken, nil)
+func TestPrivatePromptStopsWaitingSend(t *testing.T) {
+	t.Parallel()
+	router, token, pool, workID, makePrivate := newOrdinarySend(t)
+	makePrivate()
 
-	if rec.Code != http.StatusNoContent {
+	if rec := apitest.Collect(t, router, token, nil); rec.Code != http.StatusNoContent {
 		t.Fatalf("collect status = %d, want 204: %s", rec.Code, rec.Body.String())
 	}
-	state, reason := settledSend(t, pool, workID)
-	if state != "failed" || reason != "unsupported" {
+	if state, reason := settledSend(t, pool, workID); state != "failed" || reason != "unsupported" {
 		t.Fatalf("send = %s/%s, want failed/unsupported", state, reason)
 	}
 	if got := apitest.DownloadRecordCount(t, pool, "app"); got != 0 {
@@ -65,40 +71,22 @@ func TestMakingAPromptPrivateStopsAQueuedSendTheAppCanNoLongerReceive(t *testing
 	}
 }
 
-func TestAFileAddressSignedBeforeAPromptWentPrivateHandsOverNoBytesAfterwards(t *testing.T) {
+func TestPrivatePromptEndsOldFileLink(t *testing.T) {
 	t.Parallel()
-	router, session, works, pool := harness.NewVerifiedUploadRouterWithPool(t, apitest.Registry(t))
-	metadata := apitest.ExampleMetadata("Ordinary preset")
-	metadata["filename"] = "ordinary.json"
-	workID := apitest.WorkIDFromUpload(
-		t, apitest.UploadAndFinish(t, router, session, works, metadata, []byte(ordinaryPreset)),
-	)
-	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{apitest.ReceivePermission})
-	apitest.DeclareFormats(t, router, credentials.AccessToken, []string{"invented_by_the_client"})
-	apitest.SendToApp(t, router, session, workID, credentials.ConnectedApp.ID)
-	work := apitest.DecodeResponse[apitest.CollectedSends](t, apitest.Collect(t, router, credentials.AccessToken, nil)).Sends[0]
+	router, token, pool, _, makePrivate := newOrdinarySend(t)
+	sent := apitest.DecodeResponse[apitest.CollectedSends](t, apitest.Collect(t, router, token, nil)).Sends[0]
+	makePrivate()
 
-	page := apitest.FetchStartedWork(t, router, session, workID)
-	core := apitest.BlockNamed(t, page.Blocks, "preset_core")
-	madePrivate := apitest.MakeEveryFragmentPrivate(t, apitest.EditableBlock(core), []string{"lumiverse"})
-	if got := apitest.SaveBlock(t, router, session, workID, core.ID, madePrivate); got.Code != http.StatusOK {
-		t.Fatalf("make the prompt private status = %d, want 200: %s", got.Code, got.Body.String())
-	}
-
-	fetched := apitest.FetchSigned(t, router, work.Files[0].URL)
-
-	if fetched.Code != http.StatusNotFound {
-		t.Fatalf("fetch after making them private = %d, want 404: %s", fetched.Code, fetched.Body.String())
-	}
-	if fetched.Header().Get("X-Accel-Redirect") != "" {
-		t.Fatalf("a refused artifact still pointed at %q", fetched.Header().Get("X-Accel-Redirect"))
+	fetched := apitest.FetchSigned(t, router, sent.Files[0].URL)
+	if fetched.Code != http.StatusNotFound || fetched.Header().Get("X-Accel-Redirect") != "" {
+		t.Fatalf("fetch after making it private = %d %v, want 404", fetched.Code, fetched.Header())
 	}
 	if got := apitest.DownloadRecordCount(t, pool, "app"); got != 0 {
-		t.Fatalf("a refused artifact recorded %d downloads, want 0", got)
+		t.Fatalf("a refused file recorded %d downloads, want 0", got)
 	}
 }
 
-func TestAConnectedAppsAppNameGrantsNoPrivatePrompts(t *testing.T) {
+func TestAppNameGrantsNoPrivatePrompts(t *testing.T) {
 	t.Parallel()
 	router, session, _ := harness.NewConnectRouter(t)
 	workID := apitest.PublishPrivatePromptPreset(t, router, session, "Named app preset", "Private for allowed apps only.")
@@ -128,9 +116,16 @@ func TestAConnectedAppsAppNameGrantsNoPrivatePrompts(t *testing.T) {
 	if work.Format != "preset_lumiverse" {
 		t.Fatalf("released format = %q, want preset_lumiverse", work.Format)
 	}
+	file := apitest.FetchSigned(t, router, work.Files[0].URL)
+	if file.Code != http.StatusOK || file.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatalf("file = %d, cache policy %q", file.Code, file.Header().Get("Cache-Control"))
+	}
+	if body := file.Body.String(); !strings.Contains(body, "Private for allowed apps only.") || strings.Contains(body, `"private"`) {
+		t.Fatalf("the app did not get one ordinary complete preset: %s", body)
+	}
 }
 
-func TestAnyReadersAllowedConnectedAppReceivesTheCompletePrivatePromptPreset(t *testing.T) {
+func TestReadersAppGetsPrivatePrompts(t *testing.T) {
 	t.Parallel()
 	router, session, works, pool := harness.NewVerifiedUploadRouterWithPool(t, apitest.Registry(t))
 	metadata := apitest.ExampleMetadata("Keyed private prompt preset")

@@ -10,9 +10,13 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 )
 
-func TestOwnerFillsAPublicProfileAndAVisitorReadsIt(t *testing.T) {
+func TestPublicProfileHidesAccountDetails(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouter(t)
+	apitest.SaveProfile(t, r, session, `{"displayName":"Wren","biography":"","contactEmail":"","links":[]}`)
+	if blank := readProfile(t, r, "verified.creator"); blank.ContactEmail != "" {
+		t.Fatalf("public contact filled itself in as %q", blank.ContactEmail)
+	}
 
 	saved := apitest.SaveProfile(t, r, session, `{
 		"displayName":"Wren Ashdown",
@@ -42,41 +46,16 @@ func TestOwnerFillsAPublicProfileAndAVisitorReadsIt(t *testing.T) {
 		visitor.Links[1].Address != "https://example.org/workshop" {
 		t.Fatalf("links = %+v", visitor.Links)
 	}
-}
 
-func TestPublicContactIsNeverTakenFromASignInAddress(t *testing.T) {
-	t.Parallel()
-	r, session := harness.NewVerifiedRouter(t)
-
-	apitest.SaveProfile(t, r, session, `{
-		"displayName":"Wren","biography":"","contactEmail":"","links":[]
-	}`)
-
-	visitor := readProfile(t, r, "verified.creator")
-	if visitor.ContactEmail != "" {
-		t.Fatalf("public contact filled itself in as %q", visitor.ContactEmail)
-	}
-}
-
-func TestPublicProfileHidesEverySignInAndRoleField(t *testing.T) {
-	t.Parallel()
-	r, session := harness.NewVerifiedRouter(t)
-	apitest.SaveProfile(t, r, session, `{
-		"displayName":"Wren","biography":"","contactEmail":"hello@example.com","links":[]
-	}`)
-
-	response := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, "/v1/profiles/verified.creator", nil))
-	body := response.Body.String()
-	for _, private := range []string{
-		"verified@example.com", "emailVerified", "discordLinked", "hasPassword", "role",
-	} {
+	body := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, "/v1/profiles/verified.creator", nil)).Body.String()
+	for _, private := range []string{"verified@example.com", "emailVerified", "discordLinked", "hasPassword", "role"} {
 		if strings.Contains(body, private) {
-			t.Fatalf("public profile exposed %q: %s", private, body)
+			t.Errorf("public profile exposed %q: %s", private, body)
 		}
 	}
 }
 
-func TestAnUnverifiedAccountCannotEditItsPublicProfile(t *testing.T) {
+func TestProfileNeedsVerifiedAccount(t *testing.T) {
 	t.Parallel()
 	r := harness.NewRouter(t)
 	session := apitest.SignUp(t, r, "unverified@example.com", "unverified.one")
@@ -89,7 +68,7 @@ func TestAnUnverifiedAccountCannotEditItsPublicProfile(t *testing.T) {
 	}
 }
 
-func TestAProfileRefusesFieldsThatAreTooLongOrNotHTTPS(t *testing.T) {
+func TestBadProfileFieldsRefused(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouter(t)
 	tests := []struct {
