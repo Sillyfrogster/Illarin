@@ -53,23 +53,6 @@ func Register(routes api.Routes, h *Handlers) {
 	registerAliases(routes, h)
 }
 
-func (h *Handlers) IntegrationAccess() IntegrationAccess {
-	return IntegrationAccess{
-		Admin: func(c *gin.Context, action string) (accountIdentity, bool) {
-			current, ok := h.blogAdmin(c, action)
-			return accountIdentity{ID: current.ID, Handle: current.Handle}, ok
-		},
-		Editor: h.postEditor, BlogError: h.blogError, PostError: h.postError,
-	}
-}
-
-type IntegrationAccess struct {
-	Admin     func(*gin.Context, string) (accountIdentity, bool)
-	Editor    func(*gin.Context, string) (Editor, bool)
-	BlogError func(*gin.Context, error)
-	PostError func(*gin.Context, error)
-}
-
 func refuseBlog(c *gin.Context, status int, code BlogErrorCode, message string) {
 	c.AbortWithStatusJSON(status, BlogError{Error: message, Code: code})
 }

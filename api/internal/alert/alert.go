@@ -12,7 +12,6 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
-	"github.com/Sillyfrogster/Illarin/api/internal/integration/discord"
 	"github.com/Sillyfrogster/Illarin/api/internal/secrets"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -46,7 +45,7 @@ const (
 )
 
 var (
-	ErrNotDiscord = discord.ErrNotACapability
+	ErrNotDiscord = errors.New("not a Discord webhook address")
 	ErrNotEmail   = errors.New("not an email address")
 	ErrNotSet     = errors.New("nothing is set to receive the alert")
 	ErrNotTaken   = errors.New("the alert was not accepted")
@@ -120,13 +119,14 @@ func (s *Service) Set(ctx context.Context, tx pgx.Tx, kind Kind, via Via, raw st
 	switch {
 	case address == "":
 	case via == Discord:
-		capability, err := discord.ReadCapability(address)
-		if err != nil {
+		if !webhook.MatchString(address) {
 			return ErrNotDiscord
 		}
-		if value, err = s.sealing.Seal([]byte(capability.URL)); err != nil {
+		sealed, err := s.sealing.Seal([]byte(address))
+		if err != nil {
 			return fmt.Errorf("seal an alert address: %w", err)
 		}
+		value = sealed
 	default:
 		parsed, err := mail.ParseAddress(address)
 		if err != nil || parsed.Address != address {
@@ -173,16 +173,11 @@ func (s *Service) deliver(ctx context.Context, kind Kind, via Via, one Alert) er
 	if err != nil {
 		return fmt.Errorf("open an alert address: %w", err)
 	}
-	body, err := discord.Announcement{
-		Title: one.Title, Summary: one.Line, URL: link, At: time.Now(),
-	}.Body()
+	body, err := discordBody(one, link, time.Now())
 	if err != nil {
-		return err
+		return fmt.Errorf("write an alert for Discord: %w", err)
 	}
-	if status := discord.Post(ctx, s.client, string(address), body); status < 200 || status >= 300 {
-		return ErrNotTaken
-	}
-	return nil
+	return postToDiscord(ctx, s.client, string(address), body)
 }
 
 // Run posts waiting alerts until the context ends

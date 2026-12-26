@@ -156,12 +156,6 @@ packages:
     include_files:
       - "connection_shapes.go"
       - "send_shapes.go"
-  - path: "github.com/Sillyfrogster/Illarin/api/internal/integration"
-    output_path: "../web/src/lib/api/shapes/integration.ts"
-    enum_style: "union"
-    preserve_comments: "none"
-    include_files:
-      - "shapes.go"
   - path: "github.com/Sillyfrogster/Illarin/api/internal/blog"
     output_path: "../web/src/lib/api/shapes/blog.ts"
     enum_style: "union"
@@ -231,7 +225,6 @@ packages:
       export * from "./shapes/edit";
       export * from "./shapes/failure";
       export * from "./shapes/health";
-      export * from "./shapes/integration";
       export * from "./shapes/notify";
       export * from "./shapes/profile";
       export * from "./shapes/staff";

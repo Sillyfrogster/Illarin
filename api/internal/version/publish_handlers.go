@@ -32,7 +32,7 @@ func (h *Handlers) PublishWorkVersion(c *gin.Context) {
 	recorded, items, err := h.versions.PublishVersion(c.Request.Context(), PublishRequest{
 		OwnerID: owner.ID, WorkID: id, Summary: request.Summary,
 		Notes: valueOrEmpty(request.Notes), VersionLabel: valueOrEmpty(request.VersionLabel),
-		Announcement: announcementChoice(request),
+		Notify: request.Notify == nil || *request.Notify,
 	}, candidate)
 	if page.CandidateResult(c, candidate, err) {
 		return
@@ -65,13 +65,6 @@ func (h *Handlers) PublishWorkVersion(c *gin.Context) {
 			Summary: recorded.Summary, Notes: recorded.Notes,
 			ContentChanged: recorded.ContentChanged,
 		})
-	}
-}
-
-func announcementChoice(request WorkVersionRequest) Announcement {
-	return Announcement{
-		Notify:  request.Notify == nil || *request.Notify,
-		Discord: request.Discord == nil || *request.Discord,
 	}
 }
 

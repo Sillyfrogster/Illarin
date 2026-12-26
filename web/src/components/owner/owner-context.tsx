@@ -338,7 +338,6 @@ export function OwnerProvider({
     if (isDraft || now.unpublishedChanges === "work") return setStep(now);
     if (!now.unpublishedChanges) return router.refresh();
     const answer = await publishWorkVersion(candidate, work.id, {
-      discord: false,
       notify: false,
       summary: "",
     });

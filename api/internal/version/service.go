@@ -13,10 +13,9 @@ import (
 )
 
 type Service struct {
-	pool      *pgxpool.Pool
-	reg       *format.Registry
-	works     *work.Service
-	listeners []Listener
+	pool  *pgxpool.Pool
+	reg   *format.Registry
+	works *work.Service
 }
 
 func NewService(pool *pgxpool.Pool, works *work.Service) *Service {

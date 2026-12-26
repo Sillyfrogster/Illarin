@@ -31,7 +31,7 @@ type PublishRequest struct {
 	Summary      string
 	Notes        string
 	VersionLabel string
-	Announcement Announcement
+	Notify       bool
 }
 
 func (s *Service) PublishVersion(
@@ -106,9 +106,6 @@ func (s *Service) PublishLocked(ctx context.Context, tx pgx.Tx, in PublishReques
 	if err != nil {
 		return Version{}, nil, err
 	}
-	if takenDown {
-		in.Announcement = Announcement{}
-	}
 	if !drafted.Any {
 		return Version{}, nil, ErrNothingToPublish
 	}
@@ -122,8 +119,8 @@ func (s *Service) PublishLocked(ctx context.Context, tx pgx.Tx, in PublishReques
 	if err != nil {
 		return Version{}, nil, err
 	}
-	for _, listen := range s.Listeners() {
-		if err := listen(ctx, tx, recorded, in.Announcement); err != nil {
+	if in.Notify && !takenDown {
+		if err := tellFollowers(ctx, tx, recorded); err != nil {
 			return Version{}, nil, err
 		}
 	}

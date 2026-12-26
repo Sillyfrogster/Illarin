@@ -458,9 +458,7 @@ type WorkDetailsRequest struct {
 	Tags   []string        `json:"tags,omitempty"`
 }
 
-// PublishWorkRequest says who can find the published work, and whether the creator's Discord hears
 type PublishWorkRequest struct {
-	Discord    *bool                            `json:"discord,omitempty"`
 	Visibility *WorkVisibilityRequestVisibility `json:"visibility,omitempty"`
 }
 

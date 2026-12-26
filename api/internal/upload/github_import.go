@@ -59,7 +59,7 @@ func (s *Service) importGitHubRelease(ctx context.Context, tx pgx.Tx, versions *
 	}
 	published, _, err := versions.PublishLocked(ctx, tx, version.PublishRequest{
 		OwnerID: ownerID, WorkID: workID, Summary: fmt.Sprintf("Imported GitHub release %s", tag),
-		VersionLabel: prepared.Header.WorkVersion, Announcement: version.Announcement{Notify: true},
+		VersionLabel: prepared.Header.WorkVersion, Notify: true,
 	})
 	if err != nil {
 		return version.Version{}, err

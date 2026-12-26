@@ -14,7 +14,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/connect"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/preset"
-	"github.com/Sillyfrogster/Illarin/api/internal/integration"
 	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
 	"github.com/Sillyfrogster/Illarin/api/internal/secrets"
@@ -51,14 +50,6 @@ func MediaLibrary(store storage.Store) *mediaproc.Library {
 
 // Site is the address the test stacks put in the links they write
 const Site = "http://localhost:3000"
-
-// NewIntegrations posts to Discord through the given client; nil refuses every post
-func NewIntegrations(pool *pgxpool.Pool, client *http.Client) *integration.Service {
-	if client == nil {
-		client = &http.Client{Transport: closedTransport{}}
-	}
-	return integration.NewService(pool, SealingKey(), client, Site)
-}
 
 // NewAlerts posts to Discord through the given client; nil refuses every post
 func NewAlerts(pool *pgxpool.Pool, sender account.EmailSender, client *http.Client) *alert.Service {

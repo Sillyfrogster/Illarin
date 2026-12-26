@@ -70,8 +70,7 @@ func (h *Handlers) PublishWork(c *gin.Context) {
 		chosen = &visibility
 	}
 	candidate := &work.Candidate{Version: version}
-	announce := request.Discord == nil || *request.Discord
-	items, err := h.works.Publish(c.Request.Context(), owner.ID, id, candidate, chosen, announce)
+	items, err := h.works.Publish(c.Request.Context(), owner.ID, id, candidate, chosen)
 	if CandidateResult(c, candidate, err) {
 		return
 	}

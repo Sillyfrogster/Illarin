@@ -16,7 +16,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/failure"
 	"github.com/Sillyfrogster/Illarin/api/internal/health"
 	"github.com/Sillyfrogster/Illarin/api/internal/image"
-	"github.com/Sillyfrogster/Illarin/api/internal/integration"
 	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
@@ -42,7 +41,6 @@ type services struct {
 	Apps           *connect.Apps
 	Sends          *connect.Sends
 	Blog           *blog.Service
-	Integrations   *integration.Service
 	Alerts         *alert.Service
 	Failures       *failure.Service
 	Health         *health.Service
@@ -91,7 +89,6 @@ func registerRoutes(r *gin.Engine, s services, d api.Deadlines, ready readiness)
 	private.Register(routes, private.NewHandlers(private.NewService(s.Works.Pool())))
 	connect.Register(routes, connect.NewHandlers(s.Apps, s.Sends, downloads))
 	blog.Register(routes, posts)
-	integration.Register(routes, integration.NewHandlers(s.Integrations))
 	staff.Register(routes, staff.NewHandlers(staff.NewService(s.Works), s.Accounts, s.Alerts))
 	failure.Register(routes, failure.NewHandlers(s.Failures, s.Limits))
 	health.Register(routes, s.Health)

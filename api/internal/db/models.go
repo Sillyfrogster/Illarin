@@ -244,24 +244,6 @@ type DailyTotal struct {
 	Count  int32
 }
 
-type DiscordPost struct {
-	ID        pgtype.UUID
-	WebhookID pgtype.UUID
-	Body      []byte
-	Tries     int32
-	DueAt     pgtype.Timestamptz
-	SentAt    pgtype.Timestamptz
-	FailedAt  pgtype.Timestamptz
-	CreatedAt pgtype.Timestamptz
-}
-
-type DiscordWebhook struct {
-	ID        pgtype.UUID
-	OwnerID   pgtype.UUID
-	Address   []byte
-	UpdatedAt pgtype.Timestamptz
-}
-
 type DownloadRecord struct {
 	ID             int64
 	WorkID         pgtype.UUID

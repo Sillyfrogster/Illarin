@@ -17,7 +17,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/extension"
 	"github.com/Sillyfrogster/Illarin/api/internal/health"
-	"github.com/Sillyfrogster/Illarin/api/internal/integration"
 	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
@@ -47,7 +46,6 @@ type Services struct {
 	Apps           *connect.Apps
 	Sends          *connect.Sends
 	Blog           *blog.Service
-	Integrations   *integration.Service
 	Alerts         *alert.Service
 	Failures       *failure.Service
 	Health         *health.Service
@@ -146,11 +144,8 @@ func NewServicesWithSends(
 	accounts := NewAccounts(pool, sender, nil, MediaLibrary(blob))
 	apps := NewAppsService(pool)
 	sends := connect.NewSends(pool, works, apps, settings)
-	integrations := NewIntegrations(pool, nil)
 	versions := version.NewService(pool, works)
-	versions.OnPublished(integrations.Announce, version.TellFollowers)
 	pages := page.NewService(pool, works)
-	pages.OnFirstPublication(integrations.AnnounceFirst)
 	uploads := upload.NewService(pool, works)
 	return Services{
 		Works:          works,
@@ -164,7 +159,6 @@ func NewServicesWithSends(
 		Apps:           apps,
 		Sends:          sends,
 		Blog:           blog.NewService(pool, MediaLibrary(blob)),
-		Integrations:   integrations,
 		Alerts:         NewAlerts(pool, sender, nil),
 		Failures:       failure.NewService(pool),
 		Health:         health.NewService(pool, health.Disk{Path: "/"}),
@@ -185,11 +179,8 @@ func NewServicesOver(
 	apps := NewAppsService(pool)
 	accounts := NewAccounts(pool, sender, provider, MediaLibrary(blobs))
 	sends := NewSendsService(pool, works, apps)
-	integrations := NewIntegrations(pool, nil)
 	versions := version.NewService(pool, works)
-	versions.OnPublished(integrations.Announce, version.TellFollowers)
 	pages := page.NewService(pool, works)
-	pages.OnFirstPublication(integrations.AnnounceFirst)
 	uploads := upload.NewService(pool, works)
 	return Services{
 		Works:          works,
@@ -203,7 +194,6 @@ func NewServicesOver(
 		Apps:           apps,
 		Sends:          sends,
 		Blog:           blog.NewService(pool, MediaLibrary(blobs)),
-		Integrations:   integrations,
 		Alerts:         NewAlerts(pool, sender, nil),
 		Failures:       failure.NewService(pool),
 		Health:         health.NewService(pool, health.Disk{Path: "/"}),

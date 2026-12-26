@@ -11,7 +11,6 @@ import { InputCopy } from "@/components/ui/input-copy";
 import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { FIELD } from "@/components/work-page/Customize";
-import { readDiscordChannel } from "@/lib/api/integrations";
 import {
   compareDraftedChanges,
   publishWork,
@@ -59,8 +58,6 @@ export function PublishStep({
   const [note, setNote] = useState("");
   const [label, setLabel] = useState("");
   const [tell, setTell] = useState(true);
-  const [channel, setChannel] = useState(false);
-  const [discord, setDiscord] = useState(true);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [trouble, setTrouble] = useState("");
@@ -73,18 +70,9 @@ export function PublishStep({
   );
 
   useEffect(() => {
-    const controller = new AbortController();
-    void readDiscordChannel(controller.signal).then((answer) => {
-      if (!controller.signal.aborted)
-        setChannel(Boolean(answer.value?.connected));
-    });
     if (!first)
       void compareDraftedChanges(candidate, work.id).then(setGroups, () => {});
-    return () => controller.abort();
   }, [candidate, first, work.id]);
-
-  const shown = first ? place : work.visibility;
-  const post = channel && discord && shown === "listed";
 
   async function publish() {
     setBusy(true);
@@ -92,12 +80,10 @@ export function PublishStep({
     const answer = (await settle())
       ? first
         ? await publishWork(candidate, work.id, {
-            discord: post,
             visibility: place,
           })
         : await publishWorkVersion(candidate, work.id, {
             ...noteParts(note),
-            discord: post,
             notify: tell,
             versionLabel: label.trim(),
           })
@@ -267,24 +253,13 @@ export function PublishStep({
                   ) : null}
                 </>
               )}
-              {!work.takedown && (!first || (channel && shown === "listed")) ? (
-                <div className="grid">
-                  {first ? null : (
-                    <Switch
-                      checked={tell}
-                      label="Tell followers"
-                      onCheckedChange={setTell}
-                    />
-                  )}
-                  {channel && shown === "listed" ? (
-                    <Switch
-                      checked={discord}
-                      label="Post in your Discord channel"
-                      onCheckedChange={setDiscord}
-                    />
-                  ) : null}
-                </div>
-              ) : null}
+              {work.takedown || first ? null : (
+                <Switch
+                  checked={tell}
+                  label="Tell followers"
+                  onCheckedChange={setTell}
+                />
+              )}
               {trouble ? (
                 <p className="text-ui text-stop" role="alert">
                   {trouble}

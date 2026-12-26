@@ -17,7 +17,6 @@ type WorkVersion struct {
 }
 
 type WorkVersionRequest struct {
-	Discord      *bool   `json:"discord,omitempty"`
 	Notes        *string `json:"notes,omitempty"`
 	Notify       *bool   `json:"notify,omitempty"`
 	Summary      string  `json:"summary"`

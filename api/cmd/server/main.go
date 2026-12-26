@@ -26,7 +26,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/failure"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/modules"
 	"github.com/Sillyfrogster/Illarin/api/internal/health"
-	"github.com/Sillyfrogster/Illarin/api/internal/integration"
 	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
@@ -160,7 +159,6 @@ func run() error {
 		defer background.Done()
 		accounts.RunRemoval(runtimeContext, failures.Job("Deleting a closed account failed."))
 	}()
-	integrations := integration.NewService(pool, sealing, &http.Client{Timeout: 10 * time.Second}, cfg.SiteURL)
 	alerts := alert.NewService(
 		pool, sealing, &http.Client{Timeout: 10 * time.Second}, verificationSender, cfg.SiteURL,
 	)
@@ -171,7 +169,6 @@ func run() error {
 	}()
 	posts := blog.NewService(pool, images)
 	versions := version.NewService(pool, svc)
-	versions.OnPublished(integrations.Announce, version.TellFollowers)
 	githubReleases := upload.NewGitHubReleases(uploads, versions, cfg.LinkingHMACKey)
 	background.Add(1)
 	go func() {
@@ -179,12 +176,11 @@ func run() error {
 		githubReleases.Run(runtimeContext, failures.Job("Checking GitHub for releases failed."))
 	}()
 	pages := page.NewService(pool, svc)
-	pages.OnFirstPublication(integrations.AnnounceFirst)
 	limits := limit.NewService(pool, cfg.LinkingHMACKey)
 	apps := connect.NewApps(pool, cfg.SiteURL, cfg.LinkingHMACKey, limits)
 	sends := connect.NewSends(pool, svc, apps, connect.DefaultSettings())
 	notifications := notify.NewService(pool, svc, accounts, sends)
-	background.Add(7)
+	background.Add(6)
 	go func() {
 		defer background.Done()
 		staff.NewService(svc).RunRollup(runtimeContext, failures.Job("Adding up the daily totals failed."))
@@ -196,10 +192,6 @@ func run() error {
 	go func() {
 		defer background.Done()
 		notifications.RunCleanup(runtimeContext, failures.Job("Clearing out old notifications failed."))
-	}()
-	go func() {
-		defer background.Done()
-		integrations.RunAnnouncements(runtimeContext, failures.Job("Posting to Discord failed."))
 	}()
 	go func() {
 		defer background.Done()
@@ -242,7 +234,6 @@ func run() error {
 		Apps:           apps,
 		Sends:          sends,
 		Blog:           posts,
-		Integrations:   integrations,
 		Alerts:         alerts,
 		Failures:       failures,
 		Health:         running,

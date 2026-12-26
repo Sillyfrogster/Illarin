@@ -8,9 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// TellFollowers tells the accounts following the work about a version that changed the file and was not published quietly.
-func TellFollowers(ctx context.Context, tx pgx.Tx, published Version, choice Announcement) error {
-	if !published.ContentChanged || !choice.Notify {
+func tellFollowers(ctx context.Context, tx pgx.Tx, published Version) error {
+	if !published.ContentChanged {
 		return nil
 	}
 	var name string
