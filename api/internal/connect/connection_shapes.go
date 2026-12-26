@@ -95,6 +95,7 @@ type PendingCodeConnection struct {
 
 type LinkedApp struct {
 	Id          uuid.UUID  `json:"id"`
+	Name        string     `json:"name"`
 	ConnectedAt time.Time  `json:"connectedAt"`
 	LastSeenAt  *time.Time `json:"lastSeenAt"`
 	NamedByApp  bool       `json:"namedByApp"`

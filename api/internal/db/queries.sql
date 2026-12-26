@@ -925,13 +925,13 @@ returning id, app_name, name, app_version,
           refresh_token_prefix, permissions, connected_at, last_seen_at, revoked_at;
 
 -- name: EarlierLinksOfApp :many
-select id, connected_at, last_seen_at,
+select id, name, connected_at, last_seen_at,
        coalesce(id = sqlc.narg('named_app_id'), false)::boolean as named_by_app
   from connected_apps
  where user_id = sqlc.arg('user_id')
    and revoked_at is null
-   and (id = sqlc.narg('named_app_id')
-        or (app_name = sqlc.arg('app_name') and name = sqlc.arg('name')))
+   and app_name = sqlc.arg('app_name')
+   and (id = sqlc.narg('named_app_id') or name = sqlc.arg('name'))
  order by named_by_app desc, coalesce(last_seen_at, connected_at) desc;
 
 -- name: MoveSendsToApp :exec
@@ -1009,7 +1009,7 @@ update connected_apps
        capabilities = sqlc.arg('capabilities'),
        accepted_formats = sqlc.arg('accepted_formats')
  where id = sqlc.arg('connected_app_id') and revoked_at is null
-returning id, app_name, name, app_version,
+returning id, user_id, app_name, name, app_version,
           protocol_version, capabilities, accepted_formats,
           refresh_token_prefix, permissions, connected_at, last_seen_at;
 
@@ -1047,7 +1047,8 @@ select id
   from connected_apps
  where revoked_at is null
    and coalesce(last_seen_at, connected_at) < sqlc.arg('unseen_since')
-   and (sqlc.narg('user_id')::uuid is null or user_id = sqlc.narg('user_id'));
+   and (sqlc.narg('user_id')::uuid is null or user_id = sqlc.narg('user_id'))
+   for update;
 
 -- name: RevokeConnectedApps :one
 with revoked as (

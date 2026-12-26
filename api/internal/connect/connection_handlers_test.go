@@ -292,7 +292,7 @@ func TestLinkEndsAfterQuietYear(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := connect.NewSends(pool, nil, nil, connect.DefaultSettings()).Cleanup(t.Context()); err != nil {
+	if err := connect.NewApps(pool, "", nil, nil).EndIdleLinks(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if got := appStatus(t, r, kept.AccessToken); got != http.StatusOK {

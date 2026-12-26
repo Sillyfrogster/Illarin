@@ -73,6 +73,7 @@ func TestAppNamesItsOldLink(t *testing.T) {
 	router, session, pool := harness.NewConnectRouter(t)
 	other := apitest.AddVerifiedUser(t, router, pool, "other@example.com", "other.reader")
 	mine := apitest.ConnectApp(t, router, session, "Paper Lantern", "old name", []string{})
+	otherApp := apitest.ConnectApp(t, router, session, "Glass Harbor", "desk", []string{})
 	theirs := apitest.ConnectApp(t, router, other, "Paper Lantern", "desk", []string{})
 
 	for _, test := range []struct {
@@ -81,6 +82,7 @@ func TestAppNamesItsOldLink(t *testing.T) {
 	}{
 		{"its own", mine.ConnectedApp.ID, 1},
 		{"someone else's", theirs.ConnectedApp.ID, 0},
+		{"another app's", otherApp.ConnectedApp.ID, 0},
 		{"an unknown one", "00000000-0000-4000-8000-000000000001", 0},
 	} {
 		body := apitest.ConnectionStartBody("Paper Lantern", "new name", []string{})

@@ -27,15 +27,15 @@ export function LinkDecision({
   trouble?: Trouble;
 }) {
   const earlier = asked.linked[0];
-  const named = earlier?.namedByApp;
   const inUse =
-    !named &&
     earlier?.lastSeenAt &&
     Date.now() - new Date(earlier.lastSeenAt).getTime() < STILL_IN_USE_MS;
   const [granted, setGranted] = useState<Permission[]>(
     asked.permissions.filter((one) => one === "work:receive"),
   );
-  const [replace, setReplace] = useState(Boolean(earlier) && !inUse);
+  const [replace, setReplace] = useState(
+    Boolean(earlier?.namedByApp || (earlier && !inUse)),
+  );
   return (
     <div className="grid gap-4">
       <div className="grid gap-1.5">
@@ -45,16 +45,11 @@ export function LinkDecision({
           granted={granted}
           onChange={setGranted}
         />
-        {named ? (
-          <p className="text-meta text-mute">
-            This replaces the old link to {asked.appName}.{" "}
-            {usedAgo(earlier.lastSeenAt)}.
-          </p>
-        ) : earlier ? (
+        {earlier ? (
           <Switch
             checked={replace}
             disabled={Boolean(busy)}
-            hint={`You already linked ${asked.appName}. ${usedAgo(earlier.lastSeenAt)}.`}
+            hint={`You already linked ${asked.appName} as ${earlier.name}. ${usedAgo(earlier.lastSeenAt)}.`}
             label="Replace the old link"
             onCheckedChange={setReplace}
           />

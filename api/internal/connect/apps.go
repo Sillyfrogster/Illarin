@@ -295,7 +295,7 @@ func (s *Apps) earlierLinks(
 	linked := make([]LinkedBefore, 0, len(rows))
 	for _, row := range rows {
 		linked = append(linked, LinkedBefore{
-			ID: uuid.UUID(row.ID.Bytes), ConnectedAt: row.ConnectedAt.Time,
+			ID: uuid.UUID(row.ID.Bytes), Name: row.Name, ConnectedAt: row.ConnectedAt.Time,
 			LastSeenAt: optionalTime(row.LastSeenAt), NamedByApp: row.NamedByApp,
 		})
 	}
@@ -529,8 +529,25 @@ func (s *Apps) Revoke(ctx context.Context, userID, appID uuid.UUID) error {
 
 // RevokeUnused revokes connected apps that have never checked in or have been idle for 30 days
 func (s *Apps) RevokeUnused(ctx context.Context, userID uuid.UUID) (int, error) {
-	removed, err := revokeUnseen(ctx, db.New(s.pool), unusedAppLifetime, uuidValue(userID))
+	var removed int64
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) (err error) {
+		removed, err = revokeUnseen(ctx, db.New(tx), unusedAppLifetime, uuidValue(userID))
+		return err
+	})
 	return int(removed), err
+}
+
+func (s *Apps) EndIdleLinks(ctx context.Context) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		queries := db.New(tx)
+		if _, err := revokeUnseen(ctx, queries, idleLinkLifetime, pgtype.UUID{}); err != nil {
+			return err
+		}
+		if err := queries.DeleteOldAppTokenPairs(ctx, timestamptz(time.Now().Add(-retiredTokenLifetime))); err != nil {
+			return fmt.Errorf("clean up replaced tokens: %w", err)
+		}
+		return nil
+	})
 }
 
 func revokeUnseen(ctx context.Context, queries *db.Queries, idle time.Duration, owner pgtype.UUID) (int64, error) {
@@ -593,15 +610,7 @@ func (s *Apps) UpdateCapabilities(
 	if err != nil {
 		return ConnectedApp{}, fmt.Errorf("update the capabilities of a connected app: %w", err)
 	}
-	return ConnectedApp{
-		ID: uuid.UUID(row.ID.Bytes), UserID: app.UserID,
-		AppName: row.AppName, Name: row.Name,
-		Capabilities: capabilitiesFrom(
-			row.AppVersion, row.ProtocolVersion.Int32, row.Capabilities, row.AcceptedFormats,
-		),
-		Prefix: row.RefreshTokenPrefix, Permissions: permissionsFrom(row.Permissions),
-		ConnectedAt: row.ConnectedAt.Time, LastSeenAt: optionalTime(row.LastSeenAt),
-	}, nil
+	return connectedAppFrom(db.LiveConnectedAppRow(row)), nil
 }
 
 func pendingFromDeviceReview(row db.ReviewConnectionRequestRow, token string) Pending {

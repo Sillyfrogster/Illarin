@@ -106,7 +106,7 @@ func (h *Handlers) showPendingCode(c *gin.Context, pending Pending) {
 	linked := make([]LinkedApp, 0, len(pending.Linked))
 	for _, one := range pending.Linked {
 		linked = append(linked, LinkedApp{
-			Id: one.ID, ConnectedAt: one.ConnectedAt, LastSeenAt: one.LastSeenAt, NamedByApp: one.NamedByApp,
+			Id: one.ID, Name: one.Name, ConnectedAt: one.ConnectedAt, LastSeenAt: one.LastSeenAt, NamedByApp: one.NamedByApp,
 		})
 	}
 	c.JSON(http.StatusOK, PendingCodeConnection{

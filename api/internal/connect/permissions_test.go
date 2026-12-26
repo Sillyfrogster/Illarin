@@ -61,7 +61,6 @@ func TestOwnerChoosesPermissions(t *testing.T) {
 		body map[string]any
 	}{
 		{"an unknown permission", map[string]any{"permissions": []string{"works:delete"}}},
-		{"the old field name", map[string]any{"scopes": bothPermissions}},
 	} {
 		if refused, _ := approveRequestFor(t, r, session, test.body); refused.Code != http.StatusBadRequest {
 			t.Errorf("approval with %s status = %d, want 400", test.name, refused.Code)

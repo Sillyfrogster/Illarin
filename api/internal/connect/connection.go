@@ -84,6 +84,7 @@ type Pending struct {
 
 type LinkedBefore struct {
 	ID          uuid.UUID
+	Name        string
 	ConnectedAt time.Time
 	LastSeenAt  *time.Time
 	NamedByApp  bool

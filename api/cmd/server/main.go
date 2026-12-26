@@ -188,7 +188,7 @@ func run() error {
 	}()
 	go func() {
 		defer background.Done()
-		sends.RunCleanup(runtimeContext, failures.Job("Clearing out old sends failed."))
+		sends.RunCleanup(runtimeContext, failures.Job("Clearing out old sends and links failed."))
 	}()
 	go func() {
 		defer background.Done()

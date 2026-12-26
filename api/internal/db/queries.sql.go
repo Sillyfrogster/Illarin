@@ -650,6 +650,7 @@ select id
  where revoked_at is null
    and coalesce(last_seen_at, connected_at) < $1
    and ($2::uuid is null or user_id = $2)
+   for update
 `
 
 type ConnectedAppsUnseenSinceParams struct {
@@ -1039,13 +1040,13 @@ func (q *Queries) DiscordSubjectsForUser(ctx context.Context, userID pgtype.UUID
 }
 
 const earlierLinksOfApp = `-- name: EarlierLinksOfApp :many
-select id, connected_at, last_seen_at,
+select id, name, connected_at, last_seen_at,
        coalesce(id = $1, false)::boolean as named_by_app
   from connected_apps
  where user_id = $2
    and revoked_at is null
-   and (id = $1
-        or (app_name = $3 and name = $4))
+   and app_name = $3
+   and (id = $1 or name = $4)
  order by named_by_app desc, coalesce(last_seen_at, connected_at) desc
 `
 
@@ -1058,6 +1059,7 @@ type EarlierLinksOfAppParams struct {
 
 type EarlierLinksOfAppRow struct {
 	ID          pgtype.UUID
+	Name        string
 	ConnectedAt pgtype.Timestamptz
 	LastSeenAt  pgtype.Timestamptz
 	NamedByApp  bool
@@ -1079,6 +1081,7 @@ func (q *Queries) EarlierLinksOfApp(ctx context.Context, arg EarlierLinksOfAppPa
 		var i EarlierLinksOfAppRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.Name,
 			&i.ConnectedAt,
 			&i.LastSeenAt,
 			&i.NamedByApp,
@@ -3430,7 +3433,7 @@ update connected_apps
        capabilities = $3,
        accepted_formats = $4
  where id = $5 and revoked_at is null
-returning id, app_name, name, app_version,
+returning id, user_id, app_name, name, app_version,
           protocol_version, capabilities, accepted_formats,
           refresh_token_prefix, permissions, connected_at, last_seen_at
 `
@@ -3445,6 +3448,7 @@ type UpdateConnectedAppCapabilitiesParams struct {
 
 type UpdateConnectedAppCapabilitiesRow struct {
 	ID                 pgtype.UUID
+	UserID             pgtype.UUID
 	AppName            string
 	Name               string
 	AppVersion         pgtype.Text
@@ -3468,6 +3472,7 @@ func (q *Queries) UpdateConnectedAppCapabilities(ctx context.Context, arg Update
 	var i UpdateConnectedAppCapabilitiesRow
 	err := row.Scan(
 		&i.ID,
+		&i.UserID,
 		&i.AppName,
 		&i.Name,
 		&i.AppVersion,
