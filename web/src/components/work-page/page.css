@@ -794,6 +794,11 @@
   transform: none;
 }
 
+/* its fade would reach below the top of the window while it is away */
+.bar[data-shown="false"]::after {
+  opacity: 0;
+}
+
 :root:has([data-site-header-hidden="false"]) .bar[data-shown="true"] {
   transform: translateY(var(--header-height));
 }
