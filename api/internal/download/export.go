@@ -415,6 +415,9 @@ func subjectOf(workID uuid.UUID, version work.FullVersion) exportSubject {
 	}
 }
 
+// an imported character's drafting notes stay out of its files
+const draftingNotes = "weaver"
+
 func (s *Service) travellingPreservedData(subject exportSubject, formatID string) []format.Remainder {
 	if subject.originalFormat == "" {
 		return nil
@@ -423,7 +426,9 @@ func (s *Service) travellingPreservedData(subject exportSubject, formatID string
 	if !writes || !s.reg.TravelsWithOriginalFormat(subject.originalFormat, written) {
 		return nil
 	}
-	return subject.preserved()
+	return slices.DeleteFunc(subject.preserved(), func(row format.Remainder) bool {
+		return subject.originalFormat == format.OriginalFormatV1 && row.Namespace == draftingNotes
+	})
 }
 
 func (subject exportSubject) preserved() []format.Remainder {

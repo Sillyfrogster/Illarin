@@ -299,7 +299,8 @@ var positionWords = map[int]string{before: "before_char", after: "after_char"}
 // older stored entries have no position word
 func (l layout) place(fields map[string]json.RawMessage, wanted part.EntryPosition) {
 	held := l.position(fields)
-	if positions[held] == wanted {
+	_, worded := fields["position"]
+	if positions[held] == wanted && (worded || wanted == "" || !l.extended) {
 		return
 	}
 	extensions := keys.Object(fields[extensionsKey])
@@ -312,7 +313,7 @@ func (l layout) place(fields map[string]json.RawMessage, wanted part.EntryPositi
 		delete(fields, "position")
 		delete(extensions, "position")
 	case l.extended:
-		if _, worded := fields["position"]; !worded && place == after && held > after {
+		if !worded && place == after && held > after {
 			return
 		}
 		fields["position"] = keys.Must(positionWords[place])

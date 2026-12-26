@@ -140,8 +140,9 @@ func declaration(id string) format.Declaration {
 		Preservation: format.PreservationDeclaration{
 			Body: cardNamespace, Container: []string{extensionsKey},
 		},
-		TestedOriginalFormats: []string{V2, V3, CharX, format.OriginalFormatIllarin, format.OriginalFormatV1},
-		KeptLosses:            keptLosses[id],
+		TestedOriginalFormats:    []string{V2, V3, CharX, format.OriginalFormatIllarin, format.OriginalFormatV1},
+		PreservesOriginalFormats: []string{format.OriginalFormatV1},
+		KeptLosses:               keptLosses[id],
 	}
 }
 
