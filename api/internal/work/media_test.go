@@ -25,7 +25,7 @@ func privateMediaQuery(svc *work.Service, id uuid.UUID, key string) string {
 	return signed.Query().Get(key)
 }
 
-func TestAddingAReplacementMintsANewImmutableMediaRecord(t *testing.T) {
+func TestNewCoverGetsNewID(t *testing.T) {
 	t.Parallel()
 	svc, _ := apitest.Works(t)
 	ownerID := apitest.Owner(t, svc, "media.owner")
@@ -61,7 +61,7 @@ func TestAddingAReplacementMintsANewImmutableMediaRecord(t *testing.T) {
 	}
 }
 
-func TestAnImageSizeRegeneratesABoundedCacheMiss(t *testing.T) {
+func TestMissingImageSizeIsRemade(t *testing.T) {
 	t.Parallel()
 	svc, _ := apitest.Works(t)
 	ownerID := apitest.Owner(t, svc, "media.owner")
@@ -106,7 +106,7 @@ func TestAnImageSizeRegeneratesABoundedCacheMiss(t *testing.T) {
 	}
 }
 
-func TestCreatorCannotAddMediaToSomebodyElsesWork(t *testing.T) {
+func TestOnlyOwnerAddsImages(t *testing.T) {
 	t.Parallel()
 	svc, _ := apitest.Works(t)
 	created := apitest.UploadOne(t, svc, apitest.Owner(t, svc, "media.owner"), "theme.bin", []byte("theme"))
@@ -119,7 +119,7 @@ func TestCreatorCannotAddMediaToSomebodyElsesWork(t *testing.T) {
 	}
 }
 
-func TestUploadStoresExtractedMediaOnTheWork(t *testing.T) {
+func TestUploadKeepsArchiveImages(t *testing.T) {
 	t.Parallel()
 	archive := archiveWithImage(t, testPNG(t, 90, 45, color.White))
 	registry := apitest.RegistryWith(t, apitest.RecognizedModule{Parsed: format.Parsed{

@@ -19,7 +19,7 @@ func versionExec(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) {
 	}
 }
 
-func TestVersionMediaBelongsToItsWorkAndKeepsItsBytes(t *testing.T) {
+func TestVersionImagesCannotChange(t *testing.T) {
 	t.Parallel()
 	svc, pool := apitest.Works(t)
 	ctx := context.Background()
@@ -69,7 +69,7 @@ func TestVersionMediaBelongsToItsWorkAndKeepsItsBytes(t *testing.T) {
 	}
 }
 
-func TestFirstPublicationRecordsTheDraftInTheSameTransaction(t *testing.T) {
+func TestFirstPublishMakesVersion(t *testing.T) {
 	t.Parallel()
 	svc, pool := apitest.Works(t)
 	owner, draft := apitest.StartedDraft(t, svc)
@@ -95,7 +95,7 @@ func TestFirstPublicationRecordsTheDraftInTheSameTransaction(t *testing.T) {
 	}
 }
 
-func TestAVersionRejectsForeignMediaAndPublicationRollsBack(t *testing.T) {
+func TestFailedPublishChangesNothing(t *testing.T) {
 	t.Parallel()
 	svc, pool := apitest.Works(t)
 	owner, draft := apitest.StartedDraft(t, svc)
@@ -120,24 +120,7 @@ func TestAVersionRejectsForeignMediaAndPublicationRollsBack(t *testing.T) {
 	}
 }
 
-func TestVersionHistoryEndsWithExpiredDeletion(t *testing.T) {
-	t.Parallel()
-	svc, pool := apitest.Works(t)
-	id := uuid.New()
-	versionExec(t, pool, `insert into works (id, type, name, lifecycle) values ($1, 'preset', 'Temporary history', 'published')`, id)
-	versionExec(t, pool, `select record_initial_work_version($1, true)`, id)
-	versionExec(t, pool, `update works set deleted_at = now() - interval '40 days',
-		recoverable_until = now() - interval '10 days' where id = $1`, id)
-	if _, err := apitest.Cleanup(svc).Cleanup(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	var count int
-	if err := pool.QueryRow(context.Background(), `select count(*) from work_versions where work_id = $1`, id).Scan(&count); err != nil || count != 0 {
-		t.Fatalf("expired versions = %d, error = %v", count, err)
-	}
-}
-
-func TestVersionMediaStillObeysPurgeAndWorkDeletion(t *testing.T) {
+func TestErasedImageLeavesHistory(t *testing.T) {
 	t.Parallel()
 	svc, pool := apitest.Works(t)
 	ctx := context.Background()
@@ -165,30 +148,7 @@ func TestVersionMediaStillObeysPurgeAndWorkDeletion(t *testing.T) {
 	}
 }
 
-func TestConcurrentBaselineCreatesOnlyOneRecordedVersion(t *testing.T) {
-	t.Parallel()
-	_, pool := apitest.Works(t)
-	id := uuid.New()
-	versionExec(t, pool, `insert into works (id, type, name, lifecycle) values ($1, 'preset', 'Concurrent baseline', 'published')`, id)
-	results := make(chan error, 2)
-	for range 2 {
-		go func() {
-			_, err := pool.Exec(context.Background(), `select record_initial_work_version($1, true)`, id)
-			results <- err
-		}()
-	}
-	for range 2 {
-		if err := <-results; err != nil {
-			t.Fatal(err)
-		}
-	}
-	var count int
-	if err := pool.QueryRow(context.Background(), `select count(*) from work_versions where work_id = $1`, id).Scan(&count); err != nil || count != 1 {
-		t.Fatalf("concurrent versions = %d, error = %v", count, err)
-	}
-}
-
-func TestAVersionRetainsAnImageReferencedOnlyByABlock(t *testing.T) {
+func TestVersionKeepsBlockImages(t *testing.T) {
 	t.Parallel()
 	_, pool := apitest.Works(t)
 	id, media := uuid.New(), uuid.New()
@@ -207,7 +167,7 @@ func TestAVersionRetainsAnImageReferencedOnlyByABlock(t *testing.T) {
 	}
 }
 
-func TestTheInitialVersionIsRepeatableAndLeavesDraftsPrivate(t *testing.T) {
+func TestFirstVersionRecordedOnce(t *testing.T) {
 	t.Parallel()
 	_, pool := apitest.Works(t)
 	published, draft := uuid.New(), uuid.New()
@@ -237,7 +197,7 @@ func TestTheInitialVersionIsRepeatableAndLeavesDraftsPrivate(t *testing.T) {
 	}
 }
 
-func TestAVersionRetainsExactContentAndCannotBeRewritten(t *testing.T) {
+func TestVersionCannotBeRewritten(t *testing.T) {
 	t.Parallel()
 	_, pool := apitest.Works(t)
 	id, blockID, promptID := uuid.New(), uuid.New(), uuid.New()

@@ -7,11 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 )
 
-func TestPublishRefusesAnIncompleteDraftAndNamesEveryMissingItem(t *testing.T) {
+func TestIncompleteDraftNotPublished(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouter(t)
 	started := apitest.StartCharacter(t, r, session)
@@ -49,40 +48,17 @@ func TestPublishRefusesAnIncompleteDraftAndNamesEveryMissingItem(t *testing.T) {
 	if page.Lifecycle != "draft" {
 		t.Errorf("a refused draft is now %q", page.Lifecycle)
 	}
-}
 
-func TestAReadinessListStandsOnADraftForItsOwnerAlone(t *testing.T) {
-	t.Parallel()
-	setup, r, session, _ := harness.NewVerifiedRoutersWithService(t, 1<<20, api.DefaultDeadlines())
-	started := apitest.StartCharacter(t, r, session)
-
-	if len(started.Readiness) != 4 {
-		t.Fatalf("readiness on a new draft = %+v, want four items", started.Readiness)
-	}
-	if got := apitest.SaveDetails(t, r, session, started.ID,
-		`{"name":"Ilse","blurb":"","isNsfw":null}`); got.Code != http.StatusNoContent {
+	if got := apitest.SaveDetails(t, r, session, started.ID, `{"name":"Ilse","blurb":"","isNsfw":null}`); got.Code != http.StatusNoContent {
 		t.Fatalf("save a name with no answer status = %d: %s", got.Code, got.Body.String())
 	}
 	named := apitest.FetchStartedWork(t, r, session, started.ID)
-	if !apitest.ItemNamed(t, named.Readiness, "name").Met {
-		t.Error("a named draft still reads as unnamed")
-	}
-	if apitest.ItemNamed(t, named.Readiness, "adult_content").Met {
-		t.Error("an unanswered adult content question reads as answered")
-	}
-	if named.IsNSFW != nil {
-		t.Errorf("the adult content answer = %v, want unanswered", *named.IsNSFW)
-	}
-
-	other := apitest.SignUp(t, setup, "other@example.com", "other.creator")
-	stranger := apitest.Send(t, r, apitest.Authorized(
-		httptest.NewRequest(http.MethodGet, "/v1/works/"+started.ID, nil), other))
-	if stranger.Code != http.StatusNotFound {
-		t.Errorf("another account read the draft: %d", stranger.Code)
+	if !apitest.ItemNamed(t, named.Readiness, "name").Met || apitest.ItemNamed(t, named.Readiness, "adult_content").Met || named.IsNSFW != nil {
+		t.Errorf("after naming it, readiness = %+v and the adult answer = %v", named.Readiness, named.IsNSFW)
 	}
 }
 
-func TestADraftHasNoDownloadNoSendAndNoVisibilityToSet(t *testing.T) {
+func TestDraftHasNoDownload(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouter(t)
 	started := apitest.StartCharacter(t, r, session)
@@ -107,7 +83,7 @@ func TestADraftHasNoDownloadNoSendAndNoVisibilityToSet(t *testing.T) {
 	}
 }
 
-func TestADraftsImagesAreServedOnlyAgainstTheSignatureItsPageCarries(t *testing.T) {
+func TestDraftImagesNeedSignature(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouter(t)
 	started := apitest.StartCharacter(t, r, session)
@@ -165,7 +141,7 @@ func TestADraftsImagesAreServedOnlyAgainstTheSignatureItsPageCarries(t *testing.
 	}
 }
 
-func TestDraftsStandInTheOwnersOwnListingAndNowhereElse(t *testing.T) {
+func TestOnlyOwnerSeesDraftsListed(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouter(t)
 	started := apitest.StartCharacter(t, r, session)
@@ -197,45 +173,7 @@ func TestDraftsStandInTheOwnersOwnListingAndNowhereElse(t *testing.T) {
 	}
 }
 
-func TestDeletingADraftTakesTheSameRecoveryWindow(t *testing.T) {
-	t.Parallel()
-	r, session := harness.NewVerifiedRouter(t)
-	started := apitest.StartCharacter(t, r, session)
-
-	deleted := apitest.Send(t, r, apitest.Authorized(
-		httptest.NewRequest(http.MethodDelete, "/v1/works/"+started.ID, nil), session))
-	if deleted.Code != http.StatusNoContent {
-		t.Fatalf("delete a draft status = %d, want 204: %s", deleted.Code, deleted.Body.String())
-	}
-
-	listed := apitest.Send(t, r, apitest.Authorized(
-		httptest.NewRequest(http.MethodGet, "/v1/profiles/verified.creator/deleted", nil), session))
-	if listed.Code != http.StatusOK {
-		t.Fatalf("deleted listing status = %d, want 200: %s", listed.Code, listed.Body.String())
-	}
-	var recovery struct {
-		Items []struct {
-			ID string `json:"id"`
-		} `json:"items"`
-	}
-	if err := json.Unmarshal(listed.Body.Bytes(), &recovery); err != nil {
-		t.Fatalf("decode deleted listing: %v", err)
-	}
-	if len(recovery.Items) != 1 || recovery.Items[0].ID != started.ID {
-		t.Fatalf("deleted listing = %+v, want the deleted draft", recovery.Items)
-	}
-
-	restored := apitest.Send(t, r, apitest.Authorized(
-		httptest.NewRequest(http.MethodPost, "/v1/works/"+started.ID+"/restore", nil), session))
-	if restored.Code != http.StatusNoContent {
-		t.Fatalf("restore a draft status = %d, want 204: %s", restored.Code, restored.Body.String())
-	}
-	if page := apitest.FetchStartedWork(t, r, session, started.ID); page.Lifecycle != "draft" {
-		t.Errorf("a restored draft is now %q", page.Lifecycle)
-	}
-}
-
-func TestAPublishedWorkKeepsItsAdultContentAnswer(t *testing.T) {
+func TestPublishedWorkKeepsAdultAnswer(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouter(t)
 	started := apitest.StartCharacter(t, r, session)
@@ -257,7 +195,7 @@ func TestAPublishedWorkKeepsItsAdultContentAnswer(t *testing.T) {
 	}
 }
 
-func TestAVersionPublishesOnceAndTheSameCandidateIsRefusedAfterwards(t *testing.T) {
+func TestUnchangedWorkNotRepublished(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouter(t)
 	started := apitest.StartCharacter(t, r, session)

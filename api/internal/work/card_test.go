@@ -18,7 +18,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestACardKeepsItsExactBytesWhileItsPictureIsExtracted(t *testing.T) {
+func TestCardKeepsExactBytes(t *testing.T) {
 	t.Parallel()
 	registry := format.NewRegistry()
 	for _, module := range character.Modules() {

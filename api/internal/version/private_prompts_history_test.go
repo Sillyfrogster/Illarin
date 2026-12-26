@@ -48,7 +48,7 @@ func compareVersions(t *testing.T, router *gin.Engine, workID, query string, ses
 	return apitest.Send(t, router, request)
 }
 
-func TestRecordedPromptsAreReadUnderTheCurrentPrivatePrompts(t *testing.T) {
+func TestOldVersionsHidePrivatePrompts(t *testing.T) {
 	t.Parallel()
 	setupRouter, router, session, _ := harness.NewVerifiedRoutersWithService(t, 1<<20, api.DefaultDeadlines())
 	publicID, privateID := uuid.New(), uuid.New()
@@ -163,7 +163,7 @@ func TestRecordedPromptsAreReadUnderTheCurrentPrivatePrompts(t *testing.T) {
 	}
 }
 
-func TestChangedPromptIdsHoldRecordedPromptsUntilTheOwnerSettlesThem(t *testing.T) {
+func TestUnmatchedOldPromptsStayHidden(t *testing.T) {
 	t.Parallel()
 	router, session := harness.NewVerifiedRouter(t)
 	publicID, privateID := uuid.New(), uuid.New()
@@ -286,7 +286,7 @@ func resolveCorrespondence(
 	return apitest.Send(t, router, apitest.Authorized(request, session))
 }
 
-func TestMediaRecordedInAnOlderVersionStaysPublic(t *testing.T) {
+func TestOldVersionImagesStayPublic(t *testing.T) {
 	t.Parallel()
 	registry, err := modules.Registry()
 	if err != nil {

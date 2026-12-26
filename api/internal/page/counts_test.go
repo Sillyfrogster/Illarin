@@ -18,7 +18,7 @@ import (
 
 const browserAgent = "Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0"
 
-func TestAViewCountsOncePerReaderPerWorkPerUTCDayAndTheDaysSecretGoesWithIt(t *testing.T) {
+func TestViewCountsOncePerDay(t *testing.T) {
 	t.Parallel()
 	router, session, pool := harness.NewConnectRouter(t)
 	first := apitest.PublishedCharacter(t, router, session)
@@ -94,7 +94,7 @@ func TestAViewCountsOncePerReaderPerWorkPerUTCDayAndTheDaysSecretGoesWithIt(t *t
 	}
 }
 
-func TestTheCreatorSeesEachFollowerOnceAndRealChangesAreCountedWithoutWhoMadeThem(t *testing.T) {
+func TestFollowersCountedOnce(t *testing.T) {
 	t.Parallel()
 	outbox := &apitest.VerificationOutbox{}
 	router, pool, _ := harness.NewRouterWithSenderPoolAndServices(t, 1<<20, api.DefaultDeadlines(), outbox)

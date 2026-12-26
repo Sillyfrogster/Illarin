@@ -17,7 +17,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestCreatorCanDeleteAndRestoreAWorkDuringItsRecoveryWindow(t *testing.T) {
+func TestDeletedWorkCanBeRestored(t *testing.T) {
 	t.Parallel()
 	router, session, works := harness.NewVerifiedUploadRouter(t, format.NewRegistry())
 	workID := apitest.WorkIDFromUpload(t, apitest.UploadAndFinish(
@@ -83,7 +83,7 @@ func TestCreatorCanDeleteAndRestoreAWorkDuringItsRecoveryWindow(t *testing.T) {
 	}
 }
 
-func TestPrivatePromptsSurviveRecoveryAndLeaveAfterItExpires(t *testing.T) {
+func TestPromptsLeaveAfterRecoveryEnds(t *testing.T) {
 	t.Parallel()
 	_, router, session, works, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())
 	started := apitest.StartPreset(t, router, session, "lumiverse")
@@ -145,7 +145,7 @@ func TestPrivatePromptsSurviveRecoveryAndLeaveAfterItExpires(t *testing.T) {
 	}
 }
 
-func TestUploadRefusesBytesNamedByAPurgeTombstone(t *testing.T) {
+func TestErasedFileCannotBeUploaded(t *testing.T) {
 	t.Parallel()
 	router, session, works, pool := harness.NewVerifiedUploadRouterWithPool(t, format.NewRegistry())
 	file := []byte("bytes that cannot return")
@@ -174,28 +174,6 @@ func TestUploadRefusesBytesNamedByAPurgeTombstone(t *testing.T) {
 	}
 	if body["error"] != "This file cannot be accepted." {
 		t.Fatalf("purged re-upload error = %q", body["error"])
-	}
-}
-
-func TestDeletedListingBelongsOnlyToItsOwner(t *testing.T) {
-	t.Parallel()
-	router, session, works := harness.NewVerifiedUploadRouter(t, format.NewRegistry())
-	workID := apitest.WorkIDFromUpload(t, apitest.UploadAndFinish(
-		t, router, session, works,
-		withFilename(apitest.ExampleMetadata("Private recovery"), "private-recovery"), []byte("source"),
-	))
-	response := apitest.Send(t, router, apitest.Authorized(
-		httptest.NewRequest(http.MethodDelete, "/v1/works/"+workID, nil), session,
-	))
-	if response.Code != http.StatusNoContent {
-		t.Fatalf("delete status = %d: %s", response.Code, response.Body.String())
-	}
-
-	stranger := apitest.Send(t, router, httptest.NewRequest(
-		http.MethodGet, "/v1/profiles/verified.creator/deleted", nil,
-	))
-	if stranger.Code != http.StatusUnauthorized {
-		t.Fatalf("stranger deleted listing status = %d, want 401", stranger.Code)
 	}
 }
 

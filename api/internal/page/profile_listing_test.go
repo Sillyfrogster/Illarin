@@ -14,7 +14,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestCreatorProfileFollowsReaderAdultContentPreference(t *testing.T) {
+func TestProfileFollowsAdultSetting(t *testing.T) {
 	t.Parallel()
 	router, _, works, pool := harness.NewVerifiedUploadRouterWithPool(t, format.NewRegistry())
 	var creatorID uuid.UUID
@@ -45,7 +45,7 @@ func TestCreatorProfileFollowsReaderAdultContentPreference(t *testing.T) {
 	}
 }
 
-func TestOwnerProfileAlwaysListsActiveWorkWithoutChangingBrowse(t *testing.T) {
+func TestOwnerProfileListsHiddenWorks(t *testing.T) {
 	t.Parallel()
 	router, session, works, pool := harness.NewVerifiedUploadRouterWithPool(t, format.NewRegistry())
 	var creatorID uuid.UUID

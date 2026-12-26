@@ -33,7 +33,7 @@ func waitingChanges(t *testing.T, router http.Handler, session *http.Cookie, wor
 	return page.UnpublishedChanges
 }
 
-func TestPageChangesWaitForPublishAndMakeNoVersion(t *testing.T) {
+func TestPageChangesMakeNoVersion(t *testing.T) {
 	t.Parallel()
 	_, router, session, _, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())
 	started := apitest.StartPreset(t, router, session, "lumiverse")

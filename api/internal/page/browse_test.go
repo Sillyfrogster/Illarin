@@ -13,7 +13,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 )
 
-func TestSuggestionsMatchWhatTheReaderTypedAndHideAdultWorksWhenHidden(t *testing.T) {
+func TestSuggestionsHideAdultWorks(t *testing.T) {
 	t.Parallel()
 	router, session, works := harness.NewVerifiedUploadRouter(t, format.NewRegistry())
 	entries := []struct {
@@ -88,7 +88,7 @@ func TestSuggestionsMatchWhatTheReaderTypedAndHideAdultWorksWhenHidden(t *testin
 	}
 }
 
-func TestSignedInBrowseUsesTheReadersSavedContentPreference(t *testing.T) {
+func TestBrowseUsesSavedAdultSetting(t *testing.T) {
 	t.Parallel()
 	router, session, works := harness.NewVerifiedUploadRouter(t, format.NewRegistry())
 	metadata := apitest.ExampleMetadata("Veiled Garden")

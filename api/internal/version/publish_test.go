@@ -16,7 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func TestBundledLumiverseScriptsChangeThroughAJSONReplacement(t *testing.T) {
+func TestUploadReplacesPresetScripts(t *testing.T) {
 	t.Parallel()
 	const initial = `{
 		"schemaVersion":1,
@@ -75,7 +75,7 @@ func recordedVersions(t *testing.T, pool *pgxpool.Pool, workID uuid.UUID) int {
 	return count
 }
 
-func TestPublishingAVersionRecordsTheReviewedCandidateAndMovesTheNumber(t *testing.T) {
+func TestPublishRecordsNewVersion(t *testing.T) {
 	t.Parallel()
 	svc, pool := apitest.Works(t)
 	ctx := context.Background()
@@ -125,7 +125,7 @@ func TestPublishingAVersionRecordsTheReviewedCandidateAndMovesTheNumber(t *testi
 	}
 }
 
-func TestAnUploadWaitingForADecisionRefusesPublicationAndKeepsThePublicWork(t *testing.T) {
+func TestWaitingUploadBlocksPublish(t *testing.T) {
 	t.Parallel()
 	svc, pool := apitest.Works(t)
 	ctx := context.Background()
@@ -168,7 +168,7 @@ func TestAnUploadWaitingForADecisionRefusesPublicationAndKeepsThePublicWork(t *t
 	}
 }
 
-func TestSimultaneousPublicationRecordsOneVersion(t *testing.T) {
+func TestPublishTwiceMakesOneVersion(t *testing.T) {
 	t.Parallel()
 	svc, pool := apitest.Works(t)
 	ctx := context.Background()

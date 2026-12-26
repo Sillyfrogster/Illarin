@@ -32,7 +32,7 @@ func (failingDeleteStore) Delete(context.Context, uuid.UUID) error {
 	return errors.New("storage unavailable")
 }
 
-func TestBlockingCommitsTheTombstoneAndBrokenReferencesBeforeDeletingBytes(t *testing.T) {
+func TestEraseSurvivesStorageFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pool := testdb.Connect(t)
@@ -93,7 +93,7 @@ func TestBlockingCommitsTheTombstoneAndBrokenReferencesBeforeDeletingBytes(t *te
 	}
 }
 
-func TestPurgeDeletesSharedBytesBreaksReferencesAndRecordsATombstone(t *testing.T) {
+func TestEraseRemovesSharedFile(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pool := testdb.Connect(t)

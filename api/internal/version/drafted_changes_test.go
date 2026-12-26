@@ -16,7 +16,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestPrivateWorkEditsStayPrivateAcrossHTTPReads(t *testing.T) {
+func TestUnpublishedEditsStayPrivate(t *testing.T) {
 	t.Parallel()
 	_, router, session, _, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())
 	id := publishedCharacter(t, router, session)
@@ -51,7 +51,7 @@ func TestPrivateWorkEditsStayPrivateAcrossHTTPReads(t *testing.T) {
 	}
 }
 
-func TestDraftedChangesMediaIsPrivateOnAPublishedWork(t *testing.T) {
+func TestUnpublishedImagesStayPrivate(t *testing.T) {
 	t.Parallel()
 	router, session := harness.NewVerifiedRouter(t)
 	started := apitest.StartCharacter(t, router, session)
@@ -92,7 +92,7 @@ func TestDraftedChangesMediaIsPrivateOnAPublishedWork(t *testing.T) {
 	}
 }
 
-func TestPrivatePromptTextDoesNotReachASend(t *testing.T) {
+func TestSendUsesPublishedPrompts(t *testing.T) {
 	t.Parallel()
 	router, session, works, pool := harness.NewVerifiedUploadRouterWithPool(t, apitest.Registry(t))
 	id := apitest.PublishPrivatePromptPreset(t, router, session, "Recorded preset", "Recorded secret")

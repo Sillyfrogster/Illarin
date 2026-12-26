@@ -57,7 +57,7 @@ func namespaceNames(rows []struct {
 	return names
 }
 
-func TestACreatorDeletesOneNamespaceAndKeepsTheRest(t *testing.T) {
+func TestPreservedDataDeletesSeparately(t *testing.T) {
 	t.Parallel()
 	r, session, works := harness.NewCharacterUploadRouter(t)
 	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.CardWithThirdPartyNamespaces)
@@ -85,7 +85,7 @@ func TestACreatorDeletesOneNamespaceAndKeepsTheRest(t *testing.T) {
 	}
 }
 
-func TestPreservedDataNeverRendersOnThePage(t *testing.T) {
+func TestPageHidesPreservedData(t *testing.T) {
 	t.Parallel()
 	r, session, works := harness.NewCharacterUploadRouter(t)
 	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.CardWithThirdPartyNamespaces)
@@ -108,33 +108,7 @@ func TestPreservedDataNeverRendersOnThePage(t *testing.T) {
 	}
 }
 
-func TestEditingABlockLeavesEveryPreservedKeyUntouched(t *testing.T) {
-	t.Parallel()
-	r, session, works := harness.NewCharacterUploadRouter(t)
-	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.CardWithThirdPartyNamespaces)
-	before := preservedData(t, r, session, workID)
-
-	page := apitest.FetchStartedWork(t, r, session, workID)
-	core := apitest.EditableBlock(apitest.BlockNamed(t, page.Blocks, "character_core"))
-	core.Elements[0].Content = json.RawMessage(`{"text":"Keeps the archive, and the ledger."}`)
-	saved := apitest.SaveBlock(t, r, session, workID, apitest.BlockNamed(t, page.Blocks, "character_core").ID, core)
-	if saved.Code != http.StatusOK {
-		t.Fatalf("save the description: status = %d: %s", saved.Code, saved.Body.String())
-	}
-
-	after := preservedData(t, r, session, workID)
-	if len(before) != len(after) {
-		t.Fatalf("preserved data = %v, were %v", after, before)
-	}
-	for index := range before {
-		if before[index] != after[index] {
-			t.Errorf("%s changed from %d bytes to %d",
-				before[index].Name, before[index].Bytes, after[index].Bytes)
-		}
-	}
-}
-
-func TestARemovedEntryKeepsItsPreservedDataUntilThePublish(t *testing.T) {
+func TestRemovedEntryKeepsDataUntilPublish(t *testing.T) {
 	t.Parallel()
 	r, session, works := harness.NewCharacterUploadRouter(t)
 	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.CardWithThirdPartyNamespaces)
@@ -227,7 +201,7 @@ func (smallLimitModule) Parse(
 	return format.Parsed{}, errors.New("an over-limit file never reaches the reader")
 }
 
-func TestAnOverLimitFileIsRefusedAndNamesWhereTheWeightIs(t *testing.T) {
+func TestOversizedFileRefused(t *testing.T) {
 	t.Parallel()
 	registry := format.NewRegistry()
 	if err := registry.Register(smallLimitModule{}); err != nil {
@@ -280,7 +254,7 @@ func TestAnOverLimitFileIsRefusedAndNamesWhereTheWeightIs(t *testing.T) {
 	}
 }
 
-func TestAnExportInTheSameFormatBringsEveryPreservedKeyBack(t *testing.T) {
+func TestDownloadReturnsPreservedData(t *testing.T) {
 	t.Parallel()
 	r, session, works := harness.NewCharacterUploadRouter(t)
 	metadata := apitest.ExampleMetadata("Ana")

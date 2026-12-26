@@ -25,7 +25,7 @@ func readUpdateHistory(
 	return apitest.Send(t, r, request)
 }
 
-func TestVersionHistoryFollowsTheWorksCurrentAccess(t *testing.T) {
+func TestHistoryFollowsWorkAccess(t *testing.T) {
 	t.Parallel()
 	_, r, session, _, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())
 	started := apitest.StartCharacter(t, r, session)

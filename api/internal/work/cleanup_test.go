@@ -20,7 +20,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestCleanupRecordsACanonicalFileLeftBeforeItsBlobTransactionCommitted(t *testing.T) {
+func TestCleanupFindsUnrecordedFile(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pool := testdb.Connect(t)
@@ -58,7 +58,7 @@ func TestCleanupRecordsACanonicalFileLeftBeforeItsBlobTransactionCommitted(t *te
 	}
 }
 
-func TestCleanupRemovesATombstonedCanonicalOrphanInsteadOfRecordingIt(t *testing.T) {
+func TestCleanupRemovesErasedFile(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pool := testdb.Connect(t)
@@ -100,7 +100,7 @@ func TestCleanupRemovesATombstonedCanonicalOrphanInsteadOfRecordingIt(t *testing
 	}
 }
 
-func TestCleanupCommitsExpiredReferenceRemovalBeforeDeletingBytes(t *testing.T) {
+func TestCleanupSurvivesStorageFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pool := testdb.Connect(t)
@@ -141,7 +141,7 @@ func TestCleanupCommitsExpiredReferenceRemovalBeforeDeletingBytes(t *testing.T) 
 	}
 }
 
-func TestCleanupMarksThenDeletesOnlyBlobsWithoutLiveOrRecoverableReferences(t *testing.T) {
+func TestCleanupKeepsRecoverableFiles(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pool := testdb.Connect(t)
@@ -225,7 +225,7 @@ func TestCleanupMarksThenDeletesOnlyBlobsWithoutLiveOrRecoverableReferences(t *t
 	}
 }
 
-func TestCleanupRechecksReferencesImmediatelyBeforeDeleting(t *testing.T) {
+func TestCleanupKeepsFileUsedAgain(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pool := testdb.Connect(t)
@@ -268,7 +268,7 @@ func TestCleanupRechecksReferencesImmediatelyBeforeDeleting(t *testing.T) {
 	opened.Close()
 }
 
-func TestConcurrentConvergenceClearsAnOldCleanupMark(t *testing.T) {
+func TestCleanupKeepsReuploadedFile(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pool := testdb.Connect(t)
@@ -308,7 +308,7 @@ func TestConcurrentConvergenceClearsAnOldCleanupMark(t *testing.T) {
 	opened.Close()
 }
 
-func TestCleanupCollectsAnWorkAfterItsRecoveryWindow(t *testing.T) {
+func TestCleanupRemovesExpiredWork(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pool := testdb.Connect(t)
@@ -353,7 +353,7 @@ func TestCleanupCollectsAnWorkAfterItsRecoveryWindow(t *testing.T) {
 	}
 }
 
-func TestPostPicturesLiveWhileAnEditionStillRefersToThem(t *testing.T) {
+func TestCleanupKeepsPostPictures(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pool := testdb.Connect(t)

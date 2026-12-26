@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestRestoringARecordedVersionStagesItWithoutReplacingNewerWork(t *testing.T) {
+func TestRestoreKeepsNewerWork(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouter(t)
 	started := apitest.StartCharacter(t, r, session)
@@ -67,7 +67,7 @@ func TestRestoringARecordedVersionStagesItWithoutReplacingNewerWork(t *testing.T
 	}
 }
 
-func TestRestoringARecordedVersionRestoresItsPictures(t *testing.T) {
+func TestRestoreBringsBackPictures(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouter(t)
 	started := apitest.StartCharacter(t, r, session)
@@ -118,7 +118,7 @@ func TestRestoringARecordedVersionRestoresItsPictures(t *testing.T) {
 	}
 }
 
-func TestRestorationKeepsTheCurrentPrivatePromptsAndAllowedApps(t *testing.T) {
+func TestRestoredPromptsStayPrivate(t *testing.T) {
 	t.Parallel()
 	r, session, _, _ := harness.NewVerifiedUploadRouterWithPool(t, apitest.LumiverseRegistry(t))
 	publicID, privateID := uuid.New(), uuid.New()
@@ -162,7 +162,7 @@ func TestRestorationKeepsTheCurrentPrivatePromptsAndAllowedApps(t *testing.T) {
 	}
 }
 
-func TestRestoredOldContentMustPassCurrentPublicationValidation(t *testing.T) {
+func TestRestoredVersionMustBeReady(t *testing.T) {
 	t.Parallel()
 	_, r, session, _, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())
 	started := apitest.StartCharacter(t, r, session)
@@ -214,7 +214,7 @@ func TestRestoredOldContentMustPassCurrentPublicationValidation(t *testing.T) {
 	}
 }
 
-func TestAnOlderVersionCanBeWithdrawnWithoutExposingItsContent(t *testing.T) {
+func TestWithdrawnVersionIsHidden(t *testing.T) {
 	t.Parallel()
 	r, session, _, _ := harness.NewVerifiedUploadRouterWithPool(t, format.NewRegistry())
 	started := apitest.StartCharacter(t, r, session)

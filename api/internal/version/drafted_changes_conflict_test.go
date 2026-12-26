@@ -12,7 +12,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
 )
 
-func TestDraftedChangesSaveRequiresAReviewedVersion(t *testing.T) {
+func TestSaveNeedsReviewedVersion(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouter(t)
 	started := apitest.StartPreset(t, r, session, "lumiverse")
@@ -26,7 +26,7 @@ func TestDraftedChangesSaveRequiresAReviewedVersion(t *testing.T) {
 	}
 }
 
-func TestConcurrentDraftedChangesRequestsKeepOnlyTheWinningCandidate(t *testing.T) {
+func TestSecondEditorIsRefused(t *testing.T) {
 	t.Parallel()
 	for _, publish := range []bool{false, true} {
 		name := "two editors"
