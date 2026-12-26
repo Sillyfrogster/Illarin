@@ -6,7 +6,6 @@ import { CropPicture, cropsCleanly } from "@/components/media/CropPicture";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import {
-  arrayMove,
   Sortable,
   SortableItem,
   SortableItemHandle,
@@ -22,6 +21,7 @@ import { usePage } from "@/components/work-page/page-context";
 import type { ProfilePictureKind } from "@/lib/api/profile";
 import { type BrowseWork, fetchWork, fetchWorks } from "@/lib/api/query";
 import { cn, focusRing } from "@/lib/cn";
+import { movedTo } from "@/lib/item-list";
 import { themeStyle } from "@/lib/page-theme";
 import {
   addLink,
@@ -102,7 +102,7 @@ export function Details() {
         <Sortable
           ids={links.map((_, index) => String(index))}
           labels={(id) => links[Number(id)]?.label || "link"}
-          onMove={(from, to) => write({ links: arrayMove(links, from, to) })}
+          onMove={(from, to) => write({ links: movedTo(links, from, to) })}
         >
           <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 empty:hidden">
             {links.map((link, index) => (

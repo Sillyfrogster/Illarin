@@ -26,7 +26,6 @@ import { SupportButterfly } from "@/components/support/SupportButterfly";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import {
-  arrayMove,
   Sortable,
   SortableItem,
   SortableItemHandle,
@@ -35,6 +34,7 @@ import { Switch } from "@/components/ui/switch";
 import { Writer } from "@/components/ui/writer/Writer";
 import { cn, focusRing } from "@/lib/cn";
 import { LETTERINGS, type Tone } from "@/lib/dress";
+import { movedTo } from "@/lib/item-list";
 import {
   type Added,
   DISPLAYS,
@@ -717,7 +717,7 @@ function Sections() {
           ids={sections}
           labels={(id) => name(String(id))}
           onMove={(from, to) =>
-            change({ order: arrayMove(sections, from, to) }, "move")
+            change({ order: movedTo(sections, from, to) }, "move")
           }
         >
           <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0">

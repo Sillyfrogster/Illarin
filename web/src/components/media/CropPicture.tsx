@@ -1,7 +1,7 @@
 "use client";
 
 import { RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { type SyntheticEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,9 +10,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  centeredFrame,
+  cutOut,
+  type Frame,
   ImageCrop,
-  ImageCropContent,
-  useImageCrop,
 } from "@/components/ui/image-crop";
 
 /** Files the crop cannot keep intact, which upload as they are. */
@@ -41,14 +42,13 @@ export function CropPicture({
     >
       <DialogContent className="max-w-[44rem]">
         {file ? (
-          <ImageCrop aspect={aspect} file={file}>
-            <CropBody
-              onCancel={onCancel}
-              onDone={onDone}
-              original={file}
-              title={title}
-            />
-          </ImageCrop>
+          <CropBody
+            aspect={aspect}
+            file={file}
+            onCancel={onCancel}
+            onDone={onDone}
+            title={title}
+          />
         ) : null}
       </DialogContent>
     </Dialog>
@@ -56,25 +56,45 @@ export function CropPicture({
 }
 
 function CropBody({
+  aspect,
+  file,
   onCancel,
   onDone,
-  original,
   title,
 }: {
+  aspect: number;
+  file: File;
   onCancel: () => void;
   onDone: (file: File) => void;
-  original: File;
   title: string;
 }) {
-  const { cut, reset } = useImageCrop();
+  const image = useRef<HTMLImageElement | null>(null);
+  const [src, setSrc] = useState("");
+  const [frame, setFrame] = useState<Frame | null>(null);
   const [busy, setBusy] = useState(false);
   const [trouble, setTrouble] = useState("");
 
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  function center() {
+    if (image.current) setFrame(centeredFrame(image.current, aspect));
+  }
+
+  function loaded(event: SyntheticEvent<HTMLImageElement>) {
+    image.current = event.currentTarget;
+    center();
+  }
+
   async function apply() {
+    if (!image.current || !frame) return;
     setBusy(true);
     setTrouble("");
     try {
-      onDone(await cut());
+      onDone(await cutOut(image.current, frame, file));
     } catch (error) {
       setTrouble(
         error instanceof Error
@@ -96,7 +116,7 @@ function CropBody({
         </DialogDescription>
       </div>
       <div className="grid min-h-0 place-items-center overflow-hidden rounded-control bg-media p-3">
-        <ImageCropContent />
+        <ImageCrop frame={frame} onFrame={setFrame} onLoad={loaded} src={src} />
       </div>
       {trouble ? (
         <p className="text-meta text-stop" role="alert">
@@ -104,13 +124,18 @@ function CropBody({
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <Button loading={busy} onClick={() => void apply()} variant="primary">
+        <Button
+          disabled={!frame}
+          loading={busy}
+          onClick={() => void apply()}
+          variant="primary"
+        >
           Use this crop
         </Button>
-        <Button disabled={busy} onClick={() => onDone(original)}>
+        <Button disabled={busy} onClick={() => onDone(file)}>
           Use the whole picture
         </Button>
-        <Button disabled={busy} onClick={reset} variant="ghost">
+        <Button disabled={busy} onClick={center} variant="ghost">
           <RotateCcw aria-hidden="true" />
           Start again
         </Button>

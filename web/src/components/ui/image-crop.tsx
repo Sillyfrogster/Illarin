@@ -1,57 +1,90 @@
 "use client";
 
-import {
-  type CSSProperties,
-  createContext,
-  type ReactNode,
-  type RefObject,
-  type SyntheticEvent,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import ReactCrop, {
-  centerCrop,
-  makeAspectCrop,
-  type PercentCrop,
-  type PixelCrop,
-} from "react-image-crop";
-import "react-image-crop/dist/ReactCrop.css";
+import type { KeyboardEvent, PointerEvent, SyntheticEvent } from "react";
+import { useRef } from "react";
+import { cn } from "@/lib/cn";
 
-const CROP_VARIABLES = {
-  "--rc-border-color": "var(--v-over)",
-  "--rc-focus-color": "var(--v-accent)",
-  "--rc-drag-handle-bg-colour": "var(--v-action)",
-} as CSSProperties;
+// each number is a share of the picture's own width or height
+export type Frame = { height: number; width: number; x: number; y: number };
 
+const CORNERS = [
+  { name: "top left", at: "top-0 left-0 cursor-nwse-resize", x: -1, y: -1 },
+  { name: "top right", at: "top-0 left-full cursor-nesw-resize", x: 1, y: -1 },
+  {
+    name: "bottom left",
+    at: "top-full left-0 cursor-nesw-resize",
+    x: -1,
+    y: 1,
+  },
+  {
+    name: "bottom right",
+    at: "top-full left-full cursor-nwse-resize",
+    x: 1,
+    y: 1,
+  },
+];
+
+const ARROWS: Record<string, [number, number]> = {
+  ArrowDown: [0, 1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+};
+
+const LEAST = 0.05;
 const OUTPUT_TYPES = new Set(["image/jpeg", "image/webp", "image/png"]);
+const within = (value: number, least: number, most: number) =>
+  Math.min(Math.max(value, least), Math.max(least, most));
 
-function centredCrop(width: number, height: number, aspect: number) {
-  return centerCrop(
-    makeAspectCrop({ unit: "%", width: 90 }, aspect, width, height),
-    width,
-    height,
-  );
+// how tall a frame is for its width, both as shares of this picture
+const slope = (image: HTMLImageElement, aspect: number) =>
+  image.naturalWidth / image.naturalHeight / aspect;
+
+export function centeredFrame(image: HTMLImageElement, aspect: number): Frame {
+  const tall = slope(image, aspect);
+  const width = 0.9 * Math.min(1, 1 / tall);
+  const height = width * tall;
+  return { height, width, x: (1 - width) / 2, y: (1 - height) / 2 };
 }
 
-async function cutOut(
+const moved = (frame: Frame, x: number, y: number): Frame => ({
+  ...frame,
+  x: within(frame.x + x, 0, 1 - frame.width),
+  y: within(frame.y + y, 0, 1 - frame.height),
+});
+
+// grows from the corner across from the one held
+function resized(frame: Frame, corner: { x: number; y: number }, by: number) {
+  const tall = frame.height / frame.width;
+  const right = frame.x + frame.width;
+  const bottom = frame.y + frame.height;
+  const wide = corner.x > 0 ? 1 - frame.x : right;
+  const high = corner.y > 0 ? 1 - frame.y : bottom;
+  const width = within(frame.width + by, LEAST, Math.min(wide, high / tall));
+  const height = width * tall;
+  return {
+    height,
+    width,
+    x: corner.x > 0 ? frame.x : right - width,
+    y: corner.y > 0 ? frame.y : bottom - height,
+  };
+}
+
+export async function cutOut(
   image: HTMLImageElement,
-  crop: PixelCrop,
+  frame: Frame,
   file: File,
 ): Promise<File> {
-  const scaleX = image.naturalWidth / image.width;
-  const scaleY = image.naturalHeight / image.height;
+  const { naturalHeight, naturalWidth } = image;
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(crop.width * scaleX);
-  canvas.height = Math.round(crop.height * scaleY);
+  canvas.width = Math.round(frame.width * naturalWidth);
+  canvas.height = Math.round(frame.height * naturalHeight);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("The picture could not be cropped.");
   context.drawImage(
     image,
-    crop.x * scaleX,
-    crop.y * scaleY,
+    frame.x * naturalWidth,
+    frame.y * naturalHeight,
     canvas.width,
     canvas.height,
     0,
@@ -70,128 +103,108 @@ async function cutOut(
   });
 }
 
-type Cropping = {
-  aspect: number;
-  crop: PercentCrop | undefined;
-  cut: () => Promise<File>;
-  image: RefObject<HTMLImageElement | null>;
-  onChange: (crop: PercentCrop) => void;
-  onComplete: (crop: PixelCrop) => void;
-  onLoad: (event: SyntheticEvent<HTMLImageElement>) => void;
-  reset: () => void;
-  src: string;
-};
-
-const CropContext = createContext<Cropping | null>(null);
-
-export function useImageCrop(): Cropping {
-  const context = useContext(CropContext);
-  if (!context) throw new Error("Image crop parts belong inside ImageCrop.");
-  return context;
-}
-
-/** ImageCrop reads one file and holds the crop the person draws on it. */
 export function ImageCrop({
-  aspect,
-  children,
-  file,
+  frame,
+  onFrame,
+  onLoad,
+  src,
 }: {
-  aspect: number;
-  children: ReactNode;
-  file: File;
+  frame: Frame | null;
+  onFrame: (frame: Frame) => void;
+  onLoad: (event: SyntheticEvent<HTMLImageElement>) => void;
+  src: string;
 }) {
-  const image = useRef<HTMLImageElement | null>(null);
-  const [src, setSrc] = useState("");
-  const [crop, setCrop] = useState<PercentCrop>();
-  const [initial, setInitial] = useState<PercentCrop>();
-  const [completed, setCompleted] = useState<PixelCrop | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const held = useRef<{ frame: Frame; x: number; y: number } | null>(null);
 
-  useEffect(() => {
-    const url = URL.createObjectURL(file);
-    setSrc(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-
-  const onLoad = useCallback(
-    (event: SyntheticEvent<HTMLImageElement>) => {
-      const { width, height } = event.currentTarget;
-      const centred = centredCrop(width, height, aspect);
-      setCrop(centred);
-      setInitial(centred);
-    },
-    [aspect],
-  );
-
-  const cut = useCallback(async () => {
-    if (!image.current) throw new Error("The picture has not loaded yet.");
-    const chosen =
-      completed ??
-      pixels(
-        crop ?? centredCrop(image.current.width, image.current.height, aspect),
-        image.current,
-      );
-    return cutOut(image.current, chosen, file);
-  }, [aspect, completed, crop, file]);
-
-  const reset = useCallback(() => {
-    setCrop(initial);
-    setCompleted(null);
-  }, [initial]);
-
-  return (
-    <CropContext.Provider
-      value={{
-        aspect,
-        crop,
-        cut,
-        image,
-        onChange: setCrop,
-        onComplete: setCompleted,
-        onLoad,
-        reset,
-        src,
-      }}
-    >
-      {children}
-    </CropContext.Provider>
-  );
-}
-
-function pixels(crop: PercentCrop, image: HTMLImageElement): PixelCrop {
-  return {
-    unit: "px",
-    x: (crop.x / 100) * image.width,
-    y: (crop.y / 100) * image.height,
-    width: (crop.width / 100) * image.width,
-    height: (crop.height / 100) * image.height,
+  const grab = (event: PointerEvent<HTMLButtonElement>) => {
+    if (!frame || event.button !== 0 || !event.isPrimary) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    held.current = { frame, x: event.clientX, y: event.clientY };
   };
-}
-
-/** ImageCropContent draws the picture with the crop frame over it. */
-export function ImageCropContent() {
-  const { aspect, crop, image, onChange, onComplete, onLoad, src } =
-    useImageCrop();
+  const drag =
+    (change: (from: Frame, x: number, y: number) => Frame) =>
+    (event: PointerEvent<HTMLButtonElement>) => {
+      if (!held.current || !box.current) return;
+      const { height, width } = box.current.getBoundingClientRect();
+      onFrame(
+        change(
+          held.current.frame,
+          (event.clientX - held.current.x) / width,
+          (event.clientY - held.current.y) / height,
+        ),
+      );
+    };
+  const drop = () => {
+    held.current = null;
+  };
+  const nudge =
+    (change: (from: Frame, x: number, y: number) => Frame) =>
+    (event: KeyboardEvent) => {
+      const arrow = ARROWS[event.key];
+      if (!arrow || !frame) return;
+      event.preventDefault();
+      const by = event.shiftKey ? 0.1 : 0.01;
+      onFrame(change(frame, arrow[0] * by, arrow[1] * by));
+    };
+  const grips = (change: (from: Frame, x: number, y: number) => Frame) => ({
+    onKeyDown: nudge(change),
+    onLostPointerCapture: drop,
+    onPointerDown: grab,
+    onPointerMove: drag(change),
+    type: "button" as const,
+  });
 
   return (
-    <ReactCrop
-      aspect={aspect}
-      className="max-h-[60dvh] max-w-full rounded-control"
-      crop={crop}
-      keepSelection
-      onChange={(_, percent) => onChange(percent)}
-      onComplete={(pixel) => onComplete(pixel)}
-      ruleOfThirds
-      style={CROP_VARIABLES}
-    >
+    <div className="relative max-w-full overflow-hidden" ref={box}>
       {src ? (
         <img
           alt="Your upload, ready to crop"
-          className="max-h-[60dvh]"
+          className="block max-h-[60dvh] max-w-full select-none"
+          draggable={false}
           onLoad={onLoad}
-          ref={image}
           src={src}
         />
       ) : null}
-    </ReactCrop>
+      {frame ? (
+        <div
+          className="absolute shadow-[0_0_0_9999px_rgb(0_0_0/0.55)] ring-1 ring-over"
+          style={{
+            height: `${frame.height * 100}%`,
+            left: `${frame.x * 100}%`,
+            top: `${frame.y * 100}%`,
+            width: `${frame.width * 100}%`,
+          }}
+        >
+          <button
+            aria-label="Move the frame with the arrow keys"
+            className="absolute inset-0 cursor-move touch-none outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            {...grips(moved)}
+          >
+            <span className="pointer-events-none absolute inset-y-0 left-1/3 w-1/3 border-x border-over/40" />
+            <span className="pointer-events-none absolute inset-x-0 top-1/3 h-1/3 border-y border-over/40" />
+          </button>
+          {CORNERS.map((corner) => (
+            <button
+              aria-label={`Resize from the ${corner.name} with the arrow keys`}
+              className={cn(
+                "group absolute grid size-9 -translate-1/2 touch-none place-items-center outline-none",
+                corner.at,
+              )}
+              key={corner.name}
+              {...grips((from, x, y) => {
+                const tall = from.height / from.width;
+                const across = x * corner.x;
+                const down = (y * corner.y) / tall;
+                const by = Math.abs(across) > Math.abs(down) ? across : down;
+                return resized(from, corner, by);
+              })}
+            >
+              <span className="size-3.5 rounded-full bg-over shadow-[0_0_0_1px_rgb(0_0_0/0.4)] group-focus-visible:ring-2 group-focus-visible:ring-accent" />
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }

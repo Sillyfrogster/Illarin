@@ -63,7 +63,7 @@ function Shown({ pictures }: { pictures: Picture[] }) {
         >
           <ImageZoom
             alt={name(now)}
-            className="h-full overflow-hidden rounded-(--corner) [&_[data-rmiz-content]]:h-full [&_[data-rmiz]]:h-full"
+            className="h-full overflow-hidden rounded-(--corner)"
             detailSrc={source(now.url)}
             plain
           >

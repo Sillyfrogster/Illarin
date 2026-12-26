@@ -1,30 +1,49 @@
 "use client";
 
+import { Dialog } from "@base-ui/react/dialog";
+import { AnimatePresence, motion } from "framer-motion";
 import { Expand, X } from "lucide-react";
-import type { ReactNode } from "react";
-import Zoom from "react-medium-image-zoom";
-import { cn } from "@/lib/cn";
+import { type ReactNode, useRef, useState } from "react";
+import { cn, focusRing } from "@/lib/cn";
 
-const ZOOM_BUTTON =
-  "[&_[data-rmiz-btn-zoom]]:absolute [&_[data-rmiz-btn-zoom]]:right-3 [&_[data-rmiz-btn-zoom]]:bottom-3 [&_[data-rmiz-btn-zoom]]:flex [&_[data-rmiz-btn-zoom]]:size-control [&_[data-rmiz-btn-zoom]]:cursor-zoom-in [&_[data-rmiz-btn-zoom]]:items-center [&_[data-rmiz-btn-zoom]]:justify-center [&_[data-rmiz-btn-zoom]]:rounded-control [&_[data-rmiz-btn-zoom]]:border-0 [&_[data-rmiz-btn-zoom]]:bg-fill [&_[data-rmiz-btn-zoom]]:p-0 [&_[data-rmiz-btn-zoom]]:text-ink [&_[data-rmiz-btn-zoom]:hover]:bg-fill-hover [&_[data-rmiz-btn-zoom]]:outline-offset-3 [&_[data-rmiz-btn-zoom]]:transition-opacity [&_[data-rmiz-btn-zoom]]:duration-160 motion-reduce:[&_[data-rmiz-btn-zoom]]:transition-none";
+const MARGIN = 16;
+const GROW = { duration: 0.28, ease: [0.22, 1, 0.36, 1] } as const;
 
-const ZOOM_BUTTON_REVEAL =
-  "lg:[&_[data-rmiz-btn-zoom]]:opacity-0 lg:[&:hover_[data-rmiz-btn-zoom]]:opacity-100 lg:[&_[data-rmiz-btn-zoom]:focus-visible]:opacity-100";
+type Growth = {
+  from: { clipPath: string; scale: number; x: number; y: number };
+  full: { height: number; left: number; top: number; width: number };
+};
 
-const ZOOM_BUTTON_KEYBOARD =
-  "[&_[data-rmiz-btn-zoom]]:pointer-events-none [&_[data-rmiz-btn-zoom]]:opacity-0 [&_[data-rmiz-btn-zoom]:focus-visible]:opacity-100";
-
-const DIALOG =
-  "[&::backdrop]:hidden [&[open]]:fixed [&[open]]:inset-0 [&[open]]:m-0 [&[open]]:h-dvh [&[open]]:max-h-none [&[open]]:w-dvw [&[open]]:max-w-none [&[open]]:overflow-hidden [&[open]]:overscroll-none [&[open]]:border-0 [&[open]]:bg-transparent [&[open]]:p-0";
-
-const OVERLAY =
-  '[&_[data-rmiz-modal-overlay]]:absolute [&_[data-rmiz-modal-overlay]]:inset-0 [&_[data-rmiz-modal-overlay]]:transition-colors [&_[data-rmiz-modal-overlay]]:duration-240 [&_[data-rmiz-modal-overlay="hidden"]]:bg-transparent [&_[data-rmiz-modal-overlay="visible"]]:bg-media/90 motion-reduce:[&_[data-rmiz-modal-overlay]]:transition-none';
-
-const ENLARGED =
-  "[&_[data-rmiz-modal-content]]:relative [&_[data-rmiz-modal-content]]:size-full [&_[data-rmiz-modal-img]]:absolute [&_[data-rmiz-modal-img]]:origin-top-left [&_[data-rmiz-modal-img]]:cursor-zoom-out [&_[data-rmiz-modal-img]]:transition-transform [&_[data-rmiz-modal-img]]:duration-240 motion-reduce:[&_[data-rmiz-modal-img]]:transition-none";
-
-const UNZOOM_BUTTON =
-  "[&_[data-rmiz-btn-unzoom]]:absolute [&_[data-rmiz-btn-unzoom]]:top-4 [&_[data-rmiz-btn-unzoom]]:right-4 [&_[data-rmiz-btn-unzoom]]:z-1 [&_[data-rmiz-btn-unzoom]]:flex [&_[data-rmiz-btn-unzoom]]:size-control [&_[data-rmiz-btn-unzoom]]:cursor-zoom-out [&_[data-rmiz-btn-unzoom]]:items-center [&_[data-rmiz-btn-unzoom]]:justify-center [&_[data-rmiz-btn-unzoom]]:rounded-control [&_[data-rmiz-btn-unzoom]]:border-0 [&_[data-rmiz-btn-unzoom]]:bg-media/60 [&_[data-rmiz-btn-unzoom]]:p-0 [&_[data-rmiz-btn-unzoom]]:text-over [&_[data-rmiz-btn-unzoom]]:outline-offset-3 [&_[data-rmiz-btn-unzoom]:hover]:bg-media";
+// where the whole picture stands on the page, and the part of it that shows there
+function growthOf(image: HTMLImageElement): Growth {
+  const box = image.getBoundingClientRect();
+  const { objectFit, objectPosition } = getComputedStyle(image);
+  const wide = image.naturalWidth || box.width;
+  const high = image.naturalHeight || box.height;
+  const pick = objectFit === "cover" ? Math.max : Math.min;
+  const here = pick(box.width / wide, box.height / high);
+  const [atX = 50, atY = 50] = objectPosition.split(" ").map(Number.parseFloat);
+  const x = box.left + ((box.width - wide * here) * atX) / 100;
+  const y = box.top + ((box.height - high * here) * atY) / 100;
+  const there = Math.min(
+    Math.max(1, here),
+    (innerWidth - 2 * MARGIN) / wide,
+    (innerHeight - 2 * MARGIN) / high,
+  );
+  const full = {
+    height: high * there,
+    left: (innerWidth - wide * there) / 2,
+    top: (innerHeight - high * there) / 2,
+    width: wide * there,
+  };
+  const scale = here / there;
+  const cut = (by: number) => `${Math.max(0, by) / scale}px`;
+  const clipPath = `inset(${cut(box.top - y)} ${cut(x + wide * here - box.right)} ${cut(y + high * here - box.bottom)} ${cut(box.left - x)})`;
+  return {
+    from: { clipPath, scale, x: x - full.left, y: y - full.top },
+    full,
+  };
+}
 
 // grows a picture to fill the window, and a plain one shows its button only to the keyboard
 export function ImageZoom({
@@ -44,34 +63,112 @@ export function ImageZoom({
   revealOnHover?: boolean;
   plain?: boolean;
 }) {
+  const button = useRef<HTMLButtonElement>(null);
+  const touch = useRef(0);
+  const [open, setOpen] = useState(false);
+  const [away, setAway] = useState(false);
+  const [growth, setGrowth] = useState<Growth | null>(null);
+
+  const change = (next: boolean) => {
+    const image = button.current?.querySelector("img");
+    if (next) {
+      if (!image) return;
+      setGrowth(growthOf(image));
+      setAway(true);
+    }
+    setOpen(next);
+  };
+
+  if (disabled) return <div className={className}>{children}</div>;
   return (
-    <div
-      className={cn(
-        "relative [&_[data-rmiz-ghost]]:pointer-events-none [&_[data-rmiz-ghost]]:absolute [&_[data-rmiz-content=found]_img]:cursor-zoom-in [&_svg]:size-4",
-        ZOOM_BUTTON,
-        revealOnHover && ZOOM_BUTTON_REVEAL,
-        plain && ZOOM_BUTTON_KEYBOARD,
-        className,
-      )}
-    >
-      <Zoom
-        a11yNameButtonUnzoom="Close the picture"
-        a11yNameButtonZoom="See at full size"
-        IconUnzoom={X}
-        IconZoom={Expand}
-        classDialog={cn(
-          DIALOG,
-          OVERLAY,
-          ENLARGED,
-          UNZOOM_BUTTON,
-          "[&_svg]:size-5",
-        )}
-        isDisabled={disabled}
-        zoomImg={{ alt, src: detailSrc }}
-        zoomMargin={16}
-      >
-        {children}
-      </Zoom>
+    <div className={className}>
+      <Dialog.Root onOpenChange={change} open={open}>
+        <Dialog.Trigger
+          aria-label={alt ? `See at full size: ${alt}` : "See at full size"}
+          className={cn(
+            "group/zoom relative block size-full cursor-zoom-in",
+            focusRing,
+          )}
+          ref={button}
+        >
+          <span className={cn("contents", away && "[&_img]:invisible")}>
+            {children}
+          </span>
+          <span
+            className={cn(
+              "pointer-events-none absolute right-3 bottom-3 grid size-control place-items-center rounded-control bg-fill text-ink transition-opacity duration-160 group-hover/zoom:bg-fill-hover motion-reduce:transition-none",
+              revealOnHover &&
+                "lg:opacity-0 lg:group-hover/zoom:opacity-100 lg:group-focus-visible/zoom:opacity-100",
+              plain && "opacity-0 group-focus-visible/zoom:opacity-100",
+            )}
+          >
+            <Expand aria-hidden="true" className="size-4" />
+          </span>
+        </Dialog.Trigger>
+        <AnimatePresence onExitComplete={() => setAway(false)}>
+          {open && growth ? (
+            <Dialog.Portal keepMounted>
+              <Dialog.Backdrop
+                className="fixed inset-0 z-90 bg-media/90"
+                forceRender
+                render={
+                  <motion.div
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    initial={{ opacity: 0 }}
+                    transition={GROW}
+                  />
+                }
+              />
+              <Dialog.Popup
+                className="fixed inset-0 z-90 cursor-zoom-out outline-none"
+                onClick={() => change(false)}
+                onTouchMove={(event) => {
+                  const by = event.touches[0].clientY - touch.current;
+                  const pinched = (visualViewport?.scale ?? 1) > 1;
+                  if (event.touches.length === 1 && !pinched)
+                    if (Math.abs(by) > 24) change(false);
+                }}
+                onTouchStart={(event) => {
+                  touch.current = event.touches[0].clientY;
+                }}
+                onWheel={(event) => {
+                  if (!event.ctrlKey) change(false);
+                }}
+              >
+                <Dialog.Title className="sr-only">
+                  {alt || "Picture"}
+                </Dialog.Title>
+                {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
+                <motion.img
+                  alt={alt}
+                  animate={{
+                    clipPath: "inset(0px 0px 0px 0px)",
+                    scale: 1,
+                    x: 0,
+                    y: 0,
+                  }}
+                  className="absolute max-w-none origin-top-left"
+                  exit={growth.from}
+                  initial={growth.from}
+                  src={detailSrc}
+                  style={growth.full}
+                  transition={GROW}
+                />
+                <Dialog.Close
+                  aria-label="Close the picture"
+                  className={cn(
+                    "absolute top-4 right-4 grid size-control cursor-zoom-out place-items-center rounded-control bg-media/60 text-over hover:bg-media",
+                    focusRing,
+                  )}
+                >
+                  <X aria-hidden="true" className="size-5" />
+                </Dialog.Close>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          ) : null}
+        </AnimatePresence>
+      </Dialog.Root>
     </div>
   );
 }

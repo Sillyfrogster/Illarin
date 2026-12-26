@@ -65,7 +65,7 @@ export function Art({ shown }: { shown: Picture }) {
         <div className="top-art-picture" data-card-art="" ref={box}>
           <ImageZoom
             alt={view.name}
-            className="size-full [&_[data-rmiz-content]]:size-full [&_[data-rmiz]]:size-full"
+            className="size-full"
             detailSrc={source(now.url)}
             disabled={view.asksAge}
             revealOnHover

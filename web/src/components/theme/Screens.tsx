@@ -123,7 +123,7 @@ function Shot({ both, shot }: { both: boolean; shot: AppPicture }) {
     >
       <ImageZoom
         alt={alt}
-        className="size-full overflow-hidden rounded-[inherit] bg-media [&_[data-rmiz-content]]:size-full [&_[data-rmiz]]:size-full"
+        className="size-full overflow-hidden rounded-[inherit] bg-media"
         detailSrc={shot.url}
         plain
       >
