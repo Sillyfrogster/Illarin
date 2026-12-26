@@ -1,22 +1,16 @@
 "use client";
 
-import * as SelectPrimitive from "@radix-ui/react-select";
+import { Select as Base } from "@base-ui/react/select";
 import { Check, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { useFieldControl } from "@/components/ui/field";
 import { inputClasses } from "@/components/ui/input";
 import { cn, popupRow, popupSurface } from "@/lib/cn";
 
-/** EMPTY carries an empty option through Radix, which reserves the empty string for "no value". */
-const EMPTY = "\u0000empty";
-
-type SelectOption<T extends string> = { value: T; label: ReactNode };
-
 type SelectProps<T extends string> = {
-  options: readonly SelectOption<T>[];
+  options: readonly { value: T; label: ReactNode }[];
   value: T;
   onValueChange: (value: T) => void;
-  disabled?: boolean;
   id?: string;
   className?: string;
   "aria-label"?: string;
@@ -27,67 +21,65 @@ export function Select<T extends string>({
   options,
   value,
   onValueChange,
-  disabled,
   className,
   ...props
 }: SelectProps<T>) {
   const field = useFieldControl(props);
   return (
-    <SelectPrimitive.Root
-      disabled={disabled}
-      onValueChange={(next) => onValueChange((next === EMPTY ? "" : next) as T)}
-      value={value === "" ? EMPTY : value}
+    <Base.Root
+      items={options}
+      modal={false}
+      onValueChange={(next) => {
+        if (next !== null) onValueChange(next);
+      }}
+      value={value}
     >
-      <SelectPrimitive.Trigger
+      <Base.Trigger
         {...props}
         {...field}
         className={cn(
           inputClasses,
-          "group flex cursor-pointer items-center justify-between gap-2 text-left data-[state=open]:bg-fill-hover data-placeholder:text-mute",
+          "group flex cursor-pointer items-center justify-between gap-2 text-left aria-expanded:bg-fill-hover",
           className,
         )}
       >
-        <span className="min-w-0 flex-1 truncate">
-          <SelectPrimitive.Value />
-        </span>
-        <SelectPrimitive.Icon asChild>
-          <ChevronDown
-            aria-hidden="true"
-            className="size-4 shrink-0 text-mute transition-transform duration-160 group-data-[state=open]:rotate-180"
-          />
-        </SelectPrimitive.Icon>
-      </SelectPrimitive.Trigger>
-      <SelectPrimitive.Portal>
-        <SelectPrimitive.Content
+        <Base.Value className="min-w-0 flex-1 truncate" />
+        <ChevronDown
+          aria-hidden="true"
+          className="size-4 shrink-0 text-mute transition-transform duration-160 group-aria-expanded:rotate-180"
+        />
+      </Base.Trigger>
+      <Base.Portal>
+        <Base.Positioner
           align="start"
-          className={cn(
-            popupSurface,
-            "max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) max-w-[calc(100vw-2rem)] overflow-hidden select-none",
-          )}
+          alignItemWithTrigger={false}
+          className="z-90"
           collisionPadding={16}
-          position="popper"
           sideOffset={6}
         >
-          <SelectPrimitive.Viewport className="popup-list max-h-80 p-1.5">
+          <Base.Popup
+            className={cn(
+              popupSurface,
+              "popup-list max-h-[min(20rem,var(--available-height))] min-w-(--anchor-width) max-w-[calc(100vw-2rem)] overflow-y-auto p-1.5 select-none",
+            )}
+          >
             {options.map((option) => (
-              <SelectPrimitive.Item
-                className={cn(popupRow, "data-[state=checked]:font-medium")}
+              <Base.Item
+                className={cn(popupRow, "data-selected:font-medium")}
                 key={option.value}
-                value={option.value === "" ? EMPTY : option.value}
+                value={option.value}
               >
-                <span className="min-w-0 flex-1 truncate">
-                  <SelectPrimitive.ItemText>
-                    {option.label}
-                  </SelectPrimitive.ItemText>
-                </span>
-                <SelectPrimitive.ItemIndicator className="text-accent">
+                <Base.ItemText className="min-w-0 flex-1 truncate">
+                  {option.label}
+                </Base.ItemText>
+                <Base.ItemIndicator className="text-accent">
                   <Check aria-hidden="true" />
-                </SelectPrimitive.ItemIndicator>
-              </SelectPrimitive.Item>
+                </Base.ItemIndicator>
+              </Base.Item>
             ))}
-          </SelectPrimitive.Viewport>
-        </SelectPrimitive.Content>
-      </SelectPrimitive.Portal>
-    </SelectPrimitive.Root>
+          </Base.Popup>
+        </Base.Positioner>
+      </Base.Portal>
+    </Base.Root>
   );
 }

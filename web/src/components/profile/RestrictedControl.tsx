@@ -19,7 +19,7 @@ import { cn } from "@/lib/cn";
 const REASON_LIMIT = 500;
 
 const PANEL = "mt-8 rounded-plate bg-deep p-5 sm:p-6";
-const HEADING = "flex items-center gap-2 font-ui text-ui font-medium text-ink";
+const HEADING = "flex items-center gap-2 text-ui font-medium text-ink";
 
 export function RestrictedControl({
   handle,
@@ -110,7 +110,7 @@ export function RestrictedControl({
         </h2>
         {inForce ? (
           <>
-            <p className="mt-2 font-ui text-meta text-mute">
+            <p className="mt-2 text-meta text-mute">
               {new Date(inForce.restrictedAt).toLocaleDateString(undefined, {
                 day: "numeric",
                 month: "long",
@@ -118,12 +118,12 @@ export function RestrictedControl({
               })}
               {inForce.restrictedBy ? ` by @${inForce.restrictedBy}` : null}
             </p>
-            <p className="mt-3 max-w-[70ch] font-prose text-ui text-ink">
+            <p className="mt-3 max-w-[70ch] text-ui text-ink">
               {inForce.reason}
             </p>
           </>
         ) : (
-          <p className="mt-3 max-w-[70ch] font-ui text-meta text-mute">
+          <p className="mt-3 max-w-[70ch] text-meta text-mute">
             {reading
               ? "Loading the reason…"
               : "The reason could not be read. Reload the page to see it."}
@@ -132,7 +132,7 @@ export function RestrictedControl({
         <div className="mt-5">
           {confirmingRestore ? (
             <>
-              <p className="font-ui text-meta text-mute">
+              <p className="text-meta text-mute">
                 Restore this profile? Its public details will be visible again.
               </p>
               <div className="mt-3 flex flex-wrap gap-3">
@@ -189,7 +189,7 @@ export function RestrictedControl({
         />
         Restrict this profile
       </h2>
-      <p className="mt-2 max-w-[70ch] font-prose text-meta text-mute">
+      <p className="mt-2 max-w-[70ch] text-meta text-mute">
         The handle and the published work below stay. Everything the creator
         added to the profile is hidden until an admin restores it.
       </p>
@@ -201,7 +201,7 @@ export function RestrictedControl({
           trailing={
             <span
               className={cn(
-                "font-ui text-meta tabular-nums",
+                "text-meta tabular-nums",
                 remaining <= 60 ? "text-stop" : "text-mute",
               )}
             >

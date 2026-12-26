@@ -126,10 +126,12 @@ export function ConnectedApps() {
       ))}
       <Said trouble={trouble} wait={0} />
       <div className="-ml-4 flex flex-wrap sm:pl-42">
-        <Button asChild className="text-ink" variant="ghost">
-          <Link href="/connect?returnTo=/settings%23connected-apps">
-            {apps.length ? "Link another app" : "Link an app"}
-          </Link>
+        <Button
+          render={<Link href="/connect?returnTo=/settings%23connected-apps" />}
+          className="text-ink"
+          variant="ghost"
+        >
+          {apps.length ? "Link another app" : "Link an app"}
         </Button>
         {unused > 1 ? (
           <Button onClick={() => setAsking("unused")} variant="ghost">
@@ -153,8 +155,8 @@ export function ConnectedApps() {
               : "Works waiting for it won't arrive. The works it already has stay there."}
           </AlertDialogDescription>
           <AlertDialogFooter>
-            <AlertDialogCancel asChild>
-              <Button variant="ghost">Cancel</Button>
+            <AlertDialogCancel render={<Button variant="ghost" />}>
+              Cancel
             </AlertDialogCancel>
             <Button loading={busy} onClick={() => void unlink()} variant="stop">
               Unlink

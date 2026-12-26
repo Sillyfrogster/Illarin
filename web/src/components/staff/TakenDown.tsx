@@ -198,11 +198,13 @@ function Work({ one, onClose }: { one: Takedown; onClose: () => void }) {
         ) : (
           <Deeds>
             {one.caseId ? (
-              <Button asChild className="justify-start" variant="primary">
-                <Link href={`/staff/reports?open=${one.caseId}`}>
-                  <RotateCcw aria-hidden="true" />
-                  Look again
-                </Link>
+              <Button
+                render={<Link href={`/staff/reports?open=${one.caseId}`} />}
+                className="justify-start"
+                variant="primary"
+              >
+                <RotateCcw aria-hidden="true" />
+                Look again
               </Button>
             ) : (
               <Deed

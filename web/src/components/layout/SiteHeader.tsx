@@ -101,20 +101,20 @@ export function SiteHeader() {
                 </Button>
               )}
               <Button
-                asChild
+                render={
+                  <Link
+                    aria-current={pathname === UPLOAD.href ? "page" : undefined}
+                    href={UPLOAD.href}
+                  />
+                }
                 className="publish max-sm:px-3 sm:mr-1 max-[400px]:size-control max-[400px]:p-0"
                 variant="primary"
               >
-                <Link
-                  aria-current={pathname === UPLOAD.href ? "page" : undefined}
-                  href={UPLOAD.href}
-                >
-                  <Plus
-                    aria-hidden="true"
-                    className="min-[401px]:max-sm:hidden"
-                  />
-                  <span className="max-[400px]:sr-only">{UPLOAD.label}</span>
-                </Link>
+                <Plus
+                  aria-hidden="true"
+                  className="min-[401px]:max-sm:hidden"
+                />
+                <span className="max-[400px]:sr-only">{UPLOAD.label}</span>
               </Button>
               <NotificationBell />
               <AccountMenu />

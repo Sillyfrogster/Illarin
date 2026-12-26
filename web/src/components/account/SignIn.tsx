@@ -165,11 +165,12 @@ export function SignIn({
       mood={mood}
       title={closed ? "You're signed out" : signInTitle(reason, returnTo)}
     >
-      <Button asChild className={TALL}>
-        <a href={`/api/v1/auth/discord${carry}`}>
-          <SiDiscord aria-hidden="true" color="default" title="" />
-          Continue with Discord
-        </a>
+      <Button
+        render={<a href={`/api/v1/auth/discord${carry}`} />}
+        className={TALL}
+      >
+        <SiDiscord aria-hidden="true" color="default" title="" />
+        Continue with Discord
       </Button>
       <OrEmail />
       <form className="grid gap-5" noValidate onSubmit={submitPassword}>

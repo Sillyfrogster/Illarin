@@ -61,14 +61,16 @@ export function Missing() {
       line={[line, asks && signIn].filter(Boolean).join(" ")}
       title={title}
     >
-      <Button asChild className={TALL} variant="primary">
-        <Link href={blog ? BLOG_HOME : "/browse"}>
-          {blog ? "All posts" : "Browse"}
-        </Link>
+      <Button
+        render={<Link href={blog ? BLOG_HOME : "/browse"} />}
+        className={TALL}
+        variant="primary"
+      >
+        {blog ? "All posts" : "Browse"}
       </Button>
       {asks ? (
-        <Button asChild className={TALL}>
-          <Link href={signInHref(pathname)}>Sign in</Link>
+        <Button render={<Link href={signInHref(pathname)} />} className={TALL}>
+          Sign in
         </Button>
       ) : null}
     </Doorway>

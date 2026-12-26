@@ -56,23 +56,19 @@ export function Field({
         data-invalid={trouble ? "" : undefined}
       >
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <label className="font-ui text-ui font-medium text-ink" htmlFor={id}>
+          <label className="text-ui font-medium text-ink" htmlFor={id}>
             {label}
           </label>
           {trailing}
         </div>
         {children}
         {trouble ? (
-          <p
-            className="font-ui text-meta text-stop"
-            id={`${id}-trouble`}
-            role="alert"
-          >
+          <p className="text-meta text-stop" id={`${id}-trouble`} role="alert">
             {trouble}
           </p>
         ) : null}
         {hint ? (
-          <div className="font-ui text-meta text-mute" id={`${id}-hint`}>
+          <div className="text-meta text-mute" id={`${id}-hint`}>
             {hint}
           </div>
         ) : null}

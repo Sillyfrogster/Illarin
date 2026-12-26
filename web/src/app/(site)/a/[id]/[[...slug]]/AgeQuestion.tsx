@@ -48,8 +48,6 @@ export function AgeQuestion({ typeName }: { typeName: string }) {
       <Dialog open={open}>
         <DialogContent
           className="max-w-100 overflow-visible"
-          onEscapeKeyDown={(event) => event.preventDefault()}
-          onInteractOutside={(event) => event.preventDefault()}
           showCloseButton={false}
         >
           <div className="grid justify-items-center px-6 pb-6 text-center sm:px-8 sm:pb-8">

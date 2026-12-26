@@ -155,17 +155,18 @@ export function Request({
           >
             {one.what || (picture ? "They didn’t say which picture." : "")}
             {one.whatLink ? (
-              <Button asChild className="mt-3 w-full justify-start bg-plane">
-                <a
-                  href={one.whatLink}
-                  rel="noopener noreferrer nofollow"
-                  target="_blank"
-                >
-                  <ExternalLink aria-hidden="true" />
-                  <span className="truncate">
-                    {withoutScheme(one.whatLink)}
-                  </span>
-                </a>
+              <Button
+                render={
+                  <a
+                    href={one.whatLink}
+                    rel="noopener noreferrer nofollow"
+                    target="_blank"
+                  />
+                }
+                className="mt-3 w-full justify-start bg-plane"
+              >
+                <ExternalLink aria-hidden="true" />
+                <span className="truncate">{withoutScheme(one.whatLink)}</span>
               </Button>
             ) : null}
           </Said>
@@ -300,14 +301,18 @@ function Where({
       <div className="min-w-0 flex-1">
         <PlaceRow
           action={
-            <Button asChild size="icon" variant="ghost">
-              <Link
-                aria-label={`Open ${placeName(place)} in a new tab`}
-                href={place.link}
-                target="_blank"
-              >
-                <ArrowUpRight aria-hidden="true" />
-              </Link>
+            <Button
+              render={
+                <Link
+                  aria-label={`Open ${placeName(place)} in a new tab`}
+                  href={place.link}
+                  target="_blank"
+                />
+              }
+              size="icon"
+              variant="ghost"
+            >
+              <ArrowUpRight aria-hidden="true" />
             </Button>
           }
           bare={bare}

@@ -111,12 +111,15 @@ function EditButton({ small = false }: { small?: boolean }) {
   const size = small ? "compact" : "default";
   if (account && !account.emailVerified)
     return (
-      <Button asChild size={size}>
-        <Link
-          href={`/verify-email?returnTo=${encodeURIComponent(workHref(work.id, work.name))}`}
-        >
-          Verify email
-        </Link>
+      <Button
+        render={
+          <Link
+            href={`/verify-email?returnTo=${encodeURIComponent(workHref(work.id, work.name))}`}
+          />
+        }
+        size={size}
+      >
+        Verify email
       </Button>
     );
   return (
@@ -142,12 +145,12 @@ export function OwnerTools() {
       <EditButton />
       <WorkOwnerMenu work={work}>
         {listed ? (
-          <DropdownMenuItem onSelect={() => setAdding(true)}>
+          <DropdownMenuItem onClick={() => setAdding(true)}>
             <Layers aria-hidden="true" /> Add to a setup
           </DropdownMenuItem>
         ) : null}
         {waiting && waiting !== "draft" ? (
-          <DropdownMenuItem onSelect={() => setAsking(true)}>
+          <DropdownMenuItem onClick={() => setAsking(true)}>
             <Undo2 aria-hidden="true" /> Discard changes
           </DropdownMenuItem>
         ) : null}
@@ -160,8 +163,8 @@ export function OwnerTools() {
             The page goes back to what visitors see now.
           </AlertDialogDescription>
           <AlertDialogFooter>
-            <AlertDialogCancel asChild>
-              <Button variant="ghost">Cancel</Button>
+            <AlertDialogCancel render={<Button variant="ghost" />}>
+              Cancel
             </AlertDialogCancel>
             <Button
               onClick={() => {

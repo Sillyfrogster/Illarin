@@ -1,6 +1,7 @@
 "use client";
 
-import * as RadioGroupPrimitive from "@radix-ui/react-radio-group";
+import { Radio } from "@base-ui/react/radio";
+import { RadioGroup as Base } from "@base-ui/react/radio-group";
 import { type ReactNode, useId } from "react";
 import { cn, focusRing } from "@/lib/cn";
 
@@ -8,7 +9,6 @@ type Choice<T extends string> = {
   value: T;
   label: ReactNode;
   hint?: ReactNode;
-  media?: ReactNode;
   disabled?: boolean;
 };
 
@@ -35,22 +35,19 @@ function RadioGroup<T extends string>({
 }: ChoiceGroupProps<T>) {
   const id = useId();
   return (
-    <RadioGroupPrimitive.Root
+    <Base
       {...labelled}
       className={cn("grid max-w-sm min-w-0 select-none", className)}
       disabled={disabled}
       name={name}
-      onValueChange={(next) => onValueChange(next as T)}
-      value={value ?? ""}
+      onValueChange={onValueChange}
+      value={value ?? ("" as T)}
     >
       {options.map((option, index) => (
-        <RadioGroupPrimitive.Item
+        <Radio.Root
           aria-describedby={option.hint ? `${id}-${index}-hint` : undefined}
           className={cn(
-            "group/radio flex min-h-control cursor-pointer gap-2.5 rounded-control text-left font-ui text-ui text-ink data-disabled:cursor-default data-disabled:opacity-50",
-            option.media
-              ? "items-center py-0.5"
-              : "items-start py-[calc((var(--control)-1lh)/2)]",
+            "group/radio flex min-h-control cursor-pointer items-start gap-2.5 py-[calc((var(--control)-1lh)/2)] rounded-control text-left text-ui text-ink data-disabled:cursor-default data-disabled:opacity-50",
             focusRing,
           )}
           disabled={option.disabled}
@@ -58,11 +55,10 @@ function RadioGroup<T extends string>({
           value={option.value}
         >
           <span className="flex h-lh shrink-0 items-center">
-            <span className="grid size-4 place-items-center rounded-full bg-off transition-colors duration-80 group-hover/radio:bg-off-hover group-data-[state=checked]/radio:bg-action">
-              <RadioGroupPrimitive.Indicator className="size-1.5 rounded-full bg-on-accent" />
+            <span className="grid size-4 place-items-center rounded-full bg-off transition-colors duration-80 group-hover/radio:bg-off-hover group-data-checked/radio:bg-action">
+              <Radio.Indicator className="size-1.5 rounded-full bg-on-accent" />
             </span>
           </span>
-          {option.media}
           <span className="grid min-w-0 gap-0.5">
             <span>{option.label}</span>
             {option.hint ? (
@@ -71,9 +67,9 @@ function RadioGroup<T extends string>({
               </span>
             ) : null}
           </span>
-        </RadioGroupPrimitive.Item>
+        </Radio.Root>
       ))}
-    </RadioGroupPrimitive.Root>
+    </Base>
   );
 }
 

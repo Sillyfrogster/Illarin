@@ -11,16 +11,10 @@
     0 0 0 1px light-dark(rgb(0 0 0 / 0.09), rgb(255 255 255 / 0.07)),
     0 2px 6px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.4)),
     0 24px 48px -12px light-dark(rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.8));
-  transform-origin: var(
-    --radix-dropdown-menu-content-transform-origin,
-    var(
-      --radix-popover-content-transform-origin,
-      var(--radix-select-content-transform-origin, top)
-    )
-  );
+  transform-origin: var(--transform-origin, top);
 }
 
-.popup:not([data-state="closed"]) {
+.popup:not([data-closed]) {
   animation: popup-in 180ms var(--ease-wipe);
 }
 
@@ -56,7 +50,7 @@
 }
 
 /* a message rises from the bottom of the page and follows a finger that swipes it away */
-.toast:not([data-state="closed"]) {
+.toast:not([data-closed]) {
   animation: none;
 }
 

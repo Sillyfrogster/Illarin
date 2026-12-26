@@ -85,11 +85,10 @@ export function FileExtras() {
               : `${old} private prompts from LumiHub aren’t in this preset.`}{" "}
             Only you can get {old === 1 ? "it" : "them"}.
           </p>
-          <Button asChild>
-            <a href={`/api/v1/works/${work.id}/preserved-prompts`}>
-              <Download aria-hidden="true" /> Download{" "}
-              {old === 1 ? "it" : "them"}
-            </a>
+          <Button
+            render={<a href={`/api/v1/works/${work.id}/preserved-prompts`} />}
+          >
+            <Download aria-hidden="true" /> Download {old === 1 ? "it" : "them"}
           </Button>
         </div>
       ) : null}
@@ -104,8 +103,8 @@ export function FileExtras() {
             upload your file again.
           </AlertDialogDescription>
           <AlertDialogFooter>
-            <AlertDialogCancel asChild>
-              <Button variant="ghost">Cancel</Button>
+            <AlertDialogCancel render={<Button variant="ghost" />}>
+              Cancel
             </AlertDialogCancel>
             <Button
               loading={removing}

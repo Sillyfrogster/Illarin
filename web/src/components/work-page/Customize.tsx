@@ -138,7 +138,7 @@ export function Customize({
       <div className="border-b border-rule px-5 py-3">
         <Segmented
           aria-label="Customize"
-          className="w-full max-[24rem]:[&>button]:px-0.5 max-[24rem]:[&>button]:text-meta [&>button]:min-w-0 [&>button]:flex-auto [&>button]:px-1"
+          className="w-full max-[24rem]:[&>[role=radio]]:px-0.5 max-[24rem]:[&>[role=radio]]:text-meta [&>[role=radio]]:min-w-0 [&>[role=radio]]:flex-auto [&>[role=radio]]:px-1"
           onValueChange={show}
           options={[
             ...(Details ? [{ value: "details" as const, label: "About" }] : []),

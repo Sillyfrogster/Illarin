@@ -55,10 +55,12 @@ export function Locked({
               wait={0}
             />
             {lock.mayCopy ? (
-              <Button asChild className={TALL} variant="primary">
-                <a download href="/api/v1/account/copy">
-                  Download your data
-                </a>
+              <Button
+                render={<a download href="/api/v1/account/copy" />}
+                className={TALL}
+                variant="primary"
+              >
+                Download your data
               </Button>
             ) : null}
             <Button className={TALL} loading={signingOut} onClick={signOut}>

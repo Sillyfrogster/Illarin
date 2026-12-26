@@ -36,23 +36,31 @@ export function LinkPage({
         mood="carry"
         title={`${linked.appName} is linked`}
       >
-        <Button asChild className="h-11" variant="primary">
-          <Link
-            href={
-              back?.href ??
-              (fromSettings ? "/settings#connected-apps" : "/browse")
-            }
-          >
-            {back
-              ? `Back to ${back.name}`
-              : fromSettings
-                ? "Back to Settings"
-                : "Browse works"}
-          </Link>
+        <Button
+          render={
+            <Link
+              href={
+                back?.href ??
+                (fromSettings ? "/settings#connected-apps" : "/browse")
+              }
+            />
+          }
+          className="h-11"
+          variant="primary"
+        >
+          {back
+            ? `Back to ${back.name}`
+            : fromSettings
+              ? "Back to Settings"
+              : "Browse works"}
         </Button>
         {fromSettings ? null : (
-          <Button asChild className="justify-self-center" variant="ghost">
-            <Link href="/settings#connected-apps">See your linked apps</Link>
+          <Button
+            render={<Link href="/settings#connected-apps" />}
+            className="justify-self-center"
+            variant="ghost"
+          >
+            See your linked apps
           </Button>
         )}
       </Doorway>

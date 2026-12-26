@@ -28,7 +28,7 @@ export function PreviewCard({
         >
           <Base.Popup
             className={cn(
-              "origin-(--transform-origin) overflow-hidden rounded-art bg-plane font-ui text-ink shadow-popover ring-1 ring-ink/10 outline-none transition-[opacity,scale,translate] duration-260 ease-(--ease-wipe) data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-120 data-starting-style:translate-y-2 data-starting-style:scale-[0.96] data-starting-style:opacity-0",
+              "origin-(--transform-origin) overflow-hidden rounded-art bg-plane text-ink shadow-popover ring-1 ring-ink/10 outline-none transition-[opacity,scale,translate] duration-260 ease-(--ease-wipe) data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-120 data-starting-style:translate-y-2 data-starting-style:scale-[0.96] data-starting-style:opacity-0",
               className,
             )}
             style={style}

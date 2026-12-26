@@ -34,7 +34,7 @@ export function Reader() {
   );
 }
 
-// an open menu uses Escape to close itself first
+// an Escape already used by the writing inside leaves the page open
 export function FullPage({
   children,
   onClose,

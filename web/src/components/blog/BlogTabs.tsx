@@ -64,11 +64,13 @@ export function BlogTabs({ categories }: { categories: BlogCategory[] }) {
           ))}
         </ul>
       </nav>
-      <Button asChild className="ml-auto" variant="ghost">
-        <a href={feedAddresses(here.href).rss}>
-          <Rss aria-hidden="true" />
-          RSS
-        </a>
+      <Button
+        render={<a href={feedAddresses(here.href).rss} />}
+        className="ml-auto"
+        variant="ghost"
+      >
+        <Rss aria-hidden="true" />
+        RSS
       </Button>
     </div>
   );

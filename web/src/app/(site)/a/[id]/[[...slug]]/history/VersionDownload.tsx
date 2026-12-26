@@ -48,11 +48,9 @@ export function VersionDownload({
         if (open && reading.state === "unread") void read();
       }}
     >
-      <PopoverTrigger asChild>
-        <Button className="min-w-52 justify-between">
-          Download this version
-          <ChevronDown aria-hidden="true" />
-        </Button>
+      <PopoverTrigger render={<Button className="min-w-52 justify-between" />}>
+        Download this version
+        <ChevronDown aria-hidden="true" />
       </PopoverTrigger>
       <PopoverContent
         align="start"

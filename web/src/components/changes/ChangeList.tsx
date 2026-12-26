@@ -83,18 +83,20 @@ function ChangeRow({
 
       {hasText || hasImage ? (
         <Collapsible className="mt-1 sm:ml-[5.75rem]">
-          <CollapsibleTrigger asChild>
-            <Button
-              className="group/change -ml-2 px-2"
-              size="compact"
-              variant="ghost"
-            >
-              <ChevronRight
-                aria-hidden="true"
-                className="transition-transform duration-80 group-data-[state=open]/change:rotate-90 motion-reduce:transition-none"
+          <CollapsibleTrigger
+            render={
+              <Button
+                className="group/change -ml-2 px-2"
+                size="compact"
+                variant="ghost"
               />
-              {hasImage ? "Show the images" : "Show the wording"}
-            </Button>
+            }
+          >
+            <ChevronRight
+              aria-hidden="true"
+              className="transition-transform duration-80 group-aria-expanded/change:rotate-90 motion-reduce:transition-none"
+            />
+            {hasImage ? "Show the images" : "Show the wording"}
           </CollapsibleTrigger>
           <CollapsibleContent>
             {hasImage ? (
@@ -138,7 +140,7 @@ function Picture({ address, words }: { address: string; words: string }) {
 
 function Wording({ before, after }: { before: string; after: string }) {
   return (
-    <p className="mt-2 overflow-x-auto font-prose text-prose break-words whitespace-pre-wrap text-ink">
+    <p className="mt-2 overflow-x-auto text-prose break-words whitespace-pre-wrap text-ink">
       {wordDiff(before, after).map((piece, index) => {
         const key = `${index}-${piece.kind}`;
         if (piece.kind === "removed") {

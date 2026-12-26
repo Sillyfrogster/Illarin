@@ -68,7 +68,7 @@ export function Face({
       <AvatarFallback
         aria-hidden="true"
         className={portraitGround(handle)}
-        delayMs={src ? 600 : 0}
+        delay={src ? 600 : 0}
       >
         {(handle || "?").slice(0, 1).toUpperCase()}
       </AvatarFallback>

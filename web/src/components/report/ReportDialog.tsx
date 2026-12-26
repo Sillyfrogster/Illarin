@@ -78,8 +78,8 @@ export function ReportDialog({
                 Close
               </Button>
               {staff ? (
-                <Button asChild>
-                  <Link href="/staff/reports">Open reports</Link>
+                <Button render={<Link href="/staff/reports" />}>
+                  Open reports
                 </Button>
               ) : null}
             </div>
@@ -96,8 +96,12 @@ export function ReportDialog({
               </a>
               .
             </DialogDescription>
-            <Button asChild className="mt-6 w-fit" variant="primary">
-              <Link href={signInHref(returnTo, "report")}>Sign in</Link>
+            <Button
+              render={<Link href={signInHref(returnTo, "report")} />}
+              className="mt-6 w-fit"
+              variant="primary"
+            >
+              Sign in
             </Button>
           </>
         ) : (

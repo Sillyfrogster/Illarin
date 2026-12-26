@@ -481,25 +481,25 @@ function Note({
       ) : null}
       {originalWork ? (
         <Button
-          asChild
+          render={
+            <Link
+              href={workHref(originalWork.id, originalWork.name)}
+              target="_blank"
+            />
+          }
           className="mt-3 h-auto w-full justify-start bg-plane p-2"
         >
-          <Link
-            href={workHref(originalWork.id, originalWork.name)}
-            target="_blank"
-          >
-            <Thumb
-              className="h-12 w-9"
-              cover={originalWork.cover}
-              type={originalWork.type as BrowseType}
-            />
-            <span className="min-w-0 text-left leading-snug">
-              <span className="block truncate">{originalWork.name}</span>
-              <span className="block text-meta font-normal text-mute">
-                The original, by {originalWork.creator}
-              </span>
+          <Thumb
+            className="h-12 w-9"
+            cover={originalWork.cover}
+            type={originalWork.type as BrowseType}
+          />
+          <span className="min-w-0 text-left leading-snug">
+            <span className="block truncate">{originalWork.name}</span>
+            <span className="block text-meta font-normal text-mute">
+              The original, by {originalWork.creator}
             </span>
-          </Link>
+          </span>
         </Button>
       ) : original ? (
         <a

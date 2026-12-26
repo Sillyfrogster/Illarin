@@ -49,7 +49,7 @@ export function About() {
             ) : (
               <Segmented
                 aria-label="Adult content"
-                className="w-full [&>button]:min-w-0"
+                className="w-full [&>[role=radio]]:min-w-0"
                 onValueChange={(answer) => write({ isNsfw: answer === "yes" })}
                 options={[
                   { value: "no", label: "No" },

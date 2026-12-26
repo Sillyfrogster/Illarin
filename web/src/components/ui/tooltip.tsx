@@ -1,65 +1,42 @@
 "use client";
 
-import * as TooltipPrimitive from "@radix-ui/react-tooltip";
-import {
-  createContext,
-  type ReactElement,
-  type ReactNode,
-  useContext,
-} from "react";
-
-const DEFAULT_DELAY = 200;
-
-const TooltipGroupContext = createContext(false);
+import { Tooltip as Base } from "@base-ui/react/tooltip";
+import type { ReactElement, ReactNode } from "react";
 
 /** TooltipProvider lets the reader move between neighbouring tooltips without waiting the delay again. */
-function TooltipProvider({ children }: { children: ReactNode }) {
+export function TooltipProvider({ children }: { children: ReactNode }) {
   return (
-    <TooltipGroupContext.Provider value={true}>
-      <TooltipPrimitive.Provider
-        delayDuration={DEFAULT_DELAY}
-        skipDelayDuration={300}
-      >
-        {children}
-      </TooltipPrimitive.Provider>
-    </TooltipGroupContext.Provider>
+    <Base.Provider delay={200} timeout={300}>
+      {children}
+    </Base.Provider>
   );
 }
 
 /** Tooltip names an icon button on hover and keyboard focus, flipping to the other side near a screen edge. */
-function Tooltip({
+export function Tooltip({
   content,
   children,
   side = "top",
-  sideOffset = 8,
 }: {
   content: ReactNode;
   children: ReactElement;
   side?: "top" | "right" | "bottom" | "left";
-  sideOffset?: number;
 }) {
-  const tooltip = (
-    <TooltipPrimitive.Root>
-      <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
-      <TooltipPrimitive.Portal>
-        <TooltipPrimitive.Content
-          className="z-100 max-w-64 animate-pop rounded-chip bg-ink px-2 py-1 font-ui text-label font-medium text-field data-[state=closed]:animate-leave"
+  return (
+    <Base.Root>
+      <Base.Trigger render={children} />
+      <Base.Portal>
+        <Base.Positioner
+          className="z-100"
           collisionPadding={8}
           side={side}
-          sideOffset={sideOffset}
+          sideOffset={8}
         >
-          {content}
-        </TooltipPrimitive.Content>
-      </TooltipPrimitive.Portal>
-    </TooltipPrimitive.Root>
-  );
-
-  if (useContext(TooltipGroupContext)) return tooltip;
-  return (
-    <TooltipPrimitive.Provider delayDuration={DEFAULT_DELAY}>
-      {tooltip}
-    </TooltipPrimitive.Provider>
+          <Base.Popup className="max-w-64 animate-pop rounded-chip bg-ink px-2 py-1 text-label font-medium text-field data-closed:animate-leave">
+            {content}
+          </Base.Popup>
+        </Base.Positioner>
+      </Base.Portal>
+    </Base.Root>
   );
 }
-
-export { Tooltip, TooltipProvider };

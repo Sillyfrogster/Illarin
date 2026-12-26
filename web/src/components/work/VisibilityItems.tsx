@@ -80,7 +80,7 @@ export function VisibilityItems({
           <DropdownMenuRadioItem
             disabled={frozen || pending || (value === "draft") !== isDraft}
             key={value}
-            onSelect={(event) => event.preventDefault()}
+            closeOnClick={false}
             value={value}
           >
             <Icon aria-hidden="true" />

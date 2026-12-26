@@ -10,6 +10,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLink,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -34,58 +35,56 @@ export function AccountMenu() {
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          className="relative rounded-full text-ink"
-          size="icon"
-          variant="ghost"
-        >
-          <Portrait
-            className="size-7"
-            handle={account.handle}
-            picture={identity.avatarUrl}
+      <DropdownMenuTrigger
+        render={
+          <Button
+            className="relative rounded-full text-ink"
+            size="icon"
+            variant="ghost"
           />
-          {account.emailVerified ? null : (
-            <Waiting className="absolute top-1 right-1 ring-2 ring-field" />
-          )}
-          <span className="sr-only">Account menu</span>
-        </Button>
+        }
+      >
+        <Portrait
+          className="size-7"
+          handle={account.handle}
+          picture={identity.avatarUrl}
+        />
+        {account.emailVerified ? null : (
+          <Waiting className="absolute top-1 right-1 ring-2 ring-field" />
+        )}
+        <span className="sr-only">Account menu</span>
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" className="w-72">
-        <DropdownMenuItem asChild className="gap-3 py-2">
-          <Link href={`/@${account.handle}`}>
-            <Portrait
-              className="size-10 text-lede"
-              handle={account.handle}
-              picture={identity.avatarUrl}
-            />
-            <span className="min-w-0 leading-tight">
-              <span className="block truncate font-medium">
-                {identity.displayName || `@${account.handle}`}
-              </span>
-              <span className="block truncate text-meta text-mute">
-                Your works and profile
-              </span>
+        <DropdownMenuLink href={`/@${account.handle}`} className="gap-3 py-2">
+          <Portrait
+            className="size-10 text-lede"
+            handle={account.handle}
+            picture={identity.avatarUrl}
+          />
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate font-medium">
+              {identity.displayName || `@${account.handle}`}
             </span>
-          </Link>
-        </DropdownMenuItem>
+            <span className="block truncate text-meta text-mute">
+              Your works and profile
+            </span>
+          </span>
+        </DropdownMenuLink>
 
         <DropdownMenuSeparator />
         {destinations.map(({ href, id, label }) => {
           const current = isCurrentPage(pathname, href);
           return (
-            <DropdownMenuItem
+            <DropdownMenuLink
               key={id}
-              asChild
-              data-current={current ? "page" : undefined}
+              aria-current={current ? "page" : undefined}
+              href={href}
             >
-              <Link aria-current={current ? "page" : undefined} href={href}>
-                <DestinationIcon id={id} />
-                {label}
-                {id === "verify" ? <Waiting className="ml-auto" /> : null}
-              </Link>
-            </DropdownMenuItem>
+              <DestinationIcon id={id} />
+              {label}
+              {id === "verify" ? <Waiting className="ml-auto" /> : null}
+            </DropdownMenuLink>
           );
         })}
 
@@ -95,10 +94,8 @@ export function AccountMenu() {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           disabled={signingOut}
-          onSelect={(event) => {
-            event.preventDefault();
-            signOut();
-          }}
+          closeOnClick={false}
+          onClick={signOut}
         >
           <LogOut aria-hidden="true" className="text-mute" />
           {signingOut ? "Signing out…" : "Sign out"}
@@ -126,13 +123,15 @@ const DOORS = ["/sign-in", "/sign-up", "/forgot-password", "/reset-password"];
 function SignInButton({ pathname }: { pathname: string }) {
   const back = pathname === "/" || DOORS.includes(pathname) ? "" : pathname;
   return (
-    <Button asChild>
-      <Link
-        aria-current={pathname === "/sign-in" ? "page" : undefined}
-        href={back ? signInHref(back) : "/sign-in"}
-      >
-        Sign in
-      </Link>
+    <Button
+      render={
+        <Link
+          aria-current={pathname === "/sign-in" ? "page" : undefined}
+          href={back ? signInHref(back) : "/sign-in"}
+        />
+      }
+    >
+      Sign in
     </Button>
   );
 }
@@ -152,7 +151,7 @@ function Portrait({
       <AvatarFallback
         aria-hidden="true"
         className={portraitGround(handle)}
-        delayMs={picture ? 600 : 0}
+        delay={picture ? 600 : 0}
       >
         {handle.slice(0, 1).toUpperCase()}
       </AvatarFallback>

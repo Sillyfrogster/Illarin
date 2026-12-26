@@ -189,8 +189,12 @@ export function UploadFlow({ covers }: { covers: HomeWork[] }) {
             </Words>
           ) : account === null ? (
             <Words said="An account is free." title="Sign in to upload">
-              <Button asChild className="h-12 px-7" variant="primary">
-                <Link href={signInHref("/upload", "upload")}>Sign in</Link>
+              <Button
+                render={<Link href={signInHref("/upload", "upload")} />}
+                className="h-12 px-7"
+                variant="primary"
+              >
+                Sign in
               </Button>
             </Words>
           ) : account && !ready ? (
@@ -198,10 +202,12 @@ export function UploadFlow({ covers }: { covers: HomeWork[] }) {
               said="Open the link Illarin emailed you, then come back."
               title="Verify your email to upload"
             >
-              <Button asChild className="h-12 px-7" variant="primary">
-                <Link href="/verify-email?returnTo=%2Fupload">
-                  Verify email
-                </Link>
+              <Button
+                render={<Link href="/verify-email?returnTo=%2Fupload" />}
+                className="h-12 px-7"
+                variant="primary"
+              >
+                Verify email
               </Button>
             </Words>
           ) : (

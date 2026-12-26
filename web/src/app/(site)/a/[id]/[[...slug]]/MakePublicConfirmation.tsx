@@ -43,10 +43,10 @@ export function MakePublicConfirmation({
             : " With no private prompts left, this preset downloads as a file again."}
         </AlertDialogDescription>
         <AlertDialogFooter>
-          <AlertDialogCancel asChild>
-            <Button disabled={pending} variant="ghost">
-              Keep private
-            </Button>
+          <AlertDialogCancel
+            render={<Button disabled={pending} variant="ghost" />}
+          >
+            Keep private
           </AlertDialogCancel>
           <Button loading={pending} onClick={onMakePublic} variant="stop">
             {replacement ? "Apply and make public" : "Make public"}

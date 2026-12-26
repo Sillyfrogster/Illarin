@@ -420,42 +420,43 @@ function MainButton({ small = false }: { small?: boolean }) {
     ) : null;
   return (
     <Button
-      asChild
+      render={
+        <a
+          href={downloadAddress({
+            workId: work.id,
+            format: main.format.format,
+          })}
+          onClick={() => {
+            takeOff(button.current);
+            got();
+          }}
+        />
+      }
       className={SPLIT}
       ref={button}
       size={size}
       variant="primary"
     >
-      <a
-        href={downloadAddress({ workId: work.id, format: main.format.format })}
-        onClick={() => {
-          takeOff(button.current);
-          got();
-        }}
+      <Roll
+        id={done ? "done" : "get"}
+        widest={
+          <>
+            <span className="size-5" />
+            {main.label && !small ? `Download for ${main.label}` : "Downloaded"}
+          </>
+        }
       >
-        <Roll
-          id={done ? "done" : "get"}
-          widest={
-            <>
-              <span className="size-5" />
-              {main.label && !small
-                ? `Download for ${main.label}`
-                : "Downloaded"}
-            </>
-          }
-        >
-          {done ? (
-            <Wings className="size-5!" motion="open" />
-          ) : (
-            <Download aria-hidden="true" />
-          )}
-          {done
-            ? "Downloaded"
-            : main.label && !small
-              ? `Download for ${main.label}`
-              : "Download"}
-        </Roll>
-      </a>
+        {done ? (
+          <Wings className="size-5!" motion="open" />
+        ) : (
+          <Download aria-hidden="true" />
+        )}
+        {done
+          ? "Downloaded"
+          : main.label && !small
+            ? `Download for ${main.label}`
+            : "Download"}
+      </Roll>
     </Button>
   );
 }
@@ -598,23 +599,25 @@ function Ways({ small = false }: { small?: boolean }) {
   const sends = connectedApps.length > 0 || linkable.length > 0;
   return (
     <Popover onOpenChange={setOpen} open={open}>
-      <PopoverTrigger asChild>
-        <Button
-          aria-label="More ways to get it"
-          className={cn(
-            "rounded-l-none border-l px-0! [&[data-state=open]_svg]:rotate-180",
-            variant === "primary"
-              ? "border-on-accent/30 opened:bg-action-hover"
-              : "border-rule",
-          )}
-          size={small ? "icon-compact" : "icon"}
-          variant={variant}
-        >
-          <ChevronDown
-            aria-hidden="true"
-            className="transition-transform duration-200 ease-(--ease-wipe)"
+      <PopoverTrigger
+        render={
+          <Button
+            aria-label="More ways to get it"
+            className={cn(
+              "rounded-l-none border-l px-0! aria-expanded:[&_svg]:rotate-180",
+              variant === "primary"
+                ? "border-on-accent/30 opened:bg-action-hover"
+                : "border-rule",
+            )}
+            size={small ? "icon-compact" : "icon"}
+            variant={variant}
           />
-        </Button>
+        }
+      >
+        <ChevronDown
+          aria-hidden="true"
+          className="transition-transform duration-200 ease-(--ease-wipe)"
+        />
       </PopoverTrigger>
       <PopoverContent
         align={small ? "end" : "start"}

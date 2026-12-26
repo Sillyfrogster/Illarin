@@ -8,8 +8,6 @@ const merge = extendTailwindMerge({
         "control",
         "control-compact",
         "segment",
-        "segment-compact",
-        "flow",
         "group",
         "section",
         "chapter",
@@ -23,7 +21,6 @@ const merge = extendTailwindMerge({
             "display",
             "title",
             "section",
-            "brand",
             "lede",
             "prose",
             "article",
@@ -36,7 +33,7 @@ const merge = extendTailwindMerge({
           ],
         },
       ],
-      "font-family": [{ font: ["display", "ui", "prose"] }],
+      "font-family": [{ font: ["ui"] }],
       rounded: [{ rounded: ["chip", "control", "art", "plate", "card"] }],
     },
   },
@@ -56,7 +53,7 @@ export const navLink =
 
 // the raised plane every menu, list and anchored panel opens on
 export const popupSurface =
-  "popup relative z-90 rounded-plate font-ui text-ink outline-none data-[state=closed]:animate-leave";
+  "popup relative rounded-plate text-ink outline-none data-closed:animate-leave";
 
 /** popupRow is one choosable row in a popup, lit grey while the pointer or the arrow keys are on it. */
 export const popupRow =

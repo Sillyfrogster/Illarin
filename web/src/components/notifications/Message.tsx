@@ -394,7 +394,7 @@ function Portrait({ className, of }: { className: string; of: Person }) {
       <AvatarFallback
         aria-hidden="true"
         className={portraitGround(of.handle)}
-        delayMs={of.picture ? 600 : 0}
+        delay={of.picture ? 600 : 0}
       >
         {of.handle.slice(0, 1).toUpperCase()}
       </AvatarFallback>
@@ -478,23 +478,25 @@ function More({
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          aria-label="More about this message"
-          className="absolute top-2 right-2 z-1 opacity-0 group-hover/message:opacity-100 focus-visible:opacity-100 opened:opacity-100 pointer-coarse:opacity-100 pointer-coarse:top-0 pointer-coarse:right-0"
-          size="icon-compact"
-          variant="ghost"
-        >
-          <Ellipsis aria-hidden="true" />
-        </Button>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            aria-label="More about this message"
+            className="absolute top-2 right-2 z-1 opacity-0 group-hover/message:opacity-100 focus-visible:opacity-100 opened:opacity-100 pointer-coarse:opacity-100 pointer-coarse:top-0 pointer-coarse:right-0"
+            size="icon-compact"
+            variant="ghost"
+          />
+        }
+      >
+        <Ellipsis aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-w-72">
         {off ? (
-          <DropdownMenuItem onSelect={() => void turnOff()}>
+          <DropdownMenuItem onClick={() => void turnOff()}>
             <span className="truncate">{off.label}</span>
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuItem onSelect={onRemove}>
+        <DropdownMenuItem onClick={onRemove}>
           Remove this message
         </DropdownMenuItem>
       </DropdownMenuContent>

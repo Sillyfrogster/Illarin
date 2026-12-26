@@ -2,7 +2,7 @@ import { type ApiMethod, type ApiOptions, type ApiResult, api } from "./client";
 
 const UNREACHABLE = "Can't reach Illarin. Check your connection and try again.";
 
-export type Refusal = { error?: string; field?: string; version?: number };
+type Refusal = { error?: string; field?: string; version?: number };
 
 export type Answer<T> = { value?: T; error?: string; refusal?: Refusal };
 

@@ -192,20 +192,22 @@ function Pick({
     name === "Tags" ? undefined : "inline-block first-letter:uppercase";
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          className={cn(
-            "group max-w-56 gap-1.5 px-3",
-            held.length && "text-accent",
-          )}
-          variant="ghost"
-        >
-          {held.length ? <span className="sr-only">{name}: </span> : null}
-          <span className={cn("truncate", held.length && word)}>
-            {held.join(", ") || name}
-          </span>
-          <Chevron />
-        </Button>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            className={cn(
+              "group max-w-56 gap-1.5 px-3",
+              held.length && "text-accent",
+            )}
+            variant="ghost"
+          />
+        }
+      >
+        {held.length ? <span className="sr-only">{name}: </span> : null}
+        <span className={cn("truncate", held.length && word)}>
+          {held.join(", ") || name}
+        </span>
+        <Chevron />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
@@ -216,7 +218,7 @@ function Pick({
           {held.length ? (
             <DropdownMenuItem
               className="min-h-7 text-meta font-medium"
-              onSelect={clear}
+              onClick={clear}
             >
               Clear
             </DropdownMenuItem>
@@ -247,7 +249,7 @@ function Pick({
 const Chevron = () => (
   <ChevronDown
     aria-hidden="true"
-    className="opacity-60 transition-transform duration-160 group-data-[state=open]:rotate-180"
+    className="opacity-60 transition-transform duration-160 group-aria-expanded:rotate-180"
   />
 );
 
@@ -278,19 +280,22 @@ function Choice({
 }) {
   return (
     <DropdownMenu onOpenChange={onOpenChange} open={open}>
-      <DropdownMenuTrigger asChild disabled={locked}>
-        <Button
-          className={cn(
-            "group gap-1.5 px-3 has-[>svg:first-child]:pl-3",
-            chosen && "text-accent",
-          )}
-          variant="ghost"
-        >
-          {icon}
-          <span className="sr-only">{name}: </span>
-          {label}
-          <Chevron />
-        </Button>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            className={cn(
+              "group gap-1.5 px-3 has-[>svg:first-child]:pl-3",
+              chosen && "text-accent",
+            )}
+            variant="ghost"
+          />
+        }
+        disabled={locked}
+      >
+        {icon}
+        <span className="sr-only">{name}: </span>
+        {label}
+        <Chevron />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"

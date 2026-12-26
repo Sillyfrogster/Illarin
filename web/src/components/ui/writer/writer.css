@@ -70,7 +70,7 @@
     background-color 80ms;
 }
 
-.writer-tool:is(:hover, [data-state="open"]) {
+.writer-tool:is(:hover, [aria-expanded="true"]) {
   background: var(--v-fill-hover);
   color: var(--v-ink);
 }
@@ -167,7 +167,7 @@
 
 .writer .w-heading {
   color: var(--v-ink);
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: 1em;
   font-weight: 600;
   line-height: 1.35;

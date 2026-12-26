@@ -19,7 +19,7 @@ import {
   talk,
 } from "./work-view";
 
-export type Opening = {
+type Opening = {
   title: string;
   text: string;
   words: number;

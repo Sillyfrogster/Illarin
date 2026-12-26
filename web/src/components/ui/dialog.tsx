@@ -1,24 +1,24 @@
 "use client";
 
-import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Dialog as Base } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 
 /** SCRIM is the dimmed page behind a dialog, alert dialog, sheet or drawer. */
 const SCRIM =
-  "fixed inset-0 z-90 bg-scrim animate-fade data-[state=closed]:animate-leave";
+  "fixed inset-0 z-90 bg-scrim animate-fade data-closed:animate-leave";
 
 /** PANEL is a dialog or alert dialog's plane, centred over the scrim. */
 const PANEL =
-  "fixed left-1/2 z-90 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[540px] -translate-x-1/2 flex-col overflow-hidden rounded-card bg-plane font-ui text-ink ring-1 ring-ink/8 outline-none animate-pop data-[state=closed]:animate-leave focus-visible:outline-none";
+  "fixed left-1/2 z-90 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[540px] -translate-x-1/2 flex-col overflow-hidden rounded-card bg-plane text-ink ring-1 ring-ink/8 outline-none animate-pop data-closed:animate-leave focus-visible:outline-none";
 
-const Dialog = DialogPrimitive.Root;
-const DialogTrigger = DialogPrimitive.Trigger;
-const DialogClose = DialogPrimitive.Close;
-const DialogTitle = DialogPrimitive.Title;
-const DialogDescription = DialogPrimitive.Description;
+const Dialog = Base.Root;
+const DialogTrigger = Base.Trigger;
+const DialogClose = Base.Close;
+const DialogTitle = Base.Title;
+const DialogDescription = Base.Description;
 
 /** DialogContent is a flat plane over the dimmed page that closes with Escape or its X. */
 function DialogContent({
@@ -26,48 +26,55 @@ function DialogContent({
   children,
   position = "center",
   showCloseButton = true,
-  ...props
-}: ComponentProps<typeof DialogPrimitive.Content> & {
+}: {
+  className?: string;
+  children: ComponentProps<"div">["children"];
   position?: "center" | "top";
   showCloseButton?: boolean;
 }) {
+  const panel = useRef<HTMLDivElement>(null);
   return (
-    <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className={SCRIM} />
-      <DialogPrimitive.Content
+    <Base.Portal>
+      <Base.Backdrop className={SCRIM} forceRender />
+      <Base.Popup
         className={cn(
           PANEL,
           position === "top" ? "top-[12dvh]" : "top-1/2 -translate-y-1/2",
           className,
         )}
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          const panel = event.currentTarget as HTMLElement;
-          if (!panel.contains(document.activeElement)) panel.focus();
-        }}
-        {...props}
+        initialFocus={() =>
+          !panel.current?.contains(document.activeElement) && panel.current
+        }
+        ref={panel}
       >
         {children}
-        {showCloseButton ? (
-          <DialogPrimitive.Close asChild>
-            <Button
-              aria-label="Close"
-              className="absolute top-3 right-3"
-              size="icon-compact"
-              variant="ghost"
-            >
-              <X aria-hidden="true" />
-            </Button>
-          </DialogPrimitive.Close>
-        ) : null}
-      </DialogPrimitive.Content>
-    </DialogPrimitive.Portal>
+        {showCloseButton ? <CloseCorner /> : null}
+      </Base.Popup>
+    </Base.Portal>
+  );
+}
+
+function CloseCorner() {
+  return (
+    <Base.Close
+      render={
+        <Button
+          aria-label="Close"
+          className="absolute top-3 right-3"
+          size="icon-compact"
+          variant="ghost"
+        />
+      }
+    >
+      <X aria-hidden="true" />
+    </Base.Close>
   );
 }
 
 export {
   PANEL,
   SCRIM,
+  CloseCorner,
   Dialog,
   DialogClose,
   DialogContent,

@@ -1,63 +1,49 @@
 "use client";
 
-import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
+import { AlertDialog as Base } from "@base-ui/react/alert-dialog";
 import type { ComponentProps } from "react";
 import { PANEL, SCRIM } from "@/components/ui/dialog";
 import { cn } from "@/lib/cn";
 
-/** AlertDialog confirms what cannot be undone; focus starts on the safe choice and Escape cancels. */
-const AlertDialog = AlertDialogPrimitive.Root;
-const AlertDialogCancel = AlertDialogPrimitive.Cancel;
+// focus starts on the first button, so the safe choice goes first
+const AlertDialog = Base.Root;
+const AlertDialogCancel = Base.Close;
 
-function AlertDialogContent({
-  className,
-  ...props
-}: ComponentProps<typeof AlertDialogPrimitive.Content>) {
+function AlertDialogContent({ children }: ComponentProps<"div">) {
   return (
-    <AlertDialogPrimitive.Portal>
-      <AlertDialogPrimitive.Overlay className={SCRIM} />
-      <AlertDialogPrimitive.Content
+    <Base.Portal>
+      <Base.Backdrop className={SCRIM} forceRender />
+      <Base.Popup
         className={cn(
           PANEL,
           "top-1/2 max-w-[32rem] -translate-y-1/2 gap-3 p-6",
-          className,
         )}
-        {...props}
-      />
-    </AlertDialogPrimitive.Portal>
+      >
+        {children}
+      </Base.Popup>
+    </Base.Portal>
   );
 }
 
-function AlertDialogTitle({
-  className,
-  ...props
-}: ComponentProps<typeof AlertDialogPrimitive.Title>) {
+function AlertDialogTitle({ children }: ComponentProps<"h2">) {
   return (
-    <AlertDialogPrimitive.Title
-      className={cn("text-section font-medium text-ink", className)}
-      {...props}
-    />
+    <Base.Title className="text-section font-medium text-ink">
+      {children}
+    </Base.Title>
   );
 }
 
-function AlertDialogDescription({
-  className,
-  ...props
-}: ComponentProps<typeof AlertDialogPrimitive.Description>) {
+function AlertDialogDescription({ children }: ComponentProps<"p">) {
   return (
-    <AlertDialogPrimitive.Description
-      className={cn("text-ui text-mute", className)}
-      {...props}
-    />
+    <Base.Description className="text-ui text-mute">
+      {children}
+    </Base.Description>
   );
 }
 
-function AlertDialogFooter({ className, ...props }: ComponentProps<"div">) {
+function AlertDialogFooter({ children }: ComponentProps<"div">) {
   return (
-    <div
-      className={cn("mt-3 flex flex-wrap justify-end gap-2", className)}
-      {...props}
-    />
+    <div className="mt-3 flex flex-wrap justify-end gap-2">{children}</div>
   );
 }
 

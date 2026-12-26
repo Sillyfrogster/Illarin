@@ -2,7 +2,7 @@
 
 import type { EditorView } from "@codemirror/view";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type RefObject, useState } from "react";
 import { fetchSuggestions } from "@/lib/api/query";
 import { useOrigins } from "@/lib/origins";
 import { useLate } from "@/lib/use-late";
@@ -16,9 +16,11 @@ import { insertBlock } from "./commands";
 const LEAST = 2;
 
 export function WorkPanel({
+  anchor,
   onClose,
   view,
 }: {
+  anchor: RefObject<HTMLElement | null>;
   onClose: () => void;
   view: EditorView;
 }) {
@@ -36,12 +38,10 @@ export function WorkPanel({
   return (
     <PopoverContent
       align="start"
+      anchor={anchor}
       className="p-0"
       data-writer-panel=""
-      onCloseAutoFocus={(event) => {
-        event.preventDefault();
-        view.focus();
-      }}
+      finalFocus={() => view.contentDOM}
     >
       <CommandMenu
         autoFocus

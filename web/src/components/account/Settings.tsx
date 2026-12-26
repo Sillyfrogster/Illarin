@@ -74,7 +74,7 @@ export function Settings({
               "text-title lg:text-display",
               portraitGround(account.handle),
             )}
-            delayMs={identity.avatarUrl ? 600 : 0}
+            delay={identity.avatarUrl ? 600 : 0}
           >
             {account.handle.slice(0, 1).toUpperCase()}
           </AvatarFallback>

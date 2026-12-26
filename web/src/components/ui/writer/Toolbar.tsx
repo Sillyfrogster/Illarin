@@ -25,7 +25,14 @@ import {
   Trash2,
   Unlink,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type Ref,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { cn, focusRing } from "@/lib/cn";
 import { Button } from "../button";
 import {
@@ -36,7 +43,7 @@ import {
 } from "../dropdown-menu";
 import { Field } from "../field";
 import { Input } from "../input";
-import { Popover, PopoverAnchor, PopoverContent } from "../popover";
+import { Popover, PopoverContent } from "../popover";
 import { Segmented } from "../segmented";
 import { Spinner } from "../spinner";
 import { Tooltip } from "../tooltip";
@@ -127,7 +134,9 @@ export function Toolbar({
 }) {
   const [finding, setFinding] = useState(false);
   const [linking, setLinking] = useState(false);
+  const finder = useRef<HTMLButtonElement>(null);
   const images = useRef<HTMLInputElement>(null);
+  const linker = useRef<HTMLButtonElement>(null);
   const pages = useRef<HTMLInputElement>(null);
   const draw = (tool: Tool) => {
     if (!tool.kits.includes(kit)) return null;
@@ -155,18 +164,19 @@ export function Toolbar({
       <div aria-label="Formatting" className="writer-tools" role="toolbar">
         {TOOLS.map(draw)}
         <Popover onOpenChange={setLinking} open={linking}>
-          <PopoverAnchor asChild>
-            <span className="contents">
-              <ToolButton
-                Icon={Link}
-                label="Link"
-                on={lit.marks.includes("link")}
-                onClick={() => setLinking(true)}
-              />
-            </span>
-          </PopoverAnchor>
+          <ToolButton
+            Icon={Link}
+            label="Link"
+            on={lit.marks.includes("link")}
+            onClick={() => setLinking(true)}
+            ref={linker}
+          />
           {linking && view ? (
-            <LinkPanel onClose={() => setLinking(false)} view={view} />
+            <LinkPanel
+              anchor={linker}
+              onClose={() => setLinking(false)}
+              view={view}
+            />
           ) : null}
         </Popover>
         {LINES.map(draw)}
@@ -179,17 +189,18 @@ export function Toolbar({
         ) : null}
         {works ? (
           <Popover onOpenChange={setFinding} open={finding}>
-            <PopoverAnchor asChild>
-              <span className="flex">
-                <ToolButton
-                  Icon={GalleryVertical}
-                  label="A work from Illarin"
-                  onClick={() => setFinding(true)}
-                />
-              </span>
-            </PopoverAnchor>
+            <ToolButton
+              Icon={GalleryVertical}
+              label="A work from Illarin"
+              onClick={() => setFinding(true)}
+              ref={finder}
+            />
             {finding && view ? (
-              <WorkPanel onClose={() => setFinding(false)} view={view} />
+              <WorkPanel
+                anchor={finder}
+                onClose={() => setFinding(false)}
+                view={view}
+              />
             ) : null}
           </Popover>
         ) : null}
@@ -242,12 +253,14 @@ function ToolButton({
   label,
   on = false,
   onClick,
+  ref,
 }: {
   Icon: LucideIcon;
   keys?: string;
   label: string;
   on?: boolean;
   onClick: () => void;
+  ref?: Ref<HTMLButtonElement>;
 }) {
   return (
     <Tooltip
@@ -259,6 +272,7 @@ function ToolButton({
         className={cn("writer-tool", focusRing)}
         onClick={onClick}
         onMouseDown={(event) => event.preventDefault()}
+        ref={ref}
         type="button"
       >
         <Icon aria-hidden="true" />
@@ -337,22 +351,24 @@ function More({
   ];
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          aria-label="More"
-          className={cn("writer-tool", focusRing)}
-          type="button"
-        >
-          <Plus aria-hidden="true" />
-        </button>
+      <DropdownMenuTrigger
+        render={
+          <button
+            aria-label="More"
+            className={cn("writer-tool", focusRing)}
+            type="button"
+          />
+        }
+      >
+        <Plus aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         data-writer-panel=""
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
+        finalFocus={() => {
           if (act.current) act.current();
           else view.focus();
           act.current = undefined;
+          return false;
         }}
       >
         {rows
@@ -361,7 +377,7 @@ function More({
             <DropdownMenuItem
               className={on ? "text-accent" : undefined}
               key={label}
-              onSelect={() => {
+              onClick={() => {
                 act.current = run;
               }}
             >
@@ -382,9 +398,11 @@ const reachable = (typed: string) => {
 };
 
 function LinkPanel({
+  anchor,
   onClose,
   view,
 }: {
+  anchor: RefObject<HTMLElement | null>;
   onClose: () => void;
   view: EditorView;
 }) {
@@ -397,12 +415,9 @@ function LinkPanel({
   return (
     <PopoverContent
       align="start"
+      anchor={anchor}
       data-writer-panel=""
-      onCloseAutoFocus={(event) => event.preventDefault()}
-      onEscapeKeyDown={(event) => {
-        event.stopPropagation();
-        view.focus();
-      }}
+      finalFocus={() => view.contentDOM}
     >
       <form
         className="grid gap-3"
@@ -474,8 +489,7 @@ function PicturePanel({
 }) {
   const [, redraw] = useState(0);
   const one = pictureFrom(view, at);
-  const anchor = useRef<{ getBoundingClientRect: () => DOMRect }>(null);
-  anchor.current ??= {
+  const [anchor] = useState(() => ({
     getBoundingClientRect: () => {
       const spot = view.domAtPos(at);
       const inside = spot.node.childNodes[spot.offset] ?? spot.node;
@@ -485,7 +499,7 @@ function PicturePanel({
           : (inside.parentElement as HTMLElement);
       return (box.querySelector(".w-picture") ?? box).getBoundingClientRect();
     },
-  };
+  }));
   useEffect(() => {
     if (!one) onClose();
   }, [one, onClose]);
@@ -504,13 +518,12 @@ function PicturePanel({
   const known = SIZES.find((size) => size.value === one.size);
   return (
     <Popover onOpenChange={(open) => !open && onClose()} open>
-      <PopoverAnchor virtualRef={anchor as never} />
       <PopoverContent
+        anchor={anchor}
         className="grid gap-4"
         data-writer-panel=""
-        onCloseAutoFocus={(event) => event.preventDefault()}
-        onOpenAutoFocus={(event) => event.preventDefault()}
-        side="bottom"
+        finalFocus={false}
+        initialFocus={false}
       >
         <Field label="Description">
           <Input

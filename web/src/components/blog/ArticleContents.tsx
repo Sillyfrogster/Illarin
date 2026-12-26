@@ -19,7 +19,7 @@ export function ArticleContents({
   entries: PostContentsEntry[];
   label?: string;
 }) {
-  const [open, setOpen] = useState("");
+  const [open, setOpen] = useState<string[]>([]);
   const here = useReadingMark(entries.map((entry) => entry.anchor));
 
   const nested = entries.some((entry) => entry.level === 1);
@@ -34,7 +34,7 @@ export function ArticleContents({
               entry.level === 2 && nested && "pl-8!",
             )}
             href={`#${entry.anchor}`}
-            onClick={() => setOpen("")}
+            onClick={() => setOpen([])}
           >
             {entry.label}
           </a>
@@ -44,14 +44,8 @@ export function ArticleContents({
   );
 
   return (
-    <nav aria-label="Contents" className="font-ui">
-      <Accordion
-        className="lg:hidden"
-        collapsible
-        onValueChange={setOpen}
-        type="single"
-        value={open}
-      >
+    <nav aria-label="Contents">
+      <Accordion className="lg:hidden" onValueChange={setOpen} value={open}>
         <AccordionItem value="contents">
           <AccordionTrigger>{label}</AccordionTrigger>
           <AccordionContent className="pb-2">{list}</AccordionContent>

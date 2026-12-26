@@ -88,10 +88,10 @@ function CropBody({
   return (
     <div className="flex min-h-0 flex-col gap-5 p-5 sm:p-6">
       <div className="pr-12">
-        <DialogTitle className="font-display text-section font-medium text-ink">
+        <DialogTitle className="text-section font-medium text-ink">
           {title}
         </DialogTitle>
-        <DialogDescription className="mt-1 font-ui text-meta text-mute">
+        <DialogDescription className="mt-1 text-meta text-mute">
           Drag the frame to choose what shows. Corners resize it.
         </DialogDescription>
       </div>
@@ -99,7 +99,7 @@ function CropBody({
         <ImageCropContent />
       </div>
       {trouble ? (
-        <p className="font-ui text-meta text-stop" role="alert">
+        <p className="text-meta text-stop" role="alert">
           {trouble}
         </p>
       ) : null}

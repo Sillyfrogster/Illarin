@@ -44,7 +44,7 @@ export function CreatorPortrait({
       <AvatarFallback
         aria-hidden="true"
         className={cn(INITIAL[size], portraitGround(handle))}
-        delayMs={picture ? 600 : 0}
+        delay={picture ? 600 : 0}
       >
         {handle.slice(0, 1).toUpperCase()}
       </AvatarFallback>

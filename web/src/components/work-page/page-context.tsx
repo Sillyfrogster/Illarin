@@ -17,7 +17,7 @@ export type LoreIndex = {
   words: (id: string) => string[];
 };
 
-export type Part = Partial<PageTheme>;
+type Part = Partial<PageTheme>;
 
 export type Change = (part: Part, how?: "move" | From) => void;
 

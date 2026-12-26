@@ -1,27 +1,23 @@
 "use client";
 
-import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Dialog as Base } from "@base-ui/react/dialog";
 import type { ComponentProps } from "react";
 import { SCRIM } from "@/components/ui/dialog";
 import { cn } from "@/lib/cn";
 
 /** SheetContent is a dialog for a phone that slides up from the bottom edge. */
-function SheetContent({
-  className,
-  ...props
-}: ComponentProps<typeof DialogPrimitive.Content>) {
+export function SheetContent({ children, className }: ComponentProps<"div">) {
   return (
-    <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className={SCRIM} />
-      <DialogPrimitive.Content
+    <Base.Portal>
+      <Base.Backdrop className={SCRIM} forceRender />
+      <Base.Popup
         className={cn(
-          "fixed inset-x-0 bottom-0 z-90 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-card bg-plane font-ui text-ink outline-none [--slide-from:0_100%] animate-slide-in data-[state=closed]:animate-slide-out",
+          "fixed inset-x-0 bottom-0 z-90 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-card bg-plane text-ink outline-none [--slide-from:0_100%] animate-slide-in data-closed:animate-slide-out",
           className,
         )}
-        {...props}
-      />
-    </DialogPrimitive.Portal>
+      >
+        {children}
+      </Base.Popup>
+    </Base.Portal>
   );
 }
-
-export { SheetContent };

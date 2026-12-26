@@ -1,6 +1,6 @@
 "use client";
 
-import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
+import { Checkbox as Base } from "@base-ui/react/checkbox";
 import { type ReactNode, useId } from "react";
 import { cn, focusRing } from "@/lib/cn";
 
@@ -13,43 +13,37 @@ type CheckboxProps = {
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
   "aria-invalid"?: boolean;
-  ref?: React.Ref<HTMLButtonElement>;
+  ref?: React.Ref<HTMLElement>;
 };
 
 /** Checkbox is the box alone: a grey fill that turns violet with a white tick. */
-export function Checkbox({
-  checked,
-  onCheckedChange,
-  ...props
-}: CheckboxProps) {
+export function Checkbox(props: CheckboxProps) {
   return (
-    <CheckboxPrimitive.Root
+    <Base.Root
       {...props}
-      checked={checked}
       className={cn(
-        "grid size-4 shrink-0 cursor-pointer place-items-center rounded-chip bg-off transition-colors duration-80 group-hover/row:bg-off-hover hover:bg-off-hover disabled:cursor-default disabled:opacity-50 aria-invalid:ring-1 aria-invalid:ring-stop data-[state=checked]:bg-action group-hover/row:data-[state=checked]:bg-action-hover",
+        "grid size-4 shrink-0 cursor-pointer place-items-center rounded-chip bg-off transition-colors duration-80 group-hover/row:bg-off-hover hover:bg-off-hover data-disabled:cursor-default data-disabled:opacity-50 aria-invalid:ring-1 aria-invalid:ring-stop data-checked:bg-action group-hover/row:data-checked:bg-action-hover",
         focusRing,
         "focus-visible:ring-offset-1 focus-visible:ring-offset-field",
       )}
-      onCheckedChange={(next: CheckboxPrimitive.CheckedState) =>
-        onCheckedChange(next === true)
-      }
     >
-      <CheckboxPrimitive.Indicator asChild>
-        <svg
-          aria-hidden="true"
-          className="size-3.5 text-on-accent"
-          fill="none"
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2.5}
-          viewBox="0 0 24 24"
-        >
-          <path d="M5 12.5L10 17L19 7" />
-        </svg>
-      </CheckboxPrimitive.Indicator>
-    </CheckboxPrimitive.Root>
+      <Base.Indicator
+        render={
+          <svg
+            aria-hidden="true"
+            className="size-3.5 text-on-accent"
+            fill="none"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2.5}
+            viewBox="0 0 24 24"
+          />
+        }
+      >
+        <path d="M5 12.5L10 17L19 7" />
+      </Base.Indicator>
+    </Base.Root>
   );
 }
 
@@ -67,7 +61,7 @@ function Row({ htmlFor, label, hint, hintId, className, children }: RowProps) {
     <label
       htmlFor={htmlFor}
       className={cn(
-        "group/row flex min-h-control cursor-pointer items-start gap-2.5 py-[calc((var(--control)-1lh)/2)] font-ui text-ui text-ink has-disabled:cursor-default has-disabled:opacity-50",
+        "group/row flex min-h-control cursor-pointer items-start gap-2.5 py-[calc((var(--control)-1lh)/2)] text-ui text-ink has-disabled:cursor-default has-disabled:opacity-50",
         className,
       )}
     >

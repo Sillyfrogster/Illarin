@@ -13,10 +13,7 @@ function Waiting({
   return (
     <p
       aria-live="polite"
-      className={cn(
-        "flex items-center gap-2.5 font-ui text-ui text-mute",
-        className,
-      )}
+      className={cn("flex items-center gap-2.5 text-ui text-mute", className)}
     >
       <Spinner className="text-accent" />
       {children}

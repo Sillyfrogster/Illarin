@@ -38,8 +38,8 @@ export function Gate({
         <EmptyDescription>{line}</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        <Button asChild variant="primary">
-          <Link href={href}>{action}</Link>
+        <Button render={<Link href={href} />} variant="primary">
+          {action}
         </Button>
         {children}
       </EmptyContent>

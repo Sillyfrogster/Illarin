@@ -373,13 +373,17 @@ function DiscordRow({
     return (
       <SettingsRow
         action={
-          <Button asChild className="text-ink" variant="ghost">
-            <a
-              aria-label="Connect Discord"
-              href="/api/v1/auth/discord?intent=attach&returnTo=/settings"
-            >
-              Connect
-            </a>
+          <Button
+            render={
+              <a
+                aria-label="Connect Discord"
+                href="/api/v1/auth/discord?intent=attach&returnTo=/settings"
+              />
+            }
+            className="text-ink"
+            variant="ghost"
+          >
+            Connect
           </Button>
         }
         label="Discord"

@@ -49,8 +49,12 @@ export function NewPassword({
         line="Every device was signed out."
         title="Password changed"
       >
-        <Button asChild className={TALL} variant="primary">
-          <Link href="/sign-in">Sign in</Link>
+        <Button
+          render={<Link href="/sign-in" />}
+          className={TALL}
+          variant="primary"
+        >
+          Sign in
         </Button>
       </Doorway>
     );
@@ -65,8 +69,12 @@ export function NewPassword({
         mood="shut"
         title="This link doesn't work"
       >
-        <Button asChild className={TALL} variant="primary">
-          <Link href="/forgot-password">Get a new link</Link>
+        <Button
+          render={<Link href="/forgot-password" />}
+          className={TALL}
+          variant="primary"
+        >
+          Get a new link
         </Button>
       </Doorway>
     );

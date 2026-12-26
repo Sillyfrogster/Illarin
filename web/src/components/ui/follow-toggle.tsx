@@ -90,7 +90,7 @@ export function FollowToggle({
         </Button>
       </Tooltip>
       {trouble ? (
-        <p className="mt-2 font-ui text-meta text-stop" role="alert">
+        <p className="mt-2 text-meta text-stop" role="alert">
           {trouble}
         </p>
       ) : null}

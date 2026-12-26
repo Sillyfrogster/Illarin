@@ -18,14 +18,18 @@ export function DataRows({ account }: { account: Account }) {
     <>
       <SettingsRow
         action={
-          <Button asChild className="text-ink" variant="ghost">
-            <a
-              aria-label="Download a copy of your data"
-              download
-              href="/api/v1/account/copy"
-            >
-              Download
-            </a>
+          <Button
+            render={
+              <a
+                aria-label="Download a copy of your data"
+                download
+                href="/api/v1/account/copy"
+              />
+            }
+            className="text-ink"
+            variant="ghost"
+          >
+            Download
           </Button>
         }
         label="Your copy"

@@ -17,8 +17,8 @@ import type { Spot } from "./text-spot";
 import { element, shortName } from "./work-view";
 
 type Feature = { name: string; text: string };
-export type Told = { features: Feature[]; before: string; after: string };
-export type Place = { kind: PlaceKind; names: string[] };
+type Told = { features: Feature[]; before: string; after: string };
+type Place = { kind: PlaceKind; names: string[] };
 export type ExtensionView = PageView & {
   app: string;
   intro: string;

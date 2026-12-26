@@ -135,11 +135,12 @@ function Words({
           ))}
         </ul>
       ) : null}
-      <Button asChild className="mt-3 w-fit">
-        <Link href={`/browse?type=${part}`}>
-          Browse {TYPE_PLURALS[part].toLowerCase()}
-          <ArrowRight aria-hidden="true" />
-        </Link>
+      <Button
+        render={<Link href={`/browse?type=${part}`} />}
+        className="mt-3 w-fit"
+      >
+        Browse {TYPE_PLURALS[part].toLowerCase()}
+        <ArrowRight aria-hidden="true" />
       </Button>
     </>
   );

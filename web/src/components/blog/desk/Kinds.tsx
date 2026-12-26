@@ -92,10 +92,12 @@ export function Kinds({
         </button>
       ))}
       <Popover>
-        <PopoverTrigger asChild>
-          <Button aria-label="Change the kinds" size="icon" variant="ghost">
-            <Settings2 aria-hidden="true" />
-          </Button>
+        <PopoverTrigger
+          render={
+            <Button aria-label="Change the kinds" size="icon" variant="ghost" />
+          }
+        >
+          <Settings2 aria-hidden="true" />
         </PopoverTrigger>
         <PopoverContent
           align="start"

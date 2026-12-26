@@ -3,7 +3,7 @@
 import { ArrowLeft, X } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useState } from "react";
 import { DefaultCover } from "@/components/media/DefaultCover";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,7 +40,7 @@ export function VersionHistory({
   typeName,
   typeLabel,
 }: {
-  children: ReactNode;
+  children: ReactElement;
   focus: number | null;
   work: WorkDetail;
   download: ReactNode;
@@ -89,7 +89,7 @@ export function VersionHistory({
 
   return (
     <Dialog onOpenChange={change} open={open}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogTrigger render={children} />
 
       <Panel phone={phone}>
         <header className="flex items-center gap-4 border-b border-rule px-4 py-3 sm:px-6">
@@ -107,21 +107,23 @@ export function VersionHistory({
             )}
           </span>
           <div className="min-w-0 flex-1">
-            <DialogTitle className="font-display text-section font-medium text-ink">
+            <DialogTitle className="text-section font-medium text-ink">
               Version history
             </DialogTitle>
-            <p className="truncate font-ui text-meta text-mute">
+            <p className="truncate text-meta text-mute">
               {work.name} · {typeLabel} by {work.creator}
             </p>
           </div>
-          <DialogClose asChild>
-            <Button
-              aria-label="Close the version history"
-              size="icon"
-              variant="ghost"
-            >
-              <X aria-hidden="true" />
-            </Button>
+          <DialogClose
+            render={
+              <Button
+                aria-label="Close the version history"
+                size="icon"
+                variant="ghost"
+              />
+            }
+          >
+            <X aria-hidden="true" />
           </DialogClose>
         </header>
 
@@ -186,7 +188,7 @@ export function VersionHistory({
               />
             ) : null}
             {shown && work.hasPrivatePrompts && published ? (
-              <p className="mt-4 max-w-[60ch] font-ui text-meta text-mute">
+              <p className="mt-4 max-w-[60ch] text-meta text-mute">
                 This {typeName} has private prompts, so it can’t be downloaded.
               </p>
             ) : null}
@@ -200,15 +202,10 @@ export function VersionHistory({
 /** Panel is the history's open surface: a wide dialog on a desktop, a sheet from the bottom on a phone. */
 function Panel({ children, phone }: { children: ReactNode; phone: boolean }) {
   if (phone) {
-    return (
-      <SheetContent aria-describedby={undefined} className="h-[92dvh]">
-        {children}
-      </SheetContent>
-    );
+    return <SheetContent className="h-[92dvh]">{children}</SheetContent>;
   }
   return (
     <DialogContent
-      aria-describedby={undefined}
       className="h-[min(88dvh,54rem)] w-[min(100%-3rem,64rem)] max-w-none"
       showCloseButton={false}
     >
@@ -232,7 +229,7 @@ function HistoryVersions({
   if (versions.state === "refused") {
     return (
       <div className="grid justify-items-start gap-3 px-3 py-2">
-        <p className="font-ui text-meta text-mute" role="alert">
+        <p className="text-meta text-mute" role="alert">
           Illarin could not load the versions of this {typeName}.
         </p>
         <Button onClick={onRetry} size="compact">

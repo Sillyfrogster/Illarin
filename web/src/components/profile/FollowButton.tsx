@@ -24,13 +24,16 @@ export function FollowButton({
   }, [account, following, handle]);
   if (account === null)
     return (
-      <Button asChild variant="primary">
-        <Link
-          href={signInHref(`/@${handle}`, "follow")}
-          onClick={() => keepFollow(handle)}
-        >
-          Follow
-        </Link>
+      <Button
+        render={
+          <Link
+            href={signInHref(`/@${handle}`, "follow")}
+            onClick={() => keepFollow(handle)}
+          />
+        }
+        variant="primary"
+      >
+        Follow
       </Button>
     );
   return (

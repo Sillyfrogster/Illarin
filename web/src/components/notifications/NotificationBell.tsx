@@ -20,6 +20,7 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
   const bell = useRef<SVGSVGElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const count = useUnreadCount();
   const before = useRef(count);
   const lastShown = useRef(count);
@@ -34,37 +35,38 @@ export function NotificationBell() {
   if (!account) return null;
 
   return (
-    <Popover onOpenChange={setOpen} open={open}>
-      <PopoverTrigger asChild>
-        <Button
-          aria-label={bellLabel(count)}
-          className={cn(
-            "bell gap-0 rounded-full px-[calc((var(--control)-1.125rem)/2)] text-ink duration-240 [&_svg]:size-4.5",
-            count > 0 &&
-              "bg-accent-wash text-accent hover:bg-accent-wash hover:text-accent opened:bg-accent-wash opened:text-accent",
-          )}
-          data-new={count > 0}
-          variant="ghost"
-        >
-          <Bell aria-hidden="true" data-inbox-bell="" ref={bell} />
-          <span aria-hidden="true" className="bell-count">
-            <span>{shownCount(lastShown.current)}</span>
-          </span>
-        </Button>
+    <Popover
+      onOpenChange={(next, { event }) => {
+        if (next || !(event.target as Element).closest(".toast")) setOpen(next);
+      }}
+      open={open}
+    >
+      <PopoverTrigger
+        render={
+          <Button
+            aria-label={bellLabel(count)}
+            className={cn(
+              "bell gap-0 rounded-full px-[calc((var(--control)-1.125rem)/2)] text-ink duration-240 [&_svg]:size-4.5",
+              count > 0 &&
+                "bg-accent-wash text-accent hover:bg-accent-wash hover:text-accent opened:bg-accent-wash opened:text-accent",
+            )}
+            data-new={count > 0}
+            variant="ghost"
+          />
+        }
+      >
+        <Bell aria-hidden="true" data-inbox-bell="" ref={bell} />
+        <span aria-hidden="true" className="bell-count">
+          <span>{shownCount(lastShown.current)}</span>
+        </span>
       </PopoverTrigger>
       <PopoverContent
         align="end"
         aria-label="Notifications"
-        className="flex max-h-[min(var(--radix-popover-content-available-height),46rem)] w-[min(27rem,calc(100vw-1rem))] flex-col overflow-hidden p-0"
+        className="flex max-h-[min(var(--available-height),46rem)] w-[min(27rem,calc(100vw-1rem))] flex-col overflow-hidden p-0"
         collisionPadding={8}
-        onInteractOutside={(event) => {
-          if ((event.target as Element).closest(".toast"))
-            event.preventDefault();
-        }}
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          (event.currentTarget as HTMLElement).focus();
-        }}
+        initialFocus={panel}
+        ref={panel}
       >
         <NotificationPanel
           clearing={clearing}

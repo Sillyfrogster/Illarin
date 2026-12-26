@@ -1,6 +1,5 @@
-import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
-import type { ComponentProps } from "react";
+import { type ComponentProps, cloneElement, type ReactElement } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { cn, focusRing } from "@/lib/cn";
 
@@ -34,8 +33,8 @@ const buttonVariants = cva(
 
 type ButtonProps = ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
-    asChild?: boolean;
     loading?: boolean;
+    render?: ReactElement<{ className?: string }>;
   };
 
 /** Button is a filled control: violet for the main action, grey for the rest, one step lighter in dark or darker in light on hover. */
@@ -43,18 +42,18 @@ function Button({
   className,
   variant,
   size,
-  asChild = false,
   loading = false,
   disabled,
+  render,
   children,
   ...props
 }: ButtonProps) {
   const classes = cn(buttonVariants({ variant, size }), className);
-  if (asChild) {
-    return (
-      <Slot className={classes} {...props}>
-        {children}
-      </Slot>
+  if (render) {
+    return cloneElement(
+      render,
+      { ...props, className: cn(classes, render.props.className) },
+      children,
     );
   }
   return (

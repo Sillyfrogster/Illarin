@@ -57,19 +57,21 @@ export function OwnerMenu({
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            aria-label={`Actions for ${name}`}
-            variant="secondary"
-            className="bg-plane/95"
-            size="icon"
-          >
-            <MoreHorizontal aria-hidden="true" />
-          </Button>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              aria-label={`Actions for ${name}`}
+              variant="secondary"
+              className="bg-plane/95"
+              size="icon"
+            />
+          }
+        >
+          <MoreHorizontal aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {onEdit ? (
-            <DropdownMenuItem onSelect={onEdit}>
+            <DropdownMenuItem onClick={onEdit}>
               <PencilLine aria-hidden="true" />
               Edit
             </DropdownMenuItem>
@@ -77,7 +79,7 @@ export function OwnerMenu({
           {children}
           <DropdownMenuItem
             disabled={!href}
-            onSelect={async () => {
+            onClick={async () => {
               if (!href) return;
               try {
                 await navigator.clipboard.writeText(
@@ -103,7 +105,7 @@ export function OwnerMenu({
           <DropdownMenuItem
             disabled={frozen}
             className="text-stop"
-            onSelect={() => {
+            onClick={() => {
               setMessage("");
               setDialog("delete");
             }}

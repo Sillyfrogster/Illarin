@@ -138,8 +138,8 @@ export function Works() {
       ) : overview?.suppressed ? (
         account ? (
           <Nothing words="Your adult content setting hides these works.">
-            <Button asChild>
-              <Link href="/settings#browse">Change the setting</Link>
+            <Button render={<Link href="/settings#browse" />}>
+              Change the setting
             </Button>
           </Nothing>
         ) : (

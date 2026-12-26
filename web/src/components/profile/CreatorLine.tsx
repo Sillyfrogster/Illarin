@@ -36,7 +36,7 @@ export function CreatorLine({
               width={48}
             />
           ) : (
-            <span className="font-display text-section leading-none text-mute">
+            <span className="text-section leading-none text-mute">
               {handle.slice(0, 1).toUpperCase()}
             </span>
           )}

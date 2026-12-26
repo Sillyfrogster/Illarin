@@ -40,8 +40,12 @@ export function VerifyEmail({
   }, [refresh, token]);
 
   const next = (
-    <Button asChild className={TALL} variant="primary">
-      <Link href={returnTo}>Continue</Link>
+    <Button
+      render={<Link href={returnTo} />}
+      className={TALL}
+      variant="primary"
+    >
+      Continue
     </Button>
   );
 
@@ -53,8 +57,12 @@ export function VerifyEmail({
         title="Your email is verified"
       >
         {account === null ? (
-          <Button asChild className={TALL} variant="primary">
-            <Link href="/sign-in">Sign in</Link>
+          <Button
+            render={<Link href="/sign-in" />}
+            className={TALL}
+            variant="primary"
+          >
+            Sign in
           </Button>
         ) : (
           next
@@ -81,10 +89,12 @@ export function VerifyEmail({
         mood="shut"
         title={refused ? "Your email wasn't verified" : "Verify your email"}
       >
-        <Button asChild className={TALL} variant="primary">
-          <Link href={signInHref("/verify-email")}>
-            Sign in to get a new link
-          </Link>
+        <Button
+          render={<Link href={signInHref("/verify-email")} />}
+          className={TALL}
+          variant="primary"
+        >
+          Sign in to get a new link
         </Button>
       </Doorway>
     );

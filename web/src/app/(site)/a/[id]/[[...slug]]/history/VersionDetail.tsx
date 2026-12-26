@@ -71,7 +71,7 @@ export function VersionDetail({
       <header className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
         <div className="min-w-0">
           <h3
-            className="flex flex-wrap items-baseline gap-x-3 font-display text-title font-medium tracking-[-0.02em] text-ink"
+            className="flex flex-wrap items-baseline gap-x-3 text-title font-medium tracking-[-0.02em] text-ink"
             id={versionAnchor(version)}
           >
             {versionTitle(version)}
@@ -97,7 +97,7 @@ export function VersionDetail({
 
       {withdrawn && !owner.isOwner ? (
         <div className="mt-6 max-w-[60ch]">
-          <p className="font-prose text-prose text-mute">
+          <p className="text-prose text-mute">
             {version.withdrawalExplanation}
           </p>
           <p className="mt-3 text-meta text-mute">
@@ -106,7 +106,7 @@ export function VersionDetail({
         </div>
       ) : (
         <>
-          <p className="mt-6 max-w-[60ch] font-prose text-lede text-ink">
+          <p className="mt-6 max-w-[60ch] text-lede text-ink">
             {versionSummary(version, typeName)}
           </p>
           {version.notes ? <Note notes={version.notes} /> : null}
@@ -117,7 +117,7 @@ export function VersionDetail({
           >
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
               <h4
-                className="font-display text-section font-medium text-ink"
+                className="text-section font-medium text-ink"
                 id={`${versionAnchor(version)}-changes`}
               >
                 What changed
@@ -415,7 +415,7 @@ function Note({ notes }: { notes: string }) {
     >
       <p
         className={cn(
-          "font-prose text-prose whitespace-pre-wrap text-mute",
+          "text-prose whitespace-pre-wrap text-mute",
           shown ? null : "line-clamp-4",
         )}
         id={id}
@@ -423,19 +423,21 @@ function Note({ notes }: { notes: string }) {
         {notes}
       </p>
       {foldable ? (
-        <CollapsibleTrigger asChild>
-          <Button
-            aria-controls={id}
-            className="group/notes mt-1 -ml-2 px-2"
-            size="compact"
-            variant="ghost"
-          >
-            <ChevronRight
-              aria-hidden="true"
-              className="transition-transform duration-80 group-data-[state=open]/notes:rotate-90 motion-reduce:transition-none"
+        <CollapsibleTrigger
+          render={
+            <Button
+              aria-controls={id}
+              className="group/notes mt-1 -ml-2 px-2"
+              size="compact"
+              variant="ghost"
             />
-            {shown ? "Show less" : "Read full notes"}
-          </Button>
+          }
+        >
+          <ChevronRight
+            aria-hidden="true"
+            className="transition-transform duration-80 group-aria-expanded/notes:rotate-90 motion-reduce:transition-none"
+          />
+          {shown ? "Show less" : "Read full notes"}
         </CollapsibleTrigger>
       ) : null}
     </Collapsible>

@@ -57,15 +57,15 @@ export function SetupMenu() {
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button aria-label="More" size="icon" variant="ghost">
-            <MoreHorizontal aria-hidden="true" />
-          </Button>
+        <DropdownMenuTrigger
+          render={<Button aria-label="More" size="icon" variant="ghost" />}
+        >
+          <MoreHorizontal aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {setup.place === "draft" ? null : (
             <DropdownMenuItem
-              onSelect={() => {
+              onClick={() => {
                 const address = new URL(href, location.origin).href;
                 void navigator.clipboard
                   .writeText(address)
@@ -80,7 +80,7 @@ export function SetupMenu() {
             <>
               {setup.place === "draft" ? null : (
                 <DropdownMenuItem
-                  onSelect={() => void act({ act: "place", place: other })}
+                  onClick={() => void act({ act: "place", place: other })}
                 >
                   {other === "listed" ? (
                     <Globe aria-hidden="true" />
@@ -91,19 +91,19 @@ export function SetupMenu() {
                 </DropdownMenuItem>
               )}
               {setup.waiting ? (
-                <DropdownMenuItem onSelect={() => void act({ act: "discard" })}>
+                <DropdownMenuItem onClick={() => void act({ act: "discard" })}>
                   <Undo2 aria-hidden="true" /> Discard changes
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuItem
                 className="text-stop"
-                onSelect={() => setOpen("delete")}
+                onClick={() => setOpen("delete")}
               >
                 <Trash2 aria-hidden="true" /> Delete
               </DropdownMenuItem>
             </>
           ) : (
-            <DropdownMenuItem onSelect={() => setOpen("report")}>
+            <DropdownMenuItem onClick={() => setOpen("report")}>
               <Flag aria-hidden="true" /> Report this setup
             </DropdownMenuItem>
           )}
@@ -130,8 +130,8 @@ export function SetupMenu() {
             You can restore it for 30 days. The works in it stay where they are.
           </AlertDialogDescription>
           <AlertDialogFooter>
-            <AlertDialogCancel asChild>
-              <Button variant="ghost">Cancel</Button>
+            <AlertDialogCancel render={<Button variant="ghost" />}>
+              Cancel
             </AlertDialogCancel>
             <Button onClick={() => void remove()} variant="stop">
               Delete setup

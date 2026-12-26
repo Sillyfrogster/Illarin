@@ -2,7 +2,7 @@ import type { CreatorStats, StatVersion } from "@/lib/api/shapes";
 
 const DAY = 86_400_000;
 
-export const RANGES = { "30": 30, "90": 90, "364": 364 } as const;
+const RANGES = { "30": 30, "90": 90, "364": 364 } as const;
 export type Range = keyof typeof RANGES;
 
 export type Bar = {

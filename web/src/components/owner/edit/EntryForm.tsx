@@ -128,7 +128,7 @@ export function EntryForm({
       />
       <Segmented
         aria-label="When it goes into the chat"
-        className="mt-5 w-full max-w-sm [&>button]:min-w-0 [&>button]:flex-auto"
+        className="mt-5 w-full max-w-sm [&>[role=radio]]:min-w-0 [&>[role=radio]]:flex-auto"
         onValueChange={(next) =>
           onChange(
             next === "off"

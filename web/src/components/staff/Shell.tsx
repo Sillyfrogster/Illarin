@@ -124,7 +124,7 @@ function Frame({
   }, []);
 
   return (
-    <div className="staff font-ui">
+    <div className="staff">
       <aside className="flex w-56 shrink-0 flex-col bg-[var(--staff-rail)] max-lg:hidden">
         <Rail groups={groups} here={here.href} />
       </aside>

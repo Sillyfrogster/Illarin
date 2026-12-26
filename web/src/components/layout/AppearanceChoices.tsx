@@ -1,6 +1,6 @@
 "use client";
 
-import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
+import { Menu } from "@base-ui/react/menu";
 import { motion, useReducedMotion } from "framer-motion";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useState } from "react";
@@ -24,7 +24,7 @@ export function AppearanceChoices() {
   const still = useReducedMotion();
 
   return (
-    <DropdownMenuPrimitive.RadioGroup
+    <Menu.RadioGroup
       aria-label="Appearance"
       className="grid grid-cols-3 gap-0.5 rounded-control bg-inset p-0.5"
       onValueChange={(value) => {
@@ -35,13 +35,12 @@ export function AppearanceChoices() {
       value={preference}
     >
       {APPEARANCES.map(({ value, label, Icon }) => (
-        <DropdownMenuPrimitive.RadioItem
+        <Menu.RadioItem
           className={cn(
-            "relative isolate flex h-segment cursor-pointer items-center justify-center gap-1.5 rounded-chip text-ui text-mute transition-colors duration-80 outline-none select-none data-highlighted:text-ink data-[state=checked]:font-medium data-[state=checked]:text-ink [&_svg]:size-4",
+            "relative isolate flex h-segment cursor-pointer items-center justify-center gap-1.5 rounded-chip text-ui text-mute transition-colors duration-80 outline-none select-none data-highlighted:text-ink data-checked:font-medium data-checked:text-ink [&_svg]:size-4",
             focusRing,
           )}
           key={value}
-          onSelect={(event) => event.preventDefault()}
           value={value}
         >
           {preference === value ? (
@@ -58,8 +57,8 @@ export function AppearanceChoices() {
           ) : null}
           <Icon aria-hidden="true" />
           {label}
-        </DropdownMenuPrimitive.RadioItem>
+        </Menu.RadioItem>
       ))}
-    </DropdownMenuPrimitive.RadioGroup>
+    </Menu.RadioGroup>
   );
 }

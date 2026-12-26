@@ -159,8 +159,8 @@ function Page({
       Publish again
     </Button>
   ) : post.status === "published" && !changed && !waiting ? (
-    <Button asChild>
-      <Link href={postPath(post.slug)}>Open on the blog</Link>
+    <Button render={<Link href={postPath(post.slug)} />}>
+      Open on the blog
     </Button>
   ) : (
     <Button

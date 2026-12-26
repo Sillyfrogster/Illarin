@@ -278,14 +278,16 @@ function Codes({
         <CopyButton label="Copy the codes" text={codes.join("\n")}>
           Copy
         </CopyButton>
-        <Button asChild>
-          <a
-            download="illarin-backup-codes.txt"
-            href={`data:text/plain;charset=utf-8,${encodeURIComponent(text)}`}
-          >
-            <Download aria-hidden="true" />
-            Download
-          </a>
+        <Button
+          render={
+            <a
+              download="illarin-backup-codes.txt"
+              href={`data:text/plain;charset=utf-8,${encodeURIComponent(text)}`}
+            />
+          }
+        >
+          <Download aria-hidden="true" />
+          Download
         </Button>
         <Button onClick={onDone} variant="primary">
           I saved them

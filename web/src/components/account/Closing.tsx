@@ -74,10 +74,12 @@ function Underage({ on }: { on: string }) {
       title={`@${account?.handle} will be deleted on ${onDay(on)}`}
     >
       <Said trouble={failed ? { error: SIGN_OUT_FAILURE } : trouble} wait={0} />
-      <Button asChild className={TALL} variant="primary">
-        <a download href="/api/v1/account/copy">
-          Download your data
-        </a>
+      <Button
+        render={<a download href="/api/v1/account/copy" />}
+        className={TALL}
+        variant="primary"
+      >
+        Download your data
       </Button>
       <Button className={TALL} loading={signingOut} onClick={signOut}>
         Sign out

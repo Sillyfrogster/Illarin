@@ -25,10 +25,12 @@ export function ForAdults({ id, type }: { id: string; type: BrowseType }) {
       line="Adult works are hidden from you now."
       title={`This ${TYPE_LABELS[type].toLowerCase()} is for people 18 and older`}
     >
-      <Button asChild className={TALL} variant="primary">
-        <Link href={`/browse?type=${type}`}>
-          Browse {TYPE_PLURALS[type].toLowerCase()}
-        </Link>
+      <Button
+        render={<Link href={`/browse?type=${type}`} />}
+        className={TALL}
+        variant="primary"
+      >
+        Browse {TYPE_PLURALS[type].toLowerCase()}
       </Button>
       <Button
         className={TALL}

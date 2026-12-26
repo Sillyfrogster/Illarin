@@ -22,11 +22,15 @@ export async function Home() {
             </p>
           </div>
           <div className="flex gap-3 lg:pb-1.5">
-            <Button asChild className="h-12 px-7" variant="primary">
-              <Link href="/browse">Browse</Link>
+            <Button
+              render={<Link href="/browse" />}
+              className="h-12 px-7"
+              variant="primary"
+            >
+              Browse
             </Button>
-            <Button asChild className="h-12 px-7">
-              <Link href="/upload">Upload</Link>
+            <Button render={<Link href="/upload" />} className="h-12 px-7">
+              Upload
             </Button>
             <a
               className="sr-only rounded-control bg-plane px-4 text-ui text-ink shadow-popover focus:not-sr-only focus:flex focus:h-12 focus:items-center"
@@ -55,8 +59,12 @@ export async function Home() {
             <p className="text-lede text-ink/80">
               Upload the file and its page is ready.
             </p>
-            <Button asChild className="mt-3" variant="primary">
-              <Link href="/upload">Choose a file</Link>
+            <Button
+              render={<Link href="/upload" />}
+              className="mt-3"
+              variant="primary"
+            >
+              Choose a file
             </Button>
           </div>
           <FileToPage {...made} />

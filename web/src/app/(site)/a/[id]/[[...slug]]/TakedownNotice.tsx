@@ -62,8 +62,12 @@ export function TakedownNotice({
           : "Only its creator and staff can open it."}
       </p>
       {!work.isOwner ? (
-        <Button asChild className="mt-4" size="compact">
-          <Link href={`/staff/removed?open=${work.id}`}>Open in staff</Link>
+        <Button
+          render={<Link href={`/staff/removed?open=${work.id}`} />}
+          className="mt-4"
+          size="compact"
+        >
+          Open in staff
         </Button>
       ) : claim && claim.state !== "down" ? (
         <Contested claim={claim} kind={kind} />
@@ -77,10 +81,12 @@ export function TakedownNotice({
               Dispute the claim, and it comes back in 14 days unless they go to
               court.
             </p>
-            <Button asChild className="mt-3" size="compact">
-              <Link href={`/takedown/dispute/${work.id}`}>
-                Dispute the claim
-              </Link>
+            <Button
+              render={<Link href={`/takedown/dispute/${work.id}`} />}
+              className="mt-3"
+              size="compact"
+            >
+              Dispute the claim
             </Button>
           </div>
           <div className="mt-4 border-t border-ink/15 pt-4">

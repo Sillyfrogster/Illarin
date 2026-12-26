@@ -56,11 +56,15 @@ export default async function SupportPage({
             : "Everything on Illarin stays free either way."}
         </p>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
-          <Button asChild className="h-12 px-7" variant="primary">
-            <a href={SUPPORT_PAGE}>Support for ${PRICE} a month</a>
+          <Button
+            render={<a href={SUPPORT_PAGE} />}
+            className="h-12 px-7"
+            variant="primary"
+          >
+            Support for ${PRICE} a month
           </Button>
-          <Button asChild className="h-12 px-7">
-            <a href={SUPPORT_PAGE}>Donate once</a>
+          <Button render={<a href={SUPPORT_PAGE} />} className="h-12 px-7">
+            Donate once
           </Button>
         </div>
       </Shell>

@@ -187,11 +187,11 @@ function PictureWords({
 }) {
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button id="post-picture-alt" size="compact" variant="ghost">
-          {alt.trim() ? <Check aria-hidden="true" /> : null}
-          {alt.trim() ? "Described" : "Describe it"}
-        </Button>
+      <PopoverTrigger
+        render={<Button id="post-picture-alt" size="compact" variant="ghost" />}
+      >
+        {alt.trim() ? <Check aria-hidden="true" /> : null}
+        {alt.trim() ? "Described" : "Describe it"}
       </PopoverTrigger>
       <PopoverContent align="end" className="grid gap-4">
         <Field

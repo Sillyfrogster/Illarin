@@ -1,7 +1,7 @@
 import type { Post, PostMedia } from "@/lib/api/query";
 import { normalizedSlug } from "@/lib/post-link";
 
-export type DraftHeader = { mediaId: string; alt: string; caption: string };
+type DraftHeader = { mediaId: string; alt: string; caption: string };
 
 export type Draft = {
   categoryId: string;

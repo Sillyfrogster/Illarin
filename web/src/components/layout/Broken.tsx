@@ -86,8 +86,8 @@ export function Broken({
           <Button className={TALL} onClick={retry} variant="primary">
             Try again
           </Button>
-          <Button asChild className={TALL}>
-            <a href="/browse">Browse</a>
+          <Button render={<a href="/browse" />} className={TALL}>
+            Browse
           </Button>
           {code ? (
             <p className="text-center text-meta text-mute">{code}</p>

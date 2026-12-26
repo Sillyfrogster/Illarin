@@ -46,7 +46,7 @@ function EmptyTitle({
   return (
     <Tag
       className={cn(
-        "font-display text-title font-medium tracking-[-0.02em] text-ink",
+        "text-title font-medium tracking-[-0.02em] text-ink",
         className,
       )}
       data-slot="empty-title"
@@ -59,7 +59,7 @@ function EmptyDescription({ className, ...props }: ComponentProps<"p">) {
   return (
     <p
       className={cn(
-        "max-w-[46ch] font-prose text-prose text-mute [&>a]:text-accent [&>a]:underline-offset-4 [&>a:hover]:underline",
+        "max-w-[46ch] text-prose text-mute [&>a]:text-accent [&>a]:underline-offset-4 [&>a:hover]:underline",
         className,
       )}
       data-slot="empty-description"

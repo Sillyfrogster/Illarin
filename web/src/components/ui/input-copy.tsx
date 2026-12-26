@@ -51,7 +51,7 @@ export function InputCopy({
         <span
           aria-live="polite"
           className={cn(
-            "flex shrink-0 items-center gap-1.5 font-ui text-meta font-medium",
+            "flex shrink-0 items-center gap-1.5 text-meta font-medium",
             status === "failed"
               ? "text-stop"
               : status === "copied"

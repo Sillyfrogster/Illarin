@@ -78,22 +78,22 @@ export function OlderButton({
   }
   return (
     <Button
-      asChild
+      render={
+        <a
+          href={downloadAddress({
+            workId,
+            format: older.format.format,
+            version: older.number,
+          })}
+          onClick={onDownload}
+        />
+      }
       className="min-w-fit grow sm:max-w-80"
       ref={button as React.Ref<HTMLButtonElement>}
       variant="primary"
     >
-      <a
-        href={downloadAddress({
-          workId,
-          format: older.format.format,
-          version: older.number,
-        })}
-        onClick={onDownload}
-      >
-        <Download aria-hidden="true" />
-        Download {version}
-      </a>
+      <Download aria-hidden="true" />
+      Download {version}
     </Button>
   );
 }

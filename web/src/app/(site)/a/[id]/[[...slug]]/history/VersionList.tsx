@@ -37,7 +37,7 @@ export function VersionList({
             >
               <span
                 className={cn(
-                  "flex flex-wrap items-center gap-x-2 font-ui text-ui font-medium",
+                  "flex flex-wrap items-center gap-x-2 text-ui font-medium",
                   here ? "text-accent" : "text-ink",
                 )}
               >
@@ -53,7 +53,7 @@ export function VersionList({
                   </Badge>
                 ) : null}
               </span>
-              <span className="font-ui text-meta text-mute">
+              <span className="text-meta text-mute">
                 <time dateTime={version.recordedAt}>
                   {versionDate(version)}
                 </time>

@@ -320,12 +320,16 @@ function Customize({ className }: { className?: string }) {
   if (profile.restricted) return null;
   if (account && !account.emailVerified)
     return (
-      <Button asChild className={className} variant="primary">
-        <Link
-          href={`/verify-email?returnTo=${encodeURIComponent(`/@${profile.handle}`)}`}
-        >
-          Verify email
-        </Link>
+      <Button
+        render={
+          <Link
+            href={`/verify-email?returnTo=${encodeURIComponent(`/@${profile.handle}`)}`}
+          />
+        }
+        className={className}
+        variant="primary"
+      >
+        Verify email
       </Button>
     );
   return (
@@ -346,14 +350,14 @@ function Others() {
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button aria-label="More" size="icon" variant="ghost">
-            <MoreHorizontal aria-hidden="true" />
-          </Button>
+        <DropdownMenuTrigger
+          render={<Button aria-label="More" size="icon" variant="ghost" />}
+        >
+          <MoreHorizontal aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem
-            onSelect={() => {
+            onClick={() => {
               void navigator.clipboard
                 .writeText(address)
                 .then(() => toast.success("Link copied"))
@@ -362,7 +366,7 @@ function Others() {
           >
             <Link2 aria-hidden="true" /> Copy link
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setReporting(true)}>
+          <DropdownMenuItem onClick={() => setReporting(true)}>
             <Flag aria-hidden="true" /> Report @{profile.handle}
           </DropdownMenuItem>
         </DropdownMenuContent>

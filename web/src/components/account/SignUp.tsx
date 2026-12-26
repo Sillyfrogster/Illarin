@@ -124,16 +124,19 @@ export function SignUp({
           </p>
         ) : null}
       </div>
-      <Button asChild className={TALL}>
-        <a
-          href={`/api/v1/auth/discord?adult=true${carry.replace("?", "&")}`}
-          onClick={(event) => {
-            if (unread()) event.preventDefault();
-          }}
-        >
-          <SiDiscord aria-hidden="true" color="default" title="" />
-          Continue with Discord
-        </a>
+      <Button
+        render={
+          <a
+            href={`/api/v1/auth/discord?adult=true${carry.replace("?", "&")}`}
+            onClick={(event) => {
+              if (unread()) event.preventDefault();
+            }}
+          />
+        }
+        className={TALL}
+      >
+        <SiDiscord aria-hidden="true" color="default" title="" />
+        Continue with Discord
       </Button>
       <OrEmail />
       <form className="grid gap-5" noValidate onSubmit={submit}>

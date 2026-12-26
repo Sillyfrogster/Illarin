@@ -26,7 +26,6 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Slot } from "@radix-ui/react-slot";
 import { GripVertical } from "lucide-react";
 import {
   type ComponentProps,
@@ -134,14 +133,12 @@ export function Sortable({
 
 /** SortableItem is one row. It moves with the drag, and its handle picks it up. */
 export function SortableItem({
-  asChild = false,
   className,
   disabled = false,
   id,
   style,
   ...props
 }: ComponentProps<"li"> & {
-  asChild?: boolean;
   disabled?: boolean;
   id: string;
 }) {
@@ -154,7 +151,6 @@ export function SortableItem({
     transform,
     transition,
   } = useSortable({ disabled, id });
-  const Row = asChild ? Slot : "li";
 
   return (
     <ItemContext.Provider
@@ -166,7 +162,7 @@ export function SortableItem({
         setActivatorNodeRef,
       }}
     >
-      <Row
+      <li
         className={cn("relative", isDragging && "z-10 opacity-85", className)}
         data-dragging={isDragging ? "" : undefined}
         ref={setNodeRef}

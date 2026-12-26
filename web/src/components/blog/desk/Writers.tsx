@@ -30,20 +30,18 @@ export function Writers() {
   const shown = data?.filter((one) => !isHeld(`writer ${one.handle}`));
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button variant="ghost">
-          Writers
-          <span className="ml-1 flex">
-            {shown?.slice(0, FACES).map((one) => (
-              <Face
-                className="-ml-1.5 size-7 rounded-full ring-2 ring-plane"
-                handle={one.handle}
-                key={one.accountId}
-                url={one.avatar?.url ?? null}
-              />
-            ))}
-          </span>
-        </Button>
+      <PopoverTrigger render={<Button variant="ghost" />}>
+        Writers
+        <span className="ml-1 flex">
+          {shown?.slice(0, FACES).map((one) => (
+            <Face
+              className="-ml-1.5 size-7 rounded-full ring-2 ring-plane"
+              handle={one.handle}
+              key={one.accountId}
+              url={one.avatar?.url ?? null}
+            />
+          ))}
+        </span>
       </PopoverTrigger>
       <PopoverContent
         align="end"

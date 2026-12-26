@@ -114,15 +114,17 @@ export function SendAll() {
       </Button>
       {split ? (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              aria-label="Choose another app"
-              className="ml-px rounded-l-none"
-              size="icon"
-              variant={going.length || busy ? "primary" : "secondary"}
-            >
-              <ChevronDown aria-hidden="true" />
-            </Button>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                aria-label="Choose another app"
+                className="ml-px rounded-l-none"
+                size="icon"
+                variant={going.length || busy ? "primary" : "secondary"}
+              />
+            }
+          >
+            <ChevronDown aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuRadioGroup
@@ -286,18 +288,18 @@ function DownloadOne({ alone, work }: { alone: boolean; work: Getting }) {
   if (!format || work.hasPrivatePrompts) return null;
   return (
     <Button
-      asChild
+      render={
+        <a
+          aria-label={`Download ${work.name}`}
+          href={downloadAddress({ format: format.format, workId: work.id })}
+          title="Download"
+        />
+      }
       size={alone ? "compact" : "icon-compact"}
       variant={alone ? "secondary" : "ghost"}
     >
-      <a
-        aria-label={`Download ${work.name}`}
-        href={downloadAddress({ format: format.format, workId: work.id })}
-        title="Download"
-      >
-        <Download aria-hidden="true" />
-        {alone ? "Download" : null}
-      </a>
+      <Download aria-hidden="true" />
+      {alone ? "Download" : null}
     </Button>
   );
 }

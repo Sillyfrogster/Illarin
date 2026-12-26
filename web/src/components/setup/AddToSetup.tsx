@@ -64,16 +64,20 @@ export function AddToSetup({
                 A setup is a page of works that go together, with your words
                 beside each one.
               </p>
-              <Button asChild className="mt-6 w-full" variant="primary">
-                <Link
-                  href={
-                    account
-                      ? `/verify-email?returnTo=${encodeURIComponent(back)}`
-                      : signInHref(back, "setup")
-                  }
-                >
-                  {account ? "Verify email" : "Sign in"}
-                </Link>
+              <Button
+                render={
+                  <Link
+                    href={
+                      account
+                        ? `/verify-email?returnTo=${encodeURIComponent(back)}`
+                        : signInHref(back, "setup")
+                    }
+                  />
+                }
+                className="mt-6 w-full"
+                variant="primary"
+              >
+                {account ? "Verify email" : "Sign in"}
               </Button>
             </>
           )}
@@ -197,10 +201,13 @@ function Choice({
       <div className={look}>
         {row}
         <Check aria-hidden="true" className="size-4 text-accent" />
-        <Button asChild size="compact">
-          <Link href={`${setupHref(setup.id, setup.name)}?edit=true`}>
-            Open
-          </Link>
+        <Button
+          render={
+            <Link href={`${setupHref(setup.id, setup.name)}?edit=true`} />
+          }
+          size="compact"
+        >
+          Open
         </Button>
       </div>
     );

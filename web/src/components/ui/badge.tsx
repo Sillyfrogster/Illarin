@@ -5,7 +5,7 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 
 const badgeVariants = cva(
-  "inline-flex max-w-full items-center gap-1.5 rounded-chip font-ui font-medium [overflow-wrap:anywhere]",
+  "inline-flex max-w-full items-center gap-1.5 rounded-chip font-medium [overflow-wrap:anywhere]",
   {
     variants: {
       tone: {

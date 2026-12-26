@@ -9,7 +9,6 @@ import {
   Settings2,
   Trash2,
 } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +21,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLink,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -77,40 +77,38 @@ export function PostMenu({
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            aria-label={`More for ${post.title || "this post"}`}
-            size="icon"
-            variant="ghost"
-          >
-            <MoreHorizontal aria-hidden="true" />
-          </Button>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              aria-label={`More for ${post.title || "this post"}`}
+              size="icon"
+              variant="ghost"
+            />
+          }
+        >
+          <MoreHorizontal aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {editing ? null : (
-            <DropdownMenuItem asChild>
-              <Link href={`/posts/${post.id}`}>
-                <PencilLine aria-hidden="true" />
-                Edit
-              </Link>
-            </DropdownMenuItem>
+            <DropdownMenuLink href={`/posts/${post.id}`}>
+              <PencilLine aria-hidden="true" />
+              Edit
+            </DropdownMenuLink>
           )}
           {onSettings ? (
-            <DropdownMenuItem onSelect={onSettings}>
+            <DropdownMenuItem onClick={onSettings}>
               <Settings2 aria-hidden="true" />
               Kind, address and link
             </DropdownMenuItem>
           ) : null}
           {isLive ? (
             <>
-              <DropdownMenuItem asChild>
-                <Link href={link}>
-                  <ExternalLink aria-hidden="true" />
-                  Open on the blog
-                </Link>
-              </DropdownMenuItem>
+              <DropdownMenuLink href={link}>
+                <ExternalLink aria-hidden="true" />
+                Open on the blog
+              </DropdownMenuLink>
               <DropdownMenuItem
-                onSelect={async () => {
+                onClick={async () => {
                   await navigator.clipboard.writeText(new URL(link, site).href);
                   toast.success("Link copied.");
                 }}
@@ -119,16 +117,13 @@ export function PostMenu({
                 Copy link
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => setAsking(true)}>
+              <DropdownMenuItem onClick={() => setAsking(true)}>
                 <EyeOff aria-hidden="true" />
                 Unpublish
               </DropdownMenuItem>
             </>
           ) : null}
-          <DropdownMenuItem
-            className="text-stop"
-            onSelect={() => void remove()}
-          >
+          <DropdownMenuItem className="text-stop" onClick={() => void remove()}>
             <Trash2 aria-hidden="true" />
             Delete
           </DropdownMenuItem>

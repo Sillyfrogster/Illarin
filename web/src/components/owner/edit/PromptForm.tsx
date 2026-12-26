@@ -161,8 +161,8 @@ export function PromptForm({
             ones.
           </AlertDialogDescription>
           <AlertDialogFooter>
-            <AlertDialogCancel asChild>
-              <Button variant="ghost">Keep private</Button>
+            <AlertDialogCancel render={<Button variant="ghost" />}>
+              Keep private
             </AlertDialogCancel>
             <Button
               onClick={() => {

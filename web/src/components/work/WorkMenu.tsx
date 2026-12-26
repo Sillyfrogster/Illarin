@@ -1,7 +1,6 @@
 "use client";
 
 import { Flag, Layers, Link2, MoreHorizontal, ShieldAlert } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 import { ReportDialog } from "@/components/report/ReportDialog";
 import { AddToSetup } from "@/components/setup/AddToSetup";
@@ -10,6 +9,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLink,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/toast";
@@ -45,17 +45,17 @@ export function WorkMenu({
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button aria-label="More" size="icon" variant="ghost">
-            <MoreHorizontal aria-hidden="true" />
-          </Button>
+        <DropdownMenuTrigger
+          render={<Button aria-label="More" size="icon" variant="ghost" />}
+        >
+          <MoreHorizontal aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setAdding(true)}>
+          <DropdownMenuItem onClick={() => setAdding(true)}>
             <Layers aria-hidden="true" /> Add to a setup
           </DropdownMenuItem>
           <DropdownMenuItem
-            onSelect={() => {
+            onClick={() => {
               const address = new URL(href, location.origin).href;
               void navigator.clipboard
                 .writeText(address)
@@ -65,15 +65,13 @@ export function WorkMenu({
           >
             <Link2 aria-hidden="true" /> Copy link
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setReporting(true)}>
+          <DropdownMenuItem onClick={() => setReporting(true)}>
             <Flag aria-hidden="true" /> Report this{" "}
             {TYPE_LABELS[work.type].toLowerCase()}
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link href={`/takedown?work=${work.id}`}>
-              <ShieldAlert aria-hidden="true" /> Ask for a takedown
-            </Link>
-          </DropdownMenuItem>
+          <DropdownMenuLink href={`/takedown?work=${work.id}`}>
+            <ShieldAlert aria-hidden="true" /> Ask for a takedown
+          </DropdownMenuLink>
         </DropdownMenuContent>
       </DropdownMenu>
       <AddToSetup onOpenChange={setAdding} open={adding} work={work} />

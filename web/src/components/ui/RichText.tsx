@@ -136,7 +136,7 @@ export function Block({ block }: { block: RichBlock }) {
         />
         <div className="min-w-0 flex-1 [&>*+*]:mt-[0.6em]">
           {block.title ? (
-            <p className="font-display font-medium text-ink">{block.title}</p>
+            <p className="font-ui font-medium text-ink">{block.title}</p>
           ) : null}
           <Blocks blocks={block.children} />
         </div>
@@ -149,7 +149,7 @@ export function Block({ block }: { block: RichBlock }) {
     return (
       <Tag
         className={cn(
-          "font-display font-semibold text-ink leading-tight",
+          "font-ui font-semibold text-ink leading-tight",
           HEADINGS[block.depth - 1] ?? "text-[1em]",
           block.align && ALIGN[block.align],
         )}

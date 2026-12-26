@@ -8,7 +8,7 @@ export const MOST_A_DAY = 10;
 
 export type About = "picture" | "copyright";
 
-export type PlaceState =
+type PlaceState =
   | "waiting"
   | "up"
   | "down"
@@ -34,7 +34,7 @@ export type Dispute = {
   until: string;
 };
 
-export type Court = { at: string; name: string; number: string };
+type Court = { at: string; name: string; number: string };
 
 export type Place = {
   court?: Court;
@@ -45,7 +45,7 @@ export type Place = {
   work?: PlaceWork;
 };
 
-export type Sender = {
+type Sender = {
   address: string;
   email: string;
   name: string;

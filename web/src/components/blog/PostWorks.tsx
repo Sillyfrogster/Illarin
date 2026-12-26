@@ -22,7 +22,7 @@ export function PostWorks({ ids, held }: { held: Held; ids: string[] }) {
   if (works.length === 1) return <Single work={only} />;
   return (
     <ul
-      className="post-works m-0 list-none p-0 font-ui"
+      className="post-works m-0 list-none p-0"
       data-many={Math.min(works.length, 4)}
     >
       {works.map((work) => (
@@ -41,7 +41,7 @@ function Single({ work }: { work: BrowseWork }) {
   const { open } = useOpening(work.id);
   const about = fill(work.blurb, shortName(work.name)).trim();
   return (
-    <div className="post-work group/work relative flex items-center gap-5 rounded-card bg-plane p-4 font-ui transition-colors duration-160 hover:bg-fill sm:gap-6">
+    <div className="post-work group/work relative flex items-center gap-5 rounded-card bg-plane p-4 transition-colors duration-160 hover:bg-fill sm:gap-6">
       <div className="w-28 shrink-0 overflow-hidden rounded-control bg-inset sm:w-36">
         {work.cover ? (
           // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.

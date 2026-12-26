@@ -122,20 +122,27 @@ export function LinkPanel({
     return frame({
       children: (
         <div className="grid gap-2">
-          <Button asChild className="h-11" variant="primary">
-            <Link
-              href={
-                account
-                  ? `/verify-email?returnTo=${back}`
-                  : signInHref(returnTo, "link")
-              }
-            >
-              {account ? "Verify your email" : "Sign in"}
-            </Link>
+          <Button
+            render={
+              <Link
+                href={
+                  account
+                    ? `/verify-email?returnTo=${back}`
+                    : signInHref(returnTo, "link")
+                }
+              />
+            }
+            className="h-11"
+            variant="primary"
+          >
+            {account ? "Verify your email" : "Sign in"}
           </Button>
           {account ? null : (
-            <Button asChild variant="ghost">
-              <Link href={`/sign-up?returnTo=${back}`}>Create an account</Link>
+            <Button
+              render={<Link href={`/sign-up?returnTo=${back}`} />}
+              variant="ghost"
+            >
+              Create an account
             </Button>
           )}
         </div>
