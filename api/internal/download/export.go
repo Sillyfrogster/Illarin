@@ -258,6 +258,7 @@ func (s *Service) writeExport(
 		return format.MainFile{}, err
 	}
 	work := format.ExportWork{
+		ID: subject.workID, RecordedAt: subject.version.RecordedAt,
 		Type: subject.workType, Header: subject.header, Parts: travelling,
 	}
 	cover, images, err := s.exportImages(ctx, q, subject, travelling)

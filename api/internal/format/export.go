@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
@@ -15,13 +16,15 @@ const (
 )
 
 type ExportWork struct {
-	Type      string
-	Header    Header
-	Parts     []part.Part
-	Cover     *ExportMedia
-	Images    map[uuid.UUID]ExportMedia
-	Preserved []Remainder
-	Upload    []byte
+	ID         uuid.UUID
+	Type       string
+	Header     Header
+	Parts      []part.Part
+	Cover      *ExportMedia
+	Images     map[uuid.UUID]ExportMedia
+	Preserved  []Remainder
+	Upload     []byte
+	RecordedAt time.Time
 }
 
 type ExportMedia struct {

@@ -9,6 +9,7 @@ import (
 	"io"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -33,27 +34,21 @@ func readLumiverse(ctx context.Context, file format.Inspection, payload format.P
 		}
 	}
 	var createdAt *time.Time
-	var createdText string
-	if keys.Take(source, "createdAt", &createdText) {
-		if parsed, err := time.Parse(time.RFC3339, createdText); err == nil {
-			createdAt = &parsed
-		} else {
-			source["createdAt"] = raw(createdText)
-		}
+	if written, ok := createdText(source["createdAt"]); ok {
+		createdAt = &written
 	}
 
 	var theme map[string]json.RawMessage
 	if value, present := source["theme"]; !present || json.Unmarshal(value, &theme) != nil {
-		return format.Parsed{}, format.MalformedInput(fmt.Errorf("%s theme: expected an object", LumiverseID))
+		return format.Parsed{}, format.MalformedInput(fmt.Errorf("%s theme: expected an object or null", LumiverseID))
 	}
 	delete(source, "theme")
-	palette, err := readLumiversePalette(theme)
-	if err != nil {
-		return format.Parsed{}, err
+	parts := make([]part.Part, 0, 3)
+	if palette := readLumiversePalette(theme); !palette.Empty() {
+		parts = append(parts, part.Part{
+			ID: uuid.New(), Type: part.TypeColorSet, Role: part.RoleThemeTokens, Content: palette,
+		})
 	}
-	parts := []part.Part{{
-		ID: uuid.New(), Type: part.TypeColorSet, Role: part.RoleThemeTokens, Content: palette,
-	}}
 	if settings := readLumiverseControls(theme); len(settings) > 0 {
 		parts = append(parts, part.Part{
 			ID: uuid.New(), Type: part.TypeSettingGroup, Role: part.RoleThemeControls,
@@ -79,51 +74,50 @@ func readLumiverse(ctx context.Context, file format.Inspection, payload format.P
 	}, nil
 }
 
-func readLumiversePalette(theme map[string]json.RawMessage) (part.ColorSet, error) {
-	rawModes, present := theme["baseColorsByMode"]
-	if !present {
-		return part.ColorSet{}, format.MalformedInput(fmt.Errorf(
-			"%s palette: baseColorsByMode is required", LumiverseID,
-		))
-	}
-	var sourceModes map[string]json.RawMessage
-	if json.Unmarshal(rawModes, &sourceModes) != nil {
-		return part.ColorSet{}, format.MalformedInput(fmt.Errorf(
-			"%s palette: baseColorsByMode must be an object", LumiverseID,
-		))
-	}
-	delete(theme, "baseColorsByMode")
-	modes := make([]part.ColorMode, 0, len(sourceModes))
-	leftoverModes := make(map[string]json.RawMessage)
-	for _, modeName := range slices.Sorted(maps.Keys(sourceModes)) {
-		var colors map[string]json.RawMessage
-		if json.Unmarshal(sourceModes[modeName], &colors) != nil {
-			leftoverModes[modeName] = sourceModes[modeName]
+func readLumiversePalette(theme map[string]json.RawMessage) part.ColorSet {
+	modes := make([]part.ColorMode, 0)
+	byMode := keys.Object(theme["baseColorsByMode"])
+	for _, name := range slices.Sorted(maps.Keys(byMode)) {
+		if name == "" {
 			continue
 		}
-		read := make([]part.Color, 0, len(lumiverseColors))
-		for _, name := range lumiverseColors {
-			var value string
-			if keys.Take(colors, name, &value) {
-				read = append(read, part.Color{ID: part.NewItemID(), Name: name, Value: value})
-			}
+		colors, left := readLumiverseColors(byMode[name])
+		if len(colors) == 0 {
+			continue
 		}
-		if len(read) > 0 {
-			modes = append(modes, part.ColorMode{Name: modeName, Colors: read})
-		}
-		if len(colors) > 0 {
-			leftoverModes[modeName] = raw(colors)
+		modes = append(modes, part.ColorMode{Name: name, Colors: colors})
+		delete(byMode, name)
+		if len(left) > 0 {
+			byMode[name] = raw(left)
 		}
 	}
-	if len(modes) == 0 {
-		return part.ColorSet{}, format.MalformedInput(fmt.Errorf(
-			"%s palette: no supported colors were found", LumiverseID,
-		))
+	if len(modes) > 0 {
+		delete(theme, "baseColorsByMode")
+		if len(byMode) > 0 {
+			theme["baseColorsByMode"] = raw(byMode)
+		}
+		return part.ColorSet{Modes: modes}
 	}
-	if len(leftoverModes) > 0 {
-		theme["baseColorsByMode"] = raw(leftoverModes)
+	if colors, left := readLumiverseColors(theme["baseColors"]); len(colors) > 0 {
+		modes = append(modes, part.ColorMode{Colors: colors})
+		delete(theme, "baseColors")
+		if len(left) > 0 {
+			theme["baseColors"] = raw(left)
+		}
 	}
-	return part.ColorSet{Modes: modes}, nil
+	return part.ColorSet{Modes: modes}
+}
+
+func readLumiverseColors(value json.RawMessage) ([]part.Color, map[string]json.RawMessage) {
+	left := keys.Object(value)
+	colors := make([]part.Color, 0, len(lumiverseColors))
+	for _, name := range lumiverseColors {
+		var text string
+		if keys.Take(left, name, &text) {
+			colors = append(colors, part.Color{ID: part.NewItemID(), Name: name, Value: text})
+		}
+	}
+	return colors, left
 }
 
 func readLumiverseControls(theme map[string]json.RawMessage) []part.Setting {
@@ -253,25 +247,18 @@ func (LumiverseModule) Write(_ context.Context, work format.ExportWork) (format.
 	body["format"] = raw(3)
 	body["name"] = raw(work.Header.Name)
 	body["author"] = raw(work.Header.CreditedAuthor)
-	body["description"] = raw(work.Header.Blurb)
+	if _, whole := body["description"]; !whole || work.Header.Blurb != "" {
+		body["description"] = raw(work.Header.Blurb)
+	}
+	body["createdAt"] = lumiverseCreated(body["createdAt"], work.RecordedAt)
+	var bundle string
+	if json.Unmarshal(body["bundleId"], &bundle) != nil || bundle == "" {
+		body["bundleId"] = raw(work.ID.String())
+	}
 
 	if content, ok := work.Content(part.RoleThemeTokens); ok {
 		if palette, isPalette := content.(part.ColorSet); isPalette {
-			modes := make(map[string]map[string]json.RawMessage)
-			for name, preserved := range keys.Object(theme["baseColorsByMode"]) {
-				modes[name] = keys.Object(preserved)
-			}
-			for _, mode := range palette.Modes {
-				if modes[mode.Name] == nil {
-					modes[mode.Name] = make(map[string]json.RawMessage)
-				}
-				for _, color := range mode.Colors {
-					if color.Value != "" && slices.Contains(lumiverseColors, color.Name) {
-						modes[mode.Name][color.Name] = raw(color.Value)
-					}
-				}
-			}
-			theme["baseColorsByMode"] = raw(modes)
+			writeLumiversePalette(theme, palette)
 		}
 	}
 	if content, ok := work.Content(part.RoleThemeControls); ok {
@@ -291,48 +278,117 @@ func (LumiverseModule) Write(_ context.Context, work format.ExportWork) (format.
 			theme[setting.Name] = writeSetting(setting)
 		}
 	}
-	body["theme"] = raw(theme)
+	body["theme"] = raw(nil)
+	if len(theme) > 0 {
+		body["theme"] = raw(theme)
+	}
 
-	if content, ok := work.Content(part.RoleStylesheets); ok {
-		if styles, isStyles := content.(part.StylesheetSet); isStyles {
-			body["globalCSS"] = raw(styles.Global)
-			components := keys.Object(body["components"])
-			for _, sheet := range styles.Stylesheets {
-				fields := held.item(lumiverseComponentNamespace, sheet.ID)
-				fields["css"] = raw(sheet.CSS)
-				fields["enabled"] = raw(sheet.Enabled)
-				components[sheet.Name] = raw(fields)
+	content, _ := work.Content(part.RoleStylesheets)
+	styles, _ := content.(part.StylesheetSet)
+	body["globalCSS"] = raw(styles.Global)
+	components := keys.Object(body["components"])
+	for _, sheet := range styles.Stylesheets {
+		fields := held.item(lumiverseComponentNamespace, sheet.ID)
+		fields["css"] = raw(sheet.CSS)
+		fields["enabled"] = raw(sheet.Enabled)
+		components[sheet.Name] = raw(fields)
+	}
+	body["components"] = raw(components)
+	descriptors := preservedWorkDescriptors(body["assets"])
+	files := slices.Clone(styles.Files)
+	for at, attached := range files {
+		if !safeArchivePath(attached.Path) {
+			return format.MainFile{}, format.SafetyViolation(fmt.Errorf(
+				"theme asset path %q is not safe", attached.Path,
+			))
+		}
+		files[at].Path = lumiversePath(attached.Path, at)
+		fields := held.item(lumiverseFileNamespace, attached.ID)
+		fields["archivePath"] = raw(files[at].Path)
+		fields["mimeType"] = raw(attached.MediaType)
+		if _, present := fields["originalFilename"]; !present {
+			fields["originalFilename"] = raw(path.Base(attached.Path))
+		}
+		var slug string
+		if json.Unmarshal(fields["slug"], &slug) != nil || slug == "" {
+			fields["slug"] = raw(attached.Path)
+		}
+		descriptors = append(descriptors, raw(fields))
+	}
+	body["assets"] = raw(descriptors)
+	return writeLumiverseBundle(body, files)
+}
+
+func writeLumiversePalette(theme map[string]json.RawMessage, palette part.ColorSet) {
+	modes := keys.Object(theme["baseColorsByMode"])
+	for _, mode := range palette.Modes {
+		older := mode.Name == ""
+		colors := keys.Object(modes[mode.Name])
+		if older {
+			colors = keys.Object(theme["baseColors"])
+		}
+		for _, color := range mode.Colors {
+			if color.Value != "" && slices.Contains(lumiverseColors, color.Name) {
+				colors[color.Name] = raw(color.Value)
 			}
-			if len(components) > 0 {
-				body["components"] = raw(components)
-			}
-			descriptors := preservedWorkDescriptors(body["assets"])
-			for _, attached := range styles.Files {
-				if !safeArchivePath(attached.Path) {
-					return format.MainFile{}, format.SafetyViolation(fmt.Errorf(
-						"theme asset path %q is not safe", attached.Path,
-					))
-				}
-				fields := held.item(lumiverseFileNamespace, attached.ID)
-				fields["archivePath"] = raw(attached.Path)
-				fields["mimeType"] = raw(attached.MediaType)
-				if _, present := fields["originalFilename"]; !present {
-					fields["originalFilename"] = raw(path.Base(attached.Path))
-				}
-				descriptors = append(descriptors, raw(fields))
-			}
-			if len(descriptors) > 0 {
-				body["assets"] = raw(descriptors)
-			}
-			return writeLumiverseBundle(body, styles.Files)
+		}
+		if older {
+			theme["baseColors"] = raw(colors)
+		} else {
+			modes[mode.Name] = raw(colors)
 		}
 	}
-	return writeLumiverseBundle(body, nil)
+	if len(modes) > 0 {
+		theme["baseColorsByMode"] = raw(modes)
+	}
+}
+
+func createdText(value json.RawMessage) (time.Time, bool) {
+	var text string
+	if json.Unmarshal(value, &text) != nil {
+		return time.Time{}, false
+	}
+	written, err := time.Parse(time.RFC3339, text)
+	return written, err == nil
+}
+
+// Lumiverse refuses a theme whose createdAt is not a number
+func lumiverseCreated(value json.RawMessage, recorded time.Time) json.RawMessage {
+	var seconds *float64
+	if json.Unmarshal(value, &seconds) == nil && seconds != nil {
+		return value
+	}
+	if written, ok := createdText(value); ok {
+		recorded = written
+	}
+	return raw(max(0, recorded.Unix()))
+}
+
+var (
+	lumiversePathShape = regexp.MustCompile(`^[A-Za-z0-9._/-]+$`)
+	outsideFileName    = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
+)
+
+// Lumiverse refuses a whole theme over one file name it finds unsafe
+func lumiversePath(name string, at int) string {
+	if lumiversePathShape.MatchString(name) && !strings.Contains(name, "..") {
+		return name
+	}
+	extension := outsideFileName.ReplaceAllString(path.Ext(name), "")
+	stem := strings.TrimSuffix(path.Base(name), path.Ext(name))
+	stem = strings.Trim(outsideFileName.ReplaceAllString(strings.ReplaceAll(stem, ".", "-"), "-"), "-")
+	if stem == "" {
+		stem = "file"
+	}
+	return fmt.Sprintf("assets/%03d-%s%s", at+1, stem, strings.TrimSuffix(extension, "."))
 }
 
 func preservedWorkDescriptors(value json.RawMessage) []json.RawMessage {
 	var descriptors []json.RawMessage
 	_ = json.Unmarshal(value, &descriptors)
+	if descriptors == nil {
+		return []json.RawMessage{}
+	}
 	return descriptors
 }
 

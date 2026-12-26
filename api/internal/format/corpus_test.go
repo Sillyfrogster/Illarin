@@ -112,9 +112,10 @@ func unreadArchiveEntries(file format.Inspection) []string {
 			pictures[image.Location.Name] = true
 		}
 	}
+	read := map[string]bool{"card.json": true, "theme.json": true}
 	unread := make([]string, 0)
 	for _, entry := range file.ZIPEntries {
-		if entry.Directory || entry.Name == "card.json" || pictures[entry.Name] {
+		if entry.Directory || read[entry.Name] || pictures[entry.Name] {
 			continue
 		}
 		unread = append(unread, character.MemberNamespace+entry.Name)

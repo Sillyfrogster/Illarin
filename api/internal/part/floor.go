@@ -1,10 +1,13 @@
 package part
 
+import "slices"
+
 type Requirement struct {
 	ID     string
 	Label  string
 	Detail string
 	Role   Role
+	Or     []Role
 }
 
 type Check struct {
@@ -46,9 +49,10 @@ var contentFloors = map[string][]Requirement{
 	"theme": {
 		{
 			ID:     "palette",
-			Label:  "Palette",
-			Detail: "Add at least one color to the palette.",
+			Label:  "Colors or styles",
+			Detail: "Add at least one color, setting or stylesheet.",
 			Role:   RoleThemeTokens,
+			Or:     []Role{RoleThemeControls, RoleStylesheets},
 		},
 	},
 	"pack": {
@@ -73,11 +77,11 @@ func ContentFloor(workType string, parts []Part) []Check {
 	requirements := contentFloors[workType]
 	checks := make([]Check, 0, len(requirements))
 	for _, requirement := range requirements {
-		at := indexOf(parts, requirement.Role)
-		checks = append(checks, Check{
-			Requirement: requirement,
-			Met:         at >= 0 && parts[at].Content != nil && !parts[at].Content.Empty(),
+		met := slices.ContainsFunc(append([]Role{requirement.Role}, requirement.Or...), func(role Role) bool {
+			at := indexOf(parts, role)
+			return at >= 0 && parts[at].Content != nil && !parts[at].Content.Empty()
 		})
+		checks = append(checks, Check{Requirement: requirement, Met: met})
 	}
 	return checks
 }

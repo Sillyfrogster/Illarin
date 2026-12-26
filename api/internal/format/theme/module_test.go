@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
@@ -166,6 +168,71 @@ func TestLumiverseThemeRoundTrip(t *testing.T) {
 		!bytes.Contains(document["theme"], []byte(`"statusColors"`)) ||
 		!bytes.Contains(document["components"], []byte(`"future":"kept"`)) {
 		t.Errorf("written bundle lost bound or preserved fields: %s", entries["theme.json"])
+	}
+}
+
+func TestLumiverseThemeShapesAreKept(t *testing.T) {
+	t.Parallel()
+	whole := strings.Repeat("Warm lamps on a dark page. ", 40)
+	for _, test := range []struct{ name, theme string }{
+		{"accent only", `{"accent":{"h":262,"s":64,"l":62},"mode":"dark"}`},
+		{"older colors", `{"baseColors":{"primary":"#a98bea","backgroundDeep":"#0a0712"}}`},
+		{"styles only", `null`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			source := `{"format":3,"name":"Lamplight","author":"Odile","description":"` + whole + `",
+				"createdAt":1766500000,"bundleId":"b1","theme":` + test.theme + `,
+				"globalCSS":".m{}","globalCSSEnabled":true,"components":{},"assets":[]}`
+			parsed := parse(t, inspect(t, themeBundle(t, source, nil), "a.lumitheme"))
+			written := archiveEntries(t, write(t, LumiverseModule{}, parsed).Body)["theme.json"]
+			var before, after any
+			if err := errors.Join(
+				json.Unmarshal([]byte(source), &before), json.Unmarshal(written, &after),
+			); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(before, after) {
+				t.Errorf("wrote %s\nwant %s", written, source)
+			}
+		})
+	}
+}
+
+func TestLumiverseThemeOpensWithoutKeptData(t *testing.T) {
+	t.Parallel()
+	recorded := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
+	written, err := LumiverseModule{}.Write(context.Background(), format.ExportWork{
+		ID: uuid.New(), Type: Type, RecordedAt: recorded, Header: format.Header{Name: "Bare"},
+		Parts: []part.Part{{
+			ID: uuid.New(), Type: part.TypeStylesheetSet, Role: part.RoleStylesheets,
+			Content: part.StylesheetSet{Files: []part.StylesheetFile{
+				{ID: part.NewItemID(), Path: "assets/the hall (1).jpg", Data: []byte("picture")},
+			}},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := archiveEntries(t, written.Body)
+	var document struct {
+		CreatedAt  float64                    `json:"createdAt"`
+		BundleID   string                     `json:"bundleId"`
+		Theme      json.RawMessage            `json:"theme"`
+		GlobalCSS  *string                    `json:"globalCSS"`
+		Components map[string]json.RawMessage `json:"components"`
+		Assets     []struct{ Slug, ArchivePath string }
+	}
+	if err := json.Unmarshal(entries["theme.json"], &document); err != nil {
+		t.Fatal(err)
+	}
+	if document.CreatedAt != float64(recorded.Unix()) || document.BundleID == "" ||
+		document.GlobalCSS == nil || document.Components == nil || len(document.Assets) != 1 {
+		t.Fatalf("theme.json = %s, want every field Lumiverse asks for", entries["theme.json"])
+	}
+	picture := document.Assets[0]
+	if picture.Slug != "assets/the hall (1).jpg" || picture.ArchivePath != "assets/001-the-hall-1.jpg" ||
+		string(entries[picture.ArchivePath]) != "picture" {
+		t.Errorf("picture = %+v, want its own name and a path Lumiverse opens", picture)
 	}
 }
 
