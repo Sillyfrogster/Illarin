@@ -96,6 +96,17 @@ describe("HTML shown as words", () => {
     expect(rich.formattingRemoved).toBe(true);
   });
 
+  test("tags written as code are kept", () => {
+    const rich = readRichText(
+      "- Use `<div>`\n  - ``` ``<b>`` ``` too\n\n    ```html\n    <p>\n    ```",
+    );
+    expect(JSON.stringify(rich.blocks)).toContain('"<div>"');
+    expect(JSON.stringify(rich.blocks)).toContain('"``<b>``"');
+    expect(JSON.stringify(rich.blocks)).toContain('"<p>"');
+    expect(rich.blocks).toHaveLength(1);
+    expect(rich.formattingRemoved).toBe(false);
+  });
+
   test("event attributes are removed", () => {
     const rich = readRichText(
       '<img src="x" onerror="alert(1)">Still here.<a href="javascript:alert(1)">click</a>',

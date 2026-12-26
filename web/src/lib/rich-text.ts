@@ -626,9 +626,16 @@ function stripHtml(source: string): { text: string; removed: boolean } {
   return { text: runs.join("\n").trim(), removed };
 }
 
+// an escaped backtick and one left open are matched too, so neither starts code further on
+const CODE =
+  /^[ \t>]+(`{3,}(?!.*`)|~{3,}(?!~))[^\n]*\n[\s\S]*?^[ \t>]*\1[ \t]*$|\\[\\`]|(`+)(?!`)[^\n]*?[^`\n]\2(?!`)|`+/gm;
+
+// a tag written as code is words, so code is set aside while tags are removed
 function reduceHtml(source: string): { text: string; removed: boolean } {
   let removed = false;
-  let text = source.replace(DISCARDED, () => {
+  const code: string[] = [];
+  let text = source.replace(CODE, (one) => `\uE000${code.push(one) - 1}\uE000`);
+  text = text.replace(DISCARDED, () => {
     removed = true;
     return "";
   });
@@ -659,10 +666,15 @@ function reduceHtml(source: string): { text: string; removed: boolean } {
     .split("\n")
     .map((line) => line.trim())
     .join("\n");
-  return { text: flat.replace(/\n{3,}/g, "\n\n"), removed };
+  return {
+    text: flat
+      .replace(/\n{3,}/g, "\n\n")
+      .replace(/\uE000(\d+)\uE000/g, (_, at) => code[at] ?? ""),
+    removed,
+  };
 }
 
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+const FENCE = /^ {0,3}(`{3,}(?!.*`)|~{3,})/;
 
 /** Splits writing into runs of lines inside and outside fenced code blocks. */
 function fencedRuns(source: string): { text: string; fenced: boolean }[] {
