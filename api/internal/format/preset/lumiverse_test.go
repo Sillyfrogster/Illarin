@@ -566,3 +566,27 @@ func TestAVariableComesBackOnTheFragmentItBelongsTo(t *testing.T) {
 		t.Errorf("choices = %+v, want the key and the text apart", variable.Options)
 	}
 }
+
+func TestLumiverseRangeVariableComesBackWhole(t *testing.T) {
+	t.Parallel()
+	const variable = `{"id":"pace","name":"pace","label":"Pace","type":"range",` +
+		`"min":0,"max":20,"step":1,"defaultValue":[0,5]}`
+	parsed := parse(t, `{"schemaVersion":1,"name":"Quiet Room","blocks":[`+
+		`{"id":"one","name":"Pace","content":"","variables":[`+variable+`]}]}`)
+
+	var written struct {
+		Blocks []struct {
+			Variables []map[string]any `json:"variables"`
+		} `json:"blocks"`
+	}
+	if err := json.Unmarshal(write(t, LumiverseModule{}, parsed).Body, &written); err != nil {
+		t.Fatalf("read the written preset: %v", err)
+	}
+	var want map[string]any
+	if err := json.Unmarshal([]byte(variable), &want); err != nil {
+		t.Fatalf("read the variable: %v", err)
+	}
+	if got := written.Blocks[0].Variables[0]; !reflect.DeepEqual(got, want) {
+		t.Errorf("variable = %v, want %v", got, want)
+	}
+}

@@ -162,6 +162,7 @@ func writeLumiverseFragment(
 	return written
 }
 
+// an unknown setting type is read as text, so the file gets its original type back
 func writeLumiverseVariable(variable block.Variable, held kept) map[string]json.RawMessage {
 	fields := map[string]json.RawMessage{
 		lvVarID:     keys.Must(itemName(held, lumiverseVariableNamespace, variable.ID, lvVarID)),
@@ -191,7 +192,13 @@ func writeLumiverseVariable(variable block.Variable, held kept) map[string]json.
 		keys.WriteIfSet(fields, lvVarMax, bounds.Max != nil, bounds.Max)
 		keys.WriteIfSet(fields, lvVarStep, bounds.Step != nil, bounds.Step)
 	}
-	keys.MergeAbsent(fields, held.item(lumiverseVariableNamespace, variable.ID))
+	preserved := held.item(lumiverseVariableNamespace, variable.ID)
+	var unread string
+	if variable.Widget == block.WidgetText && variable.Default == nil &&
+		json.Unmarshal(preserved[lvVarWidget], &unread) == nil && unread != "" {
+		fields[lvVarWidget] = preserved[lvVarWidget]
+	}
+	keys.MergeAbsent(fields, preserved)
 	return fields
 }
 
