@@ -12,7 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func TestTheTestRouterServesTheSameRoutesAsTheServer(t *testing.T) {
+func TestTestRouterMatchesServer(t *testing.T) {
 	t.Parallel()
 	works, apps := &work.Service{}, &connect.Apps{}
 

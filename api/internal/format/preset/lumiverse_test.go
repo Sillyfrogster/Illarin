@@ -15,7 +15,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 )
 
-func TestASchemaVersionIsAMarkerAndNeverAnUnsupportedVersion(t *testing.T) {
+func TestPresetVersionsRecognized(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
 		name      string
@@ -69,7 +69,7 @@ func TestASchemaVersionIsAMarkerAndNeverAnUnsupportedVersion(t *testing.T) {
 	})
 }
 
-func TestReadingALumiversePresetFillsTheRolesAndKeepsTheRest(t *testing.T) {
+func TestLumiversePresetIsRead(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, lumiversePreset)
 	if parsed.Type != Type || parsed.Format != LumiverseID {
@@ -182,7 +182,7 @@ func TestReadingALumiversePresetFillsTheRolesAndKeepsTheRest(t *testing.T) {
 	}
 }
 
-func TestReadingLumiverseScriptsBundledOnlyUnderExtensions(t *testing.T) {
+func TestBundledScriptsAreRead(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, `{
 		"schemaVersion": 1,
@@ -248,7 +248,7 @@ func TestReadingLumiverseScriptsBundledOnlyUnderExtensions(t *testing.T) {
 	}
 }
 
-func TestWritingARestoredPromptLeavesNoPrivatePromptMarker(t *testing.T) {
+func TestPrivateMarkIsNotWritten(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, lumiversePreset)
 	list := promptList(t, parsed.Elements)
@@ -271,7 +271,7 @@ func TestWritingARestoredPromptLeavesNoPrivatePromptMarker(t *testing.T) {
 	}
 }
 
-func TestReadingAKeyedPrivatePromptSeparatesItsText(t *testing.T) {
+func TestPrivatePromptTextIsSeparated(t *testing.T) {
 	t.Parallel()
 	const privateText = "Private publisher prompt\nwith exact whitespace. "
 	parsed := parse(t, `{
@@ -343,7 +343,7 @@ func TestReadingAKeyedPrivatePromptSeparatesItsText(t *testing.T) {
 	}
 }
 
-func TestReadingAKeyedPlaceholderMarksItForReuse(t *testing.T) {
+func TestPlaceholderReusesPrivateText(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, `{
 		"schemaVersion": 1,
@@ -371,7 +371,7 @@ func TestReadingAKeyedPlaceholderMarksItForReuse(t *testing.T) {
 	}
 }
 
-func TestMalformedKeyedPrivatePromptMetadataIsRefused(t *testing.T) {
+func TestBadPrivatePromptRefused(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name   string
@@ -423,7 +423,7 @@ func TestMalformedKeyedPrivatePromptMetadataIsRefused(t *testing.T) {
 	}
 }
 
-func TestASillyTavernOriginOffersNoAppForPrivatePrompts(t *testing.T) {
+func TestSillyTavernGetsNoPrivatePrompts(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, sillyTavernPreset)
 	offered := testRegistry(t).OfferedFormats(format.CapabilitySubject{
@@ -434,7 +434,7 @@ func TestASillyTavernOriginOffersNoAppForPrivatePrompts(t *testing.T) {
 	}
 }
 
-func TestALargePayloadImportsWithinTheDeclaredLimits(t *testing.T) {
+func TestLargePresetIsRead(t *testing.T) {
 	t.Parallel()
 	const wanted = 1_060_000
 	blocks := make([]string, 0, 512)
@@ -465,7 +465,7 @@ func TestALargePayloadImportsWithinTheDeclaredLimits(t *testing.T) {
 	}
 }
 
-func TestABlockListThatIsNotAListRefusesTheImport(t *testing.T) {
+func TestBadPromptListRefused(t *testing.T) {
 	t.Parallel()
 	file := document(t, `{"schemaVersion": 1, "blocks": {"0": {}}}`)
 	match, matched := (LumiverseModule{}).Match(file)
@@ -479,7 +479,7 @@ func TestABlockListThatIsNotAListRefusesTheImport(t *testing.T) {
 	}
 }
 
-func TestADescriptionTooLongToBindStaysInTheFile(t *testing.T) {
+func TestLongDescriptionIsKept(t *testing.T) {
 	t.Parallel()
 	long := strings.Repeat("a long README of a description. ", 40)
 	if len([]rune(long)) <= format.MaxBlurbRunes {
@@ -516,7 +516,7 @@ func mustEncode(t *testing.T, value any) json.RawMessage {
 	return encoded
 }
 
-func TestAVariableComesBackOnTheFragmentItBelongsTo(t *testing.T) {
+func TestVariableKeepsItsPrompt(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, lumiversePreset)
 	written := write(t, LumiverseModule{}, parsed)

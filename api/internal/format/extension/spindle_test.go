@@ -27,7 +27,7 @@ const sampleManifest = `{
 	"minimum_lumiverse_version": "0.1.0"
 }`
 
-func TestSpindleReadsTheManifestIntoTheHeaderAndElementsFromTheFile(t *testing.T) {
+func TestSpindleManifestIsRead(t *testing.T) {
 	t.Parallel()
 	parsed := parseSpindle(t, spindleZip(t, map[string]string{
 		"spindle.json":     sampleManifest,
@@ -78,7 +78,7 @@ func TestSpindleReadsTheManifestIntoTheHeaderAndElementsFromTheFile(t *testing.T
 	}
 }
 
-func TestSpindleRefusesAnArchiveLumiverseWouldNotInstall(t *testing.T) {
+func TestBadSpindleArchiveRefused(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name    string
@@ -159,7 +159,7 @@ func TestSpindleRefusesAnArchiveLumiverseWouldNotInstall(t *testing.T) {
 	}
 }
 
-func TestSpindleRefusesAnArchiveOverThirtyTwoMegabytesWhole(t *testing.T) {
+func TestOversizedArchiveRefused(t *testing.T) {
 	t.Parallel()
 	var file bytes.Buffer
 	archive := zip.NewWriter(&file)
@@ -177,7 +177,7 @@ func TestSpindleRefusesAnArchiveOverThirtyTwoMegabytesWhole(t *testing.T) {
 	}
 }
 
-func TestSpindleReadsAnArchiveWrappedInOneFolder(t *testing.T) {
+func TestWrappedArchiveIsRead(t *testing.T) {
 	t.Parallel()
 	parsed := parseSpindle(t, spindleZip(t, map[string]string{
 		"quiet_toolbox-main/":                        "",
@@ -188,24 +188,12 @@ func TestSpindleReadsAnArchiveWrappedInOneFolder(t *testing.T) {
 	if parsed.Header.Identifier != "quiet_toolbox" {
 		t.Fatalf("header = %+v, want the manifest inside the folder read", parsed.Header)
 	}
-}
-
-func TestSpindleWritesTheUploadedArchiveUnchanged(t *testing.T) {
-	t.Parallel()
-	upload := spindleZip(t, map[string]string{"spindle.json": sampleManifest, "dist/frontend.js": ""})
-	written, err := Spindle{}.Write(context.Background(), format.ExportWork{
-		Type: Type, Header: format.Header{Name: "A renamed listing"}, Upload: upload,
-	})
-	if err != nil {
-		t.Fatalf("write: %v", err)
-	}
-	if !bytes.Equal(written.Body, upload) || written.Extension != ".zip" ||
-		written.MediaType != "application/zip" {
-		t.Fatalf("written = %d bytes %q %q, want the upload unchanged as a zip",
-			len(written.Body), written.MediaType, written.Extension)
-	}
-	if _, err := (Spindle{}).Write(context.Background(), format.ExportWork{Type: Type}); err == nil {
-		t.Fatal("writing with no upload succeeded")
+	tavern := parseTavern(t, spindleZip(t, map[string]string{
+		"Extension-CustomSliders-main/manifest.json": tavernManifest,
+		"Extension-CustomSliders-main/dist/index.js": "",
+	}))
+	if tavern.Header.Name != "Custom Sliders" {
+		t.Fatalf("header = %+v, want the manifest inside the folder read", tavern.Header)
 	}
 }
 

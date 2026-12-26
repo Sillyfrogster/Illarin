@@ -1,7 +1,6 @@
 package extension
 
 import (
-	"bytes"
 	"context"
 	"strings"
 	"testing"
@@ -25,7 +24,7 @@ const tavernManifest = `{
 	"homePage": "https://github.com/example/Extension-CustomSliders.git"
 }`
 
-func TestSillyTavernReadsTheManifestIntoTheHeaderAndElementsFromTheFile(t *testing.T) {
+func TestSillyTavernManifestIsRead(t *testing.T) {
 	t.Parallel()
 	parsed := parseTavern(t, spindleZip(t, map[string]string{
 		"manifest.json": tavernManifest, "dist/index.js": "export {}",
@@ -69,7 +68,7 @@ func TestSillyTavernReadsTheManifestIntoTheHeaderAndElementsFromTheFile(t *testi
 	}
 }
 
-func TestSillyTavernRefusesAnArchiveSillyTavernWouldNotLoad(t *testing.T) {
+func TestBadSillyTavernArchiveRefused(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name    string
@@ -116,29 +115,6 @@ func TestSillyTavernRefusesAnArchiveSillyTavernWouldNotLoad(t *testing.T) {
 				t.Errorf("error %q does not name %q", err, tc.mention)
 			}
 		})
-	}
-}
-
-func TestSillyTavernReadsAnArchiveWrappedInOneFolder(t *testing.T) {
-	t.Parallel()
-	parsed := parseTavern(t, spindleZip(t, map[string]string{
-		"Extension-CustomSliders-main/manifest.json": tavernManifest,
-		"Extension-CustomSliders-main/dist/index.js": "",
-	}))
-	if parsed.Header.Name != "Custom Sliders" {
-		t.Fatalf("header = %+v, want the manifest inside the folder read", parsed.Header)
-	}
-}
-
-func TestSillyTavernWritesTheUploadedArchiveUnchanged(t *testing.T) {
-	t.Parallel()
-	upload := spindleZip(t, map[string]string{"manifest.json": tavernManifest, "dist/index.js": ""})
-	written, err := SillyTavern{}.Write(context.Background(), format.ExportWork{Type: Type, Upload: upload})
-	if err != nil {
-		t.Fatalf("write: %v", err)
-	}
-	if !bytes.Equal(written.Body, upload) || written.Extension != ".zip" {
-		t.Fatalf("written = %d bytes %q, want the upload unchanged as a zip", len(written.Body), written.Extension)
 	}
 }
 

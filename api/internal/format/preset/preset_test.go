@@ -106,7 +106,7 @@ const sillyTavernPreset = `{
 	}]}
 }`
 
-func TestTheScriptSwitchIsInvertedInBothFiles(t *testing.T) {
+func TestDisabledScriptStaysOff(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct{ name, body string }{
 		{"lumiverse", strings.Replace(lumiversePreset, `"disabled": false`, `"disabled": true`, 2)},
@@ -121,7 +121,7 @@ func TestTheScriptSwitchIsInvertedInBothFiles(t *testing.T) {
 	}
 }
 
-func TestAPresetWrittenBackCarriesItsContentAndEveryPreservedKey(t *testing.T) {
+func TestPresetSurvivesRoundTrip(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
 		name   string
@@ -190,7 +190,7 @@ func TestAPresetWrittenBackCarriesItsContentAndEveryPreservedKey(t *testing.T) {
 	}
 }
 
-func TestNeitherPresetWriterIsOfferedForTheOthersOrigin(t *testing.T) {
+func TestPresetKeepsItsOwnFormat(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct{ originalFormat, offered string }{
 		{LumiverseID, LumiverseID},
@@ -423,7 +423,7 @@ func (s memoryStore) ReadRange(
 	return io.NopCloser(bytes.NewReader(s.data[offset : offset+length])), nil
 }
 
-func TestAnEmptyScriptListComesBack(t *testing.T) {
+func TestEmptyScriptListIsKept(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
 		name, body, key string

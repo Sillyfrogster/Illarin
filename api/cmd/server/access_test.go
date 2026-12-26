@@ -41,7 +41,7 @@ var typed = map[string]string{
 	"/v1/account/password":        `{"password":"correct horse battery staple"}`,
 }
 
-func TestEveryPrivateAddressRefusesAStranger(t *testing.T) {
+func TestPrivateAddressesRefuseStrangers(t *testing.T) {
 	t.Parallel()
 	router := full.Harness.NewRouter(t)
 	for _, route := range addresses(router) {
@@ -54,7 +54,7 @@ func TestEveryPrivateAddressRefusesAStranger(t *testing.T) {
 	}
 }
 
-func TestStaffAddressesRefuseEveryoneElse(t *testing.T) {
+func TestStaffAddressesRefuseOthers(t *testing.T) {
 	t.Parallel()
 	outbox := &apitest.VerificationOutbox{}
 	router, pool := full.Harness.NewRouterWithSenderAndPool(t, 1<<20, api.DefaultDeadlines(), outbox)
@@ -84,7 +84,7 @@ func TestStaffAddressesRefuseEveryoneElse(t *testing.T) {
 	}
 }
 
-func TestNobodyElseReachesAPrivateDraft(t *testing.T) {
+func TestOnlyOwnerReachesDraft(t *testing.T) {
 	t.Parallel()
 	outbox := &apitest.VerificationOutbox{}
 	router, _ := full.Harness.NewRouterWithSenderAndPool(t, 1<<20, api.DefaultDeadlines(), outbox)

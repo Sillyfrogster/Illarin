@@ -9,7 +9,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
 )
 
-func TestEveryPreservedKeyComesBackByteIdentical(t *testing.T) {
+func TestPreservedDataComesBack(t *testing.T) {
 	t.Parallel()
 	source := `{
 		"spec":"chara_card_v3","spec_version":"3.0",
@@ -24,7 +24,7 @@ func TestEveryPreservedKeyComesBackByteIdentical(t *testing.T) {
 				"chub":{"full_path":"ana/quiet","related_lorebooks":[]},
 				"risuai":{"customScripts":[],"bias":null},
 				"depth_prompt":{"depth":4,"prompt":"","role":"system"},
-				"talkativeness":"0.5","fav":false,"world":""
+				"talkativeness":"0.5","fav":false,"world":"","lumihub_art_display":"avatar"
 			}
 		}
 	}`
@@ -80,7 +80,7 @@ func TestEveryPreservedKeyComesBackByteIdentical(t *testing.T) {
 	}
 }
 
-func TestADeletedEntryTakesItsPreservedKeysWithIt(t *testing.T) {
+func TestDeletedEntryTakesItsData(t *testing.T) {
 	t.Parallel()
 	source := `{
 		"spec":"chara_card_v3","spec_version":"3.0",
@@ -160,28 +160,4 @@ func compact(t *testing.T, raw json.RawMessage) any {
 		t.Fatalf("read %s: %v", raw, err)
 	}
 	return value
-}
-
-func TestTheGrandfatheredArtDisplayKeyComesBackByteIdentical(t *testing.T) {
-	t.Parallel()
-	source := `{
-		"spec":"chara_card_v3","spec_version":"3.0",
-		"data":{
-			"name":"Ana","description":"Quiet","first_mes":"Hello",
-			"extensions":{"lumihub_art_display":"avatar"}
-		}
-	}`
-	parsed := resolveAndParse(t, jsonCard(t, source))
-	written := map[string]json.RawMessage{
-		"name":        json.RawMessage(`"Ana"`),
-		"description": json.RawMessage(`"Quieter than she was."`),
-		"first_mes":   json.RawMessage(`"Hello"`),
-	}
-	if err := RestorePreserved(written, nil, parsed.Remainder); err != nil {
-		t.Fatalf("restore preserved data: %v", err)
-	}
-	got := keys.Object(written["extensions"])["lumihub_art_display"]
-	if !reflect.DeepEqual(compact(t, got), compact(t, json.RawMessage(`"avatar"`))) {
-		t.Errorf("lumihub_art_display = %s, want \"avatar\" byte for byte", got)
-	}
 }

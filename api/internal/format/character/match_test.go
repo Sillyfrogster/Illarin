@@ -7,7 +7,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 )
 
-func TestCCv2UsesTheSpecRepresentationWithoutShadowFields(t *testing.T) {
+func TestV2IgnoresStrayFields(t *testing.T) {
 	t.Parallel()
 	file := document(object(`{
 		"spec":"chara_card_v2",
@@ -32,7 +32,7 @@ func TestCCv2UsesTheSpecRepresentationWithoutShadowFields(t *testing.T) {
 	}
 }
 
-func TestCCv2UsesLegacyShapeOnlyWithoutARecognizedSpec(t *testing.T) {
+func TestOldCardIsReadAsV2(t *testing.T) {
 	t.Parallel()
 	legacy := object(`{
 		"name":"Legacy",

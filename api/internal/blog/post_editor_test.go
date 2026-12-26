@@ -25,21 +25,6 @@ func (s blogStack) startedBy(t *testing.T, who contributor, body string) blogPos
 	return s.started(t, who.session, body)
 }
 
-func (s blogStack) postsOf(t *testing.T, who contributor) []blogPost {
-	t.Helper()
-	response := s.sent(t, who, httptest.NewRequest(
-		http.MethodGet, "/v1/blog/posts", nil,
-	))
-	if response.Code != http.StatusOK {
-		t.Fatalf("list posts status = %d: %s", response.Code, response.Body.String())
-	}
-	var listed postList
-	if err := json.Unmarshal(response.Body.Bytes(), &listed); err != nil {
-		t.Fatalf("decode posts: %v", err)
-	}
-	return listed.Posts
-}
-
 func TestSavingNeverPublishes(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)

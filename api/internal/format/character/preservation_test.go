@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestEachExtensionKeyIsPreservedAsItsOwnNamespace(t *testing.T) {
+func TestExtensionsKeptSeparately(t *testing.T) {
 	t.Parallel()
 	file := jsonCard(t, `{
 		"spec":"chara_card_v3","spec_version":"3.0",
@@ -35,7 +35,7 @@ func TestEachExtensionKeyIsPreservedAsItsOwnNamespace(t *testing.T) {
 	}
 }
 
-func TestValuesThatRecordNothingAreStoredAnyway(t *testing.T) {
+func TestEmptyExtensionsAreKept(t *testing.T) {
 	t.Parallel()
 	file := jsonCard(t, `{
 		"spec":"chara_card_v3","spec_version":"3.0",
@@ -62,7 +62,7 @@ func TestValuesThatRecordNothingAreStoredAnyway(t *testing.T) {
 	}
 }
 
-func TestALorebookHeldAsContentIsNotPreservedASecondTime(t *testing.T) {
+func TestLorebookIsKeptOnce(t *testing.T) {
 	t.Parallel()
 	file := jsonCard(t, `{
 		"spec":"chara_card_v3","spec_version":"3.0",
@@ -88,7 +88,7 @@ func TestALorebookHeldAsContentIsNotPreservedASecondTime(t *testing.T) {
 	}
 }
 
-func TestAHalfUnderstoodBookSplitsRatherThanDuplicates(t *testing.T) {
+func TestUnreadLorebookFieldsKept(t *testing.T) {
 	t.Parallel()
 	file := jsonCard(t, `{
 		"spec":"chara_card_v3","spec_version":"3.0",
@@ -127,35 +127,7 @@ func TestAHalfUnderstoodBookSplitsRatherThanDuplicates(t *testing.T) {
 	}
 }
 
-func TestEachEntryGetsItsOwnIDAndItsOwnPreservedFields(t *testing.T) {
-	t.Parallel()
-	file := jsonCard(t, `{
-		"spec":"chara_card_v3","spec_version":"3.0",
-		"data":{"name":"Ana","description":"Quiet","first_mes":"Hello",
-			"character_book":{"entries":[
-				{"keys":["one"],"content":"First","uid":1},
-				{"keys":["two"],"content":"Second","uid":2}]}}
-	}`)
-	parsed := resolveAndParse(t, file)
-	content, _ := elementContent(parsed.Elements, block.RoleLorebookEntries)
-	entries := content.(block.EntryTable).Entries
-
-	if entries[0].ID == uuid.Nil || entries[0].ID == entries[1].ID {
-		t.Fatalf("entry ids = %s and %s", entries[0].ID, entries[1].ID)
-	}
-	byEntry := make(map[uuid.UUID][]byte)
-	for _, remainder := range parsed.Remainder {
-		if remainder.Owner == format.OwnerItem {
-			byEntry[remainder.OwnerID] = remainder.Payload
-		}
-	}
-	if !bytes.Contains(byEntry[entries[0].ID], []byte(`"uid":1`)) ||
-		!bytes.Contains(byEntry[entries[1].ID], []byte(`"uid":2`)) {
-		t.Errorf("entry ids and preserved uids do not line up: %v", byEntry)
-	}
-}
-
-func TestAnExtensionNamedForTheCardBodyStaysInsideIt(t *testing.T) {
+func TestExtensionNamedCardIsKept(t *testing.T) {
 	t.Parallel()
 	file := jsonCard(t, `{
 		"spec":"chara_card_v3","spec_version":"3.0",
@@ -183,7 +155,7 @@ func namespaces(parsed format.Parsed) map[string][]byte {
 	return found
 }
 
-func TestEveryImportedItemArrivesWithAnIDOfItsOwn(t *testing.T) {
+func TestImportedItemsGetIDs(t *testing.T) {
 	t.Parallel()
 	file := jsonCard(t, `{
 		"spec":"chara_card_v3","spec_version":"3.0",

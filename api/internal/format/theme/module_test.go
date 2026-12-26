@@ -99,7 +99,7 @@ const lumiverseTheme = `{
 	}]
 }`
 
-func TestSillyTavernThemeReadsAndWritesItsFlatVocabulary(t *testing.T) {
+func TestSillyTavernThemeRoundTrip(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, inspect(t, []byte(sillyTavernTheme), "theme.json"))
 	if parsed.Header.Name != "Midnight violet" {
@@ -129,7 +129,7 @@ func TestSillyTavernThemeReadsAndWritesItsFlatVocabulary(t *testing.T) {
 	}
 }
 
-func TestLumiverseThemeKeepsItsHeaderPaletteComponentsAndFont(t *testing.T) {
+func TestLumiverseThemeRoundTrip(t *testing.T) {
 	t.Parallel()
 	bundle := themeBundle(t, lumiverseTheme, map[string][]byte{
 		"assets/archive.woff2": []byte("font fixture"),
@@ -170,7 +170,7 @@ func TestLumiverseThemeKeepsItsHeaderPaletteComponentsAndFont(t *testing.T) {
 	}
 }
 
-func TestSillyTavernStylesheetLossMatchesWhatItCanWrite(t *testing.T) {
+func TestStylesheetLossIsShown(t *testing.T) {
 	t.Parallel()
 	registry := format.NewRegistry()
 	for _, module := range Modules() {
@@ -234,7 +234,7 @@ func TestSillyTavernStylesheetLossMatchesWhatItCanWrite(t *testing.T) {
 	}
 }
 
-func TestSillyTavernJoinsOnlyEnabledComponentStylesheetsAfterTheMainSheet(t *testing.T) {
+func TestEnabledStylesheetsAreJoined(t *testing.T) {
 	t.Parallel()
 	written := write(t, SillyTavernModule{}, format.Parsed{
 		Header: format.Header{Name: "Violet archive"},

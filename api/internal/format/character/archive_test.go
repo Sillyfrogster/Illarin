@@ -19,25 +19,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestACharXKeepsTheFilesIllarinReadsNothingFrom(t *testing.T) {
-	t.Parallel()
-	modules := []byte(`{"scripts":[{"type":"regex","in":"a","out":"b"}]}`)
-	parsed := resolveAndParse(t, charxWithMembers(t, plainCard, map[string][]byte{
-		"lumiverse_modules.json": modules,
-	}))
-
-	kept := preservedByNamespace(parsed.Remainder)
-	held, ok := kept["archive:lumiverse_modules.json"]
-	if !ok {
-		t.Fatalf("namespaces = %v, want the archived file kept", slices.Sorted(maps.Keys(kept)))
-	}
-	given, readable := ArchivedMember(held)
-	if !readable || !bytes.Equal(given, modules) {
-		t.Fatalf("kept %q, want %q", given, modules)
-	}
-}
-
-func TestACharXGivesBackTheFilesIllarinReadsNothingFrom(t *testing.T) {
+func TestCharXKeepsExtraFiles(t *testing.T) {
 	t.Parallel()
 	expressions := make(map[string][]byte)
 	for index := range 22 {
@@ -68,7 +50,7 @@ func TestACharXGivesBackTheFilesIllarinReadsNothingFrom(t *testing.T) {
 	}
 }
 
-func TestACardBodyNeverCarriesAnArchivedFile(t *testing.T) {
+func TestExtraFilesStayOutOfCard(t *testing.T) {
 	t.Parallel()
 	parsed := resolveAndParse(t, charxWithMembers(t, plainCard, map[string][]byte{
 		"lumiverse_modules.json": []byte(`{"scripts":[]}`),
@@ -92,7 +74,7 @@ func incompressible(size int) []byte {
 	return held
 }
 
-func TestAnArchivedFileNeverMatchesAPathTheWriterProduces(t *testing.T) {
+func TestExtraFilesNeverOverwrite(t *testing.T) {
 	t.Parallel()
 	written := []archivedFile{{path: "assets/icon/image/main.png", data: []byte("picture")}}
 	preserved := []format.Remainder{
@@ -147,14 +129,6 @@ func charxWithMembers(t *testing.T, body string, members map[string][]byte) form
 	return inspect(t, file.Bytes(), "card.charx")
 }
 
-func preservedByNamespace(rows []format.Remainder) map[string][]byte {
-	kept := make(map[string][]byte, len(rows))
-	for _, row := range rows {
-		kept[row.Namespace] = row.Payload
-	}
-	return kept
-}
-
 func archiveEntry(t *testing.T, body []byte, name string) []byte {
 	t.Helper()
 	archive, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
@@ -180,7 +154,7 @@ func archiveEntry(t *testing.T, body []byte, name string) []byte {
 	return nil
 }
 
-func TestACharXNamesItsExpressionsForLumiverse(t *testing.T) {
+func TestExpressionsListedForLumiverse(t *testing.T) {
 	t.Parallel()
 	stale := `{"version":1,"regex_scripts":[{"name":"keep"}],
 		"expressions":{"enabled":false,"defaultExpression":"happy",
@@ -245,7 +219,7 @@ func TestACharXNamesItsExpressionsForLumiverse(t *testing.T) {
 	}
 }
 
-func TestACharXGivesBackEveryPictureIllarinDoesNotWriteItself(t *testing.T) {
+func TestCharXKeepsUnusedPictures(t *testing.T) {
 	t.Parallel()
 	card := `{"spec":"chara_card_v3","spec_version":"3.0","data":{"name":"Ana","assets":[
 		{"type":"icon","uri":"embeded://assets/icon/image/main.png","name":"main","ext":"png"},

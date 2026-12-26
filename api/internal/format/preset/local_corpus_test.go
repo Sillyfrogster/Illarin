@@ -11,7 +11,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
 )
 
-func TestEveryLocalPresetSurvivesADownload(t *testing.T) {
+func TestLocalPresetsSurviveRoundTrip(t *testing.T) {
 	t.Parallel()
 	root := os.Getenv("ILLARIN_LOCAL_CORPUS")
 	if root == "" {

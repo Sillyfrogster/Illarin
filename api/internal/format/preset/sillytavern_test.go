@@ -11,7 +11,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
 )
 
-func TestSillyTavernScriptTrimmingSurvivesStoredContent(t *testing.T) {
+func TestScriptTrimmingIsKept(t *testing.T) {
 	t.Parallel()
 	for _, trim := range []string{`[]`, `[" ","prefix"]`} {
 		t.Run(trim, func(t *testing.T) {
@@ -45,7 +45,7 @@ func TestSillyTavernScriptTrimmingSurvivesStoredContent(t *testing.T) {
 	}
 }
 
-func TestSillyTavernExportsUseNativeMarkersAndPromptFlags(t *testing.T) {
+func TestSillyTavernMarkersAreWritten(t *testing.T) {
 	t.Parallel()
 	list := block.PromptList{Fragments: []block.PromptFragment{
 		{ID: block.NewItemID(), Marker: "worldInfoBefore", Enabled: true},
@@ -100,7 +100,7 @@ func TestSillyTavernExportsUseNativeMarkersAndPromptFlags(t *testing.T) {
 	}
 }
 
-func TestTheSillyTavernOrderDecidesTheFragmentsAndTheirSwitches(t *testing.T) {
+func TestSillyTavernPromptOrderIsRead(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, sillyTavernPreset)
 	if parsed.Format != SillyTavernID {

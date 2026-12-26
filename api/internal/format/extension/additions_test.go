@@ -16,7 +16,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestTheCodeIsReadNoFurtherThanTheLargestArchiveHolds(t *testing.T) {
+func TestCodeReadingStopsAtLimit(t *testing.T) {
 	t.Parallel()
 	half := MaxArchiveBytes/2 + 1<<20
 	file := inspectZip(t, spindleZip(t, map[string]string{
@@ -41,7 +41,7 @@ func TestTheCodeIsReadNoFurtherThanTheLargestArchiveHolds(t *testing.T) {
 	}
 }
 
-func TestReadingThatRunsOutOfTimeKeepsWhatItFound(t *testing.T) {
+func TestSlowReadingKeepsItsFindings(t *testing.T) {
 	t.Parallel()
 	var file bytes.Buffer
 	archive := zip.NewWriter(&file)

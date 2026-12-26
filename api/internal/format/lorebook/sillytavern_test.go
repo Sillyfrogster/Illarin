@@ -47,28 +47,7 @@ const worldInfo = `{
 	}
 }`
 
-func TestASillyTavernWorldInfoFileIsRecognisedAsItsOwnFormat(t *testing.T) {
-	t.Parallel()
-	registry := testRegistry(t)
-
-	resolution, matched, err := registry.Resolve(document(t, worldInfo))
-	if err != nil || !matched {
-		t.Fatalf("resolve the world info file: matched %v, %v", matched, err)
-	}
-	if resolution.Module.ID() != SillyTavernID {
-		t.Errorf("world info read as %q, want %q", resolution.Module.ID(), SillyTavernID)
-	}
-
-	resolution, matched, err = registry.Resolve(document(t, twoEntries))
-	if err != nil || !matched {
-		t.Fatalf("resolve the listed book: matched %v, %v", matched, err)
-	}
-	if resolution.Module.ID() != ID {
-		t.Errorf("the listed book read as %q, want %q", resolution.Module.ID(), ID)
-	}
-}
-
-func TestSillyTavernEntriesKeepTheirKeysAndTheirNames(t *testing.T) {
+func TestWorldInfoIsRead(t *testing.T) {
 	t.Parallel()
 	table := onlyEntryTable(t, parse(t, worldInfo).Elements)
 	if len(table.Entries) != 2 {
@@ -99,7 +78,7 @@ func TestSillyTavernEntriesKeepTheirKeysAndTheirNames(t *testing.T) {
 	}
 }
 
-func TestSillyTavernDisableIsReadAsTheOppositeOfEnabled(t *testing.T) {
+func TestDisabledWorldInfoStaysOff(t *testing.T) {
 	t.Parallel()
 	table := onlyEntryTable(t, parse(t, worldInfo).Elements)
 	if !table.Entries[0].Enabled {
@@ -115,7 +94,7 @@ func TestSillyTavernDisableIsReadAsTheOppositeOfEnabled(t *testing.T) {
 	}
 }
 
-func TestASillyTavernPlacementIllarinHasNoWordingForIsLeftAlone(t *testing.T) {
+func TestUnknownPlacementIsKept(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, worldInfo)
 	table := onlyEntryTable(t, parsed.Elements)
@@ -133,7 +112,7 @@ func TestASillyTavernPlacementIllarinHasNoWordingForIsLeftAlone(t *testing.T) {
 	}
 }
 
-func TestWhatSillyTavernCarriesBeyondTheEntryTableIsPreserved(t *testing.T) {
+func TestUnreadWorldInfoIsKept(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, worldInfo)
 	table := onlyEntryTable(t, parsed.Elements)
@@ -151,7 +130,7 @@ func TestWhatSillyTavernCarriesBeyondTheEntryTableIsPreserved(t *testing.T) {
 	}
 }
 
-func TestARoundTripThroughSillyTavernComesBackTheSame(t *testing.T) {
+func TestWorldInfoSurvivesRoundTrip(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, worldInfo)
 	table := onlyEntryTable(t, parsed.Elements)

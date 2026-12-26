@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
-	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -17,7 +16,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestEveryCharacterFormatWritesFromRolesAlone(t *testing.T) {
+func TestNewCharacterWritesEveryFormat(t *testing.T) {
 	t.Parallel()
 	work := format.ExportWork{
 		Type:   Type,
@@ -49,7 +48,7 @@ func TestEveryCharacterFormatWritesFromRolesAlone(t *testing.T) {
 	}
 }
 
-func TestACCv2CardCarriesNoV3OnlyKeys(t *testing.T) {
+func TestV2CardHasNoV3Fields(t *testing.T) {
 	t.Parallel()
 	work := format.ExportWork{
 		Type:   Type,
@@ -81,7 +80,7 @@ func TestACCv2CardCarriesNoV3OnlyKeys(t *testing.T) {
 	}
 }
 
-func TestACardIsWrittenIntoThePictureItBelongsTo(t *testing.T) {
+func TestCardIsWrittenIntoItsPNG(t *testing.T) {
 	t.Parallel()
 	picture := testPNG(t)
 	withCover := format.ExportWork{
@@ -110,7 +109,7 @@ func TestACardIsWrittenIntoThePictureItBelongsTo(t *testing.T) {
 	}
 }
 
-func TestANonPNGCoverWritesADocumentAndKeepsThePicture(t *testing.T) {
+func TestJPEGCoverIsKept(t *testing.T) {
 	t.Parallel()
 	work := format.ExportWork{
 		Type:     Type,
@@ -128,7 +127,7 @@ func TestANonPNGCoverWritesADocumentAndKeepsThePicture(t *testing.T) {
 	}
 }
 
-func TestCharXWritesEveryPictureAsAFileTheCardNames(t *testing.T) {
+func TestCharXHoldsEveryPicture(t *testing.T) {
 	t.Parallel()
 	expressionID, galleryID := uuid.New(), uuid.New()
 	work := format.ExportWork{
@@ -171,6 +170,9 @@ func TestCharXWritesEveryPictureAsAFileTheCardNames(t *testing.T) {
 			t.Errorf("the archive has no %q", entry)
 		}
 	}
+	if _, held := files["assets/icon/image/main.png"]; !held {
+		t.Error("the archive has no cover where apps look for one")
+	}
 	if !bytes.Equal(files["assets/emotion/image/2.png"], []byte("happy-bytes")) {
 		t.Errorf("the expression file holds %q", files["assets/emotion/image/2.png"])
 	}
@@ -179,40 +181,7 @@ func TestCharXWritesEveryPictureAsAFileTheCardNames(t *testing.T) {
 	}
 }
 
-func TestCharXPutsEachPictureWhereTheAppsThatReadOneLook(t *testing.T) {
-	t.Parallel()
-	expressionID, galleryID := uuid.New(), uuid.New()
-	work := format.ExportWork{
-		Type:   Type,
-		Header: format.Header{Name: "Ana"},
-		Elements: []block.Element{
-			prose(block.RoleDescription, "Quiet"),
-			greetings("Hello"),
-			images(block.RoleExpressions, block.ImageItem{
-				ID: uuid.New(), MediaID: expressionID, Name: "happy",
-			}),
-			images(block.RoleGallery, block.ImageItem{ID: uuid.New(), MediaID: galleryID}),
-		},
-		Cover: &format.ExportMedia{MediaType: "image/png", Data: testPNG(t)},
-		Images: map[uuid.UUID]format.ExportMedia{
-			expressionID: {MediaType: "image/png", Data: []byte("happy-bytes")},
-			galleryID:    {MediaType: "image/png", Data: []byte("gallery-bytes")},
-		},
-	}
-
-	files := archiveEntries(t, write(t, CharXModule{}, work).Body)
-	for _, wanted := range []string{
-		"assets/icon/image/main.png",
-		"assets/emotion/image/2.png",
-		"assets/other/image/3.png",
-	} {
-		if _, held := files[wanted]; !held {
-			t.Errorf("the archive has no %s: %v", wanted, slices.Sorted(maps.Keys(files)))
-		}
-	}
-}
-
-func TestACardWrittenBackReadsAsTheSameContent(t *testing.T) {
+func TestCardSurvivesRoundTrip(t *testing.T) {
 	t.Parallel()
 	source := `{
 		"spec":"chara_card_v3","spec_version":"3.0",
@@ -359,7 +328,7 @@ func images(role block.Role, items ...block.ImageItem) block.Element {
 	}
 }
 
-func TestEveryCharacterOriginWritesEveryCharacterFormat(t *testing.T) {
+func TestCardConvertsToEveryFormat(t *testing.T) {
 	t.Parallel()
 	body := `"name":"Ana","description":"Keeps the archive.","first_mes":"Hello",
 		"alternate_greetings":["You again."],
@@ -393,7 +362,7 @@ func TestEveryCharacterOriginWritesEveryCharacterFormat(t *testing.T) {
 	}
 }
 
-func TestAV3CardCarriesAV2CopyOfItself(t *testing.T) {
+func TestV3CardHoldsV2Copy(t *testing.T) {
 	t.Parallel()
 	work := format.ExportWork{
 		Type:     Type,
@@ -401,38 +370,31 @@ func TestAV3CardCarriesAV2CopyOfItself(t *testing.T) {
 		Elements: []block.Element{prose(block.RoleDescription, "Quiet"), greetings("Hello")},
 		Cover:    &format.ExportMedia{MediaType: "image/png", Data: testPNG(t)},
 	}
-	for _, module := range []format.Module{CCv3Module{}, CharXModule{}} {
-		if module.ID() == CharX {
-			continue
+	picture := write(t, CCv3Module{}, work).Body
+	chunks := cardChunks(t, picture)
+	if len(chunks) != 2 {
+		t.Fatalf("card chunks = %v, want the v3 card and its v2 copy", keysOf(chunks))
+	}
+	v3 := readCardText(t, chunks["ccv3"])
+	v2 := readCardText(t, chunks["chara"])
+	if v3["spec"] == nil || string(v3["spec"]) != `"chara_card_v3"` {
+		t.Errorf("the ccv3 chunk holds spec %s", v3["spec"])
+	}
+	if string(v2["spec"]) != `"chara_card_v2"` {
+		t.Errorf("the chara chunk holds spec %s", v2["spec"])
+	}
+	body := decodeObject(t, v2["data"])
+	if text(t, body["description"]) != "Quiet" {
+		t.Errorf("the v2 copy lost the description: %s", v2["data"])
+	}
+	for _, key := range v3OnlyKeys {
+		if _, present := body[key]; present {
+			t.Errorf("the v2 copy carries %q", key)
 		}
-		t.Run(module.ID(), func(t *testing.T) {
-			picture := write(t, module, work).Body
-			chunks := cardChunks(t, picture)
-			if len(chunks) != 2 {
-				t.Fatalf("card chunks = %v, want the v3 card and its v2 copy", keysOf(chunks))
-			}
-			v3 := readCardText(t, chunks["ccv3"])
-			v2 := readCardText(t, chunks["chara"])
-			if v3["spec"] == nil || string(v3["spec"]) != `"chara_card_v3"` {
-				t.Errorf("the ccv3 chunk holds spec %s", v3["spec"])
-			}
-			if string(v2["spec"]) != `"chara_card_v2"` {
-				t.Errorf("the chara chunk holds spec %s", v2["spec"])
-			}
-			body := decodeObject(t, v2["data"])
-			if text(t, body["description"]) != "Quiet" {
-				t.Errorf("the v2 copy lost the description: %s", v2["data"])
-			}
-			for _, key := range v3OnlyKeys {
-				if _, present := body[key]; present {
-					t.Errorf("the v2 copy carries %q", key)
-				}
-			}
-		})
 	}
 }
 
-func TestAV3DocumentRepeatsTheFieldsAnOlderReaderLooksFor(t *testing.T) {
+func TestV3CardRepeatsOldFields(t *testing.T) {
 	t.Parallel()
 	work := format.ExportWork{
 		Type:     Type,
@@ -497,7 +459,7 @@ func decodeObject(t *testing.T, source []byte) map[string]json.RawMessage {
 	return object
 }
 
-func TestEachCardWritesEveryHeaderFieldItDeclares(t *testing.T) {
+func TestDeclaredHeaderIsWritten(t *testing.T) {
 	t.Parallel()
 	written := map[format.HeaderField]string{
 		format.HeaderName:           "name",
@@ -533,7 +495,7 @@ func TestEachCardWritesEveryHeaderFieldItDeclares(t *testing.T) {
 	}
 }
 
-func TestAWriterMintsNoRecordForAGalleryImageItWasNotGiven(t *testing.T) {
+func TestMissingPictureIsNotListed(t *testing.T) {
 	t.Parallel()
 	travelling, left := uuid.New(), uuid.New()
 	work := format.ExportWork{

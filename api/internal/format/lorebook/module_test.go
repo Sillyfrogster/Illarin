@@ -44,7 +44,7 @@ const twoEntries = `{
 	]
 }`
 
-func TestOnlyADocumentHoldingEntriesIsMatched(t *testing.T) {
+func TestLorebookIsRecognized(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
 		name      string
@@ -81,7 +81,7 @@ func TestOnlyADocumentHoldingEntriesIsMatched(t *testing.T) {
 	}
 }
 
-func TestReadingABookFillsTheEntryRoleAndKeepsTheRest(t *testing.T) {
+func TestLorebookIsRead(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, twoEntries)
 
@@ -123,7 +123,7 @@ func TestReadingABookFillsTheEntryRoleAndKeepsTheRest(t *testing.T) {
 	}
 }
 
-func TestAMalformedFieldInOneEntryCostsThatFieldAlone(t *testing.T) {
+func TestBadEntryFieldIsKept(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, `{
 		"entries": [
@@ -168,7 +168,7 @@ func TestAMalformedFieldInOneEntryCostsThatFieldAlone(t *testing.T) {
 	}
 }
 
-func TestEntriesThatAreNotAListRefuseTheImport(t *testing.T) {
+func TestBadEntryListRefused(t *testing.T) {
 	t.Parallel()
 	file := document(t, `{"entries": {"0": {"content": "x"}}}`)
 	_, err := Module{}.Parse(context.Background(), file, format.CompatibilityMatch(file.Payloads[0]))
@@ -178,7 +178,7 @@ func TestEntriesThatAreNotAListRefuseTheImport(t *testing.T) {
 	}
 }
 
-func TestABookWrittenBackCarriesItsContentAndEverythingPreserved(t *testing.T) {
+func TestLorebookSurvivesRoundTrip(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, twoEntries)
 	written, err := Module{}.Write(context.Background(), format.ExportWork{
@@ -233,7 +233,7 @@ func TestABookWrittenBackCarriesItsContentAndEverythingPreserved(t *testing.T) {
 	}
 }
 
-func TestTheLossReportNamesWhatALorebookFileCannotCarry(t *testing.T) {
+func TestLorebookLossesAreShown(t *testing.T) {
 	t.Parallel()
 	targets := testRegistry(t).OfferedFormats(format.CapabilitySubject{
 		Type: Type, OriginalFormat: ID,

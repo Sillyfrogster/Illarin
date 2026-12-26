@@ -27,7 +27,7 @@ func serve(t *testing.T, handler http.Handler, timeouts config.ServerTimeouts) s
 	return "http://" + listener.Addr().String()
 }
 
-func TestAConnectionThatNeverFinishesItsHeadersIsCutOff(t *testing.T) {
+func TestStalledConnectionIsCutOff(t *testing.T) {
 	t.Parallel()
 	base := serve(t, http.NotFoundHandler(), config.ServerTimeouts{
 		ReadHeader: 200 * time.Millisecond,
@@ -52,7 +52,7 @@ func TestAConnectionThatNeverFinishesItsHeadersIsCutOff(t *testing.T) {
 	}
 }
 
-func TestAnUploadArrivingSlowlyRunsToCompletion(t *testing.T) {
+func TestSlowUploadFinishes(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouterWith(t, 1<<20, api.Deadlines{
 		JSON:     300 * time.Millisecond,

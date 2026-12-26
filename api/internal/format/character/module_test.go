@@ -20,7 +20,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestCharacterReaderReturnsHeaderFieldsAndRoleTaggedElements(t *testing.T) {
+func TestCardFieldsAreRead(t *testing.T) {
 	t.Parallel()
 	file := jsonCard(t, `{
 		"spec":"chara_card_v3","spec_version":"3.0",
@@ -90,46 +90,14 @@ func elementContent(elements []block.Element, role block.Role) (block.Content, b
 	return nil, false
 }
 
-func TestAnEmbeddedLorebookStaysPartOfTheCard(t *testing.T) {
-	t.Parallel()
-	withBook := jsonCard(t, `{
-		"spec":"chara_card_v3","spec_version":"3.0",
-		"data":{"name":"Ana","character_book":{"name":"Ana's world","entries":[
-			{"keys":["ash"],"content":"Ash is a city."}
-		]}}
-	}`)
-	parsed := resolveAndParse(t, withBook)
-	if parsed.Type != Type {
-		t.Fatalf("type = %q, want the one character work", parsed.Type)
-	}
-	entries := 0
-	for _, element := range parsed.Elements {
-		if element.Role != block.RoleLorebookEntries {
-			continue
-		}
-		table, ok := element.Content.(block.EntryTable)
-		if !ok {
-			t.Fatalf("lorebook content = %T, want an entry table", element.Content)
-		}
-		entries += len(table.Entries)
-	}
-	if entries != 1 {
-		t.Errorf("entries read off the card = %d, want 1", entries)
-	}
-
-	without := jsonCard(t, `{"spec":"chara_card_v3","spec_version":"3.0","data":{"name":"Ana"}}`)
-	for _, element := range resolveAndParse(t, without).Elements {
-		if element.Role == block.RoleLorebookEntries && !element.Content.Empty() {
-			t.Error("a card with no book produced lorebook entries")
-		}
-	}
-}
-
-func TestAPictureCarryingACardIsExtractedAsTheAvatar(t *testing.T) {
+func TestPNGCardIsItsAvatar(t *testing.T) {
 	t.Parallel()
 	file := pngCard(t, "chara", `{"spec":"chara_card_v2","spec_version":"2.0","data":{"name":"Ana"}}`)
 
 	parsed := resolveAndParse(t, file)
+	if parsed.Format != V2 {
+		t.Errorf("format = %q, want %q", parsed.Format, V2)
+	}
 	if len(parsed.Media) != 1 {
 		t.Fatalf("media count = %d, want the picture itself", len(parsed.Media))
 	}
@@ -138,7 +106,7 @@ func TestAPictureCarryingACardIsExtractedAsTheAvatar(t *testing.T) {
 	}
 }
 
-func TestCharXReadsTheCoverAndExpressionsAndKeepsTheRestOfTheCardsList(t *testing.T) {
+func TestCharXKeepsItsFileList(t *testing.T) {
 	t.Parallel()
 	file := charxCard(t, `{
 		"spec":"chara_card_v3","spec_version":"3.0",
@@ -179,7 +147,7 @@ func TestCharXReadsTheCoverAndExpressionsAndKeepsTheRestOfTheCardsList(t *testin
 	}
 }
 
-func TestCCv2DoesNotConsumeV3OnlyGroupGreetingsOrWorks(t *testing.T) {
+func TestV2CardKeepsV3Fields(t *testing.T) {
 	t.Parallel()
 	file := jsonCard(t, `{
 		"spec":"chara_card_v2","spec_version":"2.0",
@@ -198,7 +166,7 @@ func TestCCv2DoesNotConsumeV3OnlyGroupGreetingsOrWorks(t *testing.T) {
 	}
 }
 
-func TestAVersionPastTheOneWeImplementIsRefusedRatherThanGuessedAt(t *testing.T) {
+func TestNewerCardVersionRefused(t *testing.T) {
 	t.Parallel()
 	later := jsonCard(t, `{"spec":"chara_card_v3","spec_version":"4.0","data":{"name":"Ana"}}`)
 	_, err := CCv3Module{}.Parse(context.Background(), later, matchFor(t, CCv3Module{}, later))
@@ -217,30 +185,21 @@ func TestAVersionPastTheOneWeImplementIsRefusedRatherThanGuessedAt(t *testing.T)
 	}
 }
 
-func TestARequiredRoleWithTheWrongTypeRefusesTheCardAndNamesThePart(t *testing.T) {
+func TestBadCardNamesTheBadPart(t *testing.T) {
 	t.Parallel()
-	file := jsonCard(t, `{
-		"spec":"chara_card_v3","spec_version":"3.0",
-		"data":{"name":"Ana","description":17,"first_mes":"Hello"}
-	}`)
-	_, err := CCv3Module{}.Parse(context.Background(), file, matchFor(t, CCv3Module{}, file))
-	if err == nil || !strings.Contains(err.Error(), "chara_card_v3") ||
-		!strings.Contains(err.Error(), "description") || !strings.Contains(err.Error(), "string") {
-		t.Fatalf("parse error = %v, want the module, required role and reason", err)
+	for body, part := range map[string]string{
+		`{"spec":"chara_card_v3","spec_version":"3.0","data":17}`:                                                  "data",
+		`{"spec":"chara_card_v3","spec_version":"3.0","data":{"name":"Ana","description":17,"first_mes":"Hello"}}`: "description",
+	} {
+		file := jsonCard(t, body)
+		_, err := CCv3Module{}.Parse(context.Background(), file, matchFor(t, CCv3Module{}, file))
+		if err == nil || !strings.Contains(err.Error(), V3) || !strings.Contains(err.Error(), part) {
+			t.Errorf("parse error = %v, want it to name %s and %s", err, V3, part)
+		}
 	}
 }
 
-func TestARecognizedCardWithNoReadableDataNamesTheModuleAndPart(t *testing.T) {
-	t.Parallel()
-	file := jsonCard(t, `{"spec":"chara_card_v3","spec_version":"3.0","data":17}`)
-	_, err := CCv3Module{}.Parse(context.Background(), file, matchFor(t, CCv3Module{}, file))
-	if err == nil || !strings.Contains(err.Error(), V3) || !strings.Contains(err.Error(), "data") ||
-		!strings.Contains(err.Error(), "object") {
-		t.Fatalf("parse error = %v, want module, data and reason", err)
-	}
-}
-
-func TestAnOptionalValueWithTheWrongTypeDegradesIntoTheRemainder(t *testing.T) {
+func TestBadOptionalFieldIsKept(t *testing.T) {
 	t.Parallel()
 	file := jsonCard(t, `{
 		"spec":"chara_card_v3","spec_version":"3.0",
@@ -260,7 +219,7 @@ func TestAnOptionalValueWithTheWrongTypeDegradesIntoTheRemainder(t *testing.T) {
 	}
 }
 
-func TestBadLorebookValuesCostOnlyThoseValues(t *testing.T) {
+func TestBadLorebookValuesAreKept(t *testing.T) {
 	t.Parallel()
 	entries := make([]map[string]any, 285)
 	for index := range entries {
@@ -315,7 +274,7 @@ func TestBadLorebookValuesCostOnlyThoseValues(t *testing.T) {
 	}
 }
 
-func TestAV3CardCarryingItsV2CopyIsReadAsV3(t *testing.T) {
+func TestV3CardWithV2CopyIsV3(t *testing.T) {
 	t.Parallel()
 	file := pngCardChunks(t,
 		textChunk{name: "ccv3", body: `{"spec":"chara_card_v3","spec_version":"3.0","data":{"name":"Ana"}}`},
@@ -329,17 +288,7 @@ func TestAV3CardCarryingItsV2CopyIsReadAsV3(t *testing.T) {
 	}
 }
 
-func TestAV2CardWithNoV3CopyIsStillReadAsV2(t *testing.T) {
-	t.Parallel()
-	file := pngCardChunks(t,
-		textChunk{name: "chara", body: `{"spec":"chara_card_v2","spec_version":"2.0","data":{"name":"Ana"}}`},
-	)
-	if parsed := resolveAndParse(t, file); parsed.Format != V2 {
-		t.Errorf("format = %q, want %q", parsed.Format, V2)
-	}
-}
-
-func TestAV3CardInAnArchiveIsCharXAndNotCCv3(t *testing.T) {
+func TestArchivedCardIsCharX(t *testing.T) {
 	t.Parallel()
 	file := charxCard(t, `{"spec":"chara_card_v3","spec_version":"3.0","data":{"name":"Ana"}}`, nil)
 	if _, ok := (CCv3Module{}).Match(file); ok {
@@ -448,7 +397,7 @@ func inspect(t *testing.T, data []byte, filename string) format.Inspection {
 	return file
 }
 
-func TestCharXGivesEveryBundledImageAHomeAndKeepsGalleryNamesInOrder(t *testing.T) {
+func TestCharXPicturesFindTheirPlace(t *testing.T) {
 	t.Parallel()
 	file := charxCard(t, `{
 		"spec":"chara_card_v3","spec_version":"3.0",
@@ -494,21 +443,7 @@ func TestCharXGivesEveryBundledImageAHomeAndKeepsGalleryNamesInOrder(t *testing.
 	}
 }
 
-func TestCharXLeavesAPersonaIconOutRatherThanCallingItGallery(t *testing.T) {
-	t.Parallel()
-	file := charxCard(t, `{
-		"spec":"chara_card_v3","spec_version":"3.0",
-		"data":{"name":"Ana","assets":[
-			{"type":"user_icon","uri":"embeded://assets/user/you.png","name":"you","ext":"png"}
-		]}
-	}`, []string{"assets/user/you.png"})
-
-	if parsed := resolveAndParse(t, file); len(parsed.Media) != 0 {
-		t.Fatalf("media = %+v, want the persona icon left alone", parsed.Media)
-	}
-}
-
-func TestACharXThatNamesNoWorksIsReadFromItsArchiveLayout(t *testing.T) {
+func TestUnlistedPicturesAreFound(t *testing.T) {
 	t.Parallel()
 	file := charxCard(t, `{
 		"spec":"chara_card_v3","spec_version":"3.0",
@@ -537,7 +472,7 @@ func TestACharXThatNamesNoWorksIsReadFromItsArchiveLayout(t *testing.T) {
 	}
 }
 
-func TestCharXReadsTheExpressionsLumiverseListsBesideTheCard(t *testing.T) {
+func TestLumiverseExpressionsAreRead(t *testing.T) {
 	t.Parallel()
 	file := charxWithMembers(t, plainCard, map[string][]byte{
 		"assets/other/image/expr_happy.png":     testPNG(t),

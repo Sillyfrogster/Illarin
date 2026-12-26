@@ -34,7 +34,7 @@ const samplePack = `{
 	"futureTop":"kept"
 }`
 
-func TestPackReadsItemsWithoutFetchingImagesAndWritesPreservedFieldsBack(t *testing.T) {
+func TestPackSurvivesRoundTrip(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, []byte(samplePack))
 	if parsed.Header.Name != "Archive companions" ||
@@ -72,7 +72,7 @@ func TestPackReadsItemsWithoutFetchingImagesAndWritesPreservedFieldsBack(t *test
 	}
 }
 
-func TestPackWithOnlyNarrativeAndUtilityItemsRoundTrips(t *testing.T) {
+func TestLoomOnlyPackSurvivesRoundTrip(t *testing.T) {
 	t.Parallel()
 	source := []byte(`{"packName":"Loom set","lumiaItems":[],"loomItems":[{"loomName":"Narrator","loomCategory":"Narrative Style","loomContent":"Tell the story."},{"loomName":"Helper","loomCategory":"Loom Utility","loomContent":"Keep notes."}]}`)
 	parsed := parse(t, source)
@@ -92,7 +92,7 @@ func TestPackWithOnlyNarrativeAndUtilityItemsRoundTrips(t *testing.T) {
 	}
 }
 
-func TestPackWritesIllarinCoverAndItemImages(t *testing.T) {
+func TestPackImagesPointToIllarin(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, []byte(samplePack))
 	records := packRecords(t, parsed)
@@ -123,7 +123,7 @@ func TestPackWritesIllarinCoverAndItemImages(t *testing.T) {
 	}
 }
 
-func TestMalformedOptionalFieldsRoundTripUntilTheirModeledValueChanges(t *testing.T) {
+func TestBadPackFieldsKeptUntilEdited(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, []byte(`{
 		"packName":"Archive companions",
