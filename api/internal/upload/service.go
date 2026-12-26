@@ -20,13 +20,14 @@ type Service struct {
 	store    storage.Store
 	settings work.UploadSettings
 	works    *work.Service
+	pictures PictureReader
 	now      func() time.Time
 }
 
-func NewService(pool *pgxpool.Pool, works *work.Service) *Service {
+func NewService(pool *pgxpool.Pool, works *work.Service, pictures PictureReader) *Service {
 	return &Service{
 		pool: pool, reg: works.Registry(), store: works.Store(),
-		settings: works.UploadSettings(), works: works, now: works.Now,
+		settings: works.UploadSettings(), works: works, pictures: pictures, now: works.Now,
 	}
 }
 

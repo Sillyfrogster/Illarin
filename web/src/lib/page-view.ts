@@ -213,3 +213,25 @@ export const addedTopics = (work: WorkDetail, name: string): Topic[] =>
       links: onlyLinks(text) || undefined,
       spot: guideSpot(id),
     }));
+
+const DRAWS = /<(div|details|table|section|span|font|style)\b/i;
+
+export function scriptEntry(one: Script, at: number): LoreEntry {
+  const name = tidy(one.name) || `Script ${at + 1}`;
+  return {
+    id: one.id ?? `script-${at}`,
+    name,
+    chapter: "Regex scripts",
+    keys: [],
+    on: one.enabled,
+    always: false,
+    tokens: 0,
+    text: "",
+    script: one,
+    gist: !one.replace.trim()
+      ? "Removes the text it finds."
+      : DRAWS.test(one.replace)
+        ? "Turns the text it finds into a styled panel."
+        : "Replaces the text it finds.",
+  };
+}

@@ -24,7 +24,7 @@ func TestEraseBeatsUploadInProgress(t *testing.T) {
 	if err != nil {
 		t.Fatalf("storage: %v", err)
 	}
-	service := NewService(pool, work.NewService(pool, registryWithModule(t, opaqueTestModule{}), store))
+	service := NewService(pool, work.NewService(pool, registryWithModule(t, opaqueTestModule{}), store), nil)
 	ownerID := uuid.New()
 	actorID := uuid.New()
 	if _, err := pool.Exec(ctx, `

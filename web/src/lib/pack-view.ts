@@ -10,6 +10,7 @@ import {
   type PageView,
   premiseOf,
   readable,
+  scriptEntry,
   type Topic,
   tokenCount,
 } from "./page-view";
@@ -25,17 +26,32 @@ export type Person = {
 export type PackView = PageView & {
   people: Person[];
   looms: LoreChapter[];
+  results: Record<string, string>;
   topics: Topic[];
 };
 
 export const PEOPLE = "Characters";
 
 type Loom = { loomName?: string; loomContent?: string; loomCategory?: string };
+type Tool = {
+  description?: string;
+  displayName?: string;
+  prompt?: string;
+  resultVariable?: string;
+  toolName?: string;
+};
+type PackScript = {
+  disabled?: boolean;
+  findRegex?: string;
+  flags?: string;
+  name?: string;
+  replaceString?: string;
+};
 
-const LOOMS = ["Narrative styles", "Utilities", "Retrofits"] as const;
+const LOOMS = ["Narrative styles", "Utilities", "Retrofits", "Tools"] as const;
 export type LoomKind = (typeof LOOMS)[number];
 
-const kindOf = (category = ""): LoomKind =>
+const kindOf = (category: string): LoomKind =>
   /style/i.test(category)
     ? "Narrative styles"
     : /retro/i.test(category)
@@ -67,7 +83,7 @@ export function packView(work: WorkDetail): PackView {
       return {
         id: `loom-${at}`,
         name: one.loomName?.trim() || "Unnamed",
-        chapter: kindOf(one.loomCategory),
+        chapter: kindOf(one.loomCategory ?? ""),
         keys: [],
         on: true,
         always: false,
@@ -77,9 +93,34 @@ export function packView(work: WorkDetail): PackView {
       };
     },
   );
+  const asked = (items?.loomTools ?? []) as Tool[];
+  const tools: LoreEntry[] = asked.map((one, at) => {
+    const text = (one.prompt ?? "").trim();
+    return {
+      id: `tool-${at}`,
+      name: one.displayName?.trim() || one.toolName?.trim() || "Unnamed",
+      chapter: "Tools",
+      keys: [],
+      on: true,
+      always: false,
+      tokens: tokenCount(text.length),
+      text,
+      gist: one.description?.trim() || gist(text),
+    };
+  });
+  const code = ((items?.regexScripts ?? []) as PackScript[])
+    .map((one) => ({
+      enabled: !one.disabled,
+      find: one.findRegex ?? "",
+      flags: one.flags,
+      name: one.name,
+      replace: one.replaceString ?? "",
+    }))
+    .filter((one) => one.find)
+    .map(scriptEntry);
   const looms = LOOMS.map((kind) => ({
     name: kind,
-    entries: loom.filter((one) => one.chapter === kind),
+    entries: [...loom, ...tools].filter((one) => one.chapter === kind),
   })).filter((one) => one.entries.length);
   const cast = people.map((one) => {
     const text = one.parts.map((part) => part.text).join("\n\n");
@@ -101,11 +142,16 @@ export function packView(work: WorkDetail): PackView {
     called: { one: "item", many: "items" },
     premise: premiseOf(work, name),
     lines: [],
-    lore: [...cast, ...looms.flatMap((one) => one.entries)],
+    lore: [...cast, ...looms.flatMap((one) => one.entries), ...code],
     captions: captionsOf(work),
     notes,
     people,
     looms,
+    results: Object.fromEntries(
+      asked.flatMap((one, at) =>
+        one.resultVariable ? [[`tool-${at}`, one.resultVariable]] : [],
+      ),
+    ),
     topics: [
       ...(notes ? [{ title: "", text: notes, spot: NOTES_SPOT }] : []),
       ...addedTopics(work, name),

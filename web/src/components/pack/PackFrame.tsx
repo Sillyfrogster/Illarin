@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Gallery } from "@/components/work-page/Gallery";
 import { type FrameParts, PageFrame } from "@/components/work-page/PageFrame";
 import type { Built, Parts } from "@/components/work-page/page-context";
+import { Scripts } from "@/components/work-page/Scripts";
 import { Topics, topicsName } from "@/components/work-page/Topics";
 import { type PackView, PEOPLE } from "@/lib/pack-view";
 import { FacePictures, Lineup } from "./Lineup";
@@ -24,7 +25,14 @@ function Pictures() {
 }
 
 export function PackFrame({ pack, ...frame }: FrameParts & { pack: PackView }) {
-  const pictures = frame.view.pictures.length;
+  const { start, view } = frame;
+  const faces = new Set(
+    pack.people.flatMap((one) => start.faces[one.id] ?? one.picture ?? []),
+  );
+  const pictures = view.pictures.filter(
+    (one, at) =>
+      !faces.has(one.id) && (start.top ? one.id !== start.top : at > 0),
+  ).length;
   const built = useMemo(() => {
     const sections: Built[] = [];
     if (pack.people.length)
@@ -36,13 +44,15 @@ export function PackFrame({ pack, ...frame }: FrameParts & { pack: PackView }) {
       });
     if (pack.looms.length)
       sections.push({ id: "loom", label: "Loom items", Draw: Loom });
+    if (pack.lore.some((one) => one.script))
+      sections.push({ id: "scripts", label: "Regex scripts", Draw: Scripts });
     if (pack.topics.length)
       sections.push({
         id: "guide",
         label: topicsName(pack.topics, NOTES),
         Draw: Notes,
       });
-    if (pictures > 1)
+    if (pictures)
       sections.push({ id: "gallery", label: "Gallery", Draw: Pictures });
     if (pack.lore.length)
       sections.push({ id: "use", label: "In Lumiverse", Draw: Use });

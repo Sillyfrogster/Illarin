@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Browser } from "@/components/work-page/Browser";
 import { EntryPreview } from "@/components/work-page/EntryPreview";
 import { usePage } from "@/components/work-page/page-context";
+import { ScriptReading } from "@/components/work-page/Scripts";
 import { Deal, Section } from "@/components/work-page/Section";
 import type { LoomKind } from "@/lib/pack-view";
 import type { LoreEntry } from "@/lib/page-view";
@@ -16,6 +17,7 @@ const ONE: Record<LoomKind, string> = {
   "Narrative styles": "Narrative style",
   Utilities: "Utility",
   Retrofits: "Retrofit",
+  Tools: "Tool",
 };
 
 export function Loom() {
@@ -57,12 +59,25 @@ export function Loom() {
 
 // an item is a prompt, so it is shown as written with its codes marked
 export function Reading({ entry }: { entry: LoreEntry }) {
-  const { people } = usePack();
+  const { people, results } = usePack();
   const person = people.find((one) => one.id === entry.id);
   if (person) return <Written parts={person.parts} />;
+  if (entry.script)
+    return <ScriptReading entry={entry} script={entry.script} />;
+  const result = results[entry.id];
   return (
     <>
       <p className="mt-3 text-ui text-mute">{ONE[entry.chapter as LoomKind]}</p>
+      {entry.chapter === "Tools" && entry.gist ? (
+        <p className="mt-7 text-ink/90">{entry.gist}</p>
+      ) : null}
+      {result ? (
+        <p className="mt-3 text-ink/90">
+          Its result fills in{" "}
+          <code className="text-ink">{`{{loomCouncilResult::${result}}}`}</code>{" "}
+          in your preset.
+        </p>
+      ) : null}
       <p className="reading mt-7 whitespace-pre-wrap text-ink/90">
         {entry.text.split(MARKS).map((part, at) =>
           at % 2 ? (

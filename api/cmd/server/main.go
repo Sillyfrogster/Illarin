@@ -28,6 +28,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
+	"github.com/Sillyfrogster/Illarin/api/internal/outside"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/Sillyfrogster/Illarin/api/internal/postgres"
 	"github.com/Sillyfrogster/Illarin/api/internal/secrets"
@@ -84,7 +85,7 @@ func run() error {
 	svc := work.NewServiceForSite(
 		pool, registry, blob, cfg.ProbeLimits, cfg.SiteURL, cfg.AccountStorageCapBytes,
 	)
-	uploads := upload.NewService(pool, svc)
+	uploads := upload.NewService(pool, svc, outside.NewPictures().Read)
 	recomputed, err := summary.RecomputeStaleFormats(runtimeContext, pool, registry)
 	if err != nil {
 		return fmt.Errorf("export summaries: %w", err)

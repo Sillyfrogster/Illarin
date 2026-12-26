@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Chapters } from "@/components/work-page/Browser";
-import { EntryPreview } from "@/components/work-page/EntryPreview";
 import { usePage } from "@/components/work-page/page-context";
+import { Scripts } from "@/components/work-page/Scripts";
 import { More, Section } from "@/components/work-page/Section";
 import type { LoreEntry } from "@/lib/page-view";
 import type { Drawn } from "@/lib/replies";
@@ -13,29 +13,7 @@ import { useReplies } from "./use-replies";
 
 const TALLEST = 620;
 const FIRST = 380;
-const LISTED = 6;
 const NONE: LoreEntry[] = [];
-
-export function Scripts() {
-  const { content, open } = usePage();
-  const scripts = content.lore.filter((one) => one.script);
-  return (
-    <Section id="scripts" title="Regex scripts">
-      <ul className="hand">
-        {scripts.slice(0, LISTED).map((one, place) => (
-          <EntryPreview entry={one} key={one.id} place={place} query="" />
-        ))}
-      </ul>
-      {scripts.length > LISTED ? (
-        <p className="mt-8">
-          <More onClick={() => open(scripts[LISTED].id)}>
-            {scripts.length - LISTED} more
-          </More>
-        </p>
-      ) : null}
-    </Section>
-  );
-}
 
 export function Reply() {
   const { content, editing, open, theme } = usePage();

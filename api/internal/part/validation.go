@@ -148,7 +148,7 @@ func contentItems(content Content) []any {
 		for _, item := range value.Records {
 			items = append(items, item)
 		}
-		for _, item := range value.LoomItems {
+		for _, item := range value.carried() {
 			items = append(items, item)
 		}
 	}

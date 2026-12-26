@@ -1,6 +1,7 @@
 package upload_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -10,17 +11,73 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	packformat "github.com/Sillyfrogster/Illarin/api/internal/format/pack"
+	"github.com/Sillyfrogster/Illarin/api/internal/outside"
+	"github.com/Sillyfrogster/Illarin/api/internal/upload"
 )
 
-func TestPackKeepsEditsAndImages(t *testing.T) {
-	t.Parallel()
+func packRegistry(t *testing.T) *format.Registry {
+	t.Helper()
 	registry := format.NewRegistry()
 	for _, module := range packformat.Modules() {
 		if err := registry.Register(module); err != nil {
 			t.Fatalf("register %s: %v", module.ID(), err)
 		}
 	}
-	r, session, works, _ := harness.NewVerifiedUploadRouterWithPool(t, registry)
+	return registry
+}
+
+func TestPackPicturesAreCopied(t *testing.T) {
+	t.Parallel()
+	r, session, works, _ := harness.NewVerifiedUploadRouterWithPool(t, packRegistry(t))
+	uploads := upload.NewService(works.Pool(), works, func(_ context.Context, address string, _ int64) ([]byte, string, error) {
+		if address != "https://images.example/selene.png" {
+			return nil, "", outside.ErrAddress
+		}
+		return apitest.PNG(t, 96, 96), "image/png", nil
+	})
+	metadata := apitest.ExampleMetadata("Night shift")
+	metadata["filename"] = "night-shift.json"
+	started := apitest.Send(t, r, apitest.Authorized(apitest.UploadRequest(t, metadata, []byte(`{
+		"packName":"Night shift","loomItems":[],"lumiaItems":[
+			{"lumiaName":"Selene","avatarUrl":"https://images.example/selene.png"},
+			{"lumiaName":"Ash","avatarUrl":"https://images.example/gone.png"},
+			{"lumiaName":"Bram","avatarUrl":"https://images.example/selene.png"}
+		]
+	}`)), session))
+	if started.Code != http.StatusAccepted {
+		t.Fatalf("upload = %d: %s", started.Code, started.Body.String())
+	}
+	if _, err := uploads.ProcessNextUpload(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var workID string
+	if err := works.Pool().QueryRow(t.Context(), `select id from works`).Scan(&workID); err != nil {
+		t.Fatal(err)
+	}
+	page := apitest.FetchStartedWork(t, r, session, workID)
+	if len(page.Media) != 1 {
+		t.Fatalf("pictures = %+v, want one kept once", page.Media)
+	}
+	download := apitest.Send(t, r, apitest.Authorized(
+		httptest.NewRequest(http.MethodGet, "/download/"+workID+"/"+packformat.ID, nil), session))
+	var document struct {
+		Items []struct{ AvatarURL string } `json:"lumiaItems"`
+	}
+	if err := json.Unmarshal(download.Body.Bytes(), &document); err != nil || len(document.Items) != 3 {
+		t.Fatalf("download = %s", download.Body.String())
+	}
+	kept := "/media/" + page.Media[0].ID + "/"
+	if !strings.HasPrefix(document.Items[0].AvatarURL, kept) || !strings.HasPrefix(document.Items[2].AvatarURL, kept) {
+		t.Errorf("addresses = %+v, want the copy", document.Items)
+	}
+	if document.Items[1].AvatarURL != "https://images.example/gone.png" {
+		t.Errorf("address = %q, want the link kept", document.Items[1].AvatarURL)
+	}
+}
+
+func TestPackKeepsEditsAndImages(t *testing.T) {
+	t.Parallel()
+	r, session, works, _ := harness.NewVerifiedUploadRouterWithPool(t, packRegistry(t))
 	metadata := apitest.ExampleMetadata("Archive companions")
 	metadata["filename"] = "companions.json"
 	metadata["_keepDraft"] = true

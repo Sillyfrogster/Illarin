@@ -3,6 +3,7 @@ package part
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 )
@@ -17,9 +18,16 @@ type RecordList struct {
 	Schema    RecordSchema      `json:"schema"`
 	Records   []LumiaRecord     `json:"records"`
 	LoomItems []json.RawMessage `json:"loomItems,omitempty"`
+	LoomTools []json.RawMessage `json:"loomTools,omitempty"`
+	Scripts   []json.RawMessage `json:"regexScripts,omitempty"`
 }
 
-func (list RecordList) Empty() bool { return len(list.Records) == 0 && len(list.LoomItems) == 0 }
+func (list RecordList) Empty() bool { return len(list.Records) == 0 && len(list.carried()) == 0 }
+
+// everything in the file that is shown and never edited
+func (list RecordList) carried() []json.RawMessage {
+	return slices.Concat(list.LoomItems, list.LoomTools, list.Scripts)
+}
 
 type LumiaRecord struct {
 	ID               uuid.UUID  `json:"id"`
@@ -37,6 +45,8 @@ func decodeRecordList(raw json.RawMessage) (Content, error) {
 	var incoming struct {
 		Schema    *RecordSchema     `json:"schema"`
 		LoomItems []json.RawMessage `json:"loomItems"`
+		LoomTools []json.RawMessage `json:"loomTools"`
+		Scripts   []json.RawMessage `json:"regexScripts"`
 		Records   *[]struct {
 			ID               uuid.UUID  `json:"id,omitempty"`
 			LumiaName        *string    `json:"lumiaName"`
@@ -79,7 +89,10 @@ func decodeRecordList(raw json.RawMessage) (Content, error) {
 			Version: *item.Version,
 		}
 	}
-	return RecordList{Schema: *incoming.Schema, Records: records, LoomItems: incoming.LoomItems}, nil
+	return RecordList{
+		Schema: *incoming.Schema, Records: records,
+		LoomItems: incoming.LoomItems, LoomTools: incoming.LoomTools, Scripts: incoming.Scripts,
+	}, nil
 }
 
 func decodeStoredRecordList(raw json.RawMessage) (Content, error) {

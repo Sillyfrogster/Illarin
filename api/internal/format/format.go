@@ -32,6 +32,14 @@ type Parsed struct {
 	Remainder      []Remainder
 	PrivatePrompts []PrivatePrompt
 	Readme         *Readme
+	LinkedPictures []LinkedPicture
+}
+
+// Field names the kept value that holds the link
+type LinkedPicture struct {
+	ItemID  uuid.UUID
+	Address string
+	Field   string
 }
 
 // Readme is the README a repository shows, with the archive folder the repository sits in and the README's own folder inside it.

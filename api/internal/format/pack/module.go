@@ -69,7 +69,7 @@ func (Module) Declaration() format.Declaration {
 			PayloadBytes: part.MaxPayloadBytes, CollectionItems: part.MaxCollectionItems,
 			ItemBytes: part.MaxItemBytes,
 		},
-		ConsumedKeys:             []string{"packName", "packAuthor", "version", "lumiaItems"},
+		ConsumedKeys:             []string{"packName", "packAuthor", "version", "lumiaItems", "loomItems", "loomTools", "regexScripts"},
 		Preservation:             format.PreservationDeclaration{Body: packNamespace},
 		TestedOriginalFormats:    []string{ID, format.OriginalFormatIllarin, format.OriginalFormatV1},
 		PreservesOriginalFormats: []string{format.OriginalFormatV1},
@@ -112,7 +112,11 @@ func (Module) Parse(
 		return format.Parsed{}, format.MalformedInput(fmt.Errorf("%s items: loomItems must be a list", ID))
 	}
 	delete(source, "loomItems")
-	if len(records) == 0 && len(loomItems) == 0 {
+	list := part.RecordList{
+		Schema: part.LumiaRecordSchema, Records: records, LoomItems: loomItems,
+		LoomTools: takeCarried(source, "loomTools"), Scripts: takeCarried(source, "regexScripts"),
+	}
+	if list.Empty() {
 		return format.Parsed{}, format.MalformedInput(fmt.Errorf("%s items: at least one item is required", ID))
 	}
 	if len(unread) > 0 {
@@ -120,12 +124,34 @@ func (Module) Parse(
 	}
 	element := part.Part{
 		ID: uuid.New(), Type: part.TypeRecordList, Role: part.RolePackItems,
-		Content: part.RecordList{Schema: part.LumiaRecordSchema, Records: records, LoomItems: loomItems},
+		Content: list,
 	}
 	return format.Parsed{
 		Type: Type, Format: ID, Header: header, Parts: []part.Part{element},
-		Remainder: remainder(source, leftovers),
+		Remainder: remainder(source, leftovers), LinkedPictures: linkedPictures(records, leftovers),
 	}, nil
+}
+
+func takeCarried(source map[string]json.RawMessage, key string) []json.RawMessage {
+	var found []json.RawMessage
+	if json.Unmarshal(source[key], &found) != nil || len(found) == 0 {
+		return nil
+	}
+	delete(source, key)
+	return found
+}
+
+func linkedPictures(
+	records []part.LumiaRecord, leftovers map[uuid.UUID]map[string]json.RawMessage,
+) []format.LinkedPicture {
+	var linked []format.LinkedPicture
+	for _, record := range records {
+		var address string
+		if json.Unmarshal(leftovers[record.ID]["avatarUrl"], &address) == nil && address != "" {
+			linked = append(linked, format.LinkedPicture{ItemID: record.ID, Address: address, Field: "avatarUrl"})
+		}
+	}
+	return linked
 }
 
 func readItems(rawItems []json.RawMessage) (
@@ -232,6 +258,12 @@ func (Module) Write(_ context.Context, work format.ExportWork) (format.MainFile,
 		if list, isList := content.(part.RecordList); isList && list.Schema == part.LumiaRecordSchema {
 			if len(list.LoomItems) > 0 {
 				body["loomItems"] = keys.Must(list.LoomItems)
+			}
+			if len(list.LoomTools) > 0 {
+				body["loomTools"] = keys.Must(list.LoomTools)
+			}
+			if len(list.Scripts) > 0 {
+				body["regexScripts"] = keys.Must(list.Scripts)
 			}
 			for _, record := range list.Records {
 				fields := map[string]json.RawMessage{

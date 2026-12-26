@@ -78,7 +78,7 @@ func startFixture(t *testing.T, repository *fakeRepository) (*upload.GitHubRelea
 	if err := pool.QueryRow(t.Context(), `select id from users where username = $1`, handle).Scan(&owner); err != nil {
 		t.Fatal(err)
 	}
-	service := upload.NewGitHubReleases(upload.NewService(pool, works), version.NewService(pool, works), apitest.ProofKey, repository.client())
+	service := upload.NewGitHubReleases(upload.NewService(pool, works, apitest.NoPictures), version.NewService(pool, works), apitest.ProofKey, repository.client())
 	return service, owner, pool, router, session
 }
 

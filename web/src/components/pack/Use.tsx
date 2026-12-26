@@ -7,7 +7,7 @@ import { usePack } from "./pack-context";
 
 const COUNT = new Intl.NumberFormat("en-US");
 
-const LOOM: Record<LoomKind, { code: string; what: string }> = {
+const LOOM: Record<LoomKind, { code?: string; what: string }> = {
   "Narrative styles": {
     code: "{{loomStyle}}",
     what: "They set how replies are written.",
@@ -20,10 +20,14 @@ const LOOM: Record<LoomKind, { code: string; what: string }> = {
     code: "{{loomRetrofits}}",
     what: "They change or add to what is already in the prompt.",
   },
+  Tools: {
+    what: "The council members you give them to use them before each reply.",
+  },
 };
 
 export function Use() {
-  const { looms, people } = usePack();
+  const { looms, lore, people } = usePack();
+  const scripts = lore.filter((one) => one.script).length;
   return (
     <Section id="use" title="In Lumiverse">
       <dl className="runs">
@@ -47,11 +51,26 @@ export function Use() {
             }
             total={entries.length}
           >
-            {LOOM[name as LoomKind].what} The ones you select fill in{" "}
-            <code className="text-ink">{LOOM[name as LoomKind].code}</code> in
-            your preset.
+            {LOOM[name as LoomKind].what}
+            {LOOM[name as LoomKind].code ? (
+              <>
+                {" "}
+                The ones you select fill in{" "}
+                <code className="text-ink">{LOOM[name as LoomKind].code}</code>{" "}
+                in your preset.
+              </>
+            ) : null}
           </Row>
         ))}
+        {scripts ? (
+          <Row
+            label={scripts === 1 ? "Regex script" : "Regex scripts"}
+            total={scripts}
+          >
+            They change text in your chats. You find them in a folder with the
+            pack’s name.
+          </Row>
+        ) : null}
       </dl>
     </Section>
   );

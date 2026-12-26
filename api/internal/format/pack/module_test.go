@@ -74,7 +74,7 @@ func TestPackSurvivesRoundTrip(t *testing.T) {
 
 func TestLoomOnlyPackSurvivesRoundTrip(t *testing.T) {
 	t.Parallel()
-	source := []byte(`{"packName":"Loom set","lumiaItems":[],"loomItems":[{"loomName":"Narrator","loomCategory":"Narrative Style","loomContent":"Tell the story."},{"loomName":"Helper","loomCategory":"Loom Utility","loomContent":"Keep notes."}]}`)
+	source := []byte(`{"packName":"Loom set","lumiaItems":[],"loomItems":[{"loomName":"Narrator","loomCategory":"Narrative Style","loomContent":"Tell the story."},{"loomName":"Helper","loomCategory":"Loom Utility","loomContent":"Keep notes."}],"loomTools":[{"toolName":"count_stairs","inputSchema":{"type":"object"}}],"regexScripts":[{"name":"Blue ink","findRegex":"ink"}]}`)
 	parsed := parse(t, source)
 	if len(packRecords(t, parsed).Records) != 0 {
 		t.Fatal("Loom entries became Lumia records")
@@ -86,6 +86,11 @@ func TestLoomOnlyPackSurvivesRoundTrip(t *testing.T) {
 	}
 	if err := json.Unmarshal(source, &want); err != nil {
 		t.Fatal(err)
+	}
+	for _, key := range []string{"loomTools", "regexScripts"} {
+		if !bytes.Equal(got[key], want[key]) {
+			t.Errorf("%s = %s, want %s", key, got[key], want[key])
+		}
 	}
 	if !bytes.Equal(got["loomItems"], want["loomItems"]) {
 		t.Fatalf("Loom entries changed: %s", got["loomItems"])

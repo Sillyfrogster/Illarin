@@ -27,7 +27,7 @@ func newTestServiceWithRegistry(t *testing.T, registry *format.Registry) (*Servi
 	if err != nil {
 		t.Fatalf("storage: %v", err)
 	}
-	return NewService(pool, work.NewService(pool, registry, blob)), pool
+	return NewService(pool, work.NewService(pool, registry, blob), nil), pool
 }
 
 func registryWithModule(t *testing.T, module format.Module) *format.Registry {

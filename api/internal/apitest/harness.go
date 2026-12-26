@@ -148,7 +148,7 @@ func NewServicesWithSends(
 	sends := connect.NewSends(pool, works, apps, settings)
 	versions := version.NewService(pool, works)
 	pages := page.NewService(pool, works)
-	uploads := upload.NewService(pool, works)
+	uploads := upload.NewService(pool, works, NoPictures)
 	return Services{
 		Works:          works,
 		Pages:          pages,
@@ -182,7 +182,7 @@ func NewServicesOver(
 	sends := NewSendsService(pool, works, apps)
 	versions := version.NewService(pool, works)
 	pages := page.NewService(pool, works)
-	uploads := upload.NewService(pool, works)
+	uploads := upload.NewService(pool, works, NoPictures)
 	return Services{
 		Works:          works,
 		Pages:          pages,

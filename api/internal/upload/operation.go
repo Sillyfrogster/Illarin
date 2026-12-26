@@ -292,6 +292,9 @@ func (s *Service) ProcessNextUpload(ctx context.Context) (bool, error) {
 			return true, s.finishUploadFailure(ctx, job, format.FailureInternal)
 		}
 	}
+	if read, err = s.copyLinkedPictures(ctx, job.OwnerID, read); err != nil {
+		return true, s.finishUploadFailure(ctx, job, format.FailureInternal)
+	}
 
 	prepared, err := s.prepareUpload(ctx, job, read)
 	if errors.Is(err, errWrongType) {

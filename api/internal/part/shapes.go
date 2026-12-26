@@ -102,6 +102,7 @@ const (
 
 type RecordListContent struct {
 	LoomItems []json.RawMessage `json:"loomItems,omitempty"`
+	LoomTools []json.RawMessage `json:"loomTools,omitempty"`
 	Records   []struct {
 		AuthorName       string                                 `json:"authorName"`
 		AvatarUrl        *uuid.UUID                             `json:"avatarUrl,omitempty"`
@@ -113,7 +114,8 @@ type RecordListContent struct {
 		LumiaPersonality string                                 `json:"lumiaPersonality"`
 		Version          int                                    `json:"version"`
 	} `json:"records"`
-	Schema RecordListContentSchema `json:"schema" tstype:"'lumia',required"`
+	RegexScripts []json.RawMessage       `json:"regexScripts,omitempty"`
+	Schema       RecordListContentSchema `json:"schema" tstype:"'lumia',required"`
 }
 
 type RecordListContentRecordsGenderIdentity int

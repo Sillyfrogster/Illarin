@@ -32,7 +32,7 @@ func TestRefusedUploadReleasesFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("storage: %v", err)
 	}
-	service := NewService(pool, work.NewService(pool, format.NewRegistry(), blobs))
+	service := NewService(pool, work.NewService(pool, format.NewRegistry(), blobs), nil)
 	operation, err := service.AcceptUpload(context.Background(), UploadInput{
 		OwnerID: ownerID, Filename: "mystery.bundle", File: bytes.NewReader([]byte("mystery")),
 	})
@@ -98,7 +98,7 @@ func TestSlowUploadMakesOneWork(t *testing.T) {
 		t.Fatalf("register module: %v", err)
 	}
 	settings := work.DefaultUploadSettings()
-	service := NewService(pool, work.NewServiceWithUploadSettings(pool, registry, blobs, settings))
+	service := NewService(pool, work.NewServiceWithUploadSettings(pool, registry, blobs, settings), nil)
 	name := "Leased card"
 	_, err = service.AcceptUpload(context.Background(), UploadInput{
 		OwnerID: ownerID, Filename: "leased.json", File: bytes.NewReader([]byte(`{"value":true}`)),

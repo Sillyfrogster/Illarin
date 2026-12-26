@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Sillyfrogster/Illarin/api/internal/outside"
 	"github.com/Sillyfrogster/Illarin/api/internal/upload"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/gin-gonic/gin"
@@ -197,9 +198,14 @@ func UploadedImageID(
 	return picture.ID
 }
 
+// tests never read from another site
+func NoPictures(context.Context, string, int64) ([]byte, string, error) {
+	return nil, "", outside.ErrAddress
+}
+
 // Uploads reads files in over the same database and store as works
 func Uploads(works *work.Service) *upload.Service {
-	return upload.NewService(works.Pool(), works)
+	return upload.NewService(works.Pool(), works, NoPictures)
 }
 
 // OriginalFileRequest uploads file as a new version of the work

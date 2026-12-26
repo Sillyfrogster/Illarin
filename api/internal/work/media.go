@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
@@ -28,6 +29,7 @@ const (
 	MediaAvatar    = mediaproc.Avatar
 	MediaGallery   = mediaproc.Gallery
 	MediaAvatarAlt = mediaproc.AvatarAlt
+	MediaPackItem  = mediaproc.PackItem
 )
 
 type Media struct {
@@ -256,6 +258,42 @@ func (s *Service) PrepareExtractedMedia(
 		}
 	}
 	return prepared, nil
+}
+
+func (s *Service) PrepareMedia(ctx context.Context, file io.Reader, role MediaRole) (PreparedMedia, error) {
+	stored, image, err := s.media.Accept(ctx, file)
+	if err != nil {
+		return PreparedMedia{}, err
+	}
+	return PreparedMedia{
+		ID: uuid.New(), BlobID: stored.ID, Role: role, Width: image.Width, Height: image.Height,
+	}, nil
+}
+
+// a file downloaded here links to smaller copies of kept pictures
+func (s *Service) OwnPicture(ctx context.Context, ownerID uuid.UUID, address string, role MediaRole) (*PreparedMedia, error) {
+	rest, here := strings.CutPrefix(address, s.siteURL+"/media/")
+	if !here {
+		return nil, nil
+	}
+	name, _, _ := strings.Cut(rest, "/")
+	id, err := uuid.Parse(name)
+	if err != nil {
+		return nil, nil
+	}
+	found := PreparedMedia{ID: uuid.New(), Role: role}
+	err = s.pool.QueryRow(ctx, `
+		select media.blob_id, media.width, media.height
+		  from work_media media join works work on work.id = media.work_id
+		 where media.id = $1 and work.owner_id = $2 and media.blob_id is not null
+	`, id, ownerID).Scan(&found.BlobID, &found.Width, &found.Height)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("find a picture already kept: %w", err)
+	}
+	return &found, nil
 }
 
 func localImageReadFailure(err error) bool {

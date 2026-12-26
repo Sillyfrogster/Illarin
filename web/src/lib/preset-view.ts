@@ -15,20 +15,14 @@ import {
   plain,
   premiseOf,
   readable,
+  scriptEntry,
   type Topic,
   tokenCount,
 } from "./page-view";
 import { nameSlot } from "./preset-slots";
 import { mightDraw } from "./replies";
 import type { Spot } from "./text-spot";
-import {
-  element,
-  fill,
-  type Script,
-  scripts,
-  shortName,
-  tidy,
-} from "./work-view";
+import { element, fill, scripts, shortName, tidy } from "./work-view";
 
 export type PresetView = PageView & {
   guide: Topic[];
@@ -404,28 +398,6 @@ function settingsOf(work: WorkDetail): PresetView["settings"] {
       value: `${effort[0].toUpperCase()}${effort.slice(1)}`,
     });
   return listed;
-}
-
-const DRAWS = /<(div|details|table|section|span|font|style)\b/i;
-
-function scriptEntry(one: Script, at: number): LoreEntry {
-  const name = tidy(one.name) || `Script ${at + 1}`;
-  return {
-    id: one.id ?? `script-${at}`,
-    name,
-    chapter: "Regex scripts",
-    keys: [],
-    on: one.enabled,
-    always: false,
-    tokens: 0,
-    text: "",
-    script: one,
-    gist: !one.replace.trim()
-      ? "Removes the text it finds."
-      : DRAWS.test(one.replace)
-        ? "Turns the text it finds into a styled panel."
-        : "Replaces the text it finds.",
-  };
 }
 
 const manual = (text: string) =>

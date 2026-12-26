@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Gallery } from "@/components/work-page/Gallery";
 import { type FrameParts, PageFrame } from "@/components/work-page/PageFrame";
 import type { Built, Parts } from "@/components/work-page/page-context";
+import { Scripts } from "@/components/work-page/Scripts";
 import { topicsName } from "@/components/work-page/Topics";
 import type { PresetView } from "@/lib/preset-view";
 import { GUIDE, Guide } from "./Guide";
@@ -12,7 +13,7 @@ import { Options } from "./Options";
 import { Prompts } from "./Prompts";
 import { type Preset, PresetProvider } from "./preset-context";
 import { Reading } from "./Reading";
-import { Reply, Scripts } from "./Reply";
+import { Reply } from "./Reply";
 import { Settings } from "./Settings";
 
 const NONE: Parts = { title: "", all: [] };
