@@ -39,7 +39,7 @@ func (h *Handlers) SignUp(c *gin.Context) {
 		return
 	}
 
-	input := SignUpInput{Email: request.Email, Password: request.Password, Handle: request.Handle, Device: device(c)}
+	input := SignUpInput{Email: request.Email, Password: request.Password, Handle: request.Handle, Adult: request.Adult, Device: device(c)}
 	if request.App != nil {
 		input.App = *request.App
 	}
@@ -168,6 +168,7 @@ func (h *Handlers) BeginDiscord(c *gin.Context) {
 		ReturnTo: api.QueryText[string](q, "returnTo"),
 		App:      api.QueryText[string](q, "app"),
 		Nsfw:     api.QueryText[string](q, "nsfw"),
+		Adult:    api.QueryFlag(q, "adult"),
 	}
 	if q.Refused(c) {
 		return
@@ -187,7 +188,7 @@ func (h *Handlers) BeginDiscord(c *gin.Context) {
 		nsfw = NSFWPreference(*params.Nsfw)
 	}
 	token := api.SessionToken(c)
-	authorization, err := h.accounts.BeginDiscord(c.Request.Context(), token, intent, app, nsfw)
+	authorization, err := h.accounts.BeginDiscord(c.Request.Context(), token, intent, app, nsfw, params.Adult != nil && *params.Adult)
 	var field FieldError
 	if errors.As(err, &field) {
 		api.Refuse(c, http.StatusBadRequest, field.Message)
@@ -317,7 +318,7 @@ func (h *Handlers) GetSession(c *gin.Context) {
 		api.SetSession(c, api.SessionToken(c), expires)
 	}
 	user := toAPIAccount(*current)
-	state := SessionState{User: &user, Writer: writer, DisplayName: own.DisplayName, ClosesAt: current.ClosesAt, TwoStep: current.TwoStep}
+	state := SessionState{User: &user, Writer: writer, DisplayName: own.DisplayName, ClosesAt: current.ClosesAt, TwoStep: current.TwoStep, Adult: current.Adult}
 	if held := current.Lock; held != nil {
 		state.Lock = &AccountLock{Closed: held.Closed, Reason: held.Reason, Until: held.Until, MayCopy: held.MayCopy}
 	}

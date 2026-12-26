@@ -28,8 +28,16 @@ func ReaderNSFWPreference(
 		api.Fail(c, err, "could not read the content preference")
 		return "", false
 	}
+	if current, err := api.Current(c); err == nil && current == nil {
+		if answer, err := c.Cookie(AdultCookie); err == nil && answer == "no" {
+			return work.NSFWHidden, true
+		}
+	}
 	return work.NSFWPreference(preference), true
 }
+
+// AdultCookie remembers whether a signed-out visitor said they are 18 or older
+const AdultCookie = "illarin_adult"
 
 // AppCookie remembers a signed-out reader's app preference in their browser
 const AppCookie = "illarin_app"

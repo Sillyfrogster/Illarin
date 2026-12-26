@@ -52,5 +52,6 @@ func Register(routes api.Routes, h *Handlers) {
 	routes.Handle(http.MethodPost, "/v1/account/two-step/codes", d.JSON, h.NewBackupCodes)
 	routes.Handle(http.MethodPost, "/v1/account/closing", d.JSON, h.CloseAccount)
 	routes.Handle(http.MethodDelete, "/v1/account/closing", d.JSON, h.KeepAccount)
+	routes.Handle(http.MethodPut, "/v1/account/age", d.JSON, h.AnswerAge)
 	registerAliases(routes, h)
 }

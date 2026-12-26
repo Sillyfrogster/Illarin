@@ -155,3 +155,39 @@ func (h *Handlers) KeepAccount(c *gin.Context) {
 	}
 	c.Status(http.StatusNoContent)
 }
+
+func (h *Handlers) AnswerAge(c *gin.Context) {
+	current, err := api.Current(c)
+	if err != nil {
+		api.Fail(c, err, "Your answer wasn't saved. Try again.")
+		return
+	}
+	if current == nil {
+		api.Refuse(c, http.StatusUnauthorized, "Sign in to answer.")
+		return
+	}
+	if current.Lock != nil && current.Lock.Closed {
+		api.RefuseLocked(c, *current.Lock)
+		return
+	}
+	var request AgeRequest
+	if err := c.ShouldBindJSON(&request); err != nil || request.Adult == nil {
+		api.Refuse(c, http.StatusBadRequest, "Send the answer as JSON.")
+		return
+	}
+	if *request.Adult {
+		err = h.accounts.ConfirmAge(c.Request.Context(), current.ID)
+	} else {
+		err = h.accounts.CloseUnderage(c.Request.Context(), *current)
+	}
+	switch {
+	case err == nil:
+		c.Status(http.StatusNoContent)
+	case errors.Is(err, ErrStaffAccount):
+		api.Refuse(c, http.StatusConflict, "Staff accounts can't be deleted. Ask an admin to remove your role first.")
+	case errors.Is(err, ErrAdult):
+		api.Refuse(c, http.StatusConflict, "You already said you're 18 or older. You can delete your account in Settings.")
+	default:
+		api.Fail(c, err, "Your answer wasn't saved. Try again.")
+	}
+}

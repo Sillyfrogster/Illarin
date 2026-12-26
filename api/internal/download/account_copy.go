@@ -42,7 +42,7 @@ const accountDetails = `
 		'handle', person.username, 'email', person.email, 'emailVerifiedAt', person.email_verified_at,
 		'createdAt', person.created_at, 'role', person.role,
 		'preferences', jsonb_build_object('app', person.app_preference, 'adultWorks', person.nsfw_preference),
-		'twoStepSince', person.two_step_since,
+		'twoStepSince', person.two_step_since, 'saidAdultAt', person.adult_since,
 		'discord', (select jsonb_agg(jsonb_build_object('id', subject, 'email', provider_email, 'connectedAt', created_at))
 			from oauth_identities where user_id = person.id),
 		'signedInDevices', (select jsonb_agg(jsonb_build_object('device', device, 'signedInAt', created_at, 'lastUsedAt', last_used_at) order by created_at)
@@ -273,11 +273,14 @@ func put(archive *zip.Writer, name string, body []byte) error {
 	return err
 }
 
-// copyOwner lets a suspended account in, and a closed one unless staff said it gets no copy
+// copyOwner lets in a suspended, closing or closed account, unless staff said it gets no copy
 func copyOwner(c *gin.Context) (api.Account, bool) {
 	current, err := api.Current(c)
-	if err == nil && current != nil && current.Lock != nil && current.Lock.Closed && current.Lock.MayCopy {
-		return *current, true
+	if err == nil && current != nil {
+		closed := current.Lock != nil && current.Lock.Closed
+		if closed && current.Lock.MayCopy || !closed && current.ClosesAt != nil {
+			return *current, true
+		}
 	}
 	return api.SignedInOrSuspended(c, "downloading your data")
 }

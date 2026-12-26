@@ -1525,8 +1525,8 @@ func (q *Queries) InsertOAuthIdentity(ctx context.Context, arg InsertOAuthIdenti
 }
 
 const insertOAuthState = `-- name: InsertOAuthState :exec
-insert into oauth_states (token_hash, intent, user_id, expires_at, app_preference, nsfw_preference)
-values ($1, $2, $3, $4, $5, $6)
+insert into oauth_states (token_hash, intent, user_id, expires_at, app_preference, nsfw_preference, adult)
+values ($1, $2, $3, $4, $5, $6, $7)
 `
 
 type InsertOAuthStateParams struct {
@@ -1536,6 +1536,7 @@ type InsertOAuthStateParams struct {
 	ExpiresAt      pgtype.Timestamptz
 	AppPreference  pgtype.Text
 	NsfwPreference pgtype.Text
+	Adult          bool
 }
 
 func (q *Queries) InsertOAuthState(ctx context.Context, arg InsertOAuthStateParams) error {
@@ -1546,6 +1547,7 @@ func (q *Queries) InsertOAuthState(ctx context.Context, arg InsertOAuthStatePara
 		arg.ExpiresAt,
 		arg.AppPreference,
 		arg.NsfwPreference,
+		arg.Adult,
 	)
 	return err
 }
@@ -3223,6 +3225,15 @@ func (q *Queries) SessionsForUser(ctx context.Context, userID pgtype.UUID) ([]Se
 	return items, nil
 }
 
+const setAdult = `-- name: SetAdult :exec
+update users set adult_since = coalesce(adult_since, now()) where id = $1
+`
+
+func (q *Queries) SetAdult(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, setAdult, id)
+	return err
+}
+
 const setAppPreferenceBySessionHash = `-- name: SetAppPreferenceBySessionHash :execrows
 update users u
    set app_preference = $1, updated_at = now()
@@ -3542,7 +3553,7 @@ func (q *Queries) TakeDownWork(ctx context.Context, arg TakeDownWorkParams) (Tak
 const takeOAuthState = `-- name: TakeOAuthState :one
 delete from oauth_states
  where token_hash = $1 and expires_at > now()
-returning intent, user_id, app_preference, nsfw_preference
+returning intent, user_id, app_preference, nsfw_preference, adult
 `
 
 type TakeOAuthStateRow struct {
@@ -3550,6 +3561,7 @@ type TakeOAuthStateRow struct {
 	UserID         pgtype.UUID
 	AppPreference  pgtype.Text
 	NsfwPreference pgtype.Text
+	Adult          bool
 }
 
 func (q *Queries) TakeOAuthState(ctx context.Context, tokenHash []byte) (TakeOAuthStateRow, error) {
@@ -3560,6 +3572,7 @@ func (q *Queries) TakeOAuthState(ctx context.Context, tokenHash []byte) (TakeOAu
 		&i.UserID,
 		&i.AppPreference,
 		&i.NsfwPreference,
+		&i.Adult,
 	)
 	return i, err
 }
@@ -4063,6 +4076,7 @@ select u.id, u.username, u.email, u.email_verified_at,
        u.role, u.closing_since,
        case when u.password_hash is null then false else true end as has_password,
        case when u.two_step_since is null then false else true end as two_step,
+       case when u.adult_since is null then false else true end as adult,
        exists (
            select 1 from oauth_identities oi
             where oi.user_id = u.id and oi.provider = 'discord'
@@ -4084,6 +4098,7 @@ type UserBySessionHashRow struct {
 	ClosingSince    pgtype.Timestamptz
 	HasPassword     bool
 	TwoStep         bool
+	Adult           bool
 	DiscordLinked   bool
 	LockClosed      pgtype.Bool
 	LockReason      pgtype.Text
@@ -4103,6 +4118,7 @@ func (q *Queries) UserBySessionHash(ctx context.Context, tokenHash []byte) (User
 		&i.ClosingSince,
 		&i.HasPassword,
 		&i.TwoStep,
+		&i.Adult,
 		&i.DiscordLinked,
 		&i.LockClosed,
 		&i.LockReason,

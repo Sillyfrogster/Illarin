@@ -436,6 +436,7 @@ type OauthState struct {
 	ExpiresAt      pgtype.Timestamptz
 	AppPreference  pgtype.Text
 	NsfwPreference pgtype.Text
+	Adult          bool
 }
 
 type PasswordResetToken struct {
@@ -747,6 +748,7 @@ type User struct {
 	TwoStepLastStep                int64
 	ClosingSince                   pgtype.Timestamptz
 	StaffSince                     pgtype.Timestamptz
+	AdultSince                     pgtype.Timestamptz
 }
 
 type Work struct {

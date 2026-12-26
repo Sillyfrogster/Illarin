@@ -442,6 +442,7 @@ select u.id, u.username, u.email, u.email_verified_at,
        u.role, u.closing_since,
        case when u.password_hash is null then false else true end as has_password,
        case when u.two_step_since is null then false else true end as two_step,
+       case when u.adult_since is null then false else true end as adult,
        exists (
            select 1 from oauth_identities oi
             where oi.user_id = u.id and oi.provider = 'discord'
@@ -484,6 +485,9 @@ update users
    set app_preference = sqlc.narg('app_preference')::text,
        nsfw_preference = coalesce(sqlc.narg('nsfw_preference')::text, nsfw_preference)
  where id = sqlc.arg('id');
+
+-- name: SetAdult :exec
+update users set adult_since = coalesce(adult_since, now()) where id = $1;
 
 -- name: VerificationByHash :one
 select user_id, email
@@ -667,13 +671,13 @@ update users
 returning id, username, email, email_verified_at;
 
 -- name: InsertOAuthState :exec
-insert into oauth_states (token_hash, intent, user_id, expires_at, app_preference, nsfw_preference)
-values ($1, $2, $3, $4, $5, $6);
+insert into oauth_states (token_hash, intent, user_id, expires_at, app_preference, nsfw_preference, adult)
+values ($1, $2, $3, $4, $5, $6, $7);
 
 -- name: TakeOAuthState :one
 delete from oauth_states
  where token_hash = $1 and expires_at > now()
-returning intent, user_id, app_preference, nsfw_preference;
+returning intent, user_id, app_preference, nsfw_preference, adult;
 
 -- name: LockOAuthIdentity :one
 select 1 from pg_advisory_xact_lock(

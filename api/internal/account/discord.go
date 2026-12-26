@@ -21,6 +21,7 @@ func (s *Service) BeginDiscord(
 	intent DiscordIntent,
 	app string,
 	nsfw NSFWPreference,
+	adult bool,
 ) (DiscordAuthorization, error) {
 	if s.discord == nil {
 		return DiscordAuthorization{}, ErrDiscordUnavailable
@@ -65,6 +66,7 @@ func (s *Service) BeginDiscord(
 		ExpiresAt:      timestamptz(expires),
 		AppPreference:  chosen.AppPreference,
 		NsfwPreference: chosen.NsfwPreference,
+		Adult:          adult,
 	}); err != nil {
 		return DiscordAuthorization{}, fmt.Errorf("store Discord sign-in state: %w", err)
 	}
@@ -108,7 +110,7 @@ func (s *Service) CompleteDiscord(
 		return result, err
 	}
 	chosen := db.SetNewAccountPreferencesParams{AppPreference: flow.AppPreference, NsfwPreference: flow.NsfwPreference}
-	result.Entry, result.Created, err = s.signInDiscord(ctx, profile, chosen, device)
+	result.Entry, result.Created, err = s.signInDiscord(ctx, profile, chosen, flow.Adult, device)
 	return result, err
 }
 
@@ -116,6 +118,7 @@ func (s *Service) signInDiscord(
 	ctx context.Context,
 	profile DiscordProfile,
 	chosen db.SetNewAccountPreferencesParams,
+	adult bool,
 	device string,
 ) (Entry, bool, error) {
 	tx, err := s.pool.Begin(ctx)
@@ -161,6 +164,11 @@ func (s *Service) signInDiscord(
 		return Entry{}, false, err
 	}
 
+	if adult {
+		if err := queries.SetAdult(ctx, userID); err != nil {
+			return Entry{}, false, fmt.Errorf("save the age answer: %w", err)
+		}
+	}
 	entry, err := s.admit(ctx, queries, current, device)
 	if err != nil {
 		return Entry{}, false, err

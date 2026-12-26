@@ -40,6 +40,7 @@ type SignUpInput struct {
 	Handle   string
 	App      string
 	NSFW     NSFWPreference
+	Adult    bool
 	Device   string
 }
 

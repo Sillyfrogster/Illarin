@@ -23,6 +23,7 @@ const (
 var (
 	ErrStaffAccount = errors.New("a staff account cannot be closed")
 	ErrNotClosing   = errors.New("account is not closing")
+	ErrAdult        = errors.New("the owner already said they are an adult")
 )
 
 // ErasedAt says when an account that is closing goes
@@ -36,6 +37,49 @@ func (s *Service) Close(ctx context.Context, current api.Account, password strin
 	if err := s.confirmPassword(ctx, current.ID, password); err != nil {
 		return time.Time{}, err
 	}
+	closes, err := s.close(ctx, current, true)
+	if err == nil {
+		s.Tell(ctx, current.ID, noticeClosing)
+	}
+	return closes, err
+}
+
+// CloseUnderage stays signed in, so the owner can still download their data
+func (s *Service) CloseUnderage(ctx context.Context, current api.Account) error {
+	if current.Role != api.RoleUser {
+		return ErrStaffAccount
+	}
+	if current.Adult {
+		return ErrAdult
+	}
+	if _, err := s.close(ctx, current, false); err != nil {
+		return err
+	}
+	s.Tell(ctx, current.ID, noticeUnderage)
+	return nil
+}
+
+// ConfirmAge also undoes a closing, which an earlier answer may have started
+func (s *Service) ConfirmAge(ctx context.Context, userID uuid.UUID) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin confirming age: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	queries, id := db.New(tx), uuidValue(userID)
+	if err := queries.SetAdult(ctx, id); err != nil {
+		return fmt.Errorf("save the age answer: %w", err)
+	}
+	if err := showWorks(ctx, queries, id); err != nil && !errors.Is(err, ErrNotClosing) {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit confirming age: %w", err)
+	}
+	return nil
+}
+
+func (s *Service) close(ctx context.Context, current api.Account, signOut bool) (time.Time, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("begin account closing: %w", err)
@@ -50,13 +94,14 @@ func (s *Service) Close(ctx context.Context, current api.Account, password strin
 	if err != nil {
 		return time.Time{}, err
 	}
-	if err := queries.DeleteSessionsForUser(ctx, id); err != nil {
-		return time.Time{}, fmt.Errorf("sign out every device: %w", err)
+	if signOut {
+		if err := queries.DeleteSessionsForUser(ctx, id); err != nil {
+			return time.Time{}, fmt.Errorf("sign out every device: %w", err)
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return time.Time{}, fmt.Errorf("commit account closing: %w", err)
 	}
-	s.Tell(ctx, current.ID, noticeClosing)
 	return since.Add(closingPeriod), nil
 }
 

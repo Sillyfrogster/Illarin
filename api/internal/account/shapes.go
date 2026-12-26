@@ -74,6 +74,10 @@ type CloseAccountRequest struct {
 	Password string `json:"password,omitempty"`
 }
 
+type AgeRequest struct {
+	Adult *bool `json:"adult" tstype:"boolean,required"`
+}
+
 type SignedInDevice struct {
 	Id         uuid.UUID `json:"id"`
 	Name       string    `json:"name"`
@@ -122,6 +126,7 @@ type RenameHandleRequest struct {
 type SessionState struct {
 	User        *Account     `json:"user" tstype:"Account | null,required"`
 	TwoStep     bool         `json:"twoStep"`
+	Adult       bool         `json:"adult"`
 	Writer      bool         `json:"writer"`
 	DisplayName string       `json:"displayName,omitempty"`
 	AvatarUrl   string       `json:"avatarUrl,omitempty"`
@@ -138,6 +143,7 @@ type SignUpRequest struct {
 	Email          string  `json:"email"`
 	Handle         string  `json:"handle"`
 	Password       string  `json:"password"`
+	Adult          bool    `json:"adult,omitempty"`
 	App            *string `json:"app,omitempty"`
 	NsfwPreference *string `json:"nsfwPreference,omitempty"`
 }
@@ -161,6 +167,7 @@ type BeginDiscordParams struct {
 	ReturnTo *string                   `json:"returnTo,omitempty"`
 	App      *string                   `json:"app,omitempty"`
 	Nsfw     *string                   `json:"nsfw,omitempty"`
+	Adult    *bool                     `json:"adult,omitempty"`
 }
 
 type CompleteDiscordParams struct {

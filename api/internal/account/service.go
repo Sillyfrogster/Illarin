@@ -191,6 +191,11 @@ func (s *Service) SignUp(ctx context.Context, in SignUpInput) (api.Account, stri
 	if err := queries.SetNewAccountPreferences(ctx, newAccountPreferences(row.ID, in.App, in.NSFW)); err != nil {
 		return api.Account{}, "", time.Time{}, fmt.Errorf("save preferences: %w", err)
 	}
+	if in.Adult {
+		if err := queries.SetAdult(ctx, row.ID); err != nil {
+			return api.Account{}, "", time.Time{}, fmt.Errorf("save the age answer: %w", err)
+		}
+	}
 	if err := queries.InsertEmailVerificationToken(ctx, db.InsertEmailVerificationTokenParams{
 		TokenHash: verificationHash,
 		UserID:    uuidValue(userID),
@@ -235,7 +240,7 @@ func (s *Service) Current(ctx context.Context, token string) (*api.Account, erro
 		ID: row.ID, Handle: row.Username, Email: row.Email, Verified: row.EmailVerifiedAt,
 		HasPassword: row.HasPassword, DiscordLinked: row.DiscordLinked, Role: api.Role(row.Role),
 	})
-	account.TwoStep = row.TwoStep
+	account.TwoStep, account.Adult = row.TwoStep, row.Adult
 	if row.ClosingSince.Valid {
 		closes := row.ClosingSince.Time.Add(closingPeriod)
 		account.ClosesAt = &closes

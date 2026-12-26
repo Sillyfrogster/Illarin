@@ -234,6 +234,26 @@ func TestClosingAnAccountHidesItsWorksAndKeepingItBringsThemBack(t *testing.T) {
 	}
 }
 
+func TestAgeAnswerClosesOrKeepsAccount(t *testing.T) {
+	t.Parallel()
+	pool, _, _, owner := securityStack(t)
+	kept := seedOwnedWork(t, pool, false)
+
+	owner.want(204, "PUT", "/v1/account/age", `{"adult":false}`)
+	if !owner.signedIn() || !workDeleted(t, pool, kept) {
+		t.Error("saying no should hide the works and leave the owner signed in to download their data")
+	}
+
+	owner.want(204, "PUT", "/v1/account/age", `{"adult":true}`)
+	if workDeleted(t, pool, kept) {
+		t.Error("saying yes afterwards should bring the works back")
+	}
+	owner.want(409, "PUT", "/v1/account/age", `{"adult":false}`)
+	if workDeleted(t, pool, kept) {
+		t.Error("an adult's account closed without a password")
+	}
+}
+
 func TestAClosedAccountIsRemovedOnlyAfterThirtyDays(t *testing.T) {
 	t.Parallel()
 	pool, _, _, owner := securityStack(t)

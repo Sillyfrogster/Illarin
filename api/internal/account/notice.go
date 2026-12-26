@@ -64,6 +64,11 @@ var (
 		Line:    "Your works and profile are hidden now and deleted in 30 days. Sign in before then to keep your account.",
 		Action:  "Keep my account", Path: "/sign-in?returnTo=%2Fsettings",
 	}
+	noticeUnderage = Notice{
+		Subject: "Your Illarin account will be deleted",
+		Line:    "Accounts are for people 18 and older. Your works and profile are hidden now and deleted in 30 days. Sign in before then to download your data.",
+		Action:  "Open Illarin", Path: "/sign-in",
+	}
 )
 
 // TellStaffTurnedOffTwoStep emails the owner after an admin turned off their two-step sign-in

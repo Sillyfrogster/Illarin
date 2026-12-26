@@ -16,6 +16,7 @@ type Account struct {
 	HasPassword   bool
 	Role          Role
 	TwoStep       bool
+	Adult         bool
 	ClosesAt      *time.Time
 	Lock          *Lock
 }
