@@ -31,7 +31,6 @@ function work(over: Partial<WorkDetail> = {}): WorkDetail {
     look: {},
     preview: "/media/aaaa/og/1",
     nsfwPreference: "blurred",
-    viewCount: 0,
     downloadCount: 0,
     sendCount: 0,
     ...over,

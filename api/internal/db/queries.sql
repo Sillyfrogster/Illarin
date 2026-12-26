@@ -38,8 +38,6 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        array(select offered.format ->> 'format'
                from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format))::text[] as formats,
        (select coalesce(sum(counted.count), 0) from work_day_counts counted
-         where counted.work_id = a.id and counted.kind = 'view')::int as view_count,
-       (select coalesce(sum(counted.count), 0) from work_day_counts counted
          where counted.work_id = a.id and counted.kind in ('download', 'send'))::int as download_count
   from works a
  cross join ranking
@@ -118,8 +116,6 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        array(select offered.format ->> 'format'
                from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format))::text[] as formats,
        (select coalesce(sum(counted.count), 0) from work_day_counts counted
-         where counted.work_id = a.id and counted.kind = 'view')::int as view_count,
-       (select coalesce(sum(counted.count), 0) from work_day_counts counted
          where counted.work_id = a.id and counted.kind in ('download', 'send'))::int as download_count
   from profile_featured_works featured
   join works a on a.id = featured.work_id
@@ -144,8 +140,6 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        a.visibility, a.taken_down_at, a.taken_down_reason,
        array(select offered.format ->> 'format'
                from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format))::text[] as formats,
-       (select coalesce(sum(counted.count), 0) from work_day_counts counted
-         where counted.work_id = a.id and counted.kind = 'view')::int as view_count,
        (select coalesce(sum(counted.count), 0) from work_day_counts counted
          where counted.work_id = a.id and counted.kind in ('download', 'send'))::int as download_count
   from profile_recommendations recommendation

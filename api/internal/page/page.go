@@ -54,7 +54,7 @@ type Detail struct {
 	EligibleApps          []string
 	InstallCapabilities   []string
 	Takedown              *Takedown
-	ViewCount             int
+	ViewCount             *int
 	DownloadCount         int
 	SendCount             int
 	FollowerCount         *int
@@ -129,13 +129,13 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 		}
 		found.DraftedChangesVersion = &version
 	}
-	var followers int
-	found.ViewCount, found.DownloadCount, found.SendCount, followers, err = lifetimeCounts(ctx, tx, id)
+	var views, followers int
+	views, found.DownloadCount, found.SendCount, followers, err = lifetimeCounts(ctx, tx, id)
 	if err != nil {
 		return Detail{}, err
 	}
 	if found.IsOwner {
-		found.FollowerCount = &followers
+		found.ViewCount, found.FollowerCount = &views, &followers
 	}
 	found.Downloads, err = summary.Offered(ctx, tx, id)
 	if err != nil {

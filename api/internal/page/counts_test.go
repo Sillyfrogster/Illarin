@@ -1,6 +1,7 @@
 package page_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -38,7 +39,15 @@ func TestAViewCountsOncePerReaderPerWorkPerUTCDayAndTheDaysSecretGoesWithIt(t *t
 	}
 	views := func(workID string) int {
 		t.Helper()
-		return apitest.FetchWorkPage(t, router, "/v1/works/"+workID).ViewCount
+		if public := apitest.FetchWorkPage(t, router, "/v1/works/"+workID).ViewCount; public != nil {
+			t.Fatalf("a reader was told the work has %d views", *public)
+		}
+		answer := apitest.Send(t, router, apitest.Authorized(httptest.NewRequest(http.MethodGet, "/v1/works/"+workID, nil), session))
+		var own apitest.WorkPageResponse
+		if err := json.Unmarshal(answer.Body.Bytes(), &own); err != nil || own.ViewCount == nil {
+			t.Fatalf("the owner was told no views: %v %s", err, answer.Body.String())
+		}
+		return *own.ViewCount
 	}
 
 	fromGateway(first, "198.51.100.7")

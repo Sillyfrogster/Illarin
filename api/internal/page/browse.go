@@ -69,7 +69,6 @@ type BrowseItem struct {
 	OwnerState string
 	Cover      *Cover
 	Takedown   *Takedown
-	Views      int
 	Downloads  int
 }
 
@@ -321,9 +320,9 @@ func (s *Service) browseItem(row db.BrowseWorksRow, ownProfile bool, preference 
 	item := BrowseItem{
 		ID: uuidFromPgtype(row.ID), Name: row.Name, Blurb: row.Blurb, Creator: row.Creator,
 		Type: row.Type, IsNSFW: boolFromPgtype(row.IsNsfw),
-		Tags:  detailTags(row.Tags),
-		Apps:  slices.DeleteFunc(format.AppsReading(row.Formats), func(id string) bool { return !format.KnownApp(id) }),
-		Views: int(row.ViewCount), Downloads: int(row.DownloadCount),
+		Tags:      detailTags(row.Tags),
+		Apps:      slices.DeleteFunc(format.AppsReading(row.Formats), func(id string) bool { return !format.KnownApp(id) }),
+		Downloads: int(row.DownloadCount),
 	}
 	if ownProfile {
 		switch {

@@ -247,10 +247,10 @@ func ToAPIBrowseWorks(found []BrowseItem) []BrowseWork {
 			Apps: item.Apps,
 			Id:   item.ID, Name: item.Name, Blurb: item.Blurb, Creator: item.Creator,
 			Type: BrowseWorkType(item.Type), IsNsfw: item.IsNSFW, Cover: cover,
-			Tags:       toAPITags(item.Tags),
-			OwnerState: ownerState,
-			Takedown:   toAPITakedown(item.Takedown),
-			ViewCount:  item.Views, DownloadCount: item.Downloads,
+			Tags:          toAPITags(item.Tags),
+			OwnerState:    ownerState,
+			Takedown:      toAPITakedown(item.Takedown),
+			DownloadCount: item.Downloads,
 		})
 	}
 	return items

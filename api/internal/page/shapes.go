@@ -91,7 +91,7 @@ type WorkDetail struct {
 	Follow                *notify.WorkFollow       `json:"follow,omitempty"`
 	Takedown              *WorkTakedown            `json:"takedown,omitempty"`
 	DraftedChangesVersion *int64                   `json:"draftedChangesVersion,omitempty"`
-	ViewCount             int                      `json:"viewCount"`
+	ViewCount             *int                     `json:"viewCount,omitempty"`
 	DownloadCount         int                      `json:"downloadCount"`
 	SendCount             int                      `json:"sendCount"`
 	FollowerCount         *int                     `json:"followerCount,omitempty"`
@@ -269,7 +269,6 @@ type BrowseWork struct {
 	OwnerState    *BrowseWorkOwnerState `json:"ownerState,omitempty"`
 	Tags          []WorkTag             `json:"tags"`
 	Takedown      *WorkTakedown         `json:"takedown,omitempty"`
-	ViewCount     int                   `json:"viewCount"`
 	DownloadCount int                   `json:"downloadCount"`
 }
 

@@ -35,7 +35,7 @@ type WorkPageResponse struct {
 	Look           json.RawMessage `json:"look"`
 	Preview        *string         `json:"preview"`
 	NSFWPreference string          `json:"nsfwPreference"`
-	ViewCount      int             `json:"viewCount"`
+	ViewCount      *int            `json:"viewCount"`
 	DownloadCount  int             `json:"downloadCount"`
 	SendCount      int             `json:"sendCount"`
 	FollowerCount  *int            `json:"followerCount"`
@@ -61,7 +61,6 @@ func FetchWorkPage(t *testing.T, r http.Handler, path string) WorkPageResponse {
 type ListedWork struct {
 	ID            string `json:"id"`
 	Name          string `json:"name"`
-	ViewCount     int    `json:"viewCount"`
 	DownloadCount int    `json:"downloadCount"`
 }
 
