@@ -53,11 +53,3 @@ func timeToNullable(t *time.Time) pgtype.Timestamptz {
 	}
 	return pgtype.Timestamptz{Time: *t, Valid: true}
 }
-
-func uuidOrNil(p pgtype.UUID) *uuid.UUID {
-	if !p.Valid {
-		return nil
-	}
-	found := uuid.UUID(p.Bytes)
-	return &found
-}

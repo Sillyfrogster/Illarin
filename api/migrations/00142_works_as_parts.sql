@@ -111,7 +111,7 @@ select w.id, w.type, w.owner_id, v.id as version_id, v.name, v.blurb, v.tags, v.
   from works w
   join work_versions v on v.work_id = w.id and v.number is null;
 
--- a work as readers have it, or its draft until it is published; only the owner and staff may read this one
+-- a work as readers have it, or its draft until it is published, for the owner and staff only
 create view shown_works as
 select w.id, w.type, w.owner_id, v.id as version_id, v.name, v.blurb, v.tags, v.cover_media_id,
        (v.is_nsfw or w.adult_by_staff) as is_nsfw, v.creator_notes, v.look, v.work_version, v.credited_author, v.nickname,

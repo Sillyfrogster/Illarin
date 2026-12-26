@@ -64,7 +64,9 @@ export function AddedSection({ section }: { section: Added }) {
           <RichText
             className="reading max-w-[46rem] text-ink/90"
             text={
-              fill(section.text, content.short) || (editing ? "Your text" : "")
+              (section.guide
+                ? fill(section.text, content.short)
+                : section.text) || (editing ? "Your text" : "")
             }
           />
           {shown ? (

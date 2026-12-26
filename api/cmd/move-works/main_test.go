@@ -59,12 +59,27 @@ func TestLoosePicturesStayInGallery(t *testing.T) {
 			Content: block.ImageSet{Images: []block.ImageItem{{ID: uuid.New(), MediaID: uuid.New(), Name: "The harbor"}}},
 		}}}
 	}
-	parts, sections, _, err := split("extension", []oldBlock{loose(), loose()})
-	if err != nil || len(sections) != 0 || len(parts) != 1 {
-		t.Fatalf("got %d parts, %d sections and %v; want one gallery", len(parts), len(sections), err)
+	gallery := loose()
+	gallery.Definition, gallery.Elements[0].Role = block.Gallery, block.RoleGallery
+	for name, old := range map[string][]oldBlock{"no gallery": {loose()}, "a gallery": {gallery, loose()}} {
+		parts, sections, _, err := split("character", old)
+		if err != nil || len(sections) != 0 || len(parts) != 1 {
+			t.Fatalf("%s: got %d parts, %d sections and %v; want one gallery", name, len(parts), len(sections), err)
+		}
+		held := parts[0].Elements[0].Content.(block.ImageSet).Images
+		if len(held) != len(old) || !held[len(held)-1].OmitFromDownloads {
+			t.Errorf("%s: the gallery holds %+v; want every picture, and the loose one out of downloads", name, held)
+		}
 	}
-	if held := parts[0].Elements[0].Content.(block.ImageSet); len(held.Images) != 2 {
-		t.Errorf("the gallery kept %d of 2 pictures", len(held.Images))
+}
+
+func TestHiddenNotesStopTheMove(t *testing.T) {
+	t.Parallel()
+	_, _, _, err := split("character", []oldBlock{{Definition: "author_notes", Hidden: true, Elements: []block.Element{{
+		ID: uuid.New(), Type: block.TypeProse, Role: block.RoleCreatorNotes, Content: block.Prose{Text: hiddenText},
+	}}}})
+	if err == nil || strings.Contains(err.Error(), hiddenText) {
+		t.Errorf("moving hidden notes said %v; want a stop that does not repeat them", err)
 	}
 }
 

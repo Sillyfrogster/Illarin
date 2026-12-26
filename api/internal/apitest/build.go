@@ -89,15 +89,6 @@ func CurrentCandidate(t *testing.T, works *work.Service, id uuid.UUID) *work.Can
 	return &candidate
 }
 
-func DraftBlocks(t *testing.T, pool *pgxpool.Pool, workID uuid.UUID) []block.Block {
-	t.Helper()
-	blocks, err := block.ReadDraft(context.Background(), pool, workID)
-	if err != nil {
-		t.Fatalf("read the blocks: %v", err)
-	}
-	return blocks
-}
-
 func PartOf(t *testing.T, blocks []block.Block, role block.Role) block.Element {
 	t.Helper()
 	for _, element := range block.Elements(blocks) {

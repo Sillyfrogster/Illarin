@@ -89,7 +89,7 @@ export async function WorkPageParts({
   const updated = new Date(work.latestVersion?.recordedAt ?? work.createdAt);
   const typeName = TYPE_LABELS[work.type].toLowerCase();
   const sendable = canSendWork(work);
-  const light = { ...work, blocks: [] };
+  const light = { ...work, parts: {} };
   return (
     <WorkFollowProvider
       initial={work.follow}

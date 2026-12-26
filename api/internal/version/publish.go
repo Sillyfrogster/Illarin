@@ -131,8 +131,8 @@ func (s *Service) PublishLocked(ctx context.Context, tx pgx.Tx, in PublishReques
 func (s *Service) updatePage(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (Version, error) {
 	shown := Version{WorkID: workID}
 	err := tx.QueryRow(ctx, `
-		select id, number, recorded_at, version_label, summary, notes
-		  from work_versions where id = update_published_page($1)
+		select version.id, number, recorded_at, version_label, summary, notes
+		  from update_published_page($1) published (id) join work_versions version on version.id = published.id
 	`, workID).Scan(&shown.ID, &shown.Number, &shown.RecordedAt, &shown.VersionLabel,
 		&shown.Summary, &shown.Notes)
 	if err != nil {

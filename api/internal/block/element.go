@@ -102,10 +102,6 @@ const (
 	DisplayVerbatim Display = "verbatim"
 )
 
-func (d Display) Known() bool {
-	return d == DisplayRich || d == DisplayVerbatim
-}
-
 type ItemSize string
 
 const (
@@ -113,12 +109,6 @@ const (
 	ItemMedium ItemSize = "medium"
 	ItemLarge  ItemSize = "large"
 )
-
-func (s ItemSize) Known() bool {
-	return s == ItemSmall || s == ItemMedium || s == ItemLarge
-}
-
-func ItemSizes() []ItemSize { return []ItemSize{ItemSmall, ItemMedium, ItemLarge} }
 
 type Options struct {
 	Display  Display  `json:"display,omitempty"`
@@ -513,41 +503,6 @@ func (e Element) Label() string {
 		return label
 	}
 	return typeLabels[e.Type]
-}
-
-var roleTypes = map[Role][]Type{
-	RoleDescription:     {TypeProse},
-	RolePersonality:     {TypeProse},
-	RoleScenario:        {TypeProse},
-	RoleGreetings:       {TypeTextSet},
-	RoleGroupGreetings:  {TypeTextSet},
-	RoleExampleDialogue: {TypeDialogueSample},
-	RoleGallery:         {TypeImageSet},
-
-	RoleSystemPrompt:            {TypeProse},
-	RolePostHistoryInstructions: {TypeProse},
-	RoleCreatorNotes:            {TypeProse},
-	RoleExpressions:             {TypeImageSet},
-	RoleLorebookEntries:         {TypeEntryTable},
-
-	RolePromptFragments:    {TypePromptList},
-	RolePromptVariables:    {TypeVariableSchema},
-	RoleSamplerSettings:    {TypeSettingGroup},
-	RoleCompletionSettings: {TypeSettingGroup},
-	RoleAdvancedSettings:   {TypeSettingGroup},
-	RolePromptNudges:       {TypeTextSet},
-	RoleRegexScripts:       {TypeScriptList},
-	RoleThemeTokens:        {TypeColorSet},
-	RoleThemeControls:      {TypeSettingGroup},
-	RoleStylesheets:        {TypeStylesheetSet},
-	RolePackItems:          {TypeRecordList},
-
-	RoleExtensionGrantedPermissions:  {TypeTextSet},
-	RoleExtensionApprovedPermissions: {TypeTextSet},
-	RoleExtensionDetails:             {TypeFieldList},
-	RoleExtensionLinks:               {TypeLinkList},
-	RoleExtensionDependencies:        {TypeTextSet},
-	RoleExtensionAdditions:           {TypeFieldList},
 }
 
 func (r Role) Label() string { return labels[r] }

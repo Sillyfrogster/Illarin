@@ -42,10 +42,7 @@ func (s *Service) contentFingerprint(ctx context.Context, q db.DBTX, version Ful
 		fmt.Fprintf(digest, "header\x00%s\x00%s\n", field, values[field])
 	}
 
-	elements := make([]block.Element, 0)
-	for _, holder := range version.Blocks {
-		elements = append(elements, holder.Elements...)
-	}
+	elements := block.Elements(version.Blocks)
 	names, err := fingerprintNames(ctx, q, version.ID, elements)
 	if err != nil {
 		return "", err

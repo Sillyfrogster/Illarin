@@ -1,8 +1,8 @@
 package main
 
 import (
+	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
@@ -35,25 +35,26 @@ var titles = map[block.DefinitionID]string{
 	"usage":          "How to use this",
 }
 
-// split makes loose pictures the gallery of a page that has none, since it showed them as one
+// split puts loose pictures in the gallery, where the page showed them, and out of downloads
 func split(workType string, old []oldBlock) (parts []block.Block, sections []any, hidden []string, err error) {
-	hasGallery := slices.ContainsFunc(old, func(one oldBlock) bool { return one.Definition == block.Gallery })
-	var loose *block.Element
+	var loose []block.ImageItem
+	var looseID uuid.UUID
 	for _, from := range old {
 		holder := block.Block{Definition: from.Definition, Hidden: from.Hidden}
 		for _, element := range from.Elements {
+			if element.Role == block.RoleCreatorNotes && from.Hidden {
+				return nil, nil, nil, errors.New("its creator hid their notes, and there is no place to keep them hidden")
+			}
 			if element.Role != "" {
 				holder.Elements = append(holder.Elements, element)
 				continue
 			}
-			if set, ok := element.Content.(block.ImageSet); ok && !hasGallery && !from.Hidden {
-				if loose == nil {
-					element.Role, loose = block.RoleGallery, &element
-					continue
+			if set, ok := element.Content.(block.ImageSet); ok && !from.Hidden {
+				for _, image := range set.Images {
+					image.OmitFromDownloads = true
+					loose = append(loose, image)
 				}
-				gathered := loose.Content.(block.ImageSet)
-				gathered.Images = append(gathered.Images, set.Images...)
-				loose.Content = gathered
+				looseID = element.ID
 				continue
 			}
 			made, ids, err := sectionsFrom(workType, from, element)
@@ -69,10 +70,21 @@ func split(workType string, old []oldBlock) (parts []block.Block, sections []any
 			parts = append(parts, holder)
 		}
 	}
-	if loose != nil {
-		parts = append(parts, block.Block{Definition: block.Gallery, Elements: []block.Element{*loose}})
+	if len(loose) == 0 {
+		return parts, sections, hidden, nil
 	}
-	return parts, sections, hidden, nil
+	for _, holder := range parts {
+		for i, element := range holder.Elements {
+			if set, ok := element.Content.(block.ImageSet); ok && element.Role == block.RoleGallery {
+				set.Images = append(set.Images, loose...)
+				holder.Elements[i].Content = set
+				return parts, sections, hidden, nil
+			}
+		}
+	}
+	return append(parts, block.Block{Definition: block.Gallery, Elements: []block.Element{{
+		ID: looseID, Type: block.TypeImageSet, Role: block.RoleGallery, Content: block.ImageSet{Images: loose},
+	}}}), sections, hidden, nil
 }
 
 func sectionsFrom(workType string, from oldBlock, element block.Element) (sections []any, ids []string, err error) {

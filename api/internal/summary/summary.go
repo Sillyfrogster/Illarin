@@ -58,10 +58,7 @@ func Formats(ctx context.Context, q db.DBTX, reg *format.Registry, versionID uui
 	if err != nil {
 		return nil, err
 	}
-	elements := make([]block.Element, 0)
-	for _, holder := range blocks {
-		elements = append(elements, holder.Elements...)
-	}
+	elements := block.Elements(blocks)
 	return reg.OfferedFormats(format.CapabilitySubject{
 		Type: workType, OriginalFormat: originalFormat, Elements: elements,
 	}), nil

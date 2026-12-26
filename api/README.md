@@ -68,8 +68,9 @@ Everything else is plumbing a feature reaches for:
 - `config` — what the server reads from the environment.
 - `apitest`, `apitest/full`, `testdb` — test helpers, as above.
 
-`cmd/` holds three programs: `server` serves the API, `backup` writes and
-restores a dump, and `make-admin` makes an existing account an admin.
+`cmd/` holds four programs: `server` serves the API, `backup` writes and
+restores a dump, `make-admin` makes an existing account an admin, and
+`move-works` copies works from the old tables into the new ones.
 
 ## Generated code
 

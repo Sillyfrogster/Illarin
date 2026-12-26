@@ -3,7 +3,6 @@ package work
 import (
 	"time"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/google/uuid"
 )
 
@@ -61,11 +60,6 @@ type DetailImage struct {
 	Width     int
 	Height    int
 	Bytes     int64
-}
-
-type SavedBlocks struct {
-	Type   string
-	Blocks []block.Block
 }
 
 type OriginalUpload struct {
