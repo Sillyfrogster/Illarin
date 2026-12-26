@@ -168,24 +168,16 @@ func (s *Service) putWork(ctx context.Context, archive *zip.Writer, owner uuid.U
 	}
 	missing = append(missing, left...)
 	subject.gallery = wholeGallery(subject.blocks)
-	for _, offered := range s.reg.OfferedFormats(subject.capability()) {
-		module, _ := s.reg.ByID(offered.Format)
-		writer, writes := module.(format.Writer)
-		if !writes {
-			continue
-		}
-		written, err := s.writeExport(ctx, tx, subject, writer)
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
+	err = s.writeOffered(ctx, tx, subject, func(offered format.Offered, written format.MainFile, failed error) error {
 		name := folder + format.Filename(subject.name, "", offered.Label, written.Extension)
-		if err != nil {
+		if failed != nil {
 			missing = append(missing, name)
-			continue
+			return nil
 		}
-		if err := put(archive, name, written.Body); err != nil {
-			return nil, err
-		}
+		return put(archive, name, written.Body)
+	})
+	if err != nil {
+		return nil, err
 	}
 	older, err := private.NewService(s.pool).OpenPreservedPrompts(ctx, owner, held.id)
 	if errors.Is(err, private.ErrNotFound) {

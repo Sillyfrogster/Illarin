@@ -209,6 +209,43 @@ func (s *Service) OpenExportForSend(
 	return export, nil
 }
 
+type VersionFile struct {
+	Format string
+	Body   []byte
+	Failed error
+}
+
+// EveryFile writes a version, private prompts included, in each format it offers
+func (s *Service) EveryFile(ctx context.Context, q db.DBTX, workID uuid.UUID, version work.FullVersion) ([]VersionFile, error) {
+	var files []VersionFile
+	err := s.writeOffered(ctx, q, subjectOf(workID, version), func(offered format.Offered, written format.MainFile, failed error) error {
+		files = append(files, VersionFile{Format: offered.Format, Body: written.Body, Failed: failed})
+		return nil
+	})
+	return files, err
+}
+
+func (s *Service) writeOffered(
+	ctx context.Context, q db.DBTX, subject exportSubject,
+	take func(offered format.Offered, written format.MainFile, failed error) error,
+) error {
+	for _, offered := range s.reg.OfferedFormats(subject.capability()) {
+		module, _ := s.reg.ByID(offered.Format)
+		writer, writes := module.(format.Writer)
+		if !writes {
+			continue
+		}
+		written, failed := s.writeExport(ctx, q, subject, writer)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if err := take(offered, written, failed); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Service) writeExport(
 	ctx context.Context,
 	q db.DBTX,
@@ -361,6 +398,12 @@ func (s *Service) exportSubject(
 	if err != nil {
 		return exportSubject{}, err
 	}
+	subject := subjectOf(workID, version)
+	subject.ownerID, subject.lifecycle, subject.versionNumber = ownerID, lifecycle, published
+	return subject, nil
+}
+
+func subjectOf(workID uuid.UUID, version work.FullVersion) exportSubject {
 	about := version.Metadata
 	return exportSubject{
 		workID: workID, workType: version.Type, name: about.Name, originalFormat: version.OriginalFormat,
@@ -368,9 +411,8 @@ func (s *Service) exportSubject(
 			Name: about.Name, Blurb: about.Blurb, WorkVersion: about.WorkVersion,
 			CreditedAuthor: about.CreditedAuthor, Nickname: about.Nickname,
 		},
-		blocks: version.Blocks, cover: about.Cover, ownerID: ownerID, lifecycle: lifecycle,
-		originalFileID: version.OriginalFileID, versionNumber: published, version: version,
-	}, nil
+		blocks: version.Blocks, cover: about.Cover, originalFileID: version.OriginalFileID, version: version,
+	}
 }
 
 func (s *Service) travellingPreservedData(subject exportSubject, formatID string) []format.Remainder {

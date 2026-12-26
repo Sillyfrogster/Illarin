@@ -14,7 +14,7 @@ migrate-status: need-db ## Show which migrations have run
 
 .PHONY: move-works
 move-works: need-db
-	cd api && go run ./cmd/move-works
+	cd api && go run ./cmd/move-works $(if $(OFFLINE),-offline)
 
 .PHONY: make-admin
 make-admin: need-db ## Make an existing account an admin; set HANDLE

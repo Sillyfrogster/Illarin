@@ -18,7 +18,7 @@ import (
 
 const (
 	displayNameLimit = 48
-	biographyLimit   = 1000
+	BiographyLimit   = 1000
 	linkLabelLimit   = 32
 	linkAddressLimit = 300
 	profileLinkLimit = 6
@@ -433,7 +433,7 @@ func validateProfileEdit(in ProfileEdit) (ProfileEdit, error) {
 	if err != nil {
 		return ProfileEdit{}, err
 	}
-	biography, err := plainField("biography", in.Biography, biographyLimit, true)
+	biography, err := plainField("biography", in.Biography, BiographyLimit, true)
 	if err != nil {
 		return ProfileEdit{}, err
 	}
