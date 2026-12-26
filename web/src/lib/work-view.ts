@@ -57,11 +57,14 @@ export function shortName(name: string): string {
   return clean.split(/[,(|[]/)[0].trim() || clean || name;
 }
 
-export function openings(work: WorkDetail): { at: number; text: string }[] {
+export function openings(
+  work: WorkDetail,
+): { at: number; id: string; text: string }[] {
   const name = shortName(work.name);
   return ((element(work, "greetings")?.content as Texts)?.texts ?? [])
     .map((one, at) => ({
       at,
+      id: one.id ?? "",
       text: fill(one.text, name)
         .replace(/^\s*(\[SCENARIO\]|-{3,})\s*/i, "")
         .trim(),

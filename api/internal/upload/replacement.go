@@ -88,6 +88,9 @@ func (s *Service) replacementPreview(ctx context.Context, tx pgx.Tx, workID uuid
 	if err := private.RestoreWorkingPrompts(ctx, tx, workID, working); err != nil {
 		return Preview{}, err
 	}
+	if prepared, err = keepIDs(ctx, tx, workID, working, prepared); err != nil {
+		return Preview{}, err
+	}
 	public, err := block.ReadShown(ctx, tx, workID)
 	if err != nil {
 		return Preview{}, err

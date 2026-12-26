@@ -625,6 +625,10 @@ func (s *Service) writeUploadResultWithDecisions(
 		if err != nil {
 			return uuid.Nil, err
 		}
+		prepared, err := keepIDs(ctx, tx, job.Target.WorkID, existing, prepared)
+		if err != nil {
+			return uuid.Nil, err
+		}
 		carried, err := carriedPromptText(ctx, tx, job.Target.WorkID, existing, prepared.Remainder)
 		if err != nil {
 			return uuid.Nil, err

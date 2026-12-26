@@ -118,7 +118,7 @@ export type PageTheme = {
   hidden: string[];
   order: string[];
   added: Added[];
-  greetings: Record<number, string>;
+  greetings: Record<string, string>;
   chapters: Record<string, string>;
   captions: Record<string, string>;
   faces: Record<string, string>;
@@ -345,7 +345,9 @@ function fit<Shape extends object>(usual: Shape, kept: unknown): Shape {
     const fits =
       typeof value === typeof own &&
       Array.isArray(value) === Array.isArray(own) &&
-      (!CHOICES[key] || Object.hasOwn(CHOICES[key], String(value)));
+      (typeof own !== "string" ||
+        !CHOICES[key] ||
+        Object.hasOwn(CHOICES[key], String(value)));
     return [key, fits ? value : own];
   });
   return Object.fromEntries(entries) as Shape;

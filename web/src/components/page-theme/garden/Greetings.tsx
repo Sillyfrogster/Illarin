@@ -43,7 +43,7 @@ export function Greetings() {
   useParts(STEMS, useInView(bed, { once: true, margin: "100% 0px" }), bed);
   const now = openings[Math.min(at, openings.length - 1)];
   if (!now) return null;
-  const shown = picture(theme.greetings[at]);
+  const shown = picture(theme.greetings[now.id]);
   const many = openings.length > 1;
   return (
     <Section id="greetings" title={many ? "Greetings" : "Greeting"}>

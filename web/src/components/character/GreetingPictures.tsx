@@ -10,7 +10,8 @@ export function GreetingPictures() {
   const { change, theme, view } = usePage();
   const { openings } = useCharacter();
   const [at, setAt] = useState(0);
-  if (view.pictures.length < 2) return null;
+  const id = openings[Math.min(at, openings.length - 1)]?.id;
+  if (view.pictures.length < 2 || !id) return null;
   return (
     <>
       <p className="text-ui text-mute">Picture for each greeting</p>
@@ -22,7 +23,7 @@ export function GreetingPictures() {
               aria-pressed={index === at}
               className={cn(
                 "size-10 cursor-pointer rounded-(--radius-control) text-ui font-medium text-mute tabular-nums hover:bg-fill hover:text-ink aria-pressed:bg-fill aria-pressed:text-ink",
-                theme.greetings[index] && "text-accent",
+                theme.greetings[one.id] && "text-accent",
                 focusRing,
               )}
               key={one.title}
@@ -36,13 +37,13 @@ export function GreetingPictures() {
       ) : null}
       <Thumbs
         none
-        onPick={(id) => {
+        onPick={(picture) => {
           const next = { ...theme.greetings };
-          if (id) next[at] = id;
-          else delete next[at];
+          if (picture) next[id] = picture;
+          else delete next[id];
           change({ greetings: next });
         }}
-        picked={theme.greetings[at]}
+        picked={theme.greetings[id]}
       />
     </>
   );

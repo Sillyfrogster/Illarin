@@ -58,6 +58,60 @@ func TestReplacementWaitsForAccept(t *testing.T) {
 	}
 }
 
+func TestReplacementKeepsGreetingIDs(t *testing.T) {
+	t.Parallel()
+	greetings := func(texts ...string) []block.Element {
+		items := make([]block.TextItem, len(texts))
+		for index, text := range texts {
+			items[index] = block.TextItem{ID: block.NewItemID(), Text: text}
+		}
+		return []block.Element{{Type: block.TypeTextSet, Role: block.RoleGreetings, Content: block.TextSet{Texts: items}}}
+	}
+	parsed := format.Parsed{
+		Type: "character", Format: "replacing", Header: format.Header{Name: "Wren"},
+		Elements: greetings("The door opens.", "Rain hits the old window.", "She waves."),
+	}
+	svc, _ := newTestServiceWithRegistry(t, registryWithModule(t, replacingModule{parsed: &parsed}))
+	owner := originalFileOwner(t, svc, "greeting.owner")
+	created := uploadOne(t, svc, owner, "wren.json", []byte(`{"payload":true}`))
+	held := func() map[string]string {
+		working, err := works(svc).DraftedChanges(context.Background(), created.ID, &owner, work.NSFWShown)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := map[string]string{}
+		for _, element := range block.Elements(working.Blocks) {
+			if set, ok := element.Content.(block.TextSet); ok && element.Role == block.RoleGreetings {
+				for _, item := range set.Texts {
+					ids[item.Text] = item.ID.String()
+				}
+			}
+		}
+		return ids
+	}
+	before := held()
+
+	parsed.Elements = greetings("A brand new start.", "She waves.", "Rain hits the old, cracked window.", "The door opens.")
+	preview := stageReplacementFile(t, svc, owner, created.ID)
+	if _, err := svc.AcceptReplacement(context.Background(), owner, created.ID, preview.ID, currentCandidate(t, svc, created.ID), nil, false); err != nil {
+		t.Fatal(err)
+	}
+	after := held()
+	for was, is := range map[string]string{
+		"The door opens.": "The door opens.", "She waves.": "She waves.",
+		"Rain hits the old window.": "Rain hits the old, cracked window.",
+	} {
+		if before[was] == "" || before[was] != after[is] {
+			t.Errorf("%q had id %q and now %q", is, before[was], after[is])
+		}
+	}
+	for text, id := range before {
+		if id == after["A brand new start."] {
+			t.Errorf("the new greeting took the id of %q", text)
+		}
+	}
+}
+
 func TestStaleReplacementRefused(t *testing.T) {
 	t.Parallel()
 	parsed := format.Parsed{

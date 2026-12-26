@@ -136,6 +136,20 @@ func clearSupersededCover(ctx context.Context, tx pgx.Tx, workID uuid.UUID) erro
 	return nil
 }
 
+// followCover points the look at the new file's own picture wherever it showed the old file's
+func followCover(ctx context.Context, tx pgx.Tx, workID, coverID uuid.UUID) error {
+	if _, err := tx.Exec(ctx, `
+		update work_versions draft
+		   set look = replace(draft.look::text, old.id::text, $2::uuid::text)::jsonb
+		  from work_media old join work_version_media kept on kept.media_id = old.id
+		 where draft.id = draft_of($1) and kept.version_id = draft.id
+		   and old.role = 'avatar' and old.is_extracted and old.id <> $2
+	`, workID, coverID); err != nil {
+		return fmt.Errorf("point the look at the new cover: %w", err)
+	}
+	return nil
+}
+
 func avatarMedia(media []PreparedMedia) *uuid.UUID {
 	for _, item := range media {
 		if item.Role == MediaAvatar {
@@ -167,6 +181,12 @@ func RecordOriginalFile(ctx context.Context, tx pgx.Tx, original OriginalFile) (
 	}); err != nil {
 		return uuid.Nil, err
 	}
+	coverID := avatarMedia(original.Media)
+	if coverID != nil {
+		if err := followCover(ctx, tx, original.WorkID, *coverID); err != nil {
+			return uuid.Nil, err
+		}
+	}
 	if err := supersedeExtractedMedia(ctx, tx, original.WorkID); err != nil {
 		return uuid.Nil, err
 	}
@@ -176,7 +196,7 @@ func RecordOriginalFile(ctx context.Context, tx pgx.Tx, original OriginalFile) (
 	if err := setOriginalFile(ctx, tx, original.WorkID, originalFileID); err != nil {
 		return uuid.Nil, err
 	}
-	if coverID := avatarMedia(original.Media); coverID != nil {
+	if coverID != nil {
 		return originalFileID, setCoverMedia(ctx, tx, original.WorkID, coverID)
 	}
 	return originalFileID, clearSupersededCover(ctx, tx, original.WorkID)

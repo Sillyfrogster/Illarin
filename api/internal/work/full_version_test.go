@@ -8,7 +8,9 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
+	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -218,5 +220,40 @@ func TestVersionCannotBeRewritten(t *testing.T) {
 		if _, err := pool.Exec(context.Background(), sql, id); err == nil {
 			t.Fatalf("version mutation succeeded: %s", sql)
 		}
+	}
+}
+
+func TestLookFollowsNewCardPicture(t *testing.T) {
+	t.Parallel()
+	svc, pool := apitest.Works(t)
+	id := startWork(t, pool, "character")
+	addFile := func(number int, contents string) uuid.UUID {
+		t.Helper()
+		stored, err := svc.Store().Put(t.Context(), strings.NewReader(contents))
+		if err != nil {
+			t.Fatal(err)
+		}
+		picture := uuid.New()
+		if err := pgx.BeginFunc(t.Context(), pool, func(tx pgx.Tx) error {
+			_, err := work.RecordOriginalFile(t.Context(), tx, work.OriginalFile{
+				WorkID: id, Number: number, BlobID: stored.ID, MediaType: "image/png", Format: "test", Filename: "card.png",
+				Media: []work.PreparedMedia{{ID: picture, BlobID: stored.ID, Role: work.MediaAvatar, Width: 10, Height: 20}},
+			})
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return picture
+	}
+	first := addFile(1, "the first synthetic card")
+	versionExec(t, pool, `update work_versions set look = jsonb_build_object('greetings', jsonb_build_object('one', $2::text))
+		where id = draft_of($1)`, id, first)
+	second := addFile(2, "the second synthetic card")
+	var shown string
+	if err := pool.QueryRow(t.Context(), `select look #>> '{greetings,one}' from work_versions where id = draft_of($1)`, id).Scan(&shown); err != nil {
+		t.Fatal(err)
+	}
+	if shown != second.String() {
+		t.Fatalf("the greeting shows %s, want the new card's picture %s", shown, second)
 	}
 }

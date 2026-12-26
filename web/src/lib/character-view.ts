@@ -20,6 +20,7 @@ import {
 } from "./work-view";
 
 type Opening = {
+  id: string;
   title: string;
   text: string;
   words: number;
@@ -148,11 +149,12 @@ export function characterView(work: WorkDetail): CharacterView {
     short: name,
     called: ENTRIES,
     premise: premiseOf(work, name),
-    openings: openings(work).flatMap(({ at, text: raw }) => {
+    openings: openings(work).flatMap(({ at, id, text: raw }) => {
       const text = readable(raw);
       if (!/[\p{L}\p{N}]/u.test(text)) return [];
       return [
         {
+          id,
           title: plain(text).slice(0, 120),
           text,
           words: count(text),

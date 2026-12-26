@@ -18,7 +18,7 @@ export function Greetings() {
   const character = useCharacter();
   const [at, setAt] = useState(0);
   const ways = character.openings;
-  const shown = picture(theme.greetings[at]);
+  const shown = picture(theme.greetings[ways[at]?.id]);
   const display = theme.display.greetings;
   const beside = view.pictures.length > 0 && theme.layout === "sidebar";
   const text = useRef<HTMLDivElement>(null);
@@ -70,7 +70,7 @@ export function Greetings() {
                   />
                 </summary>
                 <div className="max-w-[44rem] pt-1 pb-8 pl-11">
-                  <Inline id={theme.greetings[index]} />
+                  <Inline id={theme.greetings[one.id]} />
                   <Written at={one.at}>
                     <Told text={one.text} />
                   </Written>
