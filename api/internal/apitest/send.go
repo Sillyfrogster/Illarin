@@ -47,6 +47,7 @@ type QueuedSend struct {
 	WorkID         string     `json:"workId"`
 	State          string     `json:"state"`
 	Reason         *string    `json:"reason"`
+	AppSaid        string     `json:"appSaid"`
 	QueuedAt       time.Time  `json:"queuedAt"`
 	SettledAt      *time.Time `json:"settledAt"`
 	ExpiresAt      time.Time  `json:"expiresAt"`

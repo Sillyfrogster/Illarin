@@ -33,7 +33,8 @@ func recordFailedDelivery(ctx context.Context, tx pgx.Tx, failed connect.FailedD
 	return Record(ctx, tx, Event{
 		Type: DeliveryFailed, Account: &failed.UserID, Work: &failed.WorkID,
 		Words: Words{
-			WorkName: name, Reason: string(failed.Reason), AppName: failed.AppName, ConnectedAppID: &failed.ConnectedAppID,
+			WorkName: name, Reason: string(failed.Reason), AppName: failed.AppName, AppSaid: failed.AppSaid,
+			ConnectedAppID: &failed.ConnectedAppID,
 		},
 	})
 }

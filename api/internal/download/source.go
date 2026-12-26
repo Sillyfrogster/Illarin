@@ -70,10 +70,13 @@ func (s *Service) Source(
 	}, nil
 }
 
-func (s *Service) SourceForSend(ctx context.Context, workID uuid.UUID) (Source, error) {
+func (s *Service) SourceForSend(ctx context.Context, workID uuid.UUID, published int) (Source, error) {
 	download, err := s.Source(ctx, workID, nil)
 	if err != nil {
 		return Source{}, err
+	}
+	if !isPublishedAs(download.Record.VersionNumber, published) {
+		return Source{}, work.ErrNotFound
 	}
 	download.Record.Access = AccessApp
 	return download, nil

@@ -147,6 +147,7 @@ func (s *Service) OpenExportForSend(
 	workID uuid.UUID,
 	receiverID uuid.UUID,
 	formatID string,
+	published int,
 ) (Export, error) {
 	tx, err := s.works.BeginReadSnapshot(ctx)
 	if err != nil {
@@ -165,6 +166,9 @@ func (s *Service) OpenExportForSend(
 	subject, err := s.exportSubject(ctx, tx, workID, &receiverID, read, false)
 	if err != nil {
 		return Export{}, err
+	}
+	if !isPublishedAs(subject.versionNumber, published) {
+		return Export{}, work.ErrNotFound
 	}
 	apps, err := private.Apps(ctx, tx, workID)
 	if err != nil {
@@ -207,6 +211,14 @@ func (s *Service) OpenExportForSend(
 		export.Record.Access = AccessApp
 	}
 	return export, nil
+}
+
+// a draft that was never published counts as 0
+func isPublishedAs(number *int, published int) bool {
+	if number == nil {
+		return published == 0
+	}
+	return *number == published
 }
 
 type VersionFile struct {

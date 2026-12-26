@@ -233,7 +233,7 @@ func (h *Handlers) GetRecordedVersionDownloads(c *gin.Context) {
 // ServeSendFile hands a connected app the file it was sent
 func (h *Handlers) ServeSendFile(c *gin.Context, file connect.MainFile) {
 	if file.Format == format.Raw {
-		download, err := h.downloads.SourceForSend(c.Request.Context(), file.WorkID)
+		download, err := h.downloads.SourceForSend(c.Request.Context(), file.WorkID, file.PublishedNumber)
 		if err != nil {
 			Refuse(c, err)
 			return
@@ -242,7 +242,7 @@ func (h *Handlers) ServeSendFile(c *gin.Context, file connect.MainFile) {
 		return
 	}
 	download, err := h.downloads.OpenExportForSend(
-		c.Request.Context(), file.WorkID, file.ReceiverID, file.Format)
+		c.Request.Context(), file.WorkID, file.ReceiverID, file.Format, file.PublishedNumber)
 	if err != nil {
 		Refuse(c, err)
 		return

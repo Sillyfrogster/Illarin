@@ -10,7 +10,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -29,6 +28,8 @@ type Settings struct {
 	CleanupInterval   time.Duration
 	Batch             int
 	MaxAttempts       int
+	MaxUnopened       int
+	RetryWait         time.Duration
 	PendingPerApp     int
 	ConcurrentHolds   int
 	MaxAcknowledged   int
@@ -41,11 +42,13 @@ func DefaultSettings() Settings {
 		HoldCeiling:       30 * time.Second,
 		Recheck:           5 * time.Second,
 		Lease:             15 * time.Minute,
-		Retention:         7 * 24 * time.Hour,
+		Retention:         30 * 24 * time.Hour,
 		CleanupInterval:   5 * time.Minute,
 		Batch:             10,
-		MaxAttempts:       5,
-		PendingPerApp:     100,
+		MaxAttempts:       3,
+		MaxUnopened:       5,
+		RetryWait:         time.Minute,
+		PendingPerApp:     300,
 		ConcurrentHolds:   512,
 		MaxAcknowledged:   32,
 		MaxLibraryEntries: 2000,
@@ -57,7 +60,7 @@ const (
 	actionCollect   = "send-collect"
 	actionSyncPart  = "library-sync"
 	actionSyncWhole = "library-snapshot"
-	queueLimit      = 120
+	queueLimit      = 600
 	collectLimit    = 400
 	syncPartLimit   = 120
 	syncWholeLimit  = 24
@@ -80,6 +83,7 @@ type FailedDelivery struct {
 	AppName        string
 	WorkID         uuid.UUID
 	Reason         Reason
+	AppSaid        string
 }
 
 type FailureListener func(ctx context.Context, tx pgx.Tx, failed FailedDelivery) error
@@ -162,10 +166,7 @@ func (s *Sends) Queue(
 		return Send{}, fmt.Errorf("queue a send: %w", err)
 	}
 	s.waiting.signal(appID)
-	return sendFrom(
-		row.ID, row.ConnectedAppID, row.WorkID, row.State, row.SettledReason,
-		row.QueuedAt, row.SettledAt, row.ExpiresAt, row.UpdatesInstall,
-	), nil
+	return sendFrom(row), nil
 }
 
 func (s *Sends) liveSend(
@@ -182,10 +183,7 @@ func (s *Sends) liveSend(
 	if err != nil {
 		return Send{}, fmt.Errorf("read the waiting send: %w", err)
 	}
-	return sendFrom(
-		row.ID, row.ConnectedAppID, row.WorkID, row.State, row.SettledReason,
-		row.QueuedAt, row.SettledAt, row.ExpiresAt, row.UpdatesInstall,
-	), nil
+	return sendFrom(db.QueueSendRow(row)), nil
 }
 
 func (s *Sends) Discard(ctx context.Context, userID, sendID uuid.UUID) error {
@@ -220,7 +218,7 @@ func (s *Sends) WorkApps(
 	if err != nil {
 		return WorkApps{}, fmt.Errorf("read connected app state for a work: %w", err)
 	}
-	found := WorkApps{VersionNumber: sendable.VersionNumber, Items: []AppState{}}
+	found := WorkApps{VersionNumber: max(sendable.PublishedNumber, 1), Items: []AppState{}}
 	for _, row := range rows {
 		_, _, hasFormat := chooseFormat(
 			row.AcceptedFormats, sendable.Formats, sendable.HasOriginal,
@@ -239,17 +237,16 @@ func (s *Sends) WorkApps(
 			ReportsLibrary:    holdsPermission(row.Permissions, PermissionSyncLibrary),
 		}
 		if row.SendID.Valid {
-			waiting := sendFrom(
-				row.SendID, row.ID, uuidValue(workID), row.SendState,
-				row.SettledReason, row.QueuedAt, row.SettledAt, row.ExpiresAt,
-				row.UpdatesInstall,
-			)
+			waiting := sendFrom(db.QueueSendRow{
+				ID: row.SendID, ConnectedAppID: row.ID, WorkID: uuidValue(workID), State: row.SendState,
+				SettledReason: row.SettledReason, AppSaid: row.AppSaid, QueuedAt: row.QueuedAt,
+				SettledAt: row.SettledAt, ExpiresAt: row.ExpiresAt, UpdatesInstall: row.UpdatesInstall,
+			})
 			state.Send = &waiting
 		}
-		if row.InstalledVersion.Valid {
-			installed := int(row.InstalledVersion.Int32)
+		if installed := int(row.InstalledVersion); installed >= 0 {
 			state.InstalledVersion = &installed
-			state.UpdateAvailable = installed < found.VersionNumber
+			state.UpdateAvailable = installed < sendable.PublishedNumber
 		}
 		found.Items = append(found.Items, state)
 	}
@@ -294,14 +291,12 @@ func (s *Sends) worksInstalledBehind(
 		return nil, nil
 	}
 	rows, err := s.pool.Query(ctx, `
-		select distinct entry.work_id
-		  from app_library_entries entry
-		  join connected_apps app on app.id = entry.connected_app_id
-		  join linked_works subject on subject.id = entry.work_id
+		select distinct subject.id
+		  from connected_apps app cross join linked_works subject
 		 where app.user_id = $1
 		   and app.revoked_at is null
-		   and entry.work_id = any($2::uuid[])
-		   and entry.version_number < subject.version_number
+		   and subject.id = any($2::uuid[])
+		   and app_has(app.id, subject.id) < subject.version_number
 	`, userID, workIDs)
 	if err != nil {
 		return nil, fmt.Errorf("find the works a connected app holds an older copy of: %w", err)
@@ -325,22 +320,12 @@ func holdsPermission(permissions []string, wanted Permission) bool {
 	return slices.Contains(permissions, string(wanted))
 }
 
-func sendFrom(
-	id pgtype.UUID,
-	appID pgtype.UUID,
-	workID pgtype.UUID,
-	state string,
-	reason pgtype.Text,
-	queuedAt pgtype.Timestamptz,
-	settledAt pgtype.Timestamptz,
-	expiresAt pgtype.Timestamptz,
-	updatesInstall bool,
-) Send {
+func sendFrom(row db.QueueSendRow) Send {
 	return Send{
-		ID: uuid.UUID(id.Bytes), ConnectedAppID: uuid.UUID(appID.Bytes),
-		WorkID: uuid.UUID(workID.Bytes), State: State(state),
-		Reason: Reason(reason.String), QueuedAt: queuedAt.Time,
-		SettledAt: optionalTime(settledAt), ExpiresAt: expiresAt.Time,
-		UpdatesInstall: updatesInstall,
+		ID: uuid.UUID(row.ID.Bytes), ConnectedAppID: uuid.UUID(row.ConnectedAppID.Bytes),
+		WorkID: uuid.UUID(row.WorkID.Bytes), State: State(row.State),
+		Reason: Reason(row.SettledReason.String), AppSaid: row.AppSaid.String, QueuedAt: row.QueuedAt.Time,
+		SettledAt: optionalTime(row.SettledAt), ExpiresAt: row.ExpiresAt.Time,
+		UpdatesInstall: row.UpdatesInstall,
 	}
 }

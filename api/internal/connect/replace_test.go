@@ -37,7 +37,13 @@ func TestReplacedLinkKeepsItsWorks(t *testing.T) {
 	workID := apitest.PublishedCharacter(t, router, session)
 	syncLibrary(t, router, old.AccessToken, false, []map[string]any{{"workId": workID}}, nil)
 	apitest.SendToApp(t, router, session, workID, old.ConnectedApp.ID)
-	apitest.Collect(t, router, old.AccessToken, nil)
+	arrived := apitest.PublishedCharacter(t, router, session)
+	apitest.SendToApp(t, router, session, arrived, old.ConnectedApp.ID)
+	for _, one := range collected(t, router, old.AccessToken) {
+		if one.WorkID == arrived {
+			apitest.Collect(t, router, old.AccessToken, []string{one.ID})
+		}
+	}
 
 	linked := linkReplacing(t, router, session, old.ConnectedApp.ID)
 
@@ -48,6 +54,10 @@ func TestReplacedLinkKeepsItsWorks(t *testing.T) {
 	if got := rowCount(t, pool,
 		`select count(*) from app_library_entries where connected_app_id = $1`, linked.ID); got != 1 {
 		t.Errorf("the new link has %d library entries, want 1", got)
+	}
+	if got := rowCount(t, pool,
+		`select count(*) from delivered_works where connected_app_id = $1`, linked.ID); got != 1 {
+		t.Errorf("the new link remembers %d deliveries, want 1", got)
 	}
 	if got := apitest.Collect(t, router, old.AccessToken, nil); got.Code != http.StatusUnauthorized {
 		t.Errorf("the replaced link still collects: %d", got.Code)

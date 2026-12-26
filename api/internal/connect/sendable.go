@@ -23,14 +23,14 @@ type SendPicture struct {
 	URL     string
 }
 
-// Sendable is what a send carries about the work it is sending
+// a draft that was never published has the number 0
 type Sendable struct {
-	Type          string
-	Name          string
-	VersionNumber int
-	Formats       []SendFormat
-	HasOriginal   bool
-	Pictures      []SendPicture
+	Type            string
+	Name            string
+	PublishedNumber int
+	Formats         []SendFormat
+	HasOriginal     bool
+	Pictures        []SendPicture
 	// InstallCapabilities lists what a connected app must declare, any one of them, before the work is sent to it.
 	InstallCapabilities []string
 }

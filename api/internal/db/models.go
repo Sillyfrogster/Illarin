@@ -237,6 +237,13 @@ type DailyTotal struct {
 	Count  int32
 }
 
+type DeliveredWork struct {
+	ConnectedAppID pgtype.UUID
+	WorkID         pgtype.UUID
+	VersionNumber  int32
+	DeliveredAt    pgtype.Timestamptz
+}
+
 type DownloadRecord struct {
 	ID             int64
 	WorkID         pgtype.UUID
@@ -737,6 +744,11 @@ type Send struct {
 	SettledReason  pgtype.Text
 	ExpiresAt      pgtype.Timestamptz
 	UpdatesInstall bool
+	VersionNumber  pgtype.Int4
+	OpenedAt       pgtype.Timestamptz
+	Unopened       int32
+	TryAfter       pgtype.Timestamptz
+	AppSaid        pgtype.Text
 }
 
 type Session struct {

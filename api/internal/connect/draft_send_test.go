@@ -28,9 +28,15 @@ func TestOnlyOwnerSendsDraft(t *testing.T) {
 	if fetched := sentFile(t, router, session, started.ID, mine); !strings.Contains(fetched, "She keeps the books that forget themselves.") {
 		t.Fatalf("the draft arrived without its description: %s", fetched)
 	}
+	if state := apitest.WorkConnectedApps(t, router, session, started.ID).Items[0]; state.InstalledVersion == nil || state.UpdateAvailable {
+		t.Fatalf("state = %+v, want the draft delivered with nothing newer", state)
+	}
 
 	if got := apitest.PublishWork(t, router, session, started.ID); got.Code != http.StatusOK {
 		t.Fatalf("publish = %d: %s", got.Code, got.Body.String())
+	}
+	if state := apitest.WorkConnectedApps(t, router, session, started.ID).Items[0]; !state.UpdateAvailable {
+		t.Error("the first published version is not offered over the draft")
 	}
 	work := apitest.FetchStartedWork(t, router, session, started.ID)
 	edited := apitest.PartSave{Content: work.Parts["description"].Content}

@@ -48,6 +48,7 @@ type Send struct {
 	WorkID         uuid.UUID
 	State          State
 	Reason         Reason
+	AppSaid        string
 	QueuedAt       time.Time
 	SettledAt      *time.Time
 	ExpiresAt      time.Time
@@ -137,9 +138,15 @@ type TakenDownWork struct {
 	TakenDownAt time.Time
 }
 
+type CollectReport struct {
+	Installed []uuid.UUID
+	Failed    map[uuid.UUID]string
+}
+
 type Collected struct {
 	Work      []Work
 	Takedowns []TakenDownWork
+	Trouble   error
 }
 
 func chooseFormat(accepted []string, offered []SendFormat, hasOriginal bool) (string, string, bool) {

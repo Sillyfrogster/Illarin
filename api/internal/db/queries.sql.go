@@ -11,63 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const abandonExhaustedSends = `-- name: AbandonExhaustedSends :many
-update sends
-   set state = 'failed', settled_at = now(), settled_reason = 'abandoned',
-       lease_expires_at = null
- where connected_app_id = $1
-   and state = 'released'
-   and lease_expires_at <= now()
-   and attempts >= $2
-returning work_id
-`
-
-type AbandonExhaustedSendsParams struct {
-	ConnectedAppID pgtype.UUID
-	MaxAttempts    int32
-}
-
-func (q *Queries) AbandonExhaustedSends(ctx context.Context, arg AbandonExhaustedSendsParams) ([]pgtype.UUID, error) {
-	rows, err := q.db.Query(ctx, abandonExhaustedSends, arg.ConnectedAppID, arg.MaxAttempts)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []pgtype.UUID
-	for rows.Next() {
-		var work_id pgtype.UUID
-		if err := rows.Scan(&work_id); err != nil {
-			return nil, err
-		}
-		items = append(items, work_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const acknowledgeSends = `-- name: AcknowledgeSends :execrows
-update sends
-   set state = 'delivered', settled_at = now(), lease_expires_at = null
- where connected_app_id = $1
-   and id = any($2::uuid[])
-   and state = 'released'
-`
-
-type AcknowledgeSendsParams struct {
-	ConnectedAppID pgtype.UUID
-	SendIds        []pgtype.UUID
-}
-
-func (q *Queries) AcknowledgeSends(ctx context.Context, arg AcknowledgeSendsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, acknowledgeSends, arg.ConnectedAppID, arg.SendIds)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const addSignInFailure = `-- name: AddSignInFailure :one
 insert into sign_in_failures (key_hash, failures, failed_at) values ($1, 1, now())
 on conflict (key_hash) do update
@@ -85,17 +28,19 @@ func (q *Queries) AddSignInFailure(ctx context.Context, keyHash []byte) (int32, 
 }
 
 const appLibraryCounts = `-- name: AppLibraryCounts :many
-select entry.connected_app_id,
+select app.id as connected_app_id,
        count(*)::bigint as installed,
-       count(*) filter (
-           where work.version_number > entry.version_number
-       )::bigint as updates_available
-  from app_library_entries as entry
-  join linked_works as work on work.id = entry.work_id
-  join connected_apps as app on app.id = entry.connected_app_id
+       count(*) filter (where app_has(app.id, work.id) < work.version_number)::bigint as updates_available
+  from connected_apps as app
+  join lateral (
+      select entry.work_id from app_library_entries as entry where entry.connected_app_id = app.id
+      union
+      select delivered.work_id from delivered_works as delivered where delivered.connected_app_id = app.id
+  ) as held on true
+  join linked_works as work on work.id = held.work_id
  where app.user_id = $1
    and app.revoked_at is null
- group by entry.connected_app_id
+ group by app.id
 `
 
 type AppLibraryCountsRow struct {
@@ -521,8 +466,11 @@ func (q *Queries) BrowseWorks(ctx context.Context, arg BrowseWorksParams) ([]Bro
 	return items, nil
 }
 
-const claimSends = `-- name: ClaimSends :many
-with candidates as (
+const claimSend = `-- name: ClaimSend :one
+update sends as send
+   set state = 'released', lease_expires_at = $1,
+       opened_at = null, try_after = null
+ where send.id = (
     select waiting.id
       from sends as waiting
       join connected_apps as app
@@ -530,66 +478,42 @@ with candidates as (
        and app.revoked_at is null
        and app.permissions @> array['work:receive']
      where waiting.connected_app_id = $2
+       and waiting.state = 'queued'
        and waiting.expires_at > now()
-       and waiting.attempts < $3
-       and (waiting.state = 'queued'
-            or (waiting.state = 'released' and waiting.lease_expires_at <= now()))
+       and (waiting.try_after is null or waiting.try_after <= now())
      order by waiting.queued_at, waiting.id
-     limit $4
+     limit 1
      for update of waiting skip locked
 )
-update sends as send
-   set state = 'released',
-       attempts = send.attempts + 1,
-       lease_expires_at = $1
-  from candidates
- where send.id = candidates.id
-returning send.id, send.work_id, send.queued_at,
-          send.lease_expires_at
+returning send.id, send.work_id, send.queued_at, send.lease_expires_at, send.attempts, send.unopened
 `
 
-type ClaimSendsParams struct {
+type ClaimSendParams struct {
 	LeaseExpiresAt pgtype.Timestamptz
 	ConnectedAppID pgtype.UUID
-	MaxAttempts    int32
-	BatchSize      int32
 }
 
-type ClaimSendsRow struct {
+type ClaimSendRow struct {
 	ID             pgtype.UUID
 	WorkID         pgtype.UUID
 	QueuedAt       pgtype.Timestamptz
 	LeaseExpiresAt pgtype.Timestamptz
+	Attempts       int32
+	Unopened       int32
 }
 
-func (q *Queries) ClaimSends(ctx context.Context, arg ClaimSendsParams) ([]ClaimSendsRow, error) {
-	rows, err := q.db.Query(ctx, claimSends,
-		arg.LeaseExpiresAt,
-		arg.ConnectedAppID,
-		arg.MaxAttempts,
-		arg.BatchSize,
+func (q *Queries) ClaimSend(ctx context.Context, arg ClaimSendParams) (ClaimSendRow, error) {
+	row := q.db.QueryRow(ctx, claimSend, arg.LeaseExpiresAt, arg.ConnectedAppID)
+	var i ClaimSendRow
+	err := row.Scan(
+		&i.ID,
+		&i.WorkID,
+		&i.QueuedAt,
+		&i.LeaseExpiresAt,
+		&i.Attempts,
+		&i.Unopened,
 	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ClaimSendsRow
-	for rows.Next() {
-		var i ClaimSendsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.WorkID,
-			&i.QueuedAt,
-			&i.LeaseExpiresAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+	return i, err
 }
 
 const clearPendingEmailCopies = `-- name: ClearPendingEmailCopies :exec
@@ -628,6 +552,37 @@ func (q *Queries) CloseAccount(ctx context.Context, id pgtype.UUID) (pgtype.Time
 	var closing_since pgtype.Timestamptz
 	err := row.Scan(&closing_since)
 	return closing_since, err
+}
+
+const confirmSends = `-- name: ConfirmSends :exec
+with arrived as (
+    update sends as send
+       set state = 'delivered', settled_at = now(), settled_reason = null, app_said = null,
+           lease_expires_at = null, try_after = null
+     where send.connected_app_id = $1
+       and send.id = any($2::uuid[])
+       and send.state <> 'delivered'
+       and send.version_number is not null
+    returning send.connected_app_id, send.work_id, send.version_number, send.settled_at
+)
+insert into delivered_works as held (connected_app_id, work_id, version_number, delivered_at)
+select distinct on (arrived.work_id)
+       arrived.connected_app_id, arrived.work_id, arrived.version_number, arrived.settled_at
+  from arrived
+ order by arrived.work_id, arrived.version_number desc
+on conflict (connected_app_id, work_id) do update
+   set version_number = greatest(held.version_number, excluded.version_number),
+       delivered_at = excluded.delivered_at
+`
+
+type ConfirmSendsParams struct {
+	ConnectedAppID pgtype.UUID
+	SendIds        []pgtype.UUID
+}
+
+func (q *Queries) ConfirmSends(ctx context.Context, arg ConfirmSendsParams) error {
+	_, err := q.db.Exec(ctx, confirmSends, arg.ConnectedAppID, arg.SendIds)
+	return err
 }
 
 const connectedAppForRetiredRefreshToken = `-- name: ConnectedAppForRetiredRefreshToken :one
@@ -1098,18 +1053,19 @@ func (q *Queries) EarlierLinksOfApp(ctx context.Context, arg EarlierLinksOfAppPa
 
 const failSend = `-- name: FailSend :exec
 update sends
-   set state = 'failed', settled_at = now(),
-       settled_reason = $1, lease_expires_at = null
- where id = $2
+   set state = 'failed', settled_at = now(), settled_reason = $1,
+       app_said = $2, lease_expires_at = null, try_after = null
+ where id = $3
 `
 
 type FailSendParams struct {
 	SettledReason pgtype.Text
+	AppSaid       pgtype.Text
 	ID            pgtype.UUID
 }
 
 func (q *Queries) FailSend(ctx context.Context, arg FailSendParams) error {
-	_, err := q.db.Exec(ctx, failSend, arg.SettledReason, arg.ID)
+	_, err := q.db.Exec(ctx, failSend, arg.SettledReason, arg.AppSaid, arg.ID)
 	return err
 }
 
@@ -2019,7 +1975,7 @@ func (q *Queries) LiveConnectedApp(ctx context.Context, arg LiveConnectedAppPara
 }
 
 const liveSendForWork = `-- name: LiveSendForWork :one
-select id, connected_app_id, work_id, state, settled_reason, queued_at, settled_at,
+select id, connected_app_id, work_id, state, settled_reason, app_said, queued_at, settled_at,
        expires_at, updates_install
   from sends
  where connected_app_id = $1
@@ -2038,6 +1994,7 @@ type LiveSendForWorkRow struct {
 	WorkID         pgtype.UUID
 	State          string
 	SettledReason  pgtype.Text
+	AppSaid        pgtype.Text
 	QueuedAt       pgtype.Timestamptz
 	SettledAt      pgtype.Timestamptz
 	ExpiresAt      pgtype.Timestamptz
@@ -2053,6 +2010,7 @@ func (q *Queries) LiveSendForWork(ctx context.Context, arg LiveSendForWorkParams
 		&i.WorkID,
 		&i.State,
 		&i.SettledReason,
+		&i.AppSaid,
 		&i.QueuedAt,
 		&i.SettledAt,
 		&i.ExpiresAt,
@@ -2220,9 +2178,14 @@ func (q *Queries) LockOAuthUser(ctx context.Context, userID pgtype.UUID) (int32,
 }
 
 const moveLibraryToApp = `-- name: MoveLibraryToApp :exec
-update app_library_entries
+with moved as (
+    update delivered_works as delivered
+       set connected_app_id = $1
+     where delivered.connected_app_id = $2
+)
+update app_library_entries as entry
    set connected_app_id = $1
- where connected_app_id = $2
+ where entry.connected_app_id = $2
 `
 
 type MoveLibraryToAppParams struct {
@@ -2238,7 +2201,7 @@ func (q *Queries) MoveLibraryToApp(ctx context.Context, arg MoveLibraryToAppPara
 const moveSendsToApp = `-- name: MoveSendsToApp :exec
 update sends
    set connected_app_id = $1,
-       state = 'queued', lease_expires_at = null
+       state = 'queued', lease_expires_at = null, try_after = null
  where connected_app_id = $2
    and state in ('queued', 'released')
 `
@@ -2267,6 +2230,23 @@ func (q *Queries) NSFWPreferenceBySessionHash(ctx context.Context, tokenHash []b
 	return nsfw_preference, err
 }
 
+const nameSend = `-- name: NameSend :exec
+update sends
+   set chosen_format = $1::text, version_number = $2::integer
+ where id = $3
+`
+
+type NameSendParams struct {
+	ChosenFormat  string
+	VersionNumber int32
+	ID            pgtype.UUID
+}
+
+func (q *Queries) NameSend(ctx context.Context, arg NameSendParams) error {
+	_, err := q.db.Exec(ctx, nameSend, arg.ChosenFormat, arg.VersionNumber, arg.ID)
+	return err
+}
+
 const openDraft = `-- name: OpenDraft :one
 select version_id from drafted_works
  where id = $1 and owner_id = $2 and deleted_at is null
@@ -2282,6 +2262,43 @@ func (q *Queries) OpenDraft(ctx context.Context, arg OpenDraftParams) (pgtype.UU
 	var version_id pgtype.UUID
 	err := row.Scan(&version_id)
 	return version_id, err
+}
+
+const openSendFile = `-- name: OpenSendFile :one
+update sends as send
+   set opened_at = coalesce(send.opened_at, now())
+  from connected_apps as app, works as work
+  left join work_versions as published on published.id = work.published_version_id
+ where send.id = $1
+   and app.id = send.connected_app_id
+   and work.id = send.work_id
+   and send.version_number = coalesce(published.number, 0)
+   and send.state = 'released'
+   and send.lease_expires_at > now()
+   and send.expires_at > now()
+   and send.chosen_format is not null
+   and app.revoked_at is null
+   and app.permissions @> array['work:receive']
+returning send.work_id, send.chosen_format, send.version_number, app.user_id
+`
+
+type OpenSendFileRow struct {
+	WorkID        pgtype.UUID
+	ChosenFormat  pgtype.Text
+	VersionNumber pgtype.Int4
+	UserID        pgtype.UUID
+}
+
+func (q *Queries) OpenSendFile(ctx context.Context, sendID pgtype.UUID) (OpenSendFileRow, error) {
+	row := q.db.QueryRow(ctx, openSendFile, sendID)
+	var i OpenSendFileRow
+	err := row.Scan(
+		&i.WorkID,
+		&i.ChosenFormat,
+		&i.VersionNumber,
+		&i.UserID,
+	)
+	return i, err
 }
 
 const openWork = `-- name: OpenWork :one
@@ -2410,10 +2427,18 @@ func (q *Queries) ProfileByHandle(ctx context.Context, username string) (Profile
 	return i, err
 }
 
-const pruneLibraryToWhole = `-- name: PruneLibraryToWhole :execrows
-delete from app_library_entries
- where connected_app_id = $1
-   and not (work_id = any($2::uuid[]))
+const pruneLibraryToWhole = `-- name: PruneLibraryToWhole :one
+with gone as (
+    delete from app_library_entries as entry
+     where entry.connected_app_id = $1
+       and not (entry.work_id = any($2::uuid[]))
+    returning entry.work_id
+), forgotten as (
+    delete from delivered_works as delivered
+     where delivered.connected_app_id = $1
+       and delivered.work_id in (select gone.work_id from gone)
+)
+select count(*)::bigint from gone
 `
 
 type PruneLibraryToWholeParams struct {
@@ -2422,25 +2447,19 @@ type PruneLibraryToWholeParams struct {
 }
 
 func (q *Queries) PruneLibraryToWhole(ctx context.Context, arg PruneLibraryToWholeParams) (int64, error) {
-	result, err := q.db.Exec(ctx, pruneLibraryToWhole, arg.ConnectedAppID, arg.WorkIds)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	row := q.db.QueryRow(ctx, pruneLibraryToWhole, arg.ConnectedAppID, arg.WorkIds)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const queueSend = `-- name: QueueSend :one
 insert into sends (id, connected_app_id, work_id, expires_at, updates_install)
-select $1, $2, $3,
-       $4,
-       exists (
-           select 1
-             from app_library_entries as entry
-            where entry.connected_app_id = $2
-              and entry.work_id = $3
-       )
+select $1::uuid, $2::uuid, $3::uuid,
+       $4::timestamptz,
+       app_has($2::uuid, $3::uuid) is not null
 on conflict (connected_app_id, work_id) where state in ('queued', 'released') do nothing
-returning id, connected_app_id, work_id, state, settled_reason, queued_at, settled_at,
+returning id, connected_app_id, work_id, state, settled_reason, app_said, queued_at, settled_at,
           expires_at, updates_install
 `
 
@@ -2457,6 +2476,7 @@ type QueueSendRow struct {
 	WorkID         pgtype.UUID
 	State          string
 	SettledReason  pgtype.Text
+	AppSaid        pgtype.Text
 	QueuedAt       pgtype.Timestamptz
 	SettledAt      pgtype.Timestamptz
 	ExpiresAt      pgtype.Timestamptz
@@ -2477,6 +2497,7 @@ func (q *Queries) QueueSend(ctx context.Context, arg QueueSendParams) (QueueSend
 		&i.WorkID,
 		&i.State,
 		&i.SettledReason,
+		&i.AppSaid,
 		&i.QueuedAt,
 		&i.SettledAt,
 		&i.ExpiresAt,
@@ -2647,9 +2668,14 @@ func (q *Queries) RedeemConnectionRequest(ctx context.Context, deviceCodeHash []
 }
 
 const removeLibraryEntries = `-- name: RemoveLibraryEntries :execrows
-delete from app_library_entries
- where connected_app_id = $1
-   and work_id = any($2::uuid[])
+with forgotten as (
+    delete from delivered_works as delivered
+     where delivered.connected_app_id = $1
+       and delivered.work_id = any($2::uuid[])
+)
+delete from app_library_entries as entry
+ where entry.connected_app_id = $1
+   and entry.work_id = any($2::uuid[])
 `
 
 type RemoveLibraryEntriesParams struct {
@@ -2764,6 +2790,30 @@ type RestoreWorksOfKeptAccountParams struct {
 
 func (q *Queries) RestoreWorksOfKeptAccount(ctx context.Context, arg RestoreWorksOfKeptAccountParams) error {
 	_, err := q.db.Exec(ctx, restoreWorksOfKeptAccount, arg.OwnerID, arg.DeletedAt)
+	return err
+}
+
+const retrySend = `-- name: RetrySend :exec
+update sends
+   set state = 'queued', lease_expires_at = null, try_after = $1,
+       attempts = $2, unopened = $3
+ where id = $4 and state = 'released'
+`
+
+type RetrySendParams struct {
+	TryAfter pgtype.Timestamptz
+	Attempts int32
+	Unopened int32
+	ID       pgtype.UUID
+}
+
+func (q *Queries) RetrySend(ctx context.Context, arg RetrySendParams) error {
+	_, err := q.db.Exec(ctx, retrySend,
+		arg.TryAfter,
+		arg.Attempts,
+		arg.Unopened,
+		arg.ID,
+	)
 	return err
 }
 
@@ -2885,6 +2935,9 @@ with revoked as (
 ), deleted_library as (
     delete from app_library_entries as entry
      where entry.connected_app_id in (select revoked.id from revoked)
+), deleted_record as (
+    delete from delivered_works as delivered
+     where delivered.connected_app_id in (select revoked.id from revoked)
 )
 select count(*)::bigint as revoked from revoked
 `
@@ -2905,32 +2958,6 @@ func (q *Queries) SecondStepUser(ctx context.Context, tokenHash []byte) (pgtype.
 	var user_id pgtype.UUID
 	err := row.Scan(&user_id)
 	return user_id, err
-}
-
-const sendForMainFile = `-- name: SendForMainFile :one
-select send.work_id, send.chosen_format, app.user_id
-  from sends as send
-  join connected_apps as app on app.id = send.connected_app_id
- where send.id = $1
-   and send.state = 'released'
-   and send.lease_expires_at > now()
-   and send.expires_at > now()
-   and send.chosen_format is not null
-   and app.revoked_at is null
-   and app.permissions @> array['work:receive']
-`
-
-type SendForMainFileRow struct {
-	WorkID       pgtype.UUID
-	ChosenFormat pgtype.Text
-	UserID       pgtype.UUID
-}
-
-func (q *Queries) SendForMainFile(ctx context.Context, sendID pgtype.UUID) (SendForMainFileRow, error) {
-	row := q.db.QueryRow(ctx, sendForMainFile, sendID)
-	var i SendForMainFileRow
-	err := row.Scan(&i.WorkID, &i.ChosenFormat, &i.UserID)
-	return i, err
 }
 
 const sessionsForUser = `-- name: SessionsForUser :many
@@ -3058,22 +3085,6 @@ func (q *Queries) SetOriginalFile(ctx context.Context, arg SetOriginalFileParams
 	return err
 }
 
-const setSendFormat = `-- name: SetSendFormat :exec
-update sends
-   set chosen_format = $1
- where id = $2
-`
-
-type SetSendFormatParams struct {
-	ChosenFormat pgtype.Text
-	ID           pgtype.UUID
-}
-
-func (q *Queries) SetSendFormat(ctx context.Context, arg SetSendFormatParams) error {
-	_, err := q.db.Exec(ctx, setSendFormat, arg.ChosenFormat, arg.ID)
-	return err
-}
-
 const setTwoStepSecret = `-- name: SetTwoStepSecret :execrows
 update users set two_step_secret = $2, two_step_last_step = 0, updated_at = now()
  where id = $1 and two_step_since is null
@@ -3154,6 +3165,42 @@ func (q *Queries) SoftDeleteWork(ctx context.Context, arg SoftDeleteWorkParams) 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const somethingForApp = `-- name: SomethingForApp :one
+select (exists (
+    select
+      from sends as waiting
+      join connected_apps as app
+        on app.id = waiting.connected_app_id
+       and app.revoked_at is null
+       and app.permissions @> array['work:receive']
+     where waiting.connected_app_id = $1
+       and waiting.state = 'queued'
+       and waiting.expires_at > now()
+       and (waiting.try_after is null or waiting.try_after <= now())
+) or exists (
+    select
+      from app_library_entries as entry
+      join shown_works as work on work.id = entry.work_id
+     where entry.connected_app_id = $1
+       and work.type = any($2::text[])
+       and work.taken_down_at is not null
+       and work.deleted_at is null
+       and entry.notified_taken_down_at is distinct from work.taken_down_at
+))::boolean as waiting
+`
+
+type SomethingForAppParams struct {
+	ConnectedAppID pgtype.UUID
+	Types          []string
+}
+
+func (q *Queries) SomethingForApp(ctx context.Context, arg SomethingForAppParams) (bool, error) {
+	row := q.db.QueryRow(ctx, somethingForApp, arg.ConnectedAppID, arg.Types)
+	var waiting bool
+	err := row.Scan(&waiting)
+	return waiting, err
 }
 
 const suggestCreators = `-- name: SuggestCreators :many
@@ -3424,6 +3471,48 @@ func (q *Queries) TwoStepForUser(ctx context.Context, id pgtype.UUID) (TwoStepFo
 		&i.CodesLeft,
 	)
 	return i, err
+}
+
+const unconfirmedSends = `-- name: UnconfirmedSends :many
+select id, work_id, attempts, unopened, (opened_at is not null)::boolean as opened
+  from sends
+ where connected_app_id = $1 and state = 'released'
+ order by queued_at, id
+   for update
+`
+
+type UnconfirmedSendsRow struct {
+	ID       pgtype.UUID
+	WorkID   pgtype.UUID
+	Attempts int32
+	Unopened int32
+	Opened   bool
+}
+
+func (q *Queries) UnconfirmedSends(ctx context.Context, connectedAppID pgtype.UUID) ([]UnconfirmedSendsRow, error) {
+	rows, err := q.db.Query(ctx, unconfirmedSends, connectedAppID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UnconfirmedSendsRow
+	for rows.Next() {
+		var i UnconfirmedSendsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkID,
+			&i.Attempts,
+			&i.Unopened,
+			&i.Opened,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateConnectedAppCapabilities = `-- name: UpdateConnectedAppCapabilities :one
@@ -4220,13 +4309,13 @@ select app.id, app.app_name, app.name,
        app.accepted_formats,
        send.id as send_id,
        coalesce(send.state, '')::text as send_state,
-       send.settled_reason, send.queued_at, send.settled_at,
+       send.settled_reason, send.app_said, send.queued_at, send.settled_at,
        send.expires_at,
        coalesce(send.updates_install, false)::boolean as updates_install,
-       entry.version_number as installed_version
+       coalesce(app_has(app.id, $1::uuid), -1)::integer as installed_version
   from connected_apps as app
   left join lateral (
-      select waiting.id, waiting.state, waiting.settled_reason,
+      select waiting.id, waiting.state, waiting.settled_reason, waiting.app_said,
              waiting.queued_at, waiting.settled_at, waiting.expires_at,
              waiting.updates_install
         from sends as waiting
@@ -4236,8 +4325,6 @@ select app.id, app.app_name, app.name,
                 waiting.queued_at desc
        limit 1
   ) as send on true
-  left join app_library_entries as entry
-    on entry.connected_app_id = app.id and entry.work_id = $1
  where app.user_id = $2 and app.revoked_at is null
  order by coalesce(app.last_seen_at, app.connected_at) desc,
           app.connected_at desc
@@ -4259,11 +4346,12 @@ type WorkConnectedAppStatesRow struct {
 	SendID           pgtype.UUID
 	SendState        string
 	SettledReason    pgtype.Text
+	AppSaid          pgtype.Text
 	QueuedAt         pgtype.Timestamptz
 	SettledAt        pgtype.Timestamptz
 	ExpiresAt        pgtype.Timestamptz
 	UpdatesInstall   bool
-	InstalledVersion pgtype.Int4
+	InstalledVersion int32
 }
 
 func (q *Queries) WorkConnectedAppStates(ctx context.Context, arg WorkConnectedAppStatesParams) ([]WorkConnectedAppStatesRow, error) {
@@ -4286,6 +4374,7 @@ func (q *Queries) WorkConnectedAppStates(ctx context.Context, arg WorkConnectedA
 			&i.SendID,
 			&i.SendState,
 			&i.SettledReason,
+			&i.AppSaid,
 			&i.QueuedAt,
 			&i.SettledAt,
 			&i.ExpiresAt,

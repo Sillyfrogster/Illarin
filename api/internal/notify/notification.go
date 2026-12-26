@@ -41,6 +41,7 @@ type Words struct {
 	Summary        string     `json:"summary,omitempty"`
 	ReportedAt     *time.Time `json:"reportedAt,omitempty"`
 	AppName        string     `json:"appName,omitempty"`
+	AppSaid        string     `json:"appSaid,omitempty"`
 	ConnectedAppID *uuid.UUID `json:"connectedAppId,omitempty"`
 }
 

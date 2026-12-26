@@ -937,14 +937,19 @@ select id, name, connected_at, last_seen_at,
 -- name: MoveSendsToApp :exec
 update sends
    set connected_app_id = sqlc.arg('new_app_id'),
-       state = 'queued', lease_expires_at = null
+       state = 'queued', lease_expires_at = null, try_after = null
  where connected_app_id = sqlc.arg('old_app_id')
    and state in ('queued', 'released');
 
 -- name: MoveLibraryToApp :exec
-update app_library_entries
+with moved as (
+    update delivered_works as delivered
+       set connected_app_id = sqlc.arg('new_app_id')
+     where delivered.connected_app_id = sqlc.arg('old_app_id')
+)
+update app_library_entries as entry
    set connected_app_id = sqlc.arg('new_app_id')
- where connected_app_id = sqlc.arg('old_app_id');
+ where entry.connected_app_id = sqlc.arg('old_app_id');
 
 -- name: InsertAppTokenPair :exec
 insert into app_token_pairs (connected_app_id, access_token_hash, refresh_token_hash)
@@ -1071,6 +1076,9 @@ with revoked as (
 ), deleted_library as (
     delete from app_library_entries as entry
      where entry.connected_app_id in (select revoked.id from revoked)
+), deleted_record as (
+    delete from delivered_works as delivered
+     where delivered.connected_app_id in (select revoked.id from revoked)
 )
 select count(*)::bigint as revoked from revoked;
 
@@ -1090,20 +1098,15 @@ select id, user_id, app_name, name, app_version,
 
 -- name: QueueSend :one
 insert into sends (id, connected_app_id, work_id, expires_at, updates_install)
-select sqlc.arg('id'), sqlc.arg('connected_app_id'), sqlc.arg('work_id'),
-       sqlc.arg('expires_at'),
-       exists (
-           select 1
-             from app_library_entries as entry
-            where entry.connected_app_id = sqlc.arg('connected_app_id')
-              and entry.work_id = sqlc.arg('work_id')
-       )
+select sqlc.arg('id')::uuid, sqlc.arg('connected_app_id')::uuid, sqlc.arg('work_id')::uuid,
+       sqlc.arg('expires_at')::timestamptz,
+       app_has(sqlc.arg('connected_app_id')::uuid, sqlc.arg('work_id')::uuid) is not null
 on conflict (connected_app_id, work_id) where state in ('queued', 'released') do nothing
-returning id, connected_app_id, work_id, state, settled_reason, queued_at, settled_at,
+returning id, connected_app_id, work_id, state, settled_reason, app_said, queued_at, settled_at,
           expires_at, updates_install;
 
 -- name: LiveSendForWork :one
-select id, connected_app_id, work_id, state, settled_reason, queued_at, settled_at,
+select id, connected_app_id, work_id, state, settled_reason, app_said, queued_at, settled_at,
        expires_at, updates_install
   from sends
  where connected_app_id = sqlc.arg('connected_app_id')
@@ -1115,18 +1118,34 @@ select count(*)::bigint
   from sends
  where connected_app_id = sqlc.arg('connected_app_id') and state in ('queued', 'released');
 
--- name: AbandonExhaustedSends :many
-update sends
-   set state = 'failed', settled_at = now(), settled_reason = 'abandoned',
-       lease_expires_at = null
- where connected_app_id = sqlc.arg('connected_app_id')
-   and state = 'released'
-   and lease_expires_at <= now()
-   and attempts >= sqlc.arg('max_attempts')
-returning work_id;
+-- name: SomethingForApp :one
+select (exists (
+    select
+      from sends as waiting
+      join connected_apps as app
+        on app.id = waiting.connected_app_id
+       and app.revoked_at is null
+       and app.permissions @> array['work:receive']
+     where waiting.connected_app_id = sqlc.arg('connected_app_id')
+       and waiting.state = 'queued'
+       and waiting.expires_at > now()
+       and (waiting.try_after is null or waiting.try_after <= now())
+) or exists (
+    select
+      from app_library_entries as entry
+      join shown_works as work on work.id = entry.work_id
+     where entry.connected_app_id = sqlc.arg('connected_app_id')
+       and work.type = any(sqlc.arg('types')::text[])
+       and work.taken_down_at is not null
+       and work.deleted_at is null
+       and entry.notified_taken_down_at is distinct from work.taken_down_at
+))::boolean as waiting;
 
--- name: ClaimSends :many
-with candidates as (
+-- name: ClaimSend :one
+update sends as send
+   set state = 'released', lease_expires_at = sqlc.arg('lease_expires_at'),
+       opened_at = null, try_after = null
+ where send.id = (
     select waiting.id
       from sends as waiting
       join connected_apps as app
@@ -1134,40 +1153,58 @@ with candidates as (
        and app.revoked_at is null
        and app.permissions @> array['work:receive']
      where waiting.connected_app_id = sqlc.arg('connected_app_id')
+       and waiting.state = 'queued'
        and waiting.expires_at > now()
-       and waiting.attempts < sqlc.arg('max_attempts')
-       and (waiting.state = 'queued'
-            or (waiting.state = 'released' and waiting.lease_expires_at <= now()))
+       and (waiting.try_after is null or waiting.try_after <= now())
      order by waiting.queued_at, waiting.id
-     limit sqlc.arg('batch_size')
+     limit 1
      for update of waiting skip locked
 )
-update sends as send
-   set state = 'released',
-       attempts = send.attempts + 1,
-       lease_expires_at = sqlc.arg('lease_expires_at')
-  from candidates
- where send.id = candidates.id
-returning send.id, send.work_id, send.queued_at,
-          send.lease_expires_at;
+returning send.id, send.work_id, send.queued_at, send.lease_expires_at, send.attempts, send.unopened;
 
--- name: SetSendFormat :exec
+-- name: UnconfirmedSends :many
+select id, work_id, attempts, unopened, (opened_at is not null)::boolean as opened
+  from sends
+ where connected_app_id = sqlc.arg('connected_app_id') and state = 'released'
+ order by queued_at, id
+   for update;
+
+-- name: RetrySend :exec
 update sends
-   set chosen_format = sqlc.arg('chosen_format')
+   set state = 'queued', lease_expires_at = null, try_after = sqlc.narg('try_after'),
+       attempts = sqlc.arg('attempts'), unopened = sqlc.arg('unopened')
+ where id = sqlc.arg('id') and state = 'released';
+
+-- name: NameSend :exec
+update sends
+   set chosen_format = sqlc.arg('chosen_format')::text, version_number = sqlc.arg('version_number')::integer
  where id = sqlc.arg('id');
 
 -- name: FailSend :exec
 update sends
-   set state = 'failed', settled_at = now(),
-       settled_reason = sqlc.arg('settled_reason'), lease_expires_at = null
+   set state = 'failed', settled_at = now(), settled_reason = sqlc.arg('settled_reason'),
+       app_said = sqlc.narg('app_said'), lease_expires_at = null, try_after = null
  where id = sqlc.arg('id');
 
--- name: AcknowledgeSends :execrows
-update sends
-   set state = 'delivered', settled_at = now(), lease_expires_at = null
- where connected_app_id = sqlc.arg('connected_app_id')
-   and id = any(sqlc.arg('send_ids')::uuid[])
-   and state = 'released';
+-- name: ConfirmSends :exec
+with arrived as (
+    update sends as send
+       set state = 'delivered', settled_at = now(), settled_reason = null, app_said = null,
+           lease_expires_at = null, try_after = null
+     where send.connected_app_id = sqlc.arg('connected_app_id')
+       and send.id = any(sqlc.arg('send_ids')::uuid[])
+       and send.state <> 'delivered'
+       and send.version_number is not null
+    returning send.connected_app_id, send.work_id, send.version_number, send.settled_at
+)
+insert into delivered_works as held (connected_app_id, work_id, version_number, delivered_at)
+select distinct on (arrived.work_id)
+       arrived.connected_app_id, arrived.work_id, arrived.version_number, arrived.settled_at
+  from arrived
+ order by arrived.work_id, arrived.version_number desc
+on conflict (connected_app_id, work_id) do update
+   set version_number = greatest(held.version_number, excluded.version_number),
+       delivered_at = excluded.delivered_at;
 
 -- name: DiscardSend :execrows
 delete from sends as send
@@ -1176,17 +1213,22 @@ delete from sends as send
    and send.connected_app_id = app.id
    and app.user_id = sqlc.arg('user_id');
 
--- name: SendForMainFile :one
-select send.work_id, send.chosen_format, app.user_id
-  from sends as send
-  join connected_apps as app on app.id = send.connected_app_id
+-- name: OpenSendFile :one
+update sends as send
+   set opened_at = coalesce(send.opened_at, now())
+  from connected_apps as app, works as work
+  left join work_versions as published on published.id = work.published_version_id
  where send.id = sqlc.arg('send_id')
+   and app.id = send.connected_app_id
+   and work.id = send.work_id
+   and send.version_number = coalesce(published.number, 0)
    and send.state = 'released'
    and send.lease_expires_at > now()
    and send.expires_at > now()
    and send.chosen_format is not null
    and app.revoked_at is null
-   and app.permissions @> array['work:receive'];
+   and app.permissions @> array['work:receive']
+returning send.work_id, send.chosen_format, send.version_number, app.user_id;
 
 -- name: DeleteExpiredSends :many
 with expired as (
@@ -1213,13 +1255,13 @@ select app.id, app.app_name, app.name,
        app.accepted_formats,
        send.id as send_id,
        coalesce(send.state, '')::text as send_state,
-       send.settled_reason, send.queued_at, send.settled_at,
+       send.settled_reason, send.app_said, send.queued_at, send.settled_at,
        send.expires_at,
        coalesce(send.updates_install, false)::boolean as updates_install,
-       entry.version_number as installed_version
+       coalesce(app_has(app.id, sqlc.arg('work_id')::uuid), -1)::integer as installed_version
   from connected_apps as app
   left join lateral (
-      select waiting.id, waiting.state, waiting.settled_reason,
+      select waiting.id, waiting.state, waiting.settled_reason, waiting.app_said,
              waiting.queued_at, waiting.settled_at, waiting.expires_at,
              waiting.updates_install
         from sends as waiting
@@ -1229,24 +1271,24 @@ select app.id, app.app_name, app.name,
                 waiting.queued_at desc
        limit 1
   ) as send on true
-  left join app_library_entries as entry
-    on entry.connected_app_id = app.id and entry.work_id = sqlc.arg('work_id')
  where app.user_id = sqlc.arg('user_id') and app.revoked_at is null
  order by coalesce(app.last_seen_at, app.connected_at) desc,
           app.connected_at desc;
 
 -- name: AppLibraryCounts :many
-select entry.connected_app_id,
+select app.id as connected_app_id,
        count(*)::bigint as installed,
-       count(*) filter (
-           where work.version_number > entry.version_number
-       )::bigint as updates_available
-  from app_library_entries as entry
-  join linked_works as work on work.id = entry.work_id
-  join connected_apps as app on app.id = entry.connected_app_id
+       count(*) filter (where app_has(app.id, work.id) < work.version_number)::bigint as updates_available
+  from connected_apps as app
+  join lateral (
+      select entry.work_id from app_library_entries as entry where entry.connected_app_id = app.id
+      union
+      select delivered.work_id from delivered_works as delivered where delivered.connected_app_id = app.id
+  ) as held on true
+  join linked_works as work on work.id = held.work_id
  where app.user_id = sqlc.arg('user_id')
    and app.revoked_at is null
- group by entry.connected_app_id;
+ group by app.id;
 
 -- name: LibraryWorkVersions :many
 select entry.work_id, version.number, version.notes
@@ -1275,14 +1317,27 @@ on conflict (connected_app_id, work_id) do update
        reported_at = excluded.reported_at;
 
 -- name: RemoveLibraryEntries :execrows
-delete from app_library_entries
- where connected_app_id = sqlc.arg('connected_app_id')
-   and work_id = any(sqlc.arg('work_ids')::uuid[]);
+with forgotten as (
+    delete from delivered_works as delivered
+     where delivered.connected_app_id = sqlc.arg('connected_app_id')
+       and delivered.work_id = any(sqlc.arg('work_ids')::uuid[])
+)
+delete from app_library_entries as entry
+ where entry.connected_app_id = sqlc.arg('connected_app_id')
+   and entry.work_id = any(sqlc.arg('work_ids')::uuid[]);
 
--- name: PruneLibraryToWhole :execrows
-delete from app_library_entries
- where connected_app_id = sqlc.arg('connected_app_id')
-   and not (work_id = any(sqlc.arg('work_ids')::uuid[]));
+-- name: PruneLibraryToWhole :one
+with gone as (
+    delete from app_library_entries as entry
+     where entry.connected_app_id = sqlc.arg('connected_app_id')
+       and not (entry.work_id = any(sqlc.arg('work_ids')::uuid[]))
+    returning entry.work_id
+), forgotten as (
+    delete from delivered_works as delivered
+     where delivered.connected_app_id = sqlc.arg('connected_app_id')
+       and delivered.work_id in (select gone.work_id from gone)
+)
+select count(*)::bigint from gone;
 
 -- name: TakeTakedownNotices :many
 update app_library_entries as entry

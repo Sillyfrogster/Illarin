@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
+	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -15,12 +16,8 @@ import (
 
 const holdMargin = 2 * time.Second
 
-func (s *Sends) Collect(
-	ctx context.Context,
-	app ConnectedApp,
-	acknowledged []uuid.UUID,
-) (Collected, error) {
-	if len(acknowledged) > s.settings.MaxAcknowledged {
+func (s *Sends) Collect(ctx context.Context, app ConnectedApp, report CollectReport) (Collected, error) {
+	if len(report.Installed) > s.settings.MaxAcknowledged || len(report.Failed) > s.settings.MaxAcknowledged {
 		return Collected{}, ErrAcknowledgement
 	}
 	if err := s.apps.limits.Take(
@@ -28,12 +25,8 @@ func (s *Sends) Collect(
 	); err != nil {
 		return Collected{}, err
 	}
-	if len(acknowledged) > 0 {
-		if _, err := db.New(s.pool).AcknowledgeSends(ctx, db.AcknowledgeSendsParams{
-			ConnectedAppID: uuidValue(app.ID), SendIds: uuidValues(acknowledged),
-		}); err != nil {
-			return Collected{}, fmt.Errorf("acknowledge sends: %w", err)
-		}
+	if err := s.settle(ctx, app, report); err != nil {
+		return Collected{}, err
 	}
 
 	held, admitted := s.waiting.hold(app.ID)
@@ -47,11 +40,11 @@ func (s *Sends) Collect(
 	waitedOut := time.NewTimer(s.hold(ctx))
 	defer waitedOut.Stop()
 	for {
-		collected, err := s.claim(ctx, app)
+		collected, err := s.handOver(ctx, app)
 		if err != nil {
 			return Collected{}, err
 		}
-		if len(collected.Work) > 0 || len(collected.Takedowns) > 0 {
+		if len(collected.Work) > 0 || len(collected.Takedowns) > 0 || collected.Trouble != nil {
 			return collected, nil
 		}
 		select {
@@ -87,65 +80,62 @@ func (s *Sends) hold(ctx context.Context) time.Duration {
 	return wait
 }
 
-func (s *Sends) claim(ctx context.Context, app ConnectedApp) (Collected, error) {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return Collected{}, fmt.Errorf("begin a send claim: %w", err)
-	}
-	defer tx.Rollback(ctx)
-	queries := db.New(tx)
-	abandoned, err := queries.AbandonExhaustedSends(ctx, db.AbandonExhaustedSendsParams{
-		ConnectedAppID: uuidValue(app.ID), MaxAttempts: int32(s.settings.MaxAttempts),
+// a work is claimed before it is prepared to keep a broken one moving
+func (s *Sends) handOver(ctx context.Context, app ConnectedApp) (Collected, error) {
+	queries := db.New(s.pool)
+	waiting, err := queries.SomethingForApp(ctx, db.SomethingForAppParams{
+		ConnectedAppID: uuidValue(app.ID), Types: format.InstalledTypes(),
 	})
 	if err != nil {
-		return Collected{}, fmt.Errorf("abandon exhausted sends: %w", err)
+		return Collected{}, fmt.Errorf("look for waiting sends: %w", err)
 	}
-	for _, workID := range abandoned {
-		if err := s.tellFailed(ctx, tx, app.failed(workID, ReasonAbandoned)); err != nil {
-			return Collected{}, err
+	if !waiting {
+		return Collected{}, nil
+	}
+	var collected Collected
+	for range s.settings.Batch {
+		row, err := queries.ClaimSend(ctx, db.ClaimSendParams{
+			LeaseExpiresAt: timestamptz(s.now().Add(s.settings.Lease)), ConnectedAppID: uuidValue(app.ID),
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			break
 		}
-	}
-	claimed, err := queries.ClaimSends(ctx, db.ClaimSendsParams{
-		LeaseExpiresAt: timestamptz(s.now().Add(s.settings.Lease)),
-		ConnectedAppID: uuidValue(app.ID),
-		MaxAttempts:    int32(s.settings.MaxAttempts),
-		BatchSize:      int32(s.settings.Batch),
-	})
-	if err != nil {
-		return Collected{}, fmt.Errorf("claim sends: %w", err)
-	}
-	work := make([]Work, 0, len(claimed))
-	for _, row := range claimed {
-		released, err := s.release(ctx, tx, app, row)
 		if err != nil {
-			return Collected{}, err
+			return Collected{}, fmt.Errorf("claim a send: %w", err)
+		}
+		tried := triedSend{id: row.ID, workID: row.WorkID, attempts: row.Attempts, unopened: row.Unopened}
+		released, err := s.prepare(ctx, app, row, tried)
+		if ctx.Err() != nil {
+			return Collected{}, ctx.Err()
+		}
+		if err != nil {
+			collected.Trouble = errors.Join(collected.Trouble, s.couldNotPrepare(ctx, app, tried, err))
+			continue
 		}
 		if released != nil {
-			work = append(work, *released)
+			collected.Work = append(collected.Work, *released)
 		}
 	}
-	takedowns, err := takeTakedownNotices(ctx, queries, app.ID)
-	if err != nil {
-		return Collected{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return Collected{}, fmt.Errorf("commit a send claim: %w", err)
-	}
-	return Collected{Work: work, Takedowns: takedowns}, nil
+	collected.Takedowns, err = takeTakedownNotices(ctx, queries, app.ID)
+	return collected, err
 }
 
-func (s *Sends) release(
-	ctx context.Context,
-	tx pgx.Tx,
-	app ConnectedApp,
-	row db.ClaimSendsRow,
+func (s *Sends) prepare(
+	ctx context.Context, app ConnectedApp, row db.ClaimSendRow, tried triedSend,
 ) (*Work, error) {
-	queries := db.New(tx)
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin preparing a send: %w", err)
+	}
+	defer tx.Rollback(ctx)
 	sendID := uuid.UUID(row.ID.Bytes)
 	workID := uuid.UUID(row.WorkID.Bytes)
 	sendable, err := s.works.SendableWork(ctx, tx, workID, app.UserID)
 	if errors.Is(err, ErrNotSendable) || errors.Is(err, pgx.ErrNoRows) {
-		return nil, stop(ctx, queries, row.ID, ReasonWithdrawn)
+		if err := s.giveUp(ctx, tx, app, tried, ReasonWithdrawn, ""); err != nil {
+			return nil, err
+		}
+		return nil, tx.Commit(ctx)
 	}
 	if err != nil {
 		return nil, err
@@ -154,44 +144,27 @@ func (s *Sends) release(
 		app.AcceptedFormats, sendable.Formats, sendable.HasOriginal,
 	)
 	if !chosen || !installs(app.Declared, sendable) {
-		if err := stop(ctx, queries, row.ID, ReasonUnsupported); err != nil {
+		if err := s.giveUp(ctx, tx, app, tried, ReasonUnsupported, ""); err != nil {
 			return nil, err
 		}
-		return nil, s.tellFailed(ctx, tx, app.failed(row.WorkID, ReasonUnsupported))
+		return nil, tx.Commit(ctx)
 	}
-	if err := queries.SetSendFormat(ctx, db.SetSendFormatParams{
-		ChosenFormat: textValue(chosenFormat), ID: row.ID,
+	if err := db.New(tx).NameSend(ctx, db.NameSendParams{
+		ChosenFormat: chosenFormat, VersionNumber: int32(sendable.PublishedNumber), ID: row.ID,
 	}); err != nil {
-		return nil, fmt.Errorf("record the chosen format: %w", err)
+		return nil, fmt.Errorf("record what a send holds: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit a prepared send: %w", err)
 	}
 	return &Work{
 		ID: sendID, WorkID: workID,
-		VersionNumber: sendable.VersionNumber,
+		VersionNumber: max(sendable.PublishedNumber, 1),
 		Type:          sendable.Type, Name: sendable.Name,
 		Format: chosenFormat, Label: label,
 		QueuedAt: row.QueuedAt.Time, LeaseExpiresAt: row.LeaseExpiresAt.Time,
 		Files: s.files(sendID, sendable),
 	}, nil
-}
-
-func (a ConnectedApp) failed(workID pgtype.UUID, reason Reason) FailedDelivery {
-	return FailedDelivery{
-		UserID: a.UserID, ConnectedAppID: a.ID, AppName: a.AppName, WorkID: workID.Bytes, Reason: reason,
-	}
-}
-
-func stop(
-	ctx context.Context,
-	queries *db.Queries,
-	id pgtype.UUID,
-	reason Reason,
-) error {
-	if err := queries.FailSend(ctx, db.FailSendParams{
-		SettledReason: textValue(string(reason)), ID: id,
-	}); err != nil {
-		return fmt.Errorf("stop a send: %w", err)
-	}
-	return nil
 }
 
 func (s *Sends) files(sendID uuid.UUID, sendable Sendable) []File {

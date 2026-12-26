@@ -3,6 +3,7 @@ package connect_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -17,6 +18,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -327,41 +329,6 @@ func TestSnapshotReplacesLibrary(t *testing.T) {
 	}
 }
 
-func TestUnconfirmedSendRetriesThenStops(t *testing.T) {
-	t.Parallel()
-	settings := apitest.SendSettings()
-	settings.Lease = time.Millisecond
-	settings.MaxAttempts = 2
-	router, session, pool, credentials, workID := sendingApp(t, settings)
-	sent := apitest.DecodeResponse[apitest.QueuedSend](t, apitest.SendToApp(t, router, session, workID, credentials.ConnectedApp.ID))
-
-	for range settings.MaxAttempts {
-		tried := apitest.DecodeResponse[apitest.CollectedSends](t, apitest.Collect(t, router, credentials.AccessToken, nil))
-		if len(tried.Sends) != 1 || tried.Sends[0].ID != sent.ID {
-			t.Fatalf("collect = %+v, want the same send again", tried.Sends)
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	apitest.Collect(t, router, credentials.AccessToken, nil)
-
-	var state, reason string
-	if err := pool.QueryRow(context.Background(),
-		`select state, coalesce(settled_reason, '') from sends where work_id = $1`,
-		workID,
-	).Scan(&state, &reason); err != nil {
-		t.Fatalf("read the send: %v", err)
-	}
-	if state != "failed" || reason != "abandoned" {
-		t.Fatalf("send = %s/%s, want failed/abandoned", state, reason)
-	}
-	var told int
-	if err := pool.QueryRow(context.Background(),
-		`select count(*) from notification_events where type = 'delivery_failed' and work_id = $1`, workID,
-	).Scan(&told); err != nil || told != 1 {
-		t.Fatalf("the sender is told %d times (%v), want once", told, err)
-	}
-}
-
 func changeTheWork(t *testing.T, r *gin.Engine, session *http.Cookie, workID string) {
 	t.Helper()
 	rec := apitest.Send(t, r, apitest.Authorized(
@@ -389,16 +356,16 @@ func TestNoSendsWithoutPermission(t *testing.T) {
 	apitest.DeclareFormats(t, router, credentials.AccessToken, []string{"test_opaque"})
 	workID := apitest.PublishedCharacter(t, router, session)
 	apitest.SendToApp(t, router, session, workID, credentials.ConnectedApp.ID)
-	if before := claimable(t, pool, credentials.ConnectedApp.ID); before != 1 {
-		t.Fatalf("%d sends were claimable before the permission went, want 1", before)
+	if !claimable(t, pool, credentials.ConnectedApp.ID) {
+		t.Fatal("the send was not claimable before the permission went")
 	}
 
 	if changed := setPermissions(t, router, session, credentials.ConnectedApp.ID, []string{"library:sync"}); changed.Code != http.StatusOK {
 		t.Fatalf("narrow the connected app permissions: %d %s", changed.Code, changed.Body.String())
 	}
 
-	if after := claimable(t, pool, credentials.ConnectedApp.ID); after != 0 {
-		t.Fatalf("%d sends were released to a connected app that cannot receive them", after)
+	if claimable(t, pool, credentials.ConnectedApp.ID) {
+		t.Fatal("a send was released to a connected app that cannot receive it")
 	}
 }
 
@@ -418,30 +385,24 @@ func TestNoSendsToUnlinkedApp(t *testing.T) {
 		t.Fatalf("revoke the connected app without clearing its queue: %v", err)
 	}
 
-	if after := claimable(t, pool, credentials.ConnectedApp.ID); after != 0 {
-		t.Fatalf("%d sends were released to a revoked connected app", after)
+	if claimable(t, pool, credentials.ConnectedApp.ID) {
+		t.Fatal("a send was released to a revoked connected app")
 	}
 }
 
-func claimable(t *testing.T, pool *pgxpool.Pool, appID string) int {
+func claimable(t *testing.T, pool *pgxpool.Pool, appID string) bool {
 	t.Helper()
-	parsed, err := uuid.Parse(appID)
-	if err != nil {
-		t.Fatalf("parse the connected app id: %v", err)
-	}
 	tx, err := pool.Begin(context.Background())
 	if err != nil {
 		t.Fatalf("begin a claim: %v", err)
 	}
 	defer tx.Rollback(context.Background())
-	claimed, err := db.New(tx).ClaimSends(context.Background(), db.ClaimSendsParams{
+	_, err = db.New(tx).ClaimSend(context.Background(), db.ClaimSendParams{
 		LeaseExpiresAt: pgtype.Timestamptz{Time: time.Now().Add(time.Minute), Valid: true},
-		ConnectedAppID: pgtype.UUID{Bytes: parsed, Valid: true},
-		MaxAttempts:    5,
-		BatchSize:      10,
+		ConnectedAppID: pgtype.UUID{Bytes: uuid.MustParse(appID), Valid: true},
 	})
-	if err != nil {
-		t.Fatalf("claim sends: %v", err)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("claim a send: %v", err)
 	}
-	return len(claimed)
+	return err == nil
 }

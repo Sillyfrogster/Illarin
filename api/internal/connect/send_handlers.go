@@ -24,10 +24,19 @@ func (h *Handlers) CollectSends(c *gin.Context) {
 	if !readConnectJSON(c, &request) {
 		return
 	}
-	collected, err := h.sends.Collect(c.Request.Context(), app, request.Acknowledge)
+	failed := make(map[uuid.UUID]string, len(request.Failed))
+	for _, one := range request.Failed {
+		failed[one.Id] = shortReason(one.Reason)
+	}
+	collected, err := h.sends.Collect(
+		c.Request.Context(), app, CollectReport{Installed: request.Acknowledge, Failed: failed},
+	)
 	if err != nil {
 		h.sendError(c, err)
 		return
+	}
+	if collected.Trouble != nil {
+		api.Noted(c, collected.Trouble, "A work could not be prepared for an app.")
 	}
 	if len(collected.Work) == 0 && len(collected.Takedowns) == 0 {
 		c.Status(http.StatusNoContent)
@@ -216,7 +225,7 @@ func (h *Handlers) sendError(c *gin.Context, err error) {
 	case errors.Is(err, ErrLibraryVersion):
 		api.Refuse(c, http.StatusBadRequest, "The app version must be printable text of at most 64 characters.")
 	case errors.Is(err, ErrAcknowledgement):
-		api.Refuse(c, http.StatusBadRequest, "Acknowledge at most 32 sends in one request.")
+		api.Refuse(c, http.StatusBadRequest, "Report at most 32 sends in one request.")
 	default:
 		api.Fail(c, err, "Could not complete the request.")
 	}
@@ -269,7 +278,7 @@ func toAPIQueuedSend(queued Send) QueuedSend {
 		Id: queued.ID, ConnectedAppId: queued.ConnectedAppID,
 		WorkId: queued.WorkID, State: QueuedSendState(queued.State),
 		QueuedAt: queued.QueuedAt, SettledAt: queued.SettledAt, ExpiresAt: queued.ExpiresAt,
-		UpdatesInstall: queued.UpdatesInstall,
+		UpdatesInstall: queued.UpdatesInstall, AppSaid: queued.AppSaid,
 	}
 	if queued.Reason != "" {
 		reason := QueuedSendReason(queued.Reason)

@@ -27,7 +27,13 @@ type WorkConnectedAppList struct {
 }
 
 type CollectSends struct {
-	Acknowledge []uuid.UUID `json:"acknowledge"`
+	Acknowledge []uuid.UUID     `json:"acknowledge"`
+	Failed      []FailedInstall `json:"failed,omitempty"`
+}
+
+type FailedInstall struct {
+	Id     uuid.UUID `json:"id"`
+	Reason string    `json:"reason"`
 }
 
 type SendFile struct {
@@ -96,6 +102,7 @@ type QueuedSend struct {
 	ConnectedAppId uuid.UUID         `json:"connectedAppId"`
 	QueuedAt       time.Time         `json:"queuedAt"`
 	Reason         *QueuedSendReason `json:"reason,omitempty"`
+	AppSaid        string            `json:"appSaid,omitempty"`
 	SettledAt      *time.Time        `json:"settledAt" tstype:"string | null,required"`
 	State          QueuedSendState   `json:"state"`
 	UpdatesInstall bool              `json:"updatesInstall"`

@@ -13,11 +13,13 @@ import (
 var ErrMainFileNotFound = errors.New("no such main file")
 
 type MainFile struct {
-	WorkID     uuid.UUID
-	ReceiverID uuid.UUID
-	Format     string
+	WorkID          uuid.UUID
+	ReceiverID      uuid.UUID
+	Format          string
+	PublishedNumber int
 }
 
+// a version published since the claim closes the file
 func (s *Sends) MainFile(
 	ctx context.Context,
 	pathStart string,
@@ -29,7 +31,7 @@ func (s *Sends) MainFile(
 	if !s.works.ValidSignature(path, expires, signature) {
 		return MainFile{}, ErrMainFileNotFound
 	}
-	row, err := db.New(s.pool).SendForMainFile(ctx, uuidValue(sendID))
+	row, err := db.New(s.pool).OpenSendFile(ctx, uuidValue(sendID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return MainFile{}, ErrMainFileNotFound
 	}
@@ -38,6 +40,6 @@ func (s *Sends) MainFile(
 	}
 	return MainFile{
 		WorkID: uuid.UUID(row.WorkID.Bytes), ReceiverID: uuid.UUID(row.UserID.Bytes),
-		Format: row.ChosenFormat.String,
+		Format: row.ChosenFormat.String, PublishedNumber: int(row.VersionNumber.Int32),
 	}, nil
 }
