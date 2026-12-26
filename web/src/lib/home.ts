@@ -41,6 +41,20 @@ function wallOf(
   return mixed.slice(0, WALL).map(shown);
 }
 
+const detail = new Map<string, Promise<number>>();
+
+// measured once for each picture, since that takes far longer than the rest of the page
+function detailIn(file: string): Promise<number> {
+  const known = detail.get(file);
+  if (known) return known;
+  const measuring = image(join(process.cwd(), "public", file))
+    .stats()
+    .then(({ entropy }) => entropy);
+  detail.set(file, measuring);
+  measuring.catch(() => detail.delete(file));
+  return measuring;
+}
+
 // a plain recolor has little detail, so the busiest pictures change the app the most
 async function pictured(work: BrowseWork) {
   const pictures = await appPictures(work.id);
@@ -48,13 +62,13 @@ async function pictured(work: BrowseWork) {
     pictures.find((one) => one.screen === "chat" && one.device === device);
   const [desktop, phone] = [of("desktop"), of("phone")];
   if (!desktop || !phone) return [];
-  const [{ tones }, { entropy }] = await Promise.all([
+  const [{ tones }, busy] = await Promise.all([
     readCover(desktop.thumb),
-    image(join(process.cwd(), "public", desktop.thumb)).stats(),
+    detailIn(desktop.thumb),
   ]);
   return [
     {
-      busy: entropy,
+      busy,
       desktop: desktop.url,
       phone: phone.url,
       tone: tones[0],
