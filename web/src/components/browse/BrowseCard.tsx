@@ -13,8 +13,8 @@ import {
 import { CreatorHover } from "@/components/profile/CreatorCard";
 import { SupporterName } from "@/components/support/SupporterName";
 import type { BrowseWork, NsfwPreference, WorkDetail } from "@/lib/api/query";
+import { appOnly } from "@/lib/apps";
 import { cn } from "@/lib/cn";
-import { appOnly } from "@/lib/one-app";
 import { supporter } from "@/lib/support";
 import { workDisplayName } from "@/lib/work-name";
 import { TYPE_LABELS } from "@/lib/work-types";

@@ -4,6 +4,7 @@ import type {
   TypedValue,
   WorkDetail,
 } from "@/lib/api/query";
+import { APPS } from "./apps";
 import { fileWeight } from "./file-weight";
 import {
   addedTopics,
@@ -225,7 +226,7 @@ export function themeView(work: WorkDetail): ThemeView {
     lore: sheetsOf(styles),
     captions: captionsOf(work),
     notes,
-    app: tavern ? "SillyTavern" : "Lumiverse",
+    app: tavern ? APPS.sillytavern : APPS.lumiverse,
     light: settings.get("mode")?.text === "light",
     palettes,
     details: detailsOf(settings, css, styles?.assets ?? []),

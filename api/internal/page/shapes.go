@@ -26,9 +26,11 @@ type AppName struct {
 }
 
 type AppFormat struct {
-	Format string `json:"format"`
-	Id     string `json:"id"`
-	Label  string `json:"label"`
+	FileOnly bool   `json:"fileOnly,omitempty"`
+	Format   string `json:"format"`
+	Id       string `json:"id"`
+	Label    string `json:"label"`
+	Note     string `json:"note,omitempty"`
 }
 
 type WorkDetail struct {
@@ -316,13 +318,12 @@ type DependencyWork struct {
 }
 
 type DownloadRoleVerdict struct {
-	Destination *string                    `json:"destination,omitempty"`
-	Label       string                     `json:"label"`
-	Reason      *string                    `json:"reason,omitempty"`
-	Role        string                     `json:"role"`
-	Sample      DownloadSample             `json:"sample"`
-	ShownBy     *[]string                  `json:"shownBy,omitempty"`
-	Verdict     DownloadRoleVerdictVerdict `json:"verdict"`
+	Label   string                     `json:"label"`
+	Reason  *string                    `json:"reason,omitempty"`
+	Role    string                     `json:"role"`
+	Sample  DownloadSample             `json:"sample"`
+	Unshown bool                       `json:"unshown,omitempty"`
+	Verdict DownloadRoleVerdictVerdict `json:"verdict"`
 }
 
 type DownloadRoleVerdictVerdict string

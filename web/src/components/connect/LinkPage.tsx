@@ -5,8 +5,8 @@ import { useState } from "react";
 import { Doorway } from "@/components/account/Doorway";
 import { Button } from "@/components/ui/button";
 import type { ManagedConnectedApp } from "@/lib/api/shapes/connect";
+import { EVERY_APP } from "@/lib/apps";
 import type { HomeWork } from "@/lib/home-works";
-import { EVERY_APP } from "@/lib/linkable-apps";
 import { LinkPanel } from "./LinkPanel";
 
 export function LinkPage({

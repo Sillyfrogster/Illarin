@@ -239,11 +239,10 @@ func ToDownloads(offered []format.Offered) []DownloadFormat {
 		for _, role := range one.Roles {
 			roles = append(roles, DownloadRoleVerdict{
 				Role: string(role.Role), Label: role.Label,
-				Verdict:     DownloadRoleVerdictVerdict(role.Verdict),
-				Reason:      textOrNil(role.Reason),
-				Destination: textOrNil(role.Destination),
-				ShownBy:     listOrNil(role.ShownBy),
-				Sample:      toAPIDownloadSample(role.Sample),
+				Verdict: DownloadRoleVerdictVerdict(role.Verdict),
+				Reason:  textOrNil(role.Reason),
+				Unshown: role.Unshown,
+				Sample:  toAPIDownloadSample(role.Sample),
 			})
 		}
 		downloads = append(downloads, DownloadFormat{
@@ -266,7 +265,9 @@ func AppNames(ids []string) []AppName {
 func ToAppFormats(apps []format.AppFormat) []AppFormat {
 	picked := make([]AppFormat, 0, len(apps))
 	for _, app := range apps {
-		picked = append(picked, AppFormat{Id: app.ID, Label: app.Label, Format: app.Format})
+		picked = append(picked, AppFormat{
+			Id: app.ID, Label: app.Label, Format: app.Format, FileOnly: app.FileOnly, Note: app.Note,
+		})
 	}
 	return picked
 }
@@ -294,13 +295,6 @@ func toAPIOriginalUpload(found *work.OriginalUpload) *OriginalUpload {
 	return &OriginalUpload{
 		Label: found.Label, MediaType: found.MediaType, ArrivedAt: found.ArrivedAt,
 	}
-}
-
-func listOrNil(values []string) *[]string {
-	if len(values) == 0 {
-		return nil
-	}
-	return &values
 }
 
 func textOrNil(value string) *string {

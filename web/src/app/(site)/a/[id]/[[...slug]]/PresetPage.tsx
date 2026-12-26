@@ -1,4 +1,5 @@
 import { PresetFrame } from "@/components/preset/PresetFrame";
+import { APPS } from "@/lib/apps";
 import { presetView } from "@/lib/preset-view";
 import {
   COMPACT,
@@ -9,12 +10,12 @@ import {
 
 // a SillyTavern preset also opens in Lumiverse, but not the other way around
 const madeFor = (apps: string[]) =>
-  apps.includes("sillytavern") ? "SillyTavern" : "Lumiverse";
+  apps.includes("sillytavern") ? APPS.sillytavern : APPS.lumiverse;
 
 export function PresetPage(page: WorkPageProps) {
   const preset = presetView(page.work);
   const { prompts, tokens } = preset;
-  const own = madeFor(page.work.eligibleApps.map((one) => one.id));
+  const own = madeFor(page.work.appFormats.map((one) => one.id));
   const twins = page.others
     .filter((one) => one.type === "preset")
     .map(({ apps, id, name }) => ({ app: madeFor(apps), id, name }))

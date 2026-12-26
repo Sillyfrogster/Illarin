@@ -4,7 +4,7 @@ import { Download, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState, ViewTransition } from "react";
 import type { BrowseWork, NsfwPreference } from "@/lib/api/query";
-import { appOnly } from "@/lib/one-app";
+import { appOnly } from "@/lib/apps";
 import { workDisplayName } from "@/lib/work-name";
 import { workHref } from "@/lib/work-url";
 import { fill, shortName } from "@/lib/work-view";

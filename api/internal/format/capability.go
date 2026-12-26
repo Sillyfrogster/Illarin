@@ -17,6 +17,13 @@ type App struct {
 	// Namespace is the reverse domain the app puts before the capabilities it declares.
 	Namespace string
 	Reads     []string
+	FileOnly  map[string]Shortfall
+}
+
+// what an app loses from a format it opens only from a file
+type Shortfall struct {
+	Roles []part.Role
+	Note  string
 }
 
 func Apps() []App {
@@ -26,22 +33,15 @@ func Apps() []App {
 			"lorebook_sillytavern", "preset_sillytavern", "theme_sillytavern",
 			"extension_sillytavern",
 		}},
-		{ID: "risu", Label: "RisuAI", Namespace: "net.risuai", Reads: []string{
-			"chara_card_v2", "chara_card_v3", "charx", "lorebook_sillytavern",
-		}},
 		{ID: "lumiverse", Label: "Lumiverse", Namespace: "chat.lumiverse", Reads: []string{
 			"chara_card_v2", "chara_card_v3", "charx",
-			"lorebook", "lorebook_sillytavern", "lorebook_lumiverse", "preset_lumiverse", "theme_lumiverse", "pack_lumiverse",
-			"extension_spindle",
-		}},
+			"lorebook", "lorebook_sillytavern", "lorebook_lumiverse", "preset_lumiverse", "preset_sillytavern",
+			"theme_lumiverse", "pack_lumiverse", "extension_spindle",
+		}, FileOnly: map[string]Shortfall{"preset_sillytavern": {
+			Roles: []part.Role{part.RoleSamplerSettings, part.RoleAdvancedSettings},
+			Note:  "Settings such as temperature don't reach Lumiverse",
+		}}},
 	}
-}
-
-// NamedApps lists the apps with a file type of their own, the only ones the site offers as a choice
-func NamedApps() []App {
-	return slices.DeleteFunc(Apps(), func(app App) bool {
-		return !slices.ContainsFunc(app.Reads, func(id string) bool { return reach(id) == 1 })
-	})
 }
 
 // AppLabel names the app with the given id, or gives the id back for an app Illarin no longer knows
@@ -55,7 +55,7 @@ func AppLabel(id string) string {
 }
 
 func KnownApp(id string) bool {
-	return slices.ContainsFunc(NamedApps(), func(app App) bool { return app.ID == id })
+	return slices.ContainsFunc(Apps(), func(app App) bool { return app.ID == id })
 }
 
 // AppsReading lists the ids of the apps that read at least one of these formats
@@ -84,7 +84,7 @@ func (r *Registry) TypesRead(app App) []string {
 func reach(formatID string) int {
 	count := 0
 	for _, app := range Apps() {
-		if slices.Contains(app.Reads, formatID) {
+		if _, fileOnly := app.FileOnly[formatID]; !fileOnly && slices.Contains(app.Reads, formatID) {
 			count++
 		}
 	}
@@ -100,21 +100,12 @@ const (
 )
 
 type RoleLoss struct {
-	Role        part.Role   `json:"role"`
-	Label       string      `json:"label"`
-	Verdict     Verdict     `json:"verdict"`
-	Reason      string      `json:"reason,omitempty"`
-	Destination string      `json:"destination,omitempty"`
-	ShownBy     []string    `json:"shownBy,omitempty"`
-	Sample      part.Sample `json:"sample"`
-}
-
-// reaches says whether what this role wrote arrives in the named app.
-func (l RoleLoss) reaches(app string) bool {
-	if l.Lossy() {
-		return false
-	}
-	return l.Destination == "" || slices.Contains(l.ShownBy, app)
+	Role    part.Role   `json:"role"`
+	Label   string      `json:"label"`
+	Verdict Verdict     `json:"verdict"`
+	Reason  string      `json:"reason,omitempty"`
+	Unshown bool        `json:"unshown,omitempty"`
+	Sample  part.Sample `json:"sample"`
 }
 
 func (l RoleLoss) Lossy() bool { return l.Verdict != Carried }
@@ -137,26 +128,14 @@ func (t Offered) Losses() []RoleLoss {
 	return losses
 }
 
-// LossesFor counts what this format leaves out of the named app.
-func (t Offered) LossesFor(app string) int {
-	lost := 0
+func (t Offered) Unshown() int {
+	unshown := 0
 	for _, role := range t.Roles {
-		if !role.reaches(app) {
-			lost++
+		if !role.Lossy() && role.Unshown {
+			unshown++
 		}
 	}
-	return lost
-}
-
-// Notes counts the roles this format carries somewhere only some apps read.
-func (t Offered) Notes() int {
-	notes := 0
-	for _, role := range t.Roles {
-		if !role.Lossy() && role.Destination != "" {
-			notes++
-		}
-	}
-	return notes
+	return unshown
 }
 
 type CapabilitySubject struct {
@@ -225,14 +204,13 @@ func lossReport(declaration Declaration, subject CapabilitySubject) ([]RoleLoss,
 		support := declaration.Roles[role].Write
 		loss := RoleLoss{
 			Role: role, Label: role.Label(), Verdict: Carried,
-			Destination: support.Destination, ShownBy: support.ShownBy,
-			Sample: part.TakeSample(written),
+			Unshown: support.Unshown,
+			Sample:  part.TakeSample(written),
 		}
 		switch {
 		case support.Grade == SupportNone || matchesAny(support.DropWhen, written):
 			loss.Verdict = Dropped
-			loss.Destination = ""
-			loss.ShownBy = nil
+			loss.Unshown = false
 		case support.Grade == SupportPartial && matchesAny(support.Condition, written):
 			loss.Verdict = Reduced
 			loss.Reason = support.Condition.Description
@@ -305,7 +283,7 @@ func outranks(candidate, holder Offered, r *Registry) bool {
 	for _, comparison := range []int{
 		reach(candidate.Format) - reach(holder.Format),
 		len(holder.Losses()) - len(candidate.Losses()),
-		holder.Notes() - candidate.Notes(),
+		holder.Unshown() - candidate.Unshown(),
 		writableRoles(r, candidate.Format) - writableRoles(r, holder.Format),
 		strings.Compare(holder.Format, candidate.Format),
 	} {
@@ -355,9 +333,8 @@ func (r *Registry) CapabilityStamp() string {
 			if support.Condition != nil {
 				condition = support.Condition.Description
 			}
-			fmt.Fprintf(digest, "role\x00%s\x00%s\x00%s\x00%s\x00%s\n",
-				role, support.Grade, condition, support.Destination,
-				strings.Join(support.ShownBy, ","))
+			fmt.Fprintf(digest, "role\x00%s\x00%s\x00%s\x00%t\n",
+				role, support.Grade, condition, support.Unshown)
 		}
 	}
 	return hex.EncodeToString(digest.Sum(nil))[:16]

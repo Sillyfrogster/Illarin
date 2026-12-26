@@ -29,3 +29,34 @@ func TestAppsGetExpressionsAsCharX(t *testing.T) {
 		}
 	}
 }
+
+func TestTavernPresetOpensInBothApps(t *testing.T) {
+	t.Parallel()
+	registry, err := Registry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	temperature := 0.8
+	offered := registry.OfferedFormats(format.CapabilitySubject{
+		Type: "preset", OriginalFormat: "preset_sillytavern", Parts: []part.Part{
+			{ID: uuid.New(), Type: part.TypePromptList, Role: part.RolePromptFragments, Content: part.PromptList{
+				Fragments: []part.PromptFragment{{ID: uuid.New(), Text: "Be brief."}},
+			}},
+			{ID: uuid.New(), Type: part.TypeSettingGroup, Role: part.RoleSamplerSettings, Content: part.SettingGroup{
+				Settings: []part.Setting{{
+					ID: uuid.New(), Name: "temperature", Type: part.SettingNumber, Value: &part.Value{Number: &temperature},
+				}},
+			}},
+		},
+	})
+	apps := format.AppFormats(offered, registry)
+	if len(apps) != 2 || apps[0].ID != "sillytavern" || apps[1].ID != "lumiverse" {
+		t.Fatalf("apps = %+v, want SillyTavern and Lumiverse", apps)
+	}
+	if apps[0].FileOnly || apps[0].Note != "" {
+		t.Errorf("SillyTavern = %+v, want no note", apps[0])
+	}
+	if !apps[1].FileOnly || apps[1].Note == "" {
+		t.Errorf("Lumiverse = %+v, want a file only and a note on what is lost", apps[1])
+	}
+}

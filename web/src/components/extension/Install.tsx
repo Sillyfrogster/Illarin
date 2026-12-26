@@ -4,13 +4,14 @@ import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { InputCopy } from "@/components/ui/input-copy";
 import { Section } from "@/components/work-page/Section";
+import { APPS } from "@/lib/apps";
 import { cn, focusRing } from "@/lib/cn";
 import { workHref } from "@/lib/work-url";
 import { useExtension } from "./extension-context";
 
 export function Install() {
   const { app, needs, repository } = useExtension();
-  const lumiverse = app === "Lumiverse";
+  const lumiverse = app === APPS.lumiverse;
   const button = lumiverse ? "Add Extension" : "Install extension";
   return (
     <Section id="install" title="Install and update">

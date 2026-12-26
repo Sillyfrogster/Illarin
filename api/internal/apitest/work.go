@@ -73,13 +73,11 @@ type AppFormat struct {
 }
 
 type RoleVerdict struct {
-	Role        string   `json:"role"`
-	Label       string   `json:"label"`
-	Verdict     string   `json:"verdict"`
-	Reason      string   `json:"reason"`
-	Destination string   `json:"destination"`
-	ShownBy     []string `json:"shownBy"`
-	Sample      struct {
+	Role    string `json:"role"`
+	Label   string `json:"label"`
+	Verdict string `json:"verdict"`
+	Reason  string `json:"reason"`
+	Sample  struct {
 		Count  int      `json:"count"`
 		Texts  []string `json:"texts"`
 		Images []string `json:"images"`

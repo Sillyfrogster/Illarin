@@ -11,9 +11,9 @@ import type {
   ManagedConnectedApp,
   PendingCodeConnection,
 } from "@/lib/api/shapes/connect";
+import { type LinkableApp, linkableLabel } from "@/lib/apps";
 import { useAuth } from "@/lib/auth";
 import { isSafeLoopbackRedirect } from "@/lib/connection-request";
-import { type LinkableApp, linkableLabel } from "@/lib/linkable-apps";
 import { signInHref } from "@/lib/sign-in";
 import { type Choice, LinkDecision } from "./LinkDecision";
 import { LinkSteps } from "./LinkSteps";

@@ -7,13 +7,13 @@ import {
   type WorkDetail,
 } from "./api/query";
 import { appPictures } from "./app-pictures";
+import { appsNamed } from "./apps";
 import { bylineName, bylineProfilePath } from "./byline";
 import { coverTones } from "./cover-tones";
 import { type CardWords, discordCard } from "./discord-card";
 import { stamp } from "./link-address";
 import { drawLink, type LinkPicture, shortened } from "./link-picture";
 import { hexOf } from "./oklab";
-import { appsNamed } from "./one-app";
 import { plain, premiseOf } from "./page-view";
 import { ADULT, fromManyCreators, popular, sharp } from "./popular-works";
 import { profilePath, readProfileAddress } from "./profile-address";

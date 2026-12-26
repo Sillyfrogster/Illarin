@@ -1,10 +1,11 @@
 import { ThemeFrame } from "@/components/theme/ThemeFrame";
 import { appPictures } from "@/lib/app-pictures";
+import { APPS } from "@/lib/apps";
 import { themeView } from "@/lib/theme-view";
 import { WorkPageParts, type WorkPageProps } from "./WorkPageParts";
 
 const madeFor = (apps: string[]) =>
-  apps.includes("lumiverse") ? "Lumiverse" : "SillyTavern";
+  apps.includes("lumiverse") ? APPS.lumiverse : APPS.sillytavern;
 
 export async function ThemePage(page: WorkPageProps) {
   const theme = themeView(page.work);

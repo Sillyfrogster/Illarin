@@ -21,8 +21,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Roll } from "@/components/ui/roll";
 import { Spinner } from "@/components/ui/spinner";
+import { EVERY_APP } from "@/lib/apps";
 import { cn, focusRing } from "@/lib/cn";
-import { EVERY_APP } from "@/lib/linkable-apps";
 import { type Getting, type ShownItem, setupHref } from "@/lib/setups";
 import {
   appCalled,

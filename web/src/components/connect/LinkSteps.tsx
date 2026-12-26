@@ -7,7 +7,7 @@ import {
   type LinkableApp,
   linkableLabel,
   SILLYTAVERN_EXTENSION,
-} from "@/lib/linkable-apps";
+} from "@/lib/apps";
 
 const Name = ({ children }: { children: ReactNode }) => (
   <b className="font-semibold text-ink">{children}</b>

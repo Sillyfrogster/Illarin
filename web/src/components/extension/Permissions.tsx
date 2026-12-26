@@ -3,6 +3,7 @@
 import { TriangleAlert } from "lucide-react";
 import { Choices } from "@/components/work-page/Choices";
 import { Section } from "@/components/work-page/Section";
+import { APPS } from "@/lib/apps";
 import { useExtension } from "./extension-context";
 
 const names = new Intl.ListFormat("en-US", { type: "conjunction" });
@@ -13,7 +14,7 @@ export function Permissions() {
     return (
       <Section id="permissions" title="Permissions">
         <p className="max-w-[46rem] text-article leading-relaxed text-ink/85">
-          {app === "SillyTavern"
+          {app === APPS.sillytavern
             ? "SillyTavern has no permissions. Any extension you install can read and change everything in it, including your chats."
             : "It asks for none."}
         </p>

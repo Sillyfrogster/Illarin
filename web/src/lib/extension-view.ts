@@ -4,6 +4,7 @@ import type {
   LinkListContent,
   TextSetContent,
 } from "@/lib/api/shapes/part";
+import { APPS } from "./apps";
 import { permissionChoices, permissionRisks } from "./extension-permissions";
 import {
   type Choice,
@@ -229,7 +230,7 @@ export function extensionView(work: WorkDetail): ExtensionView {
     lore: [],
     captions: captionsOf(work),
     notes: "",
-    app: tavern ? "SillyTavern" : "Lumiverse",
+    app: tavern ? APPS.sillytavern : APPS.lumiverse,
     intro: plain(opening) === plain(blurb) ? "" : opening,
     spots: { intro: intro?.spot, told: what?.spot },
     told: featuresOf(what?.text ?? ""),

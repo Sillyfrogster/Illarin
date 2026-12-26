@@ -5,6 +5,7 @@ import type {
   WorkConnectedApp,
   WorkDetail,
 } from "@/lib/api/query";
+import { APPS } from "@/lib/apps";
 
 // a draft goes only to its owner's app
 export function canSendWork(
@@ -112,6 +113,12 @@ export function leftOut(format: DownloadFormat): string {
   const missing = format.roles.filter((role) => role.verdict !== "carried");
   if (missing.length === 0) return "";
   return `Leaves out ${missing.map((role) => role.label.toLowerCase()).join(", ")}`;
+}
+
+export function unshown(format: DownloadFormat): string {
+  const kept = format.roles.filter((role) => role.unshown);
+  if (kept.length === 0) return "";
+  return `The ${kept.map((role) => role.label.toLowerCase()).join(" and ")} inside won't show in ${Object.values(APPS).join(" or ")}`;
 }
 
 /** downloadAddress names the version where one is chosen. */

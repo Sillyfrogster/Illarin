@@ -102,8 +102,7 @@ func declaration(id string) format.Declaration {
 	if id == V3 {
 		for _, role := range []part.Role{part.RoleGallery, part.RoleExpressions} {
 			pictures := roles[role]
-			pictures.Write.Destination = "Written into the card itself."
-			pictures.Write.ShownBy = []string{"risu"}
+			pictures.Write.Unshown = true
 			roles[role] = pictures
 		}
 	}

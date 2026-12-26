@@ -6,7 +6,7 @@ var preservedLabels = map[string]string{
 	"character_book":              "Extra lorebook details",
 	"chub":                        "Chub metadata",
 	"tavern_helper":               "TavernHelper scripts",
-	"risuai":                      "RisuAI details",
+	"risuai":                      "Details for another app",
 	"lumiverse_modules":           "Lumiverse modules",
 	"landing_perspective_layers":  "Perspective layers",
 	"regex_scripts":               "Extra regex script details",

@@ -19,8 +19,8 @@ import type {
   ConnectedAppPermissions,
   ManagedConnectedApp,
 } from "@/lib/api/shapes/connect";
+import { wakeLine } from "@/lib/apps";
 import { holding, isUnusedApp } from "@/lib/connected-app-standing";
-import { wakeLine } from "@/lib/linkable-apps";
 import type { Permission } from "@/lib/permissions";
 import { usedAgo } from "@/lib/used-ago";
 import { PermissionSwitches } from "./PermissionSwitches";

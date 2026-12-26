@@ -222,7 +222,7 @@ func (h *Handlers) ListApps(c *gin.Context) {
 
 func appIDs() []string {
 	ids := []string{}
-	for _, app := range format.NamedApps() {
+	for _, app := range format.Apps() {
 		ids = append(ids, app.ID)
 	}
 	return ids

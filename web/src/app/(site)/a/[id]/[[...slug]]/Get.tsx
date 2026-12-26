@@ -31,8 +31,8 @@ import { Roll } from "@/components/ui/roll";
 import { Spinner } from "@/components/ui/spinner";
 import type { WorkConnectedApp } from "@/lib/api/query";
 import type { ManagedConnectedApp } from "@/lib/api/shapes/connect";
+import { linkableFor, linkableLabel, wakeLine } from "@/lib/apps";
 import { cn, focusRing } from "@/lib/cn";
-import { linkableFor, linkableLabel, wakeLine } from "@/lib/linkable-apps";
 import { ring } from "@/lib/ring";
 import {
   appCalled,
@@ -42,6 +42,7 @@ import {
   leftOut,
   sendActionLabel,
   sendFailureLine,
+  unshown,
 } from "@/lib/work-send";
 import { workHref } from "@/lib/work-url";
 import { versionName } from "@/lib/work-versions";
@@ -667,10 +668,16 @@ function Ways({ small = false }: { small?: boolean }) {
             <h2 className={heading}>Download</h2>
             <ul className="m-0 grid list-none grid-cols-1 p-0">
               {downloads.map((format) => {
-                const readers = work.appFormats
-                  .filter((app) => app.format === format.format)
-                  .map((app) => app.label);
-                const missing = leftOut(format);
+                const apps = work.appFormats.filter(
+                  (app) => app.format === format.format,
+                );
+                const readers = apps.map((app) => app.label);
+                const lines = [
+                  readers.length ? `For ${names.format(readers)}` : "",
+                  leftOut(format),
+                  unshown(format),
+                  ...apps.flatMap((app) => app.note ?? []),
+                ].filter(Boolean);
                 return (
                   <li key={format.format}>
                     <a
@@ -692,16 +699,14 @@ function Ways({ small = false }: { small?: boolean }) {
                         <span className="block font-semibold text-ink">
                           {format.label}
                         </span>
-                        {readers.length ? (
-                          <span className="block text-meta text-mute">
-                            For {names.format(readers)}
+                        {lines.map((line) => (
+                          <span
+                            className="block text-meta text-mute"
+                            key={line}
+                          >
+                            {line}
                           </span>
-                        ) : null}
-                        {missing ? (
-                          <span className="block text-meta text-mute">
-                            {missing}
-                          </span>
-                        ) : null}
+                        ))}
                       </span>
                     </a>
                   </li>
@@ -788,10 +793,14 @@ export function Get({ aside }: { aside?: ReactNode }) {
   if (!main && !off && !linkable.length && !locked) return aside;
   const readers =
     main?.kind === "download"
-      ? work.appFormats
-          .filter((one) => one.format === main.format.format)
-          .map((one) => one.label)
+      ? work.appFormats.filter((one) => one.format === main.format.format)
       : [];
+  const works = [
+    `Works in ${names.format(readers.map((one) => one.label))}`,
+    ...readers.flatMap((one) => one.note ?? []),
+  ]
+    .map((line) => `${line}.`)
+    .join(" ");
   return (
     <div data-get="">
       <div className="flex flex-wrap items-center gap-2">
@@ -825,8 +834,7 @@ export function Get({ aside }: { aside?: ReactNode }) {
           {failure ||
             (taken && unasked
               ? `Follow to hear when this ${typeLabel} updates.`
-              : locked ||
-                (readers.length ? `Works in ${names.format(readers)}.` : ""))}
+              : locked || (readers.length ? works : ""))}
           {main && !failure && !taken && !target && linkable.length ? (
             <button
               className={TEXT_BUTTON}

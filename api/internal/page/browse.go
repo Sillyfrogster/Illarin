@@ -127,7 +127,7 @@ func saidElsewhere() []string {
 	for _, workType := range part.Types() {
 		words = append(words, workType, workType+"s")
 	}
-	for _, app := range format.NamedApps() {
+	for _, app := range format.Apps() {
 		words = append(words, app.ID)
 	}
 	return words
@@ -321,7 +321,7 @@ func (s *Service) browseItem(row db.BrowseWorksRow, ownProfile bool, preference 
 		ID: uuidFromPgtype(row.ID), Name: row.Name, Blurb: row.Blurb, Creator: row.Creator,
 		Type: row.Type, IsNSFW: boolFromPgtype(row.IsNsfw),
 		Tags:      detailTags(row.Tags),
-		Apps:      slices.DeleteFunc(format.AppsReading(row.Formats), func(id string) bool { return !format.KnownApp(id) }),
+		Apps:      format.AppsReading(row.Formats),
 		Downloads: int(row.DownloadCount),
 	}
 	if ownProfile {
@@ -352,7 +352,7 @@ func (s *Service) browseItem(row db.BrowseWorksRow, ownProfile bool, preference 
 }
 
 func (s *Service) typesInView(app string) []string {
-	for _, known := range format.NamedApps() {
+	for _, known := range format.Apps() {
 		if known.ID == app {
 			return s.reg.TypesRead(known)
 		}
@@ -369,7 +369,7 @@ func profileListingValues(scope *ProfileListingScope) (*uuid.UUID, bool) {
 }
 
 func formatsForApp(chosen string) []string {
-	for _, app := range format.NamedApps() {
+	for _, app := range format.Apps() {
 		if app.ID == chosen {
 			return app.Reads
 		}
