@@ -7,6 +7,7 @@ import type { Built, Parts } from "@/components/work-page/page-context";
 import { Scripts } from "@/components/work-page/Scripts";
 import { Topics, topicsName } from "@/components/work-page/Topics";
 import { type PackView, PEOPLE } from "@/lib/pack-view";
+import { galleryOf } from "@/lib/work-view";
 import { FacePictures, Lineup } from "./Lineup";
 import { Loom, Reading } from "./Loom";
 import { PackProvider, useFaces, usePack } from "./pack-context";
@@ -26,13 +27,10 @@ function Pictures() {
 
 export function PackFrame({ pack, ...frame }: FrameParts & { pack: PackView }) {
   const { start, view } = frame;
-  const faces = new Set(
-    pack.people.flatMap((one) => start.faces[one.id] ?? one.picture ?? []),
+  const faces = pack.people.flatMap(
+    (one) => start.faces[one.id] ?? one.picture ?? [],
   );
-  const pictures = view.pictures.filter(
-    (one, at) =>
-      !faces.has(one.id) && (start.top ? one.id !== start.top : at > 0),
-  ).length;
+  const pictures = galleryOf(view.pictures, start.top, faces).length;
   const built = useMemo(() => {
     const sections: Built[] = [];
     if (pack.people.length)

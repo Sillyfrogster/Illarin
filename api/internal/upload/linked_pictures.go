@@ -19,7 +19,7 @@ import (
 
 const (
 	linkedPictureBytes = 20 << 20
-	linkedPictureTime  = 3 * time.Minute
+	linkedPictureTime  = time.Minute
 	linkedAtOnce       = 4
 )
 
@@ -103,7 +103,7 @@ func withoutField(rows []format.Remainder, linked format.LinkedPicture) []format
 		if row.Owner == format.OwnerItem && row.OwnerID == linked.ItemID {
 			fields := make(map[string]json.RawMessage)
 			if json.Unmarshal(row.Payload, &fields) == nil {
-				delete(fields, linked.Field)
+				delete(fields, linked.KeptField)
 				if len(fields) == 0 {
 					continue
 				}

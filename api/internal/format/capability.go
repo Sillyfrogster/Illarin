@@ -20,7 +20,6 @@ type App struct {
 	FileOnly  map[string]Shortfall
 }
 
-// what an app loses from a format it opens only from a file
 type Shortfall struct {
 	Roles []part.Role
 	Note  string

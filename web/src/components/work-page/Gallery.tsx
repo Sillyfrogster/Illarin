@@ -12,7 +12,7 @@ import { PhoneCopy } from "@/components/media/PhoneCopy";
 import { Button } from "@/components/ui/button";
 import { ImageZoom } from "@/components/ui/image-zoom";
 import { cn, focusRing } from "@/lib/cn";
-import type { Picture } from "@/lib/work-view";
+import { galleryOf, type Picture } from "@/lib/work-view";
 import { usePage } from "./page-context";
 import { Section } from "./Section";
 
@@ -28,10 +28,7 @@ export function Gallery({
   without?: string[];
 }) {
   const { theme, view } = usePage();
-  const top = theme.top ?? view.pictures[0]?.id;
-  const rest = view.pictures.filter(
-    (one) => one.id !== top && !without.includes(one.id),
-  );
+  const rest = galleryOf(view.pictures, theme.top, without);
   const pictures = rest.filter((one) => !one.expression);
   const faces = rest.filter((one) => one.expression);
   const track = useRef<HTMLDivElement>(null);

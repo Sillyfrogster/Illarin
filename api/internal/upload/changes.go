@@ -181,23 +181,28 @@ func itemsIn(held part.Part, names map[uuid.UUID]string) []versionItem {
 				key: itemKey(record.ID), name: record.LumiaName, text: record.LumiaDefinition,
 			}
 		})
-		items = append(items, carriedItems(content.LoomItems, "loomName", "loomContent")...)
-		items = append(items, carriedItems(content.LoomTools, "displayName", "prompt")...)
-		return append(items, carriedItems(content.Scripts, "name", "findRegex")...)
+		items = append(items, carriedItems(content.LoomItems, "loomContent", "loomName")...)
+		items = append(items, carriedItems(content.LoomTools, "prompt", "displayName", "toolName")...)
+		return append(items, carriedItems(content.Scripts, "findRegex", "name")...)
 	default:
 		return nil
 	}
 }
 
 // matched by name for want of an id
-func carriedItems(list []json.RawMessage, name, text string) []versionItem {
+func carriedItems(list []json.RawMessage, text string, names ...string) []versionItem {
 	items := make([]versionItem, 0, len(list))
 	for _, raw := range list {
 		var fields map[string]any
 		if json.Unmarshal(raw, &fields) != nil {
 			continue
 		}
-		called, _ := fields[name].(string)
+		called := ""
+		for _, name := range names {
+			if called == "" {
+				called, _ = fields[name].(string)
+			}
+		}
 		said, _ := fields[text].(string)
 		items = append(items, versionItem{name: called, text: said, body: string(raw)})
 	}

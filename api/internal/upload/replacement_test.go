@@ -1,12 +1,15 @@
 package upload
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	packformat "github.com/Sillyfrogster/Illarin/api/internal/format/pack"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -109,6 +112,37 @@ func TestReplacementKeepsGreetingIDs(t *testing.T) {
 		if id == after["A brand new start."] {
 			t.Errorf("the new greeting took the id of %q", text)
 		}
+	}
+}
+
+func TestReplacementLeavesScriptIDsAlone(t *testing.T) {
+	t.Parallel()
+	pack := func(script string) []byte {
+		return []byte(`{"packName":"Night shift","lumiaItems":[{"lumiaName":"Selene"}],"loomItems":[],"regexScripts":[` + script + `]}`)
+	}
+	svc, _ := newTestServiceWithRegistry(t, registryWithModule(t, packformat.Modules()[0]))
+	owner := originalFileOwner(t, svc, "script.owner")
+	created := uploadOne(t, svc, owner, "pack.json", pack(`{"id":"1","name":"Ink","findRegex":"x"}`))
+	replacement, err := svc.AcceptOriginalFile(t.Context(), OriginalFileInput{
+		OwnerID: owner, WorkID: created.ID, Filename: "pack.json",
+		File: bytes.NewReader(pack(`{"id":"2","name":"Ink","findRegex":"x{2,4}"}`)),
+	}, currentCandidate(t, svc, created.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ProcessNextUpload(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.AcceptReplacement(t.Context(), owner, created.ID, replacement.ID, currentCandidate(t, svc, created.ID), nil, false); err != nil {
+		t.Fatal(err)
+	}
+	working, err := works(svc).DraftedChanges(t.Context(), created.ID, &owner, work.NSFWShown)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, _ := working.Parts[0].Content.(part.RecordList)
+	if len(list.Scripts) != 1 || !strings.Contains(string(list.Scripts[0]), "x{2,4}") {
+		t.Errorf("scripts = %s, want the new file's", list.Scripts)
 	}
 }
 

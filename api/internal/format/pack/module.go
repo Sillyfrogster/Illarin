@@ -148,7 +148,7 @@ func linkedPictures(
 	for _, record := range records {
 		var address string
 		if json.Unmarshal(leftovers[record.ID]["avatarUrl"], &address) == nil && address != "" {
-			linked = append(linked, format.LinkedPicture{ItemID: record.ID, Address: address, Field: "avatarUrl"})
+			linked = append(linked, format.LinkedPicture{ItemID: record.ID, Address: address, KeptField: "avatarUrl"})
 		}
 	}
 	return linked

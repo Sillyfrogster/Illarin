@@ -350,6 +350,17 @@ function keptPictures(work: WorkDetail) {
 }
 
 // the same picture can be uploaded twice, and the page keeps only one of them
+export function galleryOf(
+  pictures: Picture[],
+  top: string | undefined,
+  without: string[],
+) {
+  const first = top ?? pictures[0]?.id;
+  return pictures.filter(
+    (one) => one.id !== first && !without.includes(one.id),
+  );
+}
+
 export function shownPicture(work: WorkDetail, id?: string) {
   const file = work.media.find((one) => one.id === id);
   return file && keptPictures(work).get(sameness(file))?.id;

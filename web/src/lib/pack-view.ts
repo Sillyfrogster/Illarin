@@ -105,7 +105,7 @@ export function packView(work: WorkDetail): PackView {
       always: false,
       tokens: tokenCount(text.length),
       text,
-      gist: one.description?.trim() || gist(text),
+      gist: one.description?.trim() ?? "",
     };
   });
   const code = ((items?.regexScripts ?? []) as PackScript[])

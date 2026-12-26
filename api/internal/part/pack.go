@@ -24,7 +24,6 @@ type RecordList struct {
 
 func (list RecordList) Empty() bool { return len(list.Records) == 0 && len(list.carried()) == 0 }
 
-// everything in the file that is shown and never edited
 func (list RecordList) carried() []json.RawMessage {
 	return slices.Concat(list.LoomItems, list.LoomTools, list.Scripts)
 }

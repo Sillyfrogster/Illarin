@@ -34,7 +34,7 @@ func readLumiverse(ctx context.Context, file format.Inspection, payload format.P
 		}
 	}
 	var createdAt *time.Time
-	if written, ok := createdText(source["createdAt"]); ok {
+	if written, ok := createdTime(source["createdAt"]); ok {
 		createdAt = &written
 	}
 
@@ -343,7 +343,7 @@ func writeLumiversePalette(theme map[string]json.RawMessage, palette part.ColorS
 	}
 }
 
-func createdText(value json.RawMessage) (time.Time, bool) {
+func createdTime(value json.RawMessage) (time.Time, bool) {
 	var text string
 	if json.Unmarshal(value, &text) != nil {
 		return time.Time{}, false
@@ -358,7 +358,7 @@ func lumiverseCreated(value json.RawMessage, recorded time.Time) json.RawMessage
 	if json.Unmarshal(value, &seconds) == nil && seconds != nil {
 		return value
 	}
-	if written, ok := createdText(value); ok {
+	if written, ok := createdTime(value); ok {
 		recorded = written
 	}
 	return raw(max(0, recorded.Unix()))

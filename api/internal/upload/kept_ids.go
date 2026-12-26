@@ -184,6 +184,9 @@ func listsByRole(parts []part.Part) (map[itemList][]listedItem, error) {
 		if element.Content == nil {
 			continue
 		}
+		if list, ok := element.Content.(part.RecordList); ok {
+			element.Content = part.RecordList{Schema: list.Schema, Records: list.Records}
+		}
 		written, err := element.ContentJSON()
 		if err != nil {
 			return nil, fmt.Errorf("read the items of a part: %w", err)

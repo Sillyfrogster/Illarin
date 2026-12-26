@@ -43,7 +43,7 @@ var permissionWords = map[string]string{
 	"native_execution":           "Run programs on the computer your Lumiverse server is on.",
 	"screen_capture":             "Take screenshots of your screen or a window.",
 	"screen_recording":           "Record short clips of your screen.",
-	"system_audio":               "Follow how loud and how high the sound your device plays is.",
+	"system_audio":               "Measure the volume and pitch of what your device plays.",
 }
 
 const undescribedPermission = "Illarin has no description of this permission."
