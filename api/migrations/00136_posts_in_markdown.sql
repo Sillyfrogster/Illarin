@@ -1,18 +1,9 @@
 -- +goose Up
--- +goose StatementBegin
-do $$
-begin
-    if exists (select 1 from posts where jsonb_array_length(body -> 'content') > 0)
-        or exists (select 1 from post_revisions where jsonb_array_length(body -> 'content') > 0) then
-        raise exception 'there are posts written in the old format, which this would erase';
-    end if;
-end
-$$;
--- +goose StatementEnd
+-- a post with words in it keeps them in the old format until move-works writes them as Markdown
 alter table posts drop column body_version;
-alter table posts alter column body type text using '';
+alter table posts alter column body type text using case when jsonb_array_length(body -> 'content') = 0 then '' else body::text end;
 alter table post_revisions drop column body_version;
-alter table post_revisions alter column body type text using '';
+alter table post_revisions alter column body type text using case when jsonb_array_length(body -> 'content') = 0 then '' else body::text end;
 
 -- +goose Down
 -- +goose StatementBegin

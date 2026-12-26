@@ -1,4 +1,4 @@
-// Command move-works copies works into the new tables, and pictures on other sites to Illarin
+// Command move-works brings works, posts and pictures on other sites into the new storage
 package main
 
 import (
@@ -76,6 +76,12 @@ func run(ctx context.Context, offline bool) error {
 		return err
 	}
 	fmt.Println(moved.report())
+
+	posts, err := movePosts(ctx, pool)
+	if err != nil {
+		return fmt.Errorf("write the posts as Markdown: %w", err)
+	}
+	fmt.Printf("Wrote %d posts, drafts and older versions of them as Markdown.\n", posts)
 
 	pictures := outsidePictures{
 		pool: pool, works: works, site: cfg.SiteURL, limit: cfg.MaxUploadBytes, offline: offline,

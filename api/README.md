@@ -70,9 +70,10 @@ Everything else is plumbing a feature reaches for:
 
 `cmd/` holds four programs: `server` serves the API, `backup` writes and
 restores a dump, `make-admin` makes an existing account an admin, and
-`move-works` copies works from the old tables into the new ones, checks that
-every download is unchanged, and copies the pictures that notes and biographies
-show from other sites. With `make move-works OFFLINE=1` it leaves those alone.
+`move-works` copies works from the old tables into the new ones and checks that
+every download is unchanged. It also writes blog posts from the old format as
+Markdown, and copies the pictures that notes and biographies show from other
+sites. With `make move-works OFFLINE=1` it leaves those alone.
 
 ## Generated code
 
