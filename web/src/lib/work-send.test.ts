@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { canSendWork } from "@/lib/work-send";
 
-test("a published work can be sent unless it is taken down, and a draft only by its owner", () => {
+test("taken-down works and others' drafts cannot be sent", () => {
   const takedown = {
     reason: "Copyright report under review",
     actor: "night.staff",

@@ -13,7 +13,7 @@ test("a path and query land on the origin", () => {
   );
 });
 
-test("a path that reads like another host stays a path on this origin", () => {
+test("a path never leads to another site", () => {
   for (const path of ["//evil.com", "/\\evil.com", "//"]) {
     expect(new URL(addressOn(ORIGIN, path, "?x=1")).host).toBe("example.test");
   }

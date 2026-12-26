@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import type { WorkListParams } from "@/lib/api/query";
 import { buildSitemap } from "./sitemap";
 
-test("sitemap asks for the listing a stranger sees, adult works and packs included", async () => {
+test("the sitemap lists what a stranger sees", async () => {
   const requests: WorkListParams[] = [];
 
   await buildSitemap(async (params) => {

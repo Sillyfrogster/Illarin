@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { permissionChoices, permissionRisks } from "./extension-permissions";
 
-test("a permission that reaches the computer is never shown as already on", () => {
+test("a risky permission never shows as on", () => {
   const asked = [
     "native_execution",
     "screen_capture",
@@ -15,7 +15,7 @@ test("a permission that reaches the computer is never shown as already on", () =
   expect(permissionRisks(asked)).toHaveLength(asked.length);
 });
 
-test("a permission Illarin does not know is still listed", () => {
+test("an unknown permission is listed", () => {
   const rows = permissionChoices(["chats", "time_travel"]);
   expect(rows.flatMap((row) => row.options.map((one) => one.id))).toEqual([
     "chats",

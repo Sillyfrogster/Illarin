@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { toInstant } from "./schedule-time";
 
 describe("toInstant", () => {
-  test("turns a local date and time into an instant carrying its offset", () => {
+  test("keeps the local time's offset", () => {
     const instant = toInstant("2026-09-09", "09:00");
 
     expect(instant).not.toBe("");

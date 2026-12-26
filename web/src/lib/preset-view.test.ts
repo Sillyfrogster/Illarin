@@ -22,7 +22,7 @@ const preset = (fragments: object[]) =>
     ],
   } as unknown as WorkDetail);
 
-test("a private prompt is named on the page and its words never are", () => {
+test("a private prompt shows only its name", () => {
   const view = preset([
     prompt("Pacing", "the secret words", { private: true }),
     prompt("Style", "Write short replies that end on a question."),

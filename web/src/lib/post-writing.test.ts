@@ -22,7 +22,7 @@ function post(shape: Partial<Post>): Post {
 }
 
 describe("draftFromPost", () => {
-  test("carries the writable fields and leaves the rest behind", () => {
+  test("keeps only the writable fields", () => {
     const source = post({
       summary: "A summary",
       header: { mediaId: "m1", alt: "A picture" },
@@ -40,7 +40,7 @@ describe("draftFromPost", () => {
   });
 });
 
-test("an address chosen by hand stays, and one from the title follows it", () => {
+test("a chosen address stays when the title changes", () => {
   const slugOf = (shape: Partial<Post>) => draftFromPost(post(shape)).slug;
   expect(slugOf({ slug: "a-title-2" })).toBe("");
   expect(slugOf({ slug: "something-else" })).toBe("something-else");
@@ -58,7 +58,7 @@ describe("mergedMedia", () => {
     } as PostMedia;
   }
 
-  test("keeps an upload the saved copy has not caught up with", () => {
+  test("keeps an upload not saved yet", () => {
     expect(
       mergedMedia([media("a"), media("b")], [media("a")]).map((one) => one.id),
     ).toEqual(["a", "b"]);

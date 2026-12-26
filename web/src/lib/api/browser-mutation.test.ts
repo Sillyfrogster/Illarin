@@ -5,7 +5,7 @@ import {
 } from "./browser-mutation";
 
 describe("browser mutation marker", () => {
-  test("marks unsafe methods without replacing their headers", () => {
+  test("marks changes and keeps their headers", () => {
     const headers = new Headers({ "Content-Type": "application/json" });
     markBrowserMutation("patch", headers);
 
@@ -13,7 +13,7 @@ describe("browser mutation marker", () => {
     expect(headers.get("Content-Type")).toBe("application/json");
   });
 
-  test("does not mark safe methods", () => {
+  test("leaves reads unmarked", () => {
     const headers = new Headers();
     markBrowserMutation("GET", headers);
 

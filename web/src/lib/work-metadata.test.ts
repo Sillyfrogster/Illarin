@@ -37,27 +37,27 @@ function work(over: Partial<WorkDetail> = {}): WorkDetail {
   };
 }
 
-test("draft metadata exposes neither its name nor a card", () => {
+test("a draft's name and card stay hidden", () => {
   const metadata = workMetadata(work({ lifecycle: "draft", isOwner: true }));
   expect(metadata.robots).toEqual({ index: false, follow: false });
   expect(JSON.stringify(metadata)).not.toContain("Christine");
   expect(metadata.openGraph).toBeUndefined();
 });
 
-test("asks not to be indexed while unlisted, and still invites following", () => {
+test("an unlisted work is not indexed", () => {
   expect(workMetadata(work({ visibility: "unlisted" })).robots).toEqual({
     index: false,
   });
   expect(workMetadata(work()).robots).toBeUndefined();
 });
 
-test("an adult work is marked for search engines and shown only by its short description", () => {
+test("an adult work is marked as adult", () => {
   const metadata = workMetadata(work({ isNsfw: true, blurb: "" }));
   expect(metadata.other).toEqual({ rating: "adult" });
   expect(metadata.description).toBe("Character by nimhloth, on Illarin.");
 });
 
-test("does not copy private prompt text into page or social metadata", () => {
+test("private prompts stay out of metadata", () => {
   const privateText = "metadata-disclosure-canary-1c7ed05b";
   const metadata = workMetadata(
     work({

@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 describe("details client", () => {
-  test("serializes autosaves with the version acknowledged by the previous save", async () => {
+  test("each save uses the last saved version", async () => {
     Object.defineProperty(globalThis, "window", {
       configurable: true,
       value: { dispatchEvent: () => true },
@@ -63,7 +63,7 @@ describe("details client", () => {
     expect(candidate.version).toBe(9);
   });
 
-  test("reports a drafted-changes conflict without changing the request", async () => {
+  test("reports a conflicting save", async () => {
     const announcements: string[] = [];
     Object.defineProperty(globalThis, "window", {
       configurable: true,

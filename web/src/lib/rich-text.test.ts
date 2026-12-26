@@ -55,7 +55,7 @@ Wren | calm \\n then cross
 [![Badge](https://pictures.example/c.png)](https://elsewhere.example)`;
 
 describe("page markdown", () => {
-  test("a page pasted from Rentry keeps every word and picture", () => {
+  test("a Rentry page keeps its words and pictures", () => {
     const { blocks } = readRichText(RENTRY);
     expect(lines(blocks)).toEqual([
       " The Glass Harbor ",
@@ -74,7 +74,7 @@ describe("page markdown", () => {
     ]);
   });
 
-  test("a picture is only drawn from an address a page may load", () => {
+  test("a picture needs an allowed address", () => {
     for (const address of [
       "javascript:alert(1)",
       "data:image/png;base64,AAAA",
@@ -88,7 +88,7 @@ describe("page markdown", () => {
 });
 
 describe("HTML shown as words", () => {
-  test("a script, a stylesheet and a comment leave nothing behind", () => {
+  test("scripts, styles and comments are removed", () => {
     const rich = readRichText(
       "<script>alert('hi')</script><style>body { color: red }</style><!-- note -->Words.",
     );
@@ -96,7 +96,7 @@ describe("HTML shown as words", () => {
     expect(rich.formattingRemoved).toBe(true);
   });
 
-  test("an event attribute leaves no trace of itself", () => {
+  test("event attributes are removed", () => {
     const rich = readRichText(
       '<img src="x" onerror="alert(1)">Still here.<a href="javascript:alert(1)">click</a>',
     );
@@ -106,7 +106,7 @@ describe("HTML shown as words", () => {
     expect(rich.formattingRemoved).toBe(true);
   });
 
-  test("a link only survives with a scheme a page can follow", () => {
+  test("unsafe links are removed", () => {
     for (const url of [
       "javascript:alert(1)",
       "JavaScript:alert(1)",

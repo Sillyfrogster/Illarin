@@ -24,7 +24,7 @@ function EditorVersion() {
   return <p>editing from version {useDraftedChanges().version}</p>;
 }
 
-test("a page read older than this tab's last save never reaches the editor, as when Back replays the cached page", async () => {
+test("Back never reopens an older draft", async () => {
   Object.defineProperty(globalThis, "window", {
     configurable: true,
     value: { dispatchEvent: () => true },

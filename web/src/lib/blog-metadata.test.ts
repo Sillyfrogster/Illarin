@@ -27,7 +27,7 @@ const POST: PublicPost = {
   publishedAt: "2026-08-29T10:33:48Z",
 };
 
-test("a title cannot close the script the article data is written in", () => {
+test("a title cannot break out of its script", () => {
   const attacked = postStructuredData({
     ...POST,
     title: "</script><script>alert(1)</script>",

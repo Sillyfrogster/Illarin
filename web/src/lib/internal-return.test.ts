@@ -8,7 +8,7 @@ describe("safeInternalReturnPath", () => {
     );
   });
 
-  test("rejects protocol-relative and absolute destinations", () => {
+  test("refuses other sites", () => {
     expect(safeInternalReturnPath("//outside.example/path")).toBeUndefined();
     expect(
       safeInternalReturnPath("https://outside.example/path"),
@@ -19,7 +19,7 @@ describe("safeInternalReturnPath", () => {
     ).toBeUndefined();
   });
 
-  test("uses the first value supplied by a route query", () => {
+  test("uses the first of several values", () => {
     expect(safeInternalReturnPath(["/browse", "/settings"])).toBe("/browse");
   });
 });

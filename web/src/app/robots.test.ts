@@ -5,7 +5,7 @@ const robots = buildRobots("https://illarin.com");
 const rules = Array.isArray(robots.rules) ? robots.rules[0] : robots.rules;
 const disallowed = [rules.disallow ?? []].flat();
 
-test("keeps crawlers off the pages that need an account or carry a token", () => {
+test("crawlers stay off private pages", () => {
   for (const path of [
     "/settings",
     "/welcome",

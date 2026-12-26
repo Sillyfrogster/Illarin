@@ -10,7 +10,7 @@ const render = (body: string) =>
     </OriginsProvider>,
   );
 
-test("a post never becomes markup or an unsafe link", () => {
+test("a post cannot add markup or unsafe links", () => {
   const html = render(
     "<script>alert(1)</script>\n\n[Run it](javascript:alert(1))\n\n```html\n<img onerror=alert(1)>\n```",
   );
@@ -20,7 +20,7 @@ test("a post never becomes markup or an unsafe link", () => {
   expect(html).toContain("Run it");
 });
 
-test("a picture on another site is never loaded for a reader", () => {
+test("pictures on other sites never load", () => {
   const html = render("![A harbor](https://pictures.example/a.png)");
   expect(html).not.toContain("<img");
   expect(html).toContain("A harbor");
@@ -28,7 +28,7 @@ test("a picture on another site is never loaded for a reader", () => {
 
 const WORK = "https://illarin.test/a/3b1f0f3e-7f0f-4a53-9a5b-0c8b5b1b8f10/wren";
 
-test("only a work's own address, alone in its paragraph, is shown as the work", () => {
+test("a work's address alone shows the work", () => {
   const html = renderToStaticMarkup(
     <OriginsProvider site="https://illarin.test">
       <ArticleBody

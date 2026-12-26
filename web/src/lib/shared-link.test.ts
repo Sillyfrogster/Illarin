@@ -56,7 +56,7 @@ function publicData(data: unknown) {
   return paths;
 }
 
-test("an adult work's link reads only its blurred cover, even with the owner's cookie", async () => {
+test("an adult work's link shows a blurred cover", async () => {
   const paths = publicData(work);
   const answer = await card(request, { params });
   expect(answer.status).toBe(200);
@@ -67,7 +67,7 @@ test("an adult work's link reads only its blurred cover, even with the owner's c
   expect(bytes.subarray(0, 3).toString("hex")).toBe("ffd8ff");
 });
 
-test("a draft, taken-down or missing work's link shows nothing and reads no picture", async () => {
+test("a hidden work's link shows nothing", async () => {
   for (const refused of [
     { ...work, lifecycle: "draft" },
     { ...work, takedown: { reason: "Removed" } },
@@ -80,7 +80,7 @@ test("a draft, taken-down or missing work's link shows nothing and reads no pict
   }
 });
 
-test("a Discord card shows a creator's marks as written and never outgrows Discord's limit", () => {
+test("a Discord card escapes marks and fits the limit", () => {
   const long = "[free](https://example.test) **now** ".repeat(30);
   const words = {
     about: long,

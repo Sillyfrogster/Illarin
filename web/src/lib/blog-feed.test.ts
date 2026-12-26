@@ -26,7 +26,7 @@ const POST: PostSummary = {
   works: [],
 };
 
-test("text that would break the document is escaped", () => {
+test("feed text is escaped", () => {
   expect(
     blogFeed(BLOG_SCOPE, [{ ...POST, title: 'Tags, "quotes" & <angles>' }]),
   ).toContain("<title>Tags, &quot;quotes&quot; &amp; &lt;angles&gt;</title>");

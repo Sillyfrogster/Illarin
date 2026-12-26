@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { NextRequest } from "next/server";
 import { proxy } from "./proxy";
 
-test("a page may run only the scripts this answer names", async () => {
+test("only named scripts may run", async () => {
   const open = async () =>
     (await proxy(new NextRequest("http://illarin.test/browse"))).headers.get(
       "Content-Security-Policy",

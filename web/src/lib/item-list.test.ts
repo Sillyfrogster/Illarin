@@ -51,12 +51,12 @@ const ids = (content: object) =>
       );
 
 describe("a list that is edited", () => {
-  test("comes back the same when nothing changed", () => {
+  test("is unchanged without edits", () => {
     expect(contentOf(nodesOf(book), book)).toEqual(book);
     expect(contentOf(nodesOf(preset), preset)).toEqual(preset);
   });
 
-  test("keeps every item when a whole section moves", () => {
+  test("keeps every item when a section moves", () => {
     const next = contentOf(moved(nodesOf(book), "h1", "d"), book);
     expect(ids(next)).toEqual(["a", "h2", "d", "h1", "b", "c"]);
     const last = contentOf(moved(nodesOf(preset), "voice", "p5"), preset);
@@ -69,12 +69,12 @@ describe("a list that is edited", () => {
     ]);
   });
 
-  test("puts a prompt in the section it is dropped into", () => {
+  test("moves a prompt into its new section", () => {
     const next = contentOf(moved(nodesOf(preset), "p1", "p5"), preset);
     expect(ids(next).at(-1)).toBe("p1:genre");
   });
 
-  test("loses only the heading when a section is removed", () => {
+  test("removing a section keeps its items", () => {
     const next = contentOf(without(nodesOf(preset), "voice"), preset);
     expect(ids(next)).toEqual(["p1:", "p2:", "p3:", "p4:", "p5:genre"]);
   });
@@ -90,7 +90,7 @@ describe("lists whose items carry no id", () => {
     ],
   };
 
-  test("a theme keeps its main stylesheet and files when a sheet moves", () => {
+  test("moving a stylesheet keeps the rest", () => {
     const nodes = nodesOf(theme);
     expect(contentOf(nodes, theme)).toEqual(theme);
     const next = contentOf(moved(nodes, nodes[2].id, nodes[0].id), theme);
@@ -100,7 +100,7 @@ describe("lists whose items carry no id", () => {
     });
   });
 
-  test("an item stays the same one while it is typed in", () => {
+  test("typing keeps an item's identity", () => {
     const texts = { texts: [{ text: "Hello" }, { text: "Hello" }] };
     const nodes = nodesOf(texts);
     const typed = changed(nodes[1], { text: "Hello there" });
