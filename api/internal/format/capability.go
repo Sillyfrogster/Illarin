@@ -181,17 +181,6 @@ func (r *Registry) WritesType(workType string) bool {
 	return false
 }
 
-// BuildsFromNothing says whether a type can exist without an upload for its writer to hand back.
-func (r *Registry) BuildsFromNothing(workType string) bool {
-	for _, module := range r.modules {
-		declaration := module.Declaration()
-		if declaration.Direction.Write && declaration.Type == workType && declaration.KeepsUpload {
-			return false
-		}
-	}
-	return true
-}
-
 func (r *Registry) OfferedFormats(subject CapabilitySubject) []Offered {
 	ids := make([]string, 0, len(r.modules))
 	for id := range r.modules {

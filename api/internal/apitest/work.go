@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 
 	"github.com/gin-gonic/gin"
@@ -93,19 +94,27 @@ type OriginalUpload struct {
 
 func StartCharacter(t *testing.T, r http.Handler, session *http.Cookie) StartedWork {
 	t.Helper()
-	request := httptest.NewRequest(http.MethodPost, "/v1/works",
-		strings.NewReader(`{"type":"character"}`))
-	request.Header.Set("Content-Type", "application/json")
-	response := Send(t, r, Authorized(request, session))
-	if response.Code != http.StatusCreated {
-		t.Fatalf("start a character: status = %d, want 201: %s",
-			response.Code, response.Body.String())
+	return startDraft(t, r, session, "character")
+}
+
+func StartPreset(t *testing.T, r http.Handler, session *http.Cookie) StartedWork {
+	t.Helper()
+	return startDraft(t, r, session, "preset")
+}
+
+func startDraft(t *testing.T, r http.Handler, session *http.Cookie, workType string) StartedWork {
+	t.Helper()
+	served, known := routerWorks.Load(r)
+	if !known {
+		t.Fatal("this router was not made by the test harness")
 	}
-	var started StartedWork
-	if err := json.Unmarshal(response.Body.Bytes(), &started); err != nil {
-		t.Fatalf("decode the started asset: %v", err)
+	works := served.(*work.Service)
+	var owner uuid.UUID
+	if err := works.Pool().QueryRow(t.Context(), `select id from users where username = $1`,
+		SessionState(t, r, session).Handle).Scan(&owner); err != nil {
+		t.Fatalf("find who is signed in: %v", err)
 	}
-	return started
+	return FetchStartedWork(t, r, session, EmptyDraft(t, works, owner, workType).String())
 }
 
 type PartSave struct {
@@ -246,23 +255,6 @@ func VersionNumber(t *testing.T, pool *pgxpool.Pool, workID string) int {
 		t.Fatalf("read the version number: %v", err)
 	}
 	return number
-}
-
-func StartPreset(t *testing.T, r http.Handler, session *http.Cookie, app string) StartedWork {
-	t.Helper()
-	request := httptest.NewRequest(http.MethodPost, "/v1/works",
-		strings.NewReader(`{"type":"preset","app":"`+app+`"}`))
-	request.Header.Set("Content-Type", "application/json")
-	response := Send(t, r, Authorized(request, session))
-	if response.Code != http.StatusCreated {
-		t.Fatalf("start a preset for %s: status = %d, want 201: %s",
-			app, response.Code, response.Body.String())
-	}
-	var started StartedWork
-	if err := json.Unmarshal(response.Body.Bytes(), &started); err != nil {
-		t.Fatalf("decode the started asset: %v", err)
-	}
-	return started
 }
 
 type PublishRefusal struct {

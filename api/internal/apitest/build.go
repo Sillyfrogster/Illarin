@@ -13,6 +13,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
+	"github.com/Sillyfrogster/Illarin/api/internal/summary"
 	"github.com/Sillyfrogster/Illarin/api/internal/testdb"
 	"github.com/Sillyfrogster/Illarin/api/internal/upload"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -70,11 +71,33 @@ func Downloads(works *work.Service) *download.Service {
 func StartedDraft(t *testing.T, works *work.Service) (uuid.UUID, uuid.UUID) {
 	t.Helper()
 	owner := uuid.New()
-	draft, err := Uploads(works).StartFromNothing(context.Background(), owner, "character", "")
+	return owner, EmptyDraft(t, works, owner, "character")
+}
+
+// EmptyDraft writes a draft with nothing in it, which no reader of files can make
+func EmptyDraft(t *testing.T, works *work.Service, owner uuid.UUID, workType string) uuid.UUID {
+	t.Helper()
+	blocks, err := block.Place(workType, nil)
 	if err != nil {
-		t.Fatalf("start a draft: %v", err)
+		t.Fatalf("place an empty %s: %v", workType, err)
 	}
-	return owner, draft
+	draft := work.Work{
+		ID: uuid.New(), Type: workType, Tags: []string{},
+		Visibility: work.VisibilityListed, Lifecycle: work.LifecycleDraft,
+	}
+	err = pgx.BeginFunc(t.Context(), works.Pool(), func(tx pgx.Tx) error {
+		if _, err := work.InsertWork(t.Context(), tx, draft, owner, nil); err != nil {
+			return err
+		}
+		if err := block.SaveDraft(t.Context(), tx, draft.ID, blocks); err != nil {
+			return err
+		}
+		return summary.Write(t.Context(), tx, works.Registry(), draft.ID)
+	})
+	if err != nil {
+		t.Fatalf("write an empty %s: %v", workType, err)
+	}
+	return draft.ID
 }
 
 // CurrentCandidate reads the drafted changes version a change must present
@@ -164,10 +187,7 @@ func Owner(t *testing.T, works *work.Service, handle string) uuid.UUID {
 func PublishedWork(t *testing.T, works *work.Service, handle string) (uuid.UUID, uuid.UUID) {
 	t.Helper()
 	owner := Owner(t, works, handle)
-	id, err := Uploads(works).StartFromNothing(context.Background(), owner, "character", "")
-	if err != nil {
-		t.Fatalf("start a draft: %v", err)
-	}
+	id := EmptyDraft(t, works, owner, "character")
 	SaveDescription(t, works, owner, id, "Published description")
 	SaveGreeting(t, works, owner, id, "Published greeting")
 	nsfw := false

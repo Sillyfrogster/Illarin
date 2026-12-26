@@ -116,7 +116,7 @@ func (s *GitHubReleases) Start(ctx context.Context, ownerID uuid.UUID, repositor
 // startRefusal words why a release archive could not become a draft, keeping unexpected failures as they are
 func startRefusal(err error) error {
 	switch {
-	case errors.Is(err, errWrongType), errors.Is(err, format.ErrUnsupportedFormat), errors.Is(err, ErrTypeNotBuildable):
+	case errors.Is(err, errWrongType), errors.Is(err, format.ErrUnsupportedFormat):
 		return releaseSourceError("This release's archive is not an extension Illarin can read.")
 	case errors.Is(err, work.ErrStorageCap):
 		return releaseSourceError("This release would take your account past its storage cap.")

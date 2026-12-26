@@ -15,7 +15,7 @@ import (
 func TestPublicPresetHidesPrivateText(t *testing.T) {
 	t.Parallel()
 	router, session, _ := harness.NewConnectRouter(t)
-	started := apitest.StartPreset(t, router, session, "lumiverse")
+	started := apitest.StartPreset(t, router, session)
 	core := apitest.PartSave{Content: started.Parts["prompt_fragments"].Content}
 	groupID := uuid.NewString()
 	const privateText = "disclosure-canary-7bb627e4"
@@ -86,7 +86,7 @@ func TestPublicPresetHidesPrivateText(t *testing.T) {
 func TestPrivatePresetHasNoDownloads(t *testing.T) {
 	t.Parallel()
 	router, session, pool := harness.NewConnectRouter(t)
-	started := apitest.StartPreset(t, router, session, "lumiverse")
+	started := apitest.StartPreset(t, router, session)
 	if len(started.Downloads) == 0 {
 		t.Fatal("the ordinary preset has no download to keep private")
 	}
@@ -173,7 +173,7 @@ func TestOnlyOwnerGetsPrivateOriginal(t *testing.T) {
 func TestReplacementDropsPrivatePrompts(t *testing.T) {
 	t.Parallel()
 	_, router, session, works, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())
-	started := apitest.StartPreset(t, router, session, "lumiverse")
+	started := apitest.StartPreset(t, router, session)
 	core := apitest.PartSave{Content: started.Parts["prompt_fragments"].Content}
 	core.Content = json.RawMessage(`{"groups":[],"fragments":[
 		{"name":"Old private prompt","role":"system","text":"Private text with an old owner.","private":true,"enabled":true}

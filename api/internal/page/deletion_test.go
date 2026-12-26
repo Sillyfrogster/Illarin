@@ -86,7 +86,7 @@ func TestDeletedWorkCanBeRestored(t *testing.T) {
 func TestPromptsLeaveAfterRecoveryEnds(t *testing.T) {
 	t.Parallel()
 	_, router, session, works, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())
-	started := apitest.StartPreset(t, router, session, "lumiverse")
+	started := apitest.StartPreset(t, router, session)
 	core := apitest.PartSave{Content: started.Parts["prompt_fragments"].Content}
 	const privateText = "Recover this exact private prompt."
 	core.Content = json.RawMessage(`{"groups":[],"fragments":[

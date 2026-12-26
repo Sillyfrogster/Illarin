@@ -253,7 +253,7 @@ func TestFinalTakedownStopsEdits(t *testing.T) {
 func TestFinalTakedownLocksPrompts(t *testing.T) {
 	t.Parallel()
 	_, router, session, _, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())
-	started := apitest.StartPreset(t, router, session, "lumiverse")
+	started := apitest.StartPreset(t, router, session)
 	core := apitest.PartSave{Content: started.Parts["prompt_fragments"].Content}
 	const privateText = "This prompt stays frozen."
 	core.Content = json.RawMessage(`{"groups":[],"fragments":[

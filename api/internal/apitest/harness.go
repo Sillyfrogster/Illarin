@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"sync"
 	"testing"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
@@ -61,6 +62,9 @@ type Register func(r *gin.Engine, services Services, deadlines api.Deadlines) er
 type Harness struct {
 	Register Register
 }
+
+// routerWorks finds the works a router serves, for helpers that are given only the router
+var routerWorks sync.Map
 
 // Ready is a readiness check that always passes
 func Ready(context.Context) error { return nil }
@@ -240,6 +244,8 @@ func (h Harness) RegisterRouter(t *testing.T, services Services, deadlines api.D
 	if err := h.Register(r, services, deadlines); err != nil {
 		t.Fatalf("register: %v", err)
 	}
+	routerWorks.Store(http.Handler(r), services.Works)
+	t.Cleanup(func() { routerWorks.Delete(http.Handler(r)) })
 	return r
 }
 

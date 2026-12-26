@@ -280,7 +280,7 @@ func TestOldVersionsKeepPromptsPrivate(t *testing.T) {
 func TestOnlyOwnerGetsOldPresets(t *testing.T) {
 	t.Parallel()
 	router, session := harness.NewVerifiedRouter(t)
-	started := apitest.StartPreset(t, router, session, "lumiverse")
+	started := apitest.StartPreset(t, router, session)
 	id := uuid.New()
 	prompts := func(text string) json.RawMessage {
 		return json.RawMessage(`{"groups":[],"fragments":[{"id":"` + id.String() +

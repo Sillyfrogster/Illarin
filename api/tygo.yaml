@@ -115,8 +115,6 @@ packages:
       block.WorkPart: "WorkPart"
     include_files:
       - "shapes.go"
-      - "start_shapes.go"
-      - "shelf_shapes.go"
   - path: "github.com/Sillyfrogster/Illarin/api/internal/download"
     output_path: "../web/src/lib/api/shapes/download.ts"
     enum_style: "union"

@@ -26,7 +26,6 @@ func registerAliases(routes api.Routes, h *Handlers) {
 var (
 	uploadedWorkAliases = map[string]string{"type": "kind", "visibility": "discovery"}
 	createWorkAliases   = map[string]string{"visibility": "discovery"}
-	startWorkAliases    = map[string]string{"type": "kind"}
 	changeAliases       = map[string]string{"type": "kind"}
 	acceptanceAliases   = map[string]string{"makePromptsPublic": "exposeProtected"}
 )
@@ -53,11 +52,6 @@ func aliasUploadKeys(response gin.H) gin.H {
 func (r *CreateWorkRequest) UnmarshalJSON(data []byte) error {
 	type plain CreateWorkRequest
 	return api.UnmarshalAliased(data, (*plain)(r), createWorkAliases)
-}
-
-func (r *StartWorkRequest) UnmarshalJSON(data []byte) error {
-	type plain StartWorkRequest
-	return api.UnmarshalAliased(data, (*plain)(r), startWorkAliases)
 }
 
 func (r *ReplacementAcceptance) UnmarshalJSON(data []byte) error {

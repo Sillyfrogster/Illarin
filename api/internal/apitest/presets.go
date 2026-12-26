@@ -64,7 +64,7 @@ func PublishPrivatePromptPreset(
 	privateText string,
 ) string {
 	t.Helper()
-	started := StartPreset(t, router, session, "lumiverse")
+	started := StartPreset(t, router, session)
 	if got := SavePartWith(t, router, session, started.ID, "prompt_fragments", PartSave{
 		Content: json.RawMessage(
 			`{"groups":[],"fragments":[{"name":"Private instructions","role":"system","text":"` +
@@ -102,7 +102,7 @@ func PublishTwoPromptPreset(
 	publicText, privateText string,
 ) StartedWork {
 	t.Helper()
-	started := StartPreset(t, router, session, "lumiverse")
+	started := StartPreset(t, router, session)
 	if got := SavePartWith(t, router, session, started.ID, "prompt_fragments", PartSave{
 		Content:     PrivatePresetPrompts(publicID, privateID, publicText, privateText),
 		AllowedApps: &[]string{"lumiverse"},

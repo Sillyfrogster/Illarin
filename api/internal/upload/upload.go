@@ -9,11 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-var (
-	ErrUploadNotFound   = errors.New("upload operation not found")
-	ErrTypeNotBuildable = errors.New("that type cannot be built yet")
-	ErrAppNotAnswered   = errors.New("that type needs to know which app it is for")
-)
+var ErrUploadNotFound = errors.New("upload operation not found")
 
 type UploadInput struct {
 	OwnerID    uuid.UUID

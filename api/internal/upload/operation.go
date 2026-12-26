@@ -181,7 +181,7 @@ func (s *Service) readImport(
 		return preparedImport{}, errWrongType
 	}
 	if _, ok := block.Definitions(parsed.Type); !ok {
-		return preparedImport{}, ErrTypeNotBuildable
+		return preparedImport{}, format.ErrUnsupportedFormat
 	}
 
 	extracted, err := s.works.PrepareExtractedMedia(ctx, inspected, parsed.Media)
@@ -279,7 +279,7 @@ func (s *Service) ProcessNextUpload(ctx context.Context) (bool, error) {
 		if errors.Is(err, errWrongType) {
 			reason = format.FailureWrongType
 		}
-		if errors.Is(err, format.ErrUnsupportedFormat) || errors.Is(err, ErrTypeNotBuildable) {
+		if errors.Is(err, format.ErrUnsupportedFormat) {
 			reason = format.FailureUnsupportedFormat
 		}
 		if classified, ok := format.FailureOf(err); ok {

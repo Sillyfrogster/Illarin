@@ -15,7 +15,7 @@ import (
 func TestPrivatePromptsCanBecomePublic(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouter(t)
-	started := apitest.StartPreset(t, r, session, "lumiverse")
+	started := apitest.StartPreset(t, r, session)
 	core := apitest.PartSave{Content: started.Parts["prompt_fragments"].Content}
 	const publicText = "Readers can use this instruction."
 	const firstSecret = "Only allowed applications receive this first instruction."
@@ -165,7 +165,7 @@ func TestBadContentSaysWhatToFix(t *testing.T) {
 func TestRemovedPromptsLeaveNothing(t *testing.T) {
 	t.Parallel()
 	_, r, session, _, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())
-	started := apitest.StartPreset(t, r, session, "lumiverse")
+	started := apitest.StartPreset(t, r, session)
 	core := apitest.PartSave{Content: started.Parts["prompt_fragments"].Content}
 	core.Content = json.RawMessage(`{"groups":[],"fragments":[
 		{"name":"Visible","role":"system","text":"Readers keep this one.","enabled":true},

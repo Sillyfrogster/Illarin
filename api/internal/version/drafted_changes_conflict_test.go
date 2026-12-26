@@ -15,7 +15,7 @@ import (
 func TestSaveNeedsReviewedVersion(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouter(t)
-	started := apitest.StartPreset(t, r, session, "lumiverse")
+	started := apitest.StartPreset(t, r, session)
 	req := httptest.NewRequest(http.MethodPut, "/v1/works/"+started.ID+"/details", strings.NewReader(`{"name":"Unreviewed edit","blurb":"","isNsfw":false}`))
 	req.Header.Set("Content-Type", "application/json")
 	req = apitest.Authorized(req, session)

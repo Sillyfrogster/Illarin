@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"slices"
 	"strings"
 	"testing"
 
@@ -178,13 +177,12 @@ func TestStylesheetLossIsShown(t *testing.T) {
 			t.Fatalf("register %s: %v", module.ID(), err)
 		}
 	}
-	seeded, err := Seed(SillyTavern)
-	if err != nil {
-		t.Fatalf("seed theme: %v", err)
+	colors := block.Element{
+		ID: uuid.New(), Type: block.TypeColorSet, Role: block.RoleThemeTokens,
+		Content: block.ColorSet{Modes: []block.ColorMode{{Colors: []block.Color{
+			{ID: block.NewItemID(), Name: "main_text_color", Value: "rgba(244,241,246,1)"},
+		}}}},
 	}
-	palette := seeded[0].Content.(block.ColorSet)
-	palette.Modes[0].Colors[0].Value = "rgba(244,241,246,1)"
-	seeded[0].Content = palette
 
 	tests := []struct {
 		name       string
@@ -214,10 +212,10 @@ func TestStylesheetLossIsShown(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			elements := append(slices.Clone(seeded), block.Element{
+			elements := []block.Element{colors, {
 				ID: uuid.New(), Type: block.TypeStylesheetSet, Role: block.RoleStylesheets,
 				Content: test.styles,
-			})
+			}}
 			targets := registry.OfferedFormats(format.CapabilitySubject{
 				Type: Type, Elements: elements,
 			})

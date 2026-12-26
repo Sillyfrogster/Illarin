@@ -65,7 +65,7 @@ func newPreservedStack(t *testing.T) preservedStack {
 	)
 	session := apitest.VerifiedSignUp(t, router, outbox, "preserved@example.com", "preserved.creator")
 	stranger := apitest.VerifiedSignUp(t, router, outbox, "other@example.com", "other.creator")
-	started := apitest.StartPreset(t, router, session, "sillytavern")
+	started := apitest.StartPreset(t, router, session)
 	return preservedStack{
 		router: router, session: session, stranger: stranger,
 		workID: started.ID, pool: pool,

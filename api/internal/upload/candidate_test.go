@@ -17,10 +17,7 @@ func TestTakedownStopsNewFile(t *testing.T) {
 	t.Parallel()
 	svc, pool := newTestService(t)
 	owner := originalFileOwner(t, svc, "candidate.owner")
-	id, err := svc.StartFromNothing(context.Background(), owner, "character", "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	id := uploadOne(t, svc, owner, "candidate.json", []byte(`{"candidate":"first"}`)).ID
 	candidate := currentCandidate(t, svc, id)
 	reader, writer := io.Pipe()
 	defer reader.Close()

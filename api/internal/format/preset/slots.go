@@ -1,11 +1,6 @@
 package preset
 
-import (
-	"fmt"
-
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
-	"github.com/google/uuid"
-)
+import "github.com/Sillyfrogster/Illarin/api/internal/block"
 
 type App string
 
@@ -13,20 +8,6 @@ const (
 	SillyTavern App = "sillytavern"
 	Lumiverse   App = "lumiverse"
 )
-
-var appLabels = map[App]string{
-	SillyTavern: "SillyTavern",
-	Lumiverse:   "Lumiverse",
-}
-
-func Apps() []App { return []App{SillyTavern, Lumiverse} }
-
-func (a App) Label() string { return appLabels[a] }
-
-func (a App) Known() bool {
-	_, ok := appLabels[a]
-	return ok
-}
 
 type slot struct {
 	name        string
@@ -137,47 +118,4 @@ var slotsByApp = map[App]namedSlots{
 			"emptySendNudge",
 		},
 	},
-}
-
-func Seed(app App) ([]block.Element, error) {
-	named, ok := slotsByApp[app]
-	if !ok {
-		return nil, fmt.Errorf("no slot names for %q", app)
-	}
-	return []block.Element{
-		settingElement(block.RoleSamplerSettings, named.samplers),
-		settingElement(block.RoleCompletionSettings, named.completion),
-		settingElement(block.RoleAdvancedSettings, named.advanced),
-		nudgeElement(named.nudges),
-	}, nil
-}
-
-func settingElement(role block.Role, slots []slot) block.Element {
-	settings := make([]block.Setting, 0, len(slots))
-	for _, named := range slots {
-		settings = append(settings, block.Setting{
-			ID:   block.NewItemID(),
-			Name: named.name,
-			Type: named.settingType,
-		})
-	}
-	return block.Element{
-		ID:      uuid.New(),
-		Type:    block.TypeSettingGroup,
-		Role:    role,
-		Content: block.SettingGroup{Settings: settings},
-	}
-}
-
-func nudgeElement(names []string) block.Element {
-	texts := make([]block.TextItem, 0, len(names))
-	for _, name := range names {
-		texts = append(texts, block.TextItem{ID: block.NewItemID(), Name: name})
-	}
-	return block.Element{
-		ID:      uuid.New(),
-		Type:    block.TypeTextSet,
-		Role:    block.RolePromptNudges,
-		Content: block.TextSet{Texts: texts},
-	}
 }

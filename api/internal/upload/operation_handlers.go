@@ -21,14 +21,6 @@ func (h *Handlers) CreateWork(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if c.ContentType() == "application/json" {
-		h.startWorkFromNothing(c, owner)
-		return
-	}
-	h.acceptUpload(c, owner)
-}
-
-func (h *Handlers) acceptUpload(c *gin.Context, owner api.Account) {
 	parts, err := c.Request.MultipartReader()
 	if err != nil {
 		RefuseFile(c, api.FormRefusal{
