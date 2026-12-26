@@ -22,6 +22,7 @@ type AuthContextValue = {
   closesAt?: string;
   lock?: AccountLock;
   twoStep: boolean;
+  asksAge: boolean;
   refresh: () => Promise<void>;
   setAccount: (account: SignedInAccount | null) => void;
   signOut: () => Promise<void>;
@@ -50,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [closesAt, setClosesAt] = useState<string>();
   const [lock, setLock] = useState<AccountLock>();
   const [twoStep, setTwoStep] = useState(false);
+  const [asksAge, setAsksAge] = useState(false);
 
   const clear = useCallback(() => {
     setAccount(null);
@@ -58,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setClosesAt(undefined);
     setLock(undefined);
     setTwoStep(false);
+    setAsksAge(false);
   }, []);
 
   const [unanswered, setUnanswered] = useState(0);
@@ -80,6 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setClosesAt(state.closesAt);
       setLock(state.lock);
       setTwoStep(state.twoStep);
+      setAsksAge(state.user !== null && state.adult === false);
     } catch {
       setUnanswered((before) => before + 1);
     }
@@ -109,6 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       account,
+      asksAge,
       closesAt,
       identity,
       lock,
@@ -118,7 +123,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       twoStep,
       writer,
     }),
-    [account, closesAt, identity, lock, refresh, signOut, twoStep, writer],
+    [
+      account,
+      asksAge,
+      closesAt,
+      identity,
+      lock,
+      refresh,
+      signOut,
+      twoStep,
+      writer,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -70,7 +70,10 @@ export function SignUp({
     if (unread()) return;
     setPending(true);
     setTrouble(undefined);
-    const answer = await ask<Account>("POST", "/v1/auth/sign-up", typed);
+    const answer = await ask<Account>("POST", "/v1/auth/sign-up", {
+      ...typed,
+      adult: true,
+    });
     setPending(false);
     if (answer.trouble) return setTrouble(answer.trouble);
     setEntered(true);
@@ -123,7 +126,7 @@ export function SignUp({
       </div>
       <Button asChild className={TALL}>
         <a
-          href={`/api/v1/auth/discord${carry}`}
+          href={`/api/v1/auth/discord?adult=true${carry.replace("?", "&")}`}
           onClick={(event) => {
             if (unread()) event.preventDefault();
           }}

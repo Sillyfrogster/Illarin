@@ -8,7 +8,7 @@ This page says what Illarin keeps about you, why, for how long, and who else see
 - Your password, scrambled so that nobody can read it. The same goes for backup codes. The key for your authenticator app is encrypted.
 - If you connect Discord, your Discord ID and the email address Discord gives us. Your Discord name only suggests your first handle.
 - The devices you’re signed in on: the browser, the system, when you signed in and when you were last here.
-- Your choices, such as your app and how adult works are shown.
+- Your choices, such as your app and how adult works are shown, and when you said you’re 18 or older.
 
 ### What you make
 

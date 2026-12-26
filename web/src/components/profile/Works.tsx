@@ -12,8 +12,10 @@ import { SubtleTabs } from "@/components/ui/subtle-tabs";
 import { WorkOwnerMenu } from "@/components/work/WorkOwnerMenu";
 import { Section } from "@/components/work-page/Section";
 import { type BrowseCursor, fetchWorks, workKeys } from "@/lib/api/query";
+import { useAuth } from "@/lib/auth";
 import { buildBrowseHref } from "@/lib/browse-url";
 import { cn } from "@/lib/cn";
+import { useAnswerAge } from "@/lib/use-answer-age";
 import { TYPE_PLURALS, WORK_TYPES } from "@/lib/work-types";
 import { useProfile } from "./profile-context";
 
@@ -25,6 +27,8 @@ const PROFILE_CARDS =
   "m-0 grid list-none grid-cols-2 gap-x-4 gap-y-9 p-0 @2xl:grid-cols-3 @4xl:gap-x-5 @5xl:grid-cols-4 @6xl:grid-cols-5";
 
 export function Works() {
+  const { account } = useAuth();
+  const { answer, pending: answering } = useAnswerAge();
   const { filters, first, narrowed, profile, showcase, updated } = useProfile();
   const basePath = `/@${profile.handle}`;
   const { navigate, pending } = useBrowseNavigation(basePath);
@@ -132,11 +136,19 @@ export function Works() {
           <Button onClick={() => navigate({})}>Show all works</Button>
         </Nothing>
       ) : overview?.suppressed ? (
-        <Nothing words="Your adult content setting hides these works.">
-          <Button asChild>
-            <Link href="/settings#browse">Change the setting</Link>
-          </Button>
-        </Nothing>
+        account ? (
+          <Nothing words="Your adult content setting hides these works.">
+            <Button asChild>
+              <Link href="/settings#browse">Change the setting</Link>
+            </Button>
+          </Nothing>
+        ) : (
+          <Nothing words="These works are for people 18 and older.">
+            <Button loading={answering} onClick={() => answer("yes")}>
+              I&rsquo;m 18 or older
+            </Button>
+          </Nothing>
+        )
       ) : null}
       {query.hasNextPage ? (
         <div className="mt-12 flex justify-center">

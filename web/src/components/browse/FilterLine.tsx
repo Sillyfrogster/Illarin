@@ -48,6 +48,7 @@ const BY_APP: BrowseType[] = ["preset", "theme", "extension", "pack"];
 
 export function FilterLine({
   adultOpen,
+  asksAge,
   filters,
   locked,
   navigate,
@@ -59,6 +60,7 @@ export function FilterLine({
   settled,
 }: {
   adultOpen: boolean;
+  asksAge: (choice: NsfwPreference) => boolean;
   filters: BrowseFilters;
   locked: boolean;
   navigate: (next: BrowseFilters) => void;
@@ -144,11 +146,14 @@ export function FilterLine({
         label="18+"
         locked={locked}
         name={ADULT_WORDS[preference]}
-        note="Blur and Show are for 18 and over."
         onChange={(next) => setPreference(next as NsfwPreference)}
         onOpenChange={setAdultOpen}
         open={adultOpen}
-        options={ADULT_CHOICES}
+        options={ADULT_CHOICES.map((one) =>
+          asksAge(one.value)
+            ? { ...one, note: `${one.note} I’m 18 or older.` }
+            : one,
+        )}
         value={preference}
       />
     </fieldset>
@@ -253,7 +258,6 @@ function Choice({
   label,
   locked = false,
   name,
-  note,
   onChange,
   onOpenChange,
   open,
@@ -266,7 +270,6 @@ function Choice({
   label: string;
   locked?: boolean;
   name: string;
-  note?: string;
   onChange: (value: string) => void;
   onOpenChange?: (open: boolean) => void;
   open?: boolean;
@@ -312,9 +315,6 @@ function Choice({
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
-        {note ? (
-          <p className="px-2.5 pt-2 pb-1.5 text-meta text-mute">{note}</p>
-        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

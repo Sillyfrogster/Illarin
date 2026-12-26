@@ -67,6 +67,7 @@ export function Art({ shown }: { shown: Picture }) {
             alt={view.name}
             className="size-full [&_[data-rmiz-content]]:size-full [&_[data-rmiz]]:size-full"
             detailSrc={source(now.url)}
+            disabled={view.asksAge}
             revealOnHover
           >
             {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
@@ -90,7 +91,7 @@ export function Art({ shown }: { shown: Picture }) {
               />
             ) : null}
           </AnimatePresence>
-          {clear ? null : (
+          {clear || view.asksAge ? null : (
             <Button
               className="absolute top-1/2 left-1/2 z-2 -translate-1/2"
               onClick={show}

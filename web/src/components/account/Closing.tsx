@@ -4,18 +4,21 @@ import { type ReactNode, useState } from "react";
 import { SIGN_OUT_FAILURE, useSignOut } from "@/components/layout/use-sign-out";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
+import { AskAge, useAccountAge } from "./AskAge";
 import { Doorway } from "./Doorway";
 import { Said, TALL } from "./fields";
 import { Locked } from "./Locked";
 import { onDay } from "./on-day";
 import { ask, type Trouble } from "./request";
 
-// UnlessClosing replaces every page while the account is suspended, closed or being deleted
+// UnlessClosing replaces every page while the account is locked, closing or hasn't said its age
 export function UnlessClosing({ children }: { children: ReactNode }) {
-  const { account, closesAt, lock } = useAuth();
+  const { account, asksAge, closesAt, lock } = useAuth();
   if (account && lock && (lock.closed || !closesAt))
     return <Locked account={account} erased={closesAt} lock={lock} />;
-  return closesAt ? <Closing on={closesAt} /> : children;
+  if (closesAt)
+    return asksAge ? <Underage on={closesAt} /> : <Closing on={closesAt} />;
+  return asksAge ? <AskAge /> : children;
 }
 
 function Closing({ on }: { on: string }) {
@@ -52,6 +55,40 @@ function Closing({ on }: { on: string }) {
       </Button>
       <Button className={TALL} loading={signingOut} onClick={signOut}>
         Sign out
+      </Button>
+    </Doorway>
+  );
+}
+
+function Underage({ on }: { on: string }) {
+  const { account } = useAuth();
+  const { failed, signOut, signingOut } = useSignOut();
+  const { answer, pending, trouble } = useAccountAge();
+  return (
+    <Doorway
+      bare
+      covers={[]}
+      full={pending ? 1 : 0.35}
+      line="Accounts are for people 18 and older. Your works and profile are hidden until then."
+      mood={pending ? "carry" : "rest"}
+      title={`@${account?.handle} will be deleted on ${onDay(on)}`}
+    >
+      <Said trouble={failed ? { error: SIGN_OUT_FAILURE } : trouble} wait={0} />
+      <Button asChild className={TALL} variant="primary">
+        <a download href="/api/v1/account/copy">
+          Download your data
+        </a>
+      </Button>
+      <Button className={TALL} loading={signingOut} onClick={signOut}>
+        Sign out
+      </Button>
+      <Button
+        className={TALL}
+        loading={Boolean(pending)}
+        onClick={() => void answer("yes")}
+        variant="ghost"
+      >
+        I&rsquo;m 18 or older, keep my account
       </Button>
     </Doorway>
   );

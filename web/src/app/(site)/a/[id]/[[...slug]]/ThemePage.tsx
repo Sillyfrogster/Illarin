@@ -8,7 +8,7 @@ const madeFor = (apps: string[]) =>
 
 export async function ThemePage(page: WorkPageProps) {
   const theme = themeView(page.work);
-  const shots = await appPictures(page.work.id);
+  const shots = page.asksAge ? [] : await appPictures(page.work.id);
   const twins = page.others
     .filter((one) => one.type === "theme")
     .map(({ apps, id, name }) => ({ app: madeFor(apps), id, name }))

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { DiscordCard } from "@/components/layout/DiscordCard";
 import { heldBy, missingFrom } from "@/components/owner/edit-contents";
 import { OwnerProvider } from "@/components/owner/owner-context";
 import { notesIn } from "@/components/owner/save-part";
+import { ADULT_COOKIE, answerIn, coverOnly, isSearchEngine } from "@/lib/age";
 import {
   fetchProfile,
   fetchWork,
@@ -14,6 +15,7 @@ import {
   type WorkDetail,
 } from "@/lib/api/query";
 import { DraftedChangesProvider } from "@/lib/drafted-changes";
+import { ownSession } from "@/lib/own-session";
 import { whoAsks } from "@/lib/setup-store";
 import { setupsWith } from "@/lib/setup-view";
 import { metadataFor } from "@/lib/site-metadata";
@@ -22,6 +24,7 @@ import { canSendWork } from "@/lib/work-send";
 import { isWorkId, workRedirect } from "@/lib/work-url";
 import { CharacterPage } from "./CharacterPage";
 import { ExtensionPage } from "./ExtensionPage";
+import { ForAdults } from "./ForAdults";
 import { LorebookPage } from "./LorebookPage";
 import { PackPage } from "./PackPage";
 import { PresetPage } from "./PresetPage";
@@ -32,6 +35,14 @@ const loadWork = cache(async (id: string): Promise<WorkDetail | null> => {
   const cookie = (await cookies()).toString();
   return fetchWork(id, cookie);
 });
+
+// a visitor's answer is kept by their browser, and an account has already said
+async function ageAnswer(work: WorkDetail) {
+  if (!work.isNsfw || work.isOwner || work.takedown) return "yes";
+  if (isSearchEngine((await headers()).get("user-agent") ?? "")) return "yes";
+  const kept = answerIn((await cookies()).get(ADULT_COOKIE)?.value);
+  return kept !== "yes" && (await ownSession())?.user ? "yes" : kept;
+}
 
 export async function generateMetadata({
   params,
@@ -55,6 +66,10 @@ export default async function WorkPage({
     : published;
   if (!work) notFound();
 
+  const answer = await ageAnswer(work);
+  if (answer === "no") return <ForAdults id={work.id} type={work.type} />;
+  const asksAge = answer === undefined;
+
   const cookie = (await cookies()).toString();
   const [connectedApps, creator] = await Promise.all([
     canSendWork(work) ? fetchWorkConnectedApps(work.id, cookie) : [],
@@ -68,7 +83,14 @@ export default async function WorkPage({
     creator: work.creator,
     who: await whoAsks(),
   });
-  const parts = { connectedApps, creator, others, used, work };
+  const parts = {
+    asksAge,
+    connectedApps,
+    creator,
+    others,
+    used,
+    work: asksAge ? coverOnly(work) : work,
+  };
   const Page = {
     character: CharacterPage,
     extension: ExtensionPage,

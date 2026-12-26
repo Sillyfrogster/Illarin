@@ -18,6 +18,12 @@ export function writeSessionPreference(preference: NsfwPreference) {
   } catch {}
 }
 
+export function forgetSessionPreference() {
+  try {
+    window.sessionStorage.removeItem(PREFERENCE_KEY);
+  } catch {}
+}
+
 export function readWorkReveal(id: string) {
   try {
     return window.sessionStorage.getItem(`${REVEAL_KEY}:${id}`) === "1";

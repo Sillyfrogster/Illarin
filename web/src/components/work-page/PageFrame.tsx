@@ -15,6 +15,7 @@ import { Editor } from "@/components/owner/edit/Editor";
 import { editorOf, toolOf } from "@/components/owner/edit-contents";
 import { useMaybeOwner } from "@/components/owner/owner-context";
 import { THEMES } from "@/components/page-theme/themes";
+import { cn } from "@/lib/cn";
 import {
   readSessionPreference,
   readWorkReveal,
@@ -258,7 +259,9 @@ export function PageFrame({
     : theme.style;
   const Begin = worn?.Opening ?? Opening;
   const sections = useMemo(() => sectionsOf(theme, built), [built, theme]);
-  const seen = sections.filter((id) => !theme.hidden.includes(id));
+  const seen = view.asksAge
+    ? []
+    : sections.filter((id) => !theme.hidden.includes(id));
 
   const see = (id: string) =>
     setTimeout(
@@ -384,7 +387,10 @@ export function PageFrame({
   return (
     <PageProvider value={page}>
       <div
-        className="page relative isolate pb-chapter"
+        className={cn(
+          "page relative isolate pb-chapter",
+          view.asksAge && "min-h-[calc(100svh-var(--header-height))]",
+        )}
         data-boxes={style.boxes}
         data-editing={editing}
         data-settled={settled}

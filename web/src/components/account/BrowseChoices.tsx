@@ -98,4 +98,4 @@ export function AdultChoice({ choices }: { choices: Choices }) {
 }
 
 export const adultNote = (choices: Choices) =>
-  `${ADULT.find((one) => one.value === choices.adult)?.note ?? ""} Blur and Show are for 18 and over.`.trim();
+  ADULT.find((one) => one.value === choices.adult)?.note;

@@ -48,9 +48,9 @@ export async function dressed(
   const name = shortName(work.name);
   return {
     ...work,
-    about: detail ? premiseOf(detail, name) : work.blurb,
+    about: detail && !work.isNsfw ? premiseOf(detail, name) : work.blurb,
     focus: cover?.focus,
-    line: detail ? spokenLines(detail)[0] : undefined,
+    line: detail && !work.isNsfw ? spokenLines(detail)[0] : undefined,
     tone: cover?.tones[0] ?? BRAND_TONE,
   };
 }

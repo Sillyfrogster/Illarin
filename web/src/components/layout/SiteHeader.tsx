@@ -20,8 +20,8 @@ const ROW =
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const { closesAt, lock } = useAuth();
-  const shut = Boolean(closesAt || lock);
+  const { asksAge, closesAt, lock } = useAuth();
+  const shut = Boolean(asksAge || closesAt || lock);
   const { scrollY } = useScroll();
   const header = useRef<HTMLElement>(null);
   const scrollDirection = useRef({ direction: 0, anchor: 0 });

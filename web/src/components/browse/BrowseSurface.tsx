@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Shell } from "@/components/layout/Shell";
 import { ANY_APP } from "@/components/preferences/PreferenceChoices";
 import { Button } from "@/components/ui/button";
+import { type AgeAnswer, readAge, rememberAge } from "@/lib/age";
 import {
   type BrowseCursor,
   type BrowseFilters,
@@ -57,11 +58,13 @@ export function BrowseSurface({
   const [trouble, setTrouble] = useState("");
   const [saving, setSaving] = useState(false);
   const [adultOpen, setAdultOpen] = useState(false);
+  const [age, setAge] = useState<AgeAnswer>();
 
   useEffect(() => {
     setPreferenceOverride(
       account === null ? readSessionPreference() : undefined,
     );
+    setAge(account === null ? readAge() : "yes");
   }, [account]);
 
   const query = useInfiniteQuery({
@@ -123,12 +126,20 @@ export function BrowseSurface({
       await queryClient.invalidateQueries({ queryKey: workKeys.all });
     }, "Your app could not be saved. Try again.");
 
+  const asksAge = (choice: NsfwPreference) =>
+    age !== "yes" &&
+    (choice === "shown" || (choice === "blurred" && age === "no"));
+
   const setPreference = (next: NsfwPreference) =>
     save(async () => {
       if (account) {
         await saveNsfwPreference(next);
         await queryClient.invalidateQueries({ queryKey: workKeys.all });
       } else {
+        if (asksAge(next)) {
+          rememberAge("yes");
+          setAge("yes");
+        }
         writeSessionPreference(next);
         setPreferenceOverride(next);
       }
@@ -160,6 +171,7 @@ export function BrowseSurface({
         <Kinds filters={filters} navigate={navigate} overview={overview} />
         <FilterLine
           adultOpen={adultOpen}
+          asksAge={asksAge}
           filters={filters}
           locked={account === undefined || saving}
           navigate={navigate}

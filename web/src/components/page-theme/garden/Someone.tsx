@@ -47,12 +47,13 @@ export function Someone({ cover }: { cover?: Picture }) {
           <ImageZoom
             alt={view.name}
             detailSrc={source(cover.url)}
+            disabled={view.asksAge}
             revealOnHover
           >
             {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
             <img alt={view.name} src={source(cover.url)} />
           </ImageZoom>
-          {clear ? null : (
+          {clear || view.asksAge ? null : (
             <Button
               className="absolute top-[38%] left-1/2 z-2 -translate-1/2"
               onClick={show}

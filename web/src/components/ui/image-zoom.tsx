@@ -32,6 +32,7 @@ export function ImageZoom({
   children,
   className,
   detailSrc,
+  disabled = false,
   revealOnHover = false,
   plain = false,
 }: {
@@ -39,6 +40,7 @@ export function ImageZoom({
   children: ReactNode;
   className?: string;
   detailSrc: string;
+  disabled?: boolean;
   revealOnHover?: boolean;
   plain?: boolean;
 }) {
@@ -64,6 +66,7 @@ export function ImageZoom({
           UNZOOM_BUTTON,
           "[&_svg]:size-5",
         )}
+        isDisabled={disabled}
         zoomImg={{ alt, src: detailSrc }}
         zoomMargin={16}
       >

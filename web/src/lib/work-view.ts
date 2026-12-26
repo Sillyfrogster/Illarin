@@ -280,6 +280,8 @@ export type Picture = {
 export type StageView = {
   // whether the creator supports Illarin
   supports?: boolean;
+  // whether the visitor still has to say they are 18 or older
+  asksAge?: boolean;
   dyes?: Dyes;
   focus?: Focus;
   id: string;

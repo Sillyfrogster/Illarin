@@ -30,6 +30,7 @@ import { readClaim } from "@/lib/takedown-store";
 import { canSendWork } from "@/lib/work-send";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { stageView } from "@/lib/work-view";
+import { AgeQuestion } from "./AgeQuestion";
 import { CreatorLine } from "./card/CreatorLine";
 import { CardStage } from "./card/stage";
 import { VersionTimeline } from "./card/VersionTimeline";
@@ -49,6 +50,7 @@ export const COMPACT = new Intl.NumberFormat("en-US", {
 });
 
 export type WorkPageProps = {
+  asksAge: boolean;
   connectedApps: WorkConnectedApp[];
   creator: Profile | null;
   others: BrowseWork[];
@@ -60,6 +62,7 @@ export type WorkPageProps = {
 // the buttons get the work without its contents, which can weigh megabytes
 export async function WorkPageParts({
   asked,
+  asksAge,
   children,
   connectedApps,
   creator,
@@ -109,7 +112,9 @@ export async function WorkPageParts({
             )}
           >
             {children({
-              actions: work.takedown ? (
+              actions: asksAge ? (
+                <AgeQuestion typeName={typeName} />
+              ) : work.takedown ? (
                 <>
                   <TakedownNotice
                     claim={work.isOwner ? await readClaim(work.id) : undefined}
@@ -138,21 +143,23 @@ export async function WorkPageParts({
                 />
               ),
               creator: <CreatorLine handle={work.creator} profile={creator} />,
-              facts: [
-                ...(work.lifecycle === "draft"
-                  ? []
-                  : [
-                      {
-                        label: "Downloads",
-                        value: COMPACT.format(
-                          work.downloadCount + work.sendCount,
-                        ),
-                      },
-                    ]),
-                ...facts,
-                { label: "Updated", value: DAY.format(updated) },
-              ],
-              more: (
+              facts: asksAge
+                ? []
+                : [
+                    ...(work.lifecycle === "draft"
+                      ? []
+                      : [
+                          {
+                            label: "Downloads",
+                            value: COMPACT.format(
+                              work.downloadCount + work.sendCount,
+                            ),
+                          },
+                        ]),
+                    ...facts,
+                    { label: "Updated", value: DAY.format(updated) },
+                  ],
+              more: asksAge ? null : (
                 <>
                   <UsedIn isOwner={work.isOwner} used={used} work={work.id} />
                   {others.length ? (
@@ -183,7 +190,7 @@ export async function WorkPageParts({
                   ) : null}
                 </>
               ),
-              end: (
+              end: asksAge ? null : (
                 <>
                   {end}
                   {work.latestVersion && work.latestVersion.number > 1 ? (
@@ -205,16 +212,18 @@ export async function WorkPageParts({
                   ) : null}
                 </>
               ),
-              inBar: isFrozen(work) ? null : work.isOwner ? (
-                <OwnerInBar />
-              ) : work.takedown ? null : (
-                <GetInBar />
-              ),
+              inBar:
+                isFrozen(work) || asksAge ? null : work.isOwner ? (
+                  <OwnerInBar />
+                ) : work.takedown ? null : (
+                  <GetInBar />
+                ),
               opened:
                 work.isOwner && !isFrozen(work) && asked.edit !== undefined,
               start,
               view: {
                 ...stageView(work, tones),
+                asksAge,
                 dyes,
                 focus,
                 supports,
