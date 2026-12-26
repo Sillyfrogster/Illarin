@@ -350,6 +350,7 @@ func (subject exportSubject) carries(image part.ImageItem) bool {
 func (subject exportSubject) capability() format.CapabilitySubject {
 	return format.CapabilitySubject{
 		Type: subject.workType, OriginalFormat: subject.originalFormat, Parts: subject.parts,
+		Preserved: subject.preserved(),
 	}
 }
 
@@ -421,6 +422,10 @@ func (s *Service) travellingPreservedData(subject exportSubject, formatID string
 	if !writes || !s.reg.TravelsWithOriginalFormat(subject.originalFormat, written) {
 		return nil
 	}
+	return subject.preserved()
+}
+
+func (subject exportSubject) preserved() []format.Remainder {
 	preserved := make([]format.Remainder, 0, len(subject.version.Preserved))
 	for _, row := range subject.version.Preserved {
 		preserved = append(preserved, format.Remainder{

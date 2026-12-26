@@ -58,9 +58,35 @@ func Formats(ctx context.Context, q db.DBTX, reg *format.Registry, versionID uui
 	if err != nil {
 		return nil, err
 	}
+	kept, err := readKept(ctx, q, versionID)
+	if err != nil {
+		return nil, err
+	}
 	return reg.OfferedFormats(format.CapabilitySubject{
-		Type: workType, OriginalFormat: originalFormat, Parts: parts,
+		Type: workType, OriginalFormat: originalFormat, Parts: parts, Preserved: kept,
 	}), nil
+}
+
+// readKept skips the bytes of archived files, which can be large and are only counted
+func readKept(ctx context.Context, q db.DBTX, versionID uuid.UUID) ([]format.Remainder, error) {
+	rows, err := q.Query(ctx, `
+		select owner_type, owner_id, namespace,
+		       case when namespace like 'archive:%' and namespace not like '%.json' then 'null'
+		            else payload::text end
+		  from work_kept_data where version_id = $1
+		 order by namespace, owner_id
+	`, versionID)
+	if err != nil {
+		return nil, fmt.Errorf("read the kept data to measure: %w", err)
+	}
+	kept, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (format.Remainder, error) {
+		var one format.Remainder
+		return one, row.Scan(&one.Owner, &one.OwnerID, &one.Namespace, &one.Payload)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read the kept data to measure: %w", err)
+	}
+	return kept, nil
 }
 
 func Offered(stored []byte) ([]format.Offered, error) {

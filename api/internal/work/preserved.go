@@ -7,6 +7,7 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
+	"github.com/Sillyfrogster/Illarin/api/internal/summary"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -77,6 +78,9 @@ func (s *Service) DeletePreservedData(
 	}
 	if result.RowsAffected() == 0 {
 		return ErrNotFound
+	}
+	if err := summary.Write(ctx, tx, s.reg, workID); err != nil {
+		return err
 	}
 	return candidate.Commit(ctx, tx, workID)
 }

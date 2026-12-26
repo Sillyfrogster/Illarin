@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
+	"github.com/google/uuid"
 )
 
 type App struct {
@@ -30,7 +31,7 @@ func Apps() []App {
 		}},
 		{ID: "lumiverse", Label: "Lumiverse", Namespace: "chat.lumiverse", Reads: []string{
 			"chara_card_v2", "chara_card_v3", "charx",
-			"lorebook", "preset_lumiverse", "theme_lumiverse", "pack_lumiverse",
+			"lorebook", "lorebook_sillytavern", "lorebook_lumiverse", "preset_lumiverse", "theme_lumiverse", "pack_lumiverse",
 			"extension_spindle",
 		}},
 	}
@@ -162,6 +163,7 @@ type CapabilitySubject struct {
 	Type           string
 	OriginalFormat string
 	Parts          []part.Part
+	Preserved      []Remainder
 }
 
 func (s CapabilitySubject) originalFormat() string {
@@ -240,7 +242,28 @@ func lossReport(declaration Declaration, subject CapabilitySubject) ([]RoleLoss,
 		}
 		report = append(report, loss)
 	}
+	if declaration.KeptLosses != nil {
+		for _, lost := range declaration.KeptLosses(subject.keptInUse()) {
+			report = append(report, RoleLoss{
+				Role: part.Role(lost.ID), Label: lost.Label, Verdict: Dropped,
+				Sample: part.Sample{Count: lost.Count},
+			})
+		}
+	}
 	return report, true
+}
+
+// keptInUse skips removed items, whose kept data stays until the work is published
+func (s CapabilitySubject) keptInUse() []Remainder {
+	held := make(map[uuid.UUID]bool)
+	for _, element := range s.Parts {
+		for _, id := range part.ItemIDs(element.Content) {
+			held[id] = true
+		}
+	}
+	return slices.DeleteFunc(slices.Clone(s.Preserved), func(row Remainder) bool {
+		return row.Owner == OwnerItem && !held[row.OwnerID]
+	})
 }
 
 func writtenContent(parts []part.Part, role part.Role) []part.Content {
