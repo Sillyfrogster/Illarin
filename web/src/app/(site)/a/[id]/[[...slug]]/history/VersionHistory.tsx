@@ -19,6 +19,7 @@ import type { WorkDetail } from "@/lib/api/query";
 import { isFrozen } from "@/lib/takedown";
 import { PHONE_WIDTH, useMediaQuery } from "@/lib/use-media-query";
 import { workHref } from "@/lib/work-url";
+import { isWithdrawn } from "@/lib/work-versions";
 import { type HistoryOwner, VersionDetail } from "./VersionDetail";
 import { VersionDownload } from "./VersionDownload";
 import { VersionList } from "./VersionList";
@@ -175,7 +176,9 @@ export function VersionHistory({
                     published ? (
                       download
                     ) : null
-                  ) : published && !work.hasPrivatePrompts ? (
+                  ) : published &&
+                    !work.hasPrivatePrompts &&
+                    (work.isOwner || !isWithdrawn(shown)) ? (
                     <VersionDownload workId={work.id} version={shown} />
                   ) : null
                 }

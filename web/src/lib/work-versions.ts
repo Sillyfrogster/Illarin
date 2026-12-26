@@ -14,10 +14,17 @@ export function versionName(version: RecordedVersion): string {
     : versionTitle(version);
 }
 
+// readers get the reason without the date it was withdrawn
+export function isWithdrawn(version: RecordedVersion): boolean {
+  return Boolean(version.withdrawnAt || version.withdrawalExplanation);
+}
+
 export function versionSummary(
   version: RecordedVersion,
   typeName: string,
 ): string {
+  if (isWithdrawn(version))
+    return `Withdrawn. ${version.withdrawalExplanation ?? ""}`.trim();
   if (version.summary) return version.summary;
   if (version.initial) return "The first version on Illarin.";
   return version.number === 1

@@ -25,6 +25,7 @@ import { workHref } from "@/lib/work-url";
 import {
   earlierVersions,
   isLongNote,
+  isWithdrawn,
   versionAnchor,
   versionDate,
   versionSummary,
@@ -69,9 +70,7 @@ export function VersionDetail({
   const earlier = earlierVersions(versions, version);
   const [baseline, setBaseline] = useState(earlier[0]?.number ?? 0);
   const against = earlier.find((one) => one.number === baseline);
-  const withdrawn = Boolean(
-    version.withdrawnAt || version.withdrawalExplanation,
-  );
+  const withdrawn = isWithdrawn(version);
 
   return (
     <article aria-labelledby={versionAnchor(version)} className="min-w-0">
@@ -238,7 +237,7 @@ function VersionManagement({
           <PencilLine aria-hidden="true" />
           Edit notes
         </Button>
-        {!current && !version.withdrawnAt ? (
+        {!current && !isWithdrawn(version) ? (
           <Button
             aria-expanded={mode === "withdraw"}
             className={cn(mode === "withdraw" && "text-stop")}
@@ -320,8 +319,8 @@ function VersionManagement({
       {mode === "withdraw" ? (
         <div className="grid gap-4 pt-4 pb-1">
           <p className="text-meta text-mute">
-            Readers see the version number, the date and this reason. Nobody can
-            read or download it.
+            Readers see the version number, the date and this reason. Only you
+            can still read or download it, and this can’t be undone.
           </p>
           <Field label="Reason readers see">
             <Textarea

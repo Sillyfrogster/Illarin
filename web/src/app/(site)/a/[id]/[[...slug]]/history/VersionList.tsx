@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import type { RecordedVersion } from "@/lib/api/query";
 import { cn, focusRing } from "@/lib/cn";
 import { versionTag } from "@/lib/version-label";
-import { versionDate, versionTitle } from "@/lib/work-versions";
+import { isWithdrawn, versionDate, versionTitle } from "@/lib/work-versions";
 
 /** VersionList runs every recorded version down one line, newest first. */
 export function VersionList({
@@ -19,12 +19,10 @@ export function VersionList({
   return (
     <ol aria-label="Versions" className="-mx-3 list-none">
       {versions.map((version, index) => {
-        const withdrawn = Boolean(
-          version.withdrawnAt || version.withdrawalExplanation,
-        );
+        const withdrawn = isWithdrawn(version);
         const here = version.number === chosen;
         return (
-          <li key={version.id}>
+          <li key={version.number}>
             <button
               aria-current={here ? "true" : undefined}
               className={cn(

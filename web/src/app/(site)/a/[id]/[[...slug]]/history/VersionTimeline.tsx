@@ -5,7 +5,12 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { RecordedVersion, WorkDetail } from "@/lib/api/query";
 import { cn, focusRing } from "@/lib/cn";
-import { versionDate, versionName, versionSummary } from "@/lib/work-versions";
+import {
+  isWithdrawn,
+  versionDate,
+  versionName,
+  versionSummary,
+} from "@/lib/work-versions";
 import { VersionHistory } from "./VersionHistory";
 import { useVersions } from "./versions";
 
@@ -147,7 +152,7 @@ function Point({
   onChoose: () => void;
   version: RecordedVersion;
 }) {
-  const withdrawn = Boolean(version.withdrawnAt);
+  const withdrawn = isWithdrawn(version);
   return (
     <li className="relative min-w-0">
       <button

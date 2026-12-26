@@ -672,7 +672,7 @@ export async function withdrawWorkVersion(
 ) {
   const { error } = await api<void>(
     "POST",
-    `/v1/works/${id}/versions/${number}/unpublish`,
+    `/v1/works/${id}/versions/${number}/withdraw`,
     { body: { explanation } },
   );
   if (error) throw writeRefusal(error, "That version could not be withdrawn.");
