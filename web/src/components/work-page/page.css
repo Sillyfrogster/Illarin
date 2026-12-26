@@ -362,16 +362,13 @@
   }
 
   .top[data-layout="none"] {
+    grid-template-areas: "words acts";
     padding-top: 4rem;
   }
 
   .top:is([data-layout="banner"], [data-layout="none"]) {
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
     align-items: end;
-  }
-
-  .top[data-layout="none"] {
-    grid-template-areas: "words acts";
   }
 
   .top[data-layout="banner"] {
