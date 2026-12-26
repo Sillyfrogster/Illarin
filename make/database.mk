@@ -12,6 +12,10 @@ migrate-down: need-db ## Roll the dev database back one migration
 migrate-status: need-db ## Show which migrations have run
 	cd api && $(GOOSE) -dir migrations postgres "$(DATABASE_URL)" status
 
+.PHONY: move-works
+move-works: need-db
+	cd api && go run ./cmd/move-works
+
 .PHONY: make-admin
 make-admin: need-db ## Make an existing account an admin; set HANDLE
 	@test -n "$(HANDLE)" || { echo "Set HANDLE to the account to make an admin."; exit 1; }
