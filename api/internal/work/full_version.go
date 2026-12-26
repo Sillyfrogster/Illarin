@@ -28,6 +28,7 @@ type Version struct {
 	NotesEditedAt         *time.Time
 	WithdrawnAt           *time.Time
 	WithdrawalExplanation string
+	Downloads             *int
 }
 
 func RedactWithdrawn(version *Version) {

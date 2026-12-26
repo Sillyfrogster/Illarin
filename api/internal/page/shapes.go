@@ -498,6 +498,8 @@ const (
 )
 
 type RecordedVersion struct {
+	// Downloads counts files handed to readers and their apps, and only the owner gets it
+	Downloads             *int       `json:"downloads,omitempty"`
 	Id                    uuid.UUID  `json:"id"`
 	Initial               bool       `json:"initial"`
 	Notes                 string     `json:"notes"`

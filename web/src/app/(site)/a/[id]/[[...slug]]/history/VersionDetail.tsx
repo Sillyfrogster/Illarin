@@ -39,6 +39,13 @@ export type HistoryOwner = {
   draftedChangesVersion: number;
 };
 
+const downloadedLine = (times: number) =>
+  times === 1
+    ? "Downloaded once"
+    : times
+      ? `Downloaded ${times.toLocaleString("en-US")} times`
+      : "No downloads yet";
+
 /** Shows a version's notes, changes, downloads and owner controls. */
 export function VersionDetail({
   workId,
@@ -90,6 +97,9 @@ export function VersionDetail({
               <span>{versionTag(version.versionLabel)}</span>
             ) : null}
             {version.notesEditedAt ? <span>Notes edited</span> : null}
+            {version.downloads === undefined ? null : (
+              <span>{downloadedLine(version.downloads)}</span>
+            )}
           </p>
         </div>
         {download ? <div className="shrink-0">{download}</div> : null}

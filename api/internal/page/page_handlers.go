@@ -357,5 +357,6 @@ func ToRecordedVersion(recorded work.Version) RecordedVersion {
 		NotesEditedAt:         recorded.NotesEditedAt,
 		WithdrawnAt:           recorded.WithdrawnAt,
 		WithdrawalExplanation: textOrNil(recorded.WithdrawalExplanation),
+		Downloads:             recorded.Downloads,
 	}
 }

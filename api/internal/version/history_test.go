@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
@@ -37,8 +38,12 @@ func TestVersionHistoryFollowsTheWorksCurrentAccess(t *testing.T) {
 	if unlisted.Code != http.StatusNoContent {
 		t.Fatalf("unlist status = %d, want 204: %s", unlisted.Code, unlisted.Body.String())
 	}
-	if open := readUpdateHistory(t, r, started.ID, nil); open.Code != http.StatusOK {
+	open := readUpdateHistory(t, r, started.ID, nil)
+	if open.Code != http.StatusOK {
 		t.Fatalf("an unlisted work's history status = %d, want 200: %s", open.Code, open.Body.String())
+	}
+	if strings.Contains(open.Body.String(), "downloads") {
+		t.Fatalf("a reader was told how often each version was downloaded: %s", open.Body.String())
 	}
 
 	staff := "11111111-1111-1111-1111-111111111111"
@@ -60,5 +65,7 @@ func TestVersionHistoryFollowsTheWorksCurrentAccess(t *testing.T) {
 	if owner := readUpdateHistory(t, r, started.ID, session); owner.Code != http.StatusOK {
 		t.Fatalf("the owner's taken down history status = %d, want 200: %s",
 			owner.Code, owner.Body.String())
+	} else if !strings.Contains(owner.Body.String(), `"downloads":0`) {
+		t.Fatalf("the owner's history has no download counts: %s", owner.Body.String())
 	}
 }

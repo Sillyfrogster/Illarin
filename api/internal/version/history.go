@@ -21,9 +21,16 @@ func (s *Service) VersionHistory(
 	}
 	rows, err := s.pool.Query(ctx, `
 		select id, number, recorded_at, initial_recorded, version_label, summary, notes,
-		       notes_edited_at, withdrawn_at, coalesce(withdrawal_explanation, '')
-		  from work_versions where work_id = $1 order by number desc
-	`, workID)
+		       notes_edited_at, withdrawn_at, coalesce(withdrawal_explanation, ''),
+		       case when $2 then coalesce(handed.downloads, 0) end
+		  from work_versions
+		  left join (
+			select version_number, count(*) as downloads from download_records
+			 where $2 and work_id = $1 and access in ('public', 'app')
+			 group by version_number
+		  ) handed on handed.version_number = number
+		 where work_id = $1 order by number desc
+	`, workID, owner)
 	if err != nil {
 		return nil, fmt.Errorf("read the version history: %w", err)
 	}
@@ -34,7 +41,7 @@ func (s *Service) VersionHistory(
 		if err := rows.Scan(&recorded.ID, &recorded.Number, &recorded.RecordedAt,
 			&recorded.Initial, &recorded.VersionLabel, &recorded.Summary,
 			&recorded.Notes, &recorded.NotesEditedAt, &recorded.WithdrawnAt,
-			&recorded.WithdrawalExplanation); err != nil {
+			&recorded.WithdrawalExplanation, &recorded.Downloads); err != nil {
 			return nil, fmt.Errorf("read a recorded version: %w", err)
 		}
 		if recorded.WithdrawnAt != nil && !owner {
