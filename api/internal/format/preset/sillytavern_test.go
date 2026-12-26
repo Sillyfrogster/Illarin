@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 )
 
 func TestScriptTrimmingIsKept(t *testing.T) {
@@ -16,12 +16,12 @@ func TestScriptTrimmingIsKept(t *testing.T) {
 	for _, trim := range []string{`[]`, `[" ","prefix"]`} {
 		t.Run(trim, func(t *testing.T) {
 			parsed := parse(t, strings.Replace(sillyTavernPreset, `"trimStrings": []`, `"trimStrings": `+trim, 1))
-			for i, element := range parsed.Elements {
+			for i, element := range parsed.Parts {
 				stored, err := element.ContentJSON()
 				if err != nil {
 					t.Fatal(err)
 				}
-				parsed.Elements[i].Content, err = block.DecodeContent(element.Type, stored)
+				parsed.Parts[i].Content, err = part.DecodeContent(element.Type, stored)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -47,16 +47,16 @@ func TestScriptTrimmingIsKept(t *testing.T) {
 
 func TestSillyTavernMarkersAreWritten(t *testing.T) {
 	t.Parallel()
-	list := block.PromptList{Fragments: []block.PromptFragment{
-		{ID: block.NewItemID(), Marker: "worldInfoBefore", Enabled: true},
-		{ID: block.NewItemID(), Marker: "chatHistory", Enabled: true},
-		{ID: block.NewItemID(), Marker: "chatHistory", Enabled: false},
-		{ID: block.NewItemID(), Marker: "enhanceDefinitions", Text: "Add detail."},
-		{ID: block.NewItemID(), Marker: "nsfw", Text: "Keep the tone."},
-		{ID: block.NewItemID(), Name: "Instructions", Role: block.PromptSystem, Text: "Be brief.", Enabled: true},
+	list := part.PromptList{Fragments: []part.PromptFragment{
+		{ID: part.NewItemID(), Marker: "worldInfoBefore", Enabled: true},
+		{ID: part.NewItemID(), Marker: "chatHistory", Enabled: true},
+		{ID: part.NewItemID(), Marker: "chatHistory", Enabled: false},
+		{ID: part.NewItemID(), Marker: "enhanceDefinitions", Text: "Add detail."},
+		{ID: part.NewItemID(), Marker: "nsfw", Text: "Keep the tone."},
+		{ID: part.NewItemID(), Name: "Instructions", Role: part.PromptSystem, Text: "Be brief.", Enabled: true},
 	}}
-	parsed := format.Parsed{Elements: []block.Element{{
-		Type: block.TypePromptList, Role: block.RolePromptFragments, Content: list,
+	parsed := format.Parsed{Parts: []part.Part{{
+		Type: part.TypePromptList, Role: part.RolePromptFragments, Content: list,
 	}}}
 	for _, fragment := range list.Fragments {
 		if fragment.Marker == "" {
@@ -106,7 +106,7 @@ func TestSillyTavernPromptOrderIsRead(t *testing.T) {
 	if parsed.Format != SillyTavernID {
 		t.Fatalf("parsed format = %q", parsed.Format)
 	}
-	list := promptList(t, parsed.Elements)
+	list := promptList(t, parsed.Parts)
 	if len(list.Fragments) != 4 {
 		t.Fatalf("read %d fragments, want 4", len(list.Fragments))
 	}
@@ -127,7 +127,7 @@ func TestSillyTavernPromptOrderIsRead(t *testing.T) {
 	if list.Fragments[3].Enabled {
 		t.Error("a fragment the order never names came out switched on")
 	}
-	if note := list.Fragments[0]; note.Placement != block.InHistory ||
+	if note := list.Fragments[0]; note.Placement != part.InHistory ||
 		note.Depth == nil || *note.Depth != 2 {
 		t.Errorf("the note = %+v, want it placed in the history at a depth", note)
 	}

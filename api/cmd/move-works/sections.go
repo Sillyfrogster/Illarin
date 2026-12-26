@@ -6,17 +6,17 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
 type oldBlock struct {
-	Definition block.DefinitionID `json:"definition"`
-	Title      *string            `json:"title"`
-	Hidden     bool               `json:"hidden"`
-	Elements   []block.Element    `json:"elements"`
+	Definition string      `json:"definition"`
+	Title      *string     `json:"title"`
+	Hidden     bool        `json:"hidden"`
+	Elements   []part.Part `json:"elements"`
 }
 
 type addedPicture struct {
@@ -27,7 +27,7 @@ type addedPicture struct {
 }
 
 // titles are what the old page called a section its creator had not named
-var titles = map[block.DefinitionID]string{
+var titles = map[string]string{
 	"attributes":     "Attributes",
 	"changelog":      "Changelog",
 	"custom_block":   "New block",
@@ -38,7 +38,7 @@ var titles = map[block.DefinitionID]string{
 }
 
 type page struct {
-	parts    []block.Block
+	parts    []part.Part
 	sections []any
 	hidden   []string
 	pictures []uuid.UUID
@@ -53,30 +53,30 @@ func (p *page) add(more page) {
 // split puts loose pictures in the gallery, where the page showed them, and out of downloads
 func split(workType string, blocks []oldBlock) (page, error) {
 	var made page
-	var loose []block.ImageItem
+	var loose []part.ImageItem
 	var looseID uuid.UUID
 	hiddenGallery := slices.ContainsFunc(blocks, func(from oldBlock) bool {
-		return from.Hidden && slices.ContainsFunc(from.Elements, func(one block.Element) bool { return one.Role == block.RoleGallery })
+		return from.Hidden && slices.ContainsFunc(from.Elements, func(one part.Part) bool { return one.Role == part.RoleGallery })
 	})
 	for _, from := range blocks {
-		holder := block.Block{Definition: from.Definition, Hidden: from.Hidden}
 		for _, element := range from.Elements {
-			if element.Role == block.RoleCreatorNotes && from.Hidden {
+			if element.Role == part.RoleCreatorNotes && from.Hidden {
 				if workType == "character" || workType == "lorebook" {
 					made.hidden = append(made.hidden, "notes")
 				} else {
-					title := block.RoleCreatorNotes.Label()
+					title := part.RoleCreatorNotes.Label()
 					element.Role, from.Title = "", &title
 				}
 			}
 			if element.Role != "" {
-				holder.Elements = append(holder.Elements, element)
+				element.Hidden = from.Hidden
+				made.parts = append(made.parts, element)
 				continue
 			}
-			if set, ok := element.Content.(block.ImageSet); ok {
+			if set, ok := element.Content.(part.ImageSet); ok {
 				element.Content = named(set, from)
 			}
-			if set, ok := element.Content.(block.ImageSet); ok && !from.Hidden && !hiddenGallery {
+			if set, ok := element.Content.(part.ImageSet); ok && !from.Hidden && !hiddenGallery {
 				for _, image := range set.Images {
 					image.OmitFromDownloads = true
 					loose = append(loose, image)
@@ -93,32 +93,27 @@ func split(workType string, blocks []oldBlock) (page, error) {
 				made.hidden = append(made.hidden, ids...)
 			}
 		}
-		if len(holder.Elements) > 0 {
-			made.parts = append(made.parts, holder)
-		}
 	}
 	if len(loose) == 0 {
 		return made, nil
 	}
-	for _, holder := range made.parts {
-		for i, element := range holder.Elements {
-			if set, ok := element.Content.(block.ImageSet); ok && element.Role == block.RoleGallery {
-				set.Images = slices.Concat(set.Images, loose)
-				holder.Elements[i].Content = set
-				return made, nil
-			}
+	for i, element := range made.parts {
+		if set, ok := element.Content.(part.ImageSet); ok && element.Role == part.RoleGallery {
+			set.Images = slices.Concat(set.Images, loose)
+			made.parts[i].Content = set
+			return made, nil
 		}
 	}
-	made.parts = append(made.parts, block.Block{Definition: block.Gallery, Elements: []block.Element{{
-		ID: looseID, Type: block.TypeImageSet, Role: block.RoleGallery, Content: block.ImageSet{Images: loose},
-	}}})
+	made.parts = append(made.parts, part.Part{
+		ID: looseID, Type: part.TypeImageSet, Role: part.RoleGallery, Content: part.ImageSet{Images: loose},
+	})
 	return made, nil
 }
 
 // named puts the title of a group of pictures into their captions, the only words a picture keeps
-func named(set block.ImageSet, from oldBlock) block.ImageSet {
-	if from.Title == nil || slices.ContainsFunc(from.Elements, func(one block.Element) bool {
-		_, pictures := one.Content.(block.ImageSet)
+func named(set part.ImageSet, from oldBlock) part.ImageSet {
+	if from.Title == nil || slices.ContainsFunc(from.Elements, func(one part.Part) bool {
+		_, pictures := one.Content.(part.ImageSet)
 		return !pictures && one.Content != nil && !one.Content.Empty()
 	}) {
 		return set
@@ -185,7 +180,7 @@ func takeShelf(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (page, error) {
 
 var unbracketed = strings.NewReplacer("[", "(", "]", ")", "\n", " ")
 
-func sectionsFrom(from oldBlock, element block.Element) (sections []any, ids []string, err error) {
+func sectionsFrom(from oldBlock, element part.Part) (sections []any, ids []string, err error) {
 	if element.Content == nil || element.Content.Empty() {
 		return nil, nil, nil
 	}
@@ -207,9 +202,9 @@ func sectionsFrom(from oldBlock, element block.Element) (sections []any, ids []s
 		})
 	}
 	switch content := element.Content.(type) {
-	case block.Prose:
+	case part.Prose:
 		write(content.Text)
-	case block.TextSet:
+	case part.TextSet:
 		texts := make([]string, 0, len(content.Texts))
 		for _, item := range content.Texts {
 			if item.Name != "" {
@@ -219,7 +214,7 @@ func sectionsFrom(from oldBlock, element block.Element) (sections []any, ids []s
 			}
 		}
 		write(strings.Join(texts, "\n\n"))
-	case block.LinkList:
+	case part.LinkList:
 		lines := make([]string, 0, len(content.Links))
 		for _, link := range content.Links {
 			line := "- [" + firstOf(link.Label, link.URL) + "](" + link.URL + ")"
@@ -229,7 +224,7 @@ func sectionsFrom(from oldBlock, element block.Element) (sections []any, ids []s
 			lines = append(lines, line)
 		}
 		write(strings.Join(lines, "\n"))
-	case block.FieldList:
+	case part.FieldList:
 		lines := make([]string, 0, len(content.Fields))
 		for _, field := range content.Fields {
 			line := "- " + field.Value
@@ -239,7 +234,7 @@ func sectionsFrom(from oldBlock, element block.Element) (sections []any, ids []s
 			lines = append(lines, line)
 		}
 		write(strings.Join(lines, "\n"))
-	case block.ImageSet:
+	case part.ImageSet:
 		for _, image := range content.Images {
 			sections = append(sections, addedPicture{
 				ID: next(), Kind: "picture", Picture: image.MediaID, Caption: image.Name,

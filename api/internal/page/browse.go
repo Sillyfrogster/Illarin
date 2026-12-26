@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/media"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -124,7 +124,7 @@ func (s *Service) beginSearch(ctx context.Context) (pgx.Tx, error) {
 // saidElsewhere lists tags that repeat a choice Browse already has: a kind, an app or adult work
 func saidElsewhere() []string {
 	words := []string{"nsfw", "sfw", "adult"}
-	for _, workType := range block.Types() {
+	for _, workType := range part.Types() {
 		words = append(words, workType, workType+"s")
 	}
 	for _, app := range format.NamedApps() {
@@ -357,7 +357,7 @@ func (s *Service) typesInView(app string) []string {
 			return s.reg.TypesRead(known)
 		}
 	}
-	return slices.Sorted(slices.Values(block.Types()))
+	return slices.Sorted(slices.Values(part.Types()))
 }
 
 func profileListingValues(scope *ProfileListingScope) (*uuid.UUID, bool) {

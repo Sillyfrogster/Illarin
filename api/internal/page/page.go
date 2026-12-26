@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/summary"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -44,7 +44,7 @@ type Detail struct {
 	AppFormats            []format.AppFormat
 	Original              *work.OriginalUpload
 	CreatedAt             time.Time
-	Blocks                []block.Block
+	Parts                 []part.Part
 	Media                 []work.DetailImage
 	Preview               *string
 	LatestVersion         *work.Version
@@ -141,13 +141,13 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 	if err != nil {
 		return Detail{}, err
 	}
-	found.Blocks, err = block.Read(ctx, tx, versionID)
+	found.Parts, err = part.Read(ctx, tx, versionID)
 	if err != nil {
 		return Detail{}, err
 	}
 	found.Dependencies, err = extensionDependencies(ctx, tx, dependencySubject{
 		workID: id, workType: found.Type, format: row.OriginalFormat.String, preference: preference,
-	}, found.Blocks)
+	}, found.Parts)
 	if err != nil {
 		return Detail{}, err
 	}
@@ -163,7 +163,7 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 		found.Drafted = &drafted
 	}
 	if !working && !found.IsOwner {
-		if err := private.ApplyPublishedPolicy(ctx, tx, id, found.Blocks); err != nil {
+		if err := private.ApplyPublishedPolicy(ctx, tx, id, found.Parts); err != nil {
 			return Detail{}, err
 		}
 	}
@@ -197,13 +197,13 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 		})
 	}
 	if found.IsOwner {
-		if err := private.RestorePrompts(ctx, tx, versionID, found.Blocks); err != nil {
+		if err := private.RestorePrompts(ctx, tx, versionID, found.Parts); err != nil {
 			return Detail{}, err
 		}
 		if draft {
-			found.Readiness = work.Readiness(found.Type, found.Name, found.IsNSFW, found.Blocks)
+			found.Readiness = work.Readiness(found.Type, found.Name, found.IsNSFW, found.Parts)
 		} else {
-			found.Readiness = work.PublishedShortfall(found.Type, found.Name, found.IsNSFW, found.Blocks)
+			found.Readiness = work.PublishedShortfall(found.Type, found.Name, found.IsNSFW, found.Parts)
 		}
 		if viewerID != nil {
 			preserved, err := private.PreservedPromptCount(ctx, tx, *viewerID, id)
@@ -217,7 +217,7 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 	if err != nil {
 		return Detail{}, err
 	}
-	found.HasPrivatePrompts = len(found.AllowedApps) > 0 || private.HasPromptFragments(found.Blocks)
+	found.HasPrivatePrompts = len(found.AllowedApps) > 0 || private.HasPromptFragments(found.Parts)
 	offered := format.OfferedIDs(found.Downloads)
 	found.EligibleApps = private.EligibleApps(s.reg, offered)
 	found.InstallCapabilities = format.InstallCapabilities(found.Type, offered)

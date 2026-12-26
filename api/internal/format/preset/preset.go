@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"slices"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -31,19 +31,19 @@ func declaredSlots(app App) []format.SlotDeclaration {
 	return declared
 }
 
-var slotValueTypes = map[block.SettingType]format.ValueType{
-	block.SettingNumber:  format.ValueNumber,
-	block.SettingBoolean: format.ValueBoolean,
-	block.SettingText:    format.ValueString,
-	block.SettingStrings: format.ValueArray,
+var slotValueTypes = map[part.SettingType]format.ValueType{
+	part.SettingNumber:  format.ValueNumber,
+	part.SettingBoolean: format.ValueBoolean,
+	part.SettingText:    format.ValueString,
+	part.SettingStrings: format.ValueArray,
 }
 
-func settingsElement(
-	role block.Role,
+func settingsPart(
+	role part.Role,
 	values map[string]json.RawMessage,
 	named []slot,
-) (block.Element, bool) {
-	settings := make([]block.Setting, 0, len(named))
+) (part.Part, bool) {
+	settings := make([]part.Setting, 0, len(named))
 	for _, slot := range named {
 		raw, present := values[slot.name]
 		if !present {
@@ -54,88 +54,88 @@ func settingsElement(
 			continue
 		}
 		delete(values, slot.name)
-		settings = append(settings, block.Setting{
-			ID: block.NewItemID(), Name: slot.name, Type: slot.settingType, Value: value,
+		settings = append(settings, part.Setting{
+			ID: part.NewItemID(), Name: slot.name, Type: slot.settingType, Value: value,
 		})
 	}
 	if len(settings) == 0 {
-		return block.Element{}, false
+		return part.Part{}, false
 	}
-	return block.Element{
-		ID: uuid.New(), Type: block.TypeSettingGroup, Role: role,
-		Content: block.SettingGroup{Settings: settings},
+	return part.Part{
+		ID: uuid.New(), Type: part.TypeSettingGroup, Role: role,
+		Content: part.SettingGroup{Settings: settings},
 	}, true
 }
 
-func nudgesElement(values map[string]json.RawMessage, names []string) (block.Element, bool) {
-	texts := make([]block.TextItem, 0, len(names))
+func nudgesPart(values map[string]json.RawMessage, names []string) (part.Part, bool) {
+	texts := make([]part.TextItem, 0, len(names))
 	for _, name := range names {
 		var text string
 		if !keys.Take(values, name, &text) {
 			continue
 		}
-		texts = append(texts, block.TextItem{ID: block.NewItemID(), Name: name, Text: text})
+		texts = append(texts, part.TextItem{ID: part.NewItemID(), Name: name, Text: text})
 	}
 	if len(texts) == 0 {
-		return block.Element{}, false
+		return part.Part{}, false
 	}
-	return block.Element{
-		ID: uuid.New(), Type: block.TypeTextSet, Role: block.RolePromptNudges,
-		Content: block.TextSet{Texts: texts},
+	return part.Part{
+		ID: uuid.New(), Type: part.TypeTextSet, Role: part.RolePromptNudges,
+		Content: part.TextSet{Texts: texts},
 	}, true
 }
 
-func readValue(raw json.RawMessage, holds block.SettingType) (*block.Value, bool) {
+func readValue(raw json.RawMessage, holds part.SettingType) (*part.Value, bool) {
 	if keys.IsNull(raw) {
 		return nil, true
 	}
 	switch holds {
-	case block.SettingNumber:
+	case part.SettingNumber:
 		var number float64
 		if json.Unmarshal(raw, &number) != nil {
 			return nil, false
 		}
-		return &block.Value{Number: &number}, true
-	case block.SettingBoolean:
+		return &part.Value{Number: &number}, true
+	case part.SettingBoolean:
 		var yes bool
 		if json.Unmarshal(raw, &yes) != nil {
 			return nil, false
 		}
-		return &block.Value{Boolean: &yes}, true
-	case block.SettingText:
+		return &part.Value{Boolean: &yes}, true
+	case part.SettingText:
 		var text string
 		if json.Unmarshal(raw, &text) != nil {
 			return nil, false
 		}
-		return &block.Value{Text: &text}, true
-	case block.SettingStrings:
+		return &part.Value{Text: &text}, true
+	case part.SettingStrings:
 		var strings []string
 		if json.Unmarshal(raw, &strings) != nil {
 			return nil, false
 		}
-		return &block.Value{Strings: strings}, true
+		return &part.Value{Strings: strings}, true
 	}
 	return nil, false
 }
 
-func writeValue(setting block.Setting) json.RawMessage {
+func writeValue(setting part.Setting) json.RawMessage {
 	if setting.Value == nil {
 		return json.RawMessage("null")
 	}
 	switch setting.Type {
-	case block.SettingNumber:
+	case part.SettingNumber:
 		if setting.Value.Number != nil {
 			return keys.Must(*setting.Value.Number)
 		}
-	case block.SettingBoolean:
+	case part.SettingBoolean:
 		if setting.Value.Boolean != nil {
 			return keys.Must(*setting.Value.Boolean)
 		}
-	case block.SettingText:
+	case part.SettingText:
 		if setting.Value.Text != nil {
 			return keys.Must(*setting.Value.Text)
 		}
-	case block.SettingStrings:
+	case part.SettingStrings:
 		return keys.Must(orEmptyStrings(setting.Value.Strings))
 	}
 	return json.RawMessage("null")
@@ -148,60 +148,60 @@ func orEmptyStrings(values []string) []string {
 	return values
 }
 
-func settings(work format.ExportWork, role block.Role) []block.Setting {
+func settings(work format.ExportWork, role part.Role) []part.Setting {
 	content, ok := work.Content(role)
 	if !ok {
 		return nil
 	}
-	group, isGroup := content.(block.SettingGroup)
+	group, isGroup := content.(part.SettingGroup)
 	if !isGroup {
 		return nil
 	}
 	return group.Settings
 }
 
-func fragments(work format.ExportWork) block.PromptList {
-	content, ok := work.Content(block.RolePromptFragments)
+func fragments(work format.ExportWork) part.PromptList {
+	content, ok := work.Content(part.RolePromptFragments)
 	if !ok {
-		return block.PromptList{}
+		return part.PromptList{}
 	}
-	list, isList := content.(block.PromptList)
+	list, isList := content.(part.PromptList)
 	if !isList {
-		return block.PromptList{}
+		return part.PromptList{}
 	}
 	return list
 }
 
-func variables(work format.ExportWork) []block.Variable {
-	content, ok := work.Content(block.RolePromptVariables)
+func variables(work format.ExportWork) []part.Variable {
+	content, ok := work.Content(part.RolePromptVariables)
 	if !ok {
 		return nil
 	}
-	schema, isSchema := content.(block.VariableSchema)
+	schema, isSchema := content.(part.VariableSchema)
 	if !isSchema {
 		return nil
 	}
 	return schema.Variables
 }
 
-func scripts(work format.ExportWork) []block.Script {
-	content, ok := work.Content(block.RoleRegexScripts)
+func scripts(work format.ExportWork) []part.Script {
+	content, ok := work.Content(part.RoleRegexScripts)
 	if !ok {
 		return nil
 	}
-	list, isList := content.(block.ScriptList)
+	list, isList := content.(part.ScriptList)
 	if !isList {
 		return nil
 	}
 	return list.Scripts
 }
 
-func nudges(work format.ExportWork) []block.TextItem {
-	content, ok := work.Content(block.RolePromptNudges)
+func nudges(work format.ExportWork) []part.TextItem {
+	content, ok := work.Content(part.RolePromptNudges)
 	if !ok {
 		return nil
 	}
-	set, isSet := content.(block.TextSet)
+	set, isSet := content.(part.TextSet)
 	if !isSet {
 		return nil
 	}
@@ -211,8 +211,8 @@ func nudges(work format.ExportWork) []block.TextItem {
 func unnamedSetting(named []slot) *format.ContentCondition {
 	return &format.ContentCondition{
 		Description: "a setting this app has no name for",
-		Matches: func(content block.Content) bool {
-			group, isGroup := content.(block.SettingGroup)
+		Matches: func(content part.Content) bool {
+			group, isGroup := content.(part.SettingGroup)
 			if !isGroup {
 				return false
 			}
@@ -231,8 +231,8 @@ func unnamedSetting(named []slot) *format.ContentCondition {
 func unnamedNudge(names []string) *format.ContentCondition {
 	return &format.ContentCondition{
 		Description: "a nudge this app does not send",
-		Matches: func(content block.Content) bool {
-			set, isSet := content.(block.TextSet)
+		Matches: func(content part.Content) bool {
+			set, isSet := content.(part.TextSet)
 			if !isSet {
 				return false
 			}
@@ -246,8 +246,8 @@ func unnamedNudge(names []string) *format.ContentCondition {
 	}
 }
 
-func hasLooseVariable(content block.Content) bool {
-	schema, isSchema := content.(block.VariableSchema)
+func hasLooseVariable(content part.Content) bool {
+	schema, isSchema := content.(part.VariableSchema)
 	if !isSchema {
 		return false
 	}

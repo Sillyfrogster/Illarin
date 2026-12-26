@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 )
 
 func TestLocalPresetsSurviveRoundTrip(t *testing.T) {
@@ -46,10 +46,10 @@ func TestLocalPresetsSurviveRoundTrip(t *testing.T) {
 			if err != nil {
 				t.Fatalf("parse: %v", err)
 			}
-			if err := block.ValidateContentLimits(parsed.Elements); err != nil {
+			if err := part.ValidateContentLimits(parsed.Parts); err != nil {
 				t.Fatalf("content limits: %v", err)
 			}
-			if _, err := block.Place(parsed.Type, parsed.Elements); err != nil {
+			if _, err := part.Place(parsed.Type, parsed.Parts); err != nil {
 				t.Fatalf("place: %v", err)
 			}
 
@@ -59,7 +59,7 @@ func TestLocalPresetsSurviveRoundTrip(t *testing.T) {
 			if again.Format != parsed.Format {
 				t.Fatalf("the written file reads as %q, want %q", again.Format, parsed.Format)
 			}
-			before, after := stripIDs(parsed.Elements), stripIDs(again.Elements)
+			before, after := stripIDs(parsed.Parts), stripIDs(again.Parts)
 			if len(before) != len(after) {
 				t.Fatalf("read %d elements and then %d", len(before), len(after))
 			}

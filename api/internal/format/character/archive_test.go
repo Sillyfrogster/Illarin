@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/media"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -39,7 +39,7 @@ func TestCharXKeepsExtraFiles(t *testing.T) {
 			parsed := resolveAndParse(t, charxWithMembers(t, plainCard, test.members))
 			written := write(t, CharXModule{}, format.ExportWork{
 				Type: Type, Header: format.Header{Name: "Ana"},
-				Elements: parsed.Elements, Preserved: parsed.Remainder,
+				Parts: parsed.Parts, Preserved: parsed.Remainder,
 			})
 			for name, original := range test.members {
 				if held := archiveEntry(t, written.Body, name); !bytes.Equal(held, original) {
@@ -59,7 +59,7 @@ func TestExtraFilesStayOutOfCard(t *testing.T) {
 	for _, module := range []format.Module{CCv2Module{}, CCv3Module{}} {
 		written := write(t, module, format.ExportWork{
 			Type: Type, Header: format.Header{Name: "Ana"},
-			Elements: parsed.Elements, Preserved: parsed.Remainder,
+			Parts: parsed.Parts, Preserved: parsed.Remainder,
 		})
 		if strings.Contains(string(written.Body), "archive:") {
 			t.Fatalf("%s carried an archived file into the card", module.ID())
@@ -173,11 +173,11 @@ func TestExpressionsListedForLumiverse(t *testing.T) {
 			happy, sad := uuid.New(), uuid.New()
 			written := write(t, CharXModule{}, format.ExportWork{
 				Type: Type, Header: format.Header{Name: "Ana"},
-				Elements: []block.Element{
+				Parts: []part.Part{
 					greetings("Hello"),
-					images(block.RoleExpressions,
-						block.ImageItem{ID: uuid.New(), MediaID: happy, Name: "happy"},
-						block.ImageItem{ID: uuid.New(), MediaID: sad, Name: "Twin/sad"},
+					images(part.RoleExpressions,
+						part.ImageItem{ID: uuid.New(), MediaID: happy, Name: "happy"},
+						part.ImageItem{ID: uuid.New(), MediaID: sad, Name: "Twin/sad"},
 					),
 				},
 				Images: map[uuid.UUID]format.ExportMedia{
@@ -243,7 +243,7 @@ func TestCharXKeepsUnusedPictures(t *testing.T) {
 	}
 
 	written := write(t, CharXModule{}, format.ExportWork{
-		Type: Type, Header: format.Header{Name: "Ana"}, Elements: parsed.Elements,
+		Type: Type, Header: format.Header{Name: "Ana"}, Parts: parsed.Parts,
 		Cover:     &format.ExportMedia{MediaType: "image/png", Data: testPNG(t)},
 		Preserved: parsed.Remainder,
 	})

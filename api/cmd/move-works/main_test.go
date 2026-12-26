@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/outside"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/summary"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
@@ -62,19 +62,19 @@ func TestOldSectionsReachThePage(t *testing.T) {
 func TestLoosePicturesStayInGallery(t *testing.T) {
 	t.Parallel()
 	loose := func() oldBlock {
-		return oldBlock{Definition: "custom_block", Elements: []block.Element{{
-			ID: uuid.New(), Type: block.TypeImageSet,
-			Content: block.ImageSet{Images: []block.ImageItem{{ID: uuid.New(), MediaID: uuid.New(), Name: "The harbor"}}},
+		return oldBlock{Definition: "custom_block", Elements: []part.Part{{
+			ID: uuid.New(), Type: part.TypeImageSet,
+			Content: part.ImageSet{Images: []part.ImageItem{{ID: uuid.New(), MediaID: uuid.New(), Name: "The harbor"}}},
 		}}}
 	}
 	gallery := loose()
-	gallery.Definition, gallery.Elements[0].Role = block.Gallery, block.RoleGallery
+	gallery.Definition, gallery.Elements[0].Role = "gallery", part.RoleGallery
 	for name, old := range map[string][]oldBlock{"no gallery": {loose()}, "a gallery": {gallery, loose()}} {
 		made, err := split("character", old)
 		if err != nil || len(made.sections) != 0 || len(made.parts) != 1 {
 			t.Fatalf("%s: got %d parts, %d sections and %v; want one gallery", name, len(made.parts), len(made.sections), err)
 		}
-		held := made.parts[0].Elements[0].Content.(block.ImageSet).Images
+		held := made.parts[0].Content.(part.ImageSet).Images
 		if len(held) != len(old) || !held[len(held)-1].OmitFromDownloads {
 			t.Errorf("%s: the gallery holds %+v; want every picture, and the loose one out of downloads", name, held)
 		}
@@ -84,8 +84,8 @@ func TestLoosePicturesStayInGallery(t *testing.T) {
 func TestHiddenNotesStayHidden(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"character", "theme"} {
-		made, err := split(kind, []oldBlock{{Definition: "author_notes", Hidden: true, Elements: []block.Element{{
-			ID: uuid.New(), Type: block.TypeProse, Role: block.RoleCreatorNotes, Content: block.Prose{Text: hiddenText},
+		made, err := split(kind, []oldBlock{{Definition: "author_notes", Hidden: true, Elements: []part.Part{{
+			ID: uuid.New(), Type: part.TypeProse, Role: part.RoleCreatorNotes, Content: part.Prose{Text: hiddenText},
 		}}}})
 		if err != nil || len(made.hidden) != 1 || len(made.parts)+len(made.sections) != 1 {
 			t.Errorf("%s: hidden notes became %+v, %v; want them kept once and hidden", kind, made, err)

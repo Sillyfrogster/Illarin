@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -81,22 +81,20 @@ func (s *Service) DeletePreservedData(
 	return candidate.Commit(ctx, tx, workID)
 }
 
-func DropUnownedPreservedData(ctx context.Context, tx pgx.Tx, workID uuid.UUID, blocks []block.Block) error {
-	return dropPreservedData(ctx, tx, workID, blocks, format.OwnerWork)
+func DropUnownedPreservedData(ctx context.Context, tx pgx.Tx, workID uuid.UUID, parts []part.Part) error {
+	return dropPreservedData(ctx, tx, workID, parts, format.OwnerWork)
 }
 
 // removed items keep their data until the work is published, so undoing a removal gets it back
-func DropRemovedElementData(ctx context.Context, tx pgx.Tx, workID uuid.UUID, blocks []block.Block) error {
-	return dropPreservedData(ctx, tx, workID, blocks, format.OwnerWork, format.OwnerItem)
+func DropRemovedPartData(ctx context.Context, tx pgx.Tx, workID uuid.UUID, parts []part.Part) error {
+	return dropPreservedData(ctx, tx, workID, parts, format.OwnerWork, format.OwnerItem)
 }
 
-func dropPreservedData(ctx context.Context, tx pgx.Tx, workID uuid.UUID, blocks []block.Block, spared ...format.Owner) error {
+func dropPreservedData(ctx context.Context, tx pgx.Tx, workID uuid.UUID, parts []part.Part, spared ...format.Owner) error {
 	owners := make([]uuid.UUID, 0)
-	for _, holder := range blocks {
-		for _, element := range holder.Elements {
-			owners = append(owners, element.ID)
-			owners = append(owners, block.ItemIDs(element.Content)...)
-		}
+	for _, element := range parts {
+		owners = append(owners, element.ID)
+		owners = append(owners, part.ItemIDs(element.Content)...)
 	}
 	types := make([]string, 0, len(spared))
 	for _, owner := range spared {

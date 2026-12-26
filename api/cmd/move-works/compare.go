@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
@@ -24,7 +24,7 @@ func (m *mover) compare(ctx context.Context, tx pgx.Tx, workID uuid.UUID, from o
 	if err != nil {
 		return err
 	}
-	if err := private.RestorePrompts(ctx, tx, after.ID, after.Blocks); err != nil {
+	if err := private.RestorePrompts(ctx, tx, after.ID, after.Parts); err != nil {
 		return errors.New("a private prompt has no text")
 	}
 	if !sameDetails(before, after) {
@@ -51,7 +51,7 @@ func (m *mover) compare(ctx context.Context, tx pgx.Tx, workID uuid.UUID, from o
 		return err
 	}
 	m.moved.versions++
-	m.moved.parts += len(block.Elements(after.Blocks))
+	m.moved.parts += len(after.Parts)
 	m.moved.pictures += len(from.pictures) + len(to.pictures)
 	m.moved.prompts += len(from.prompts)
 	m.moved.sections += len(to.sections)
@@ -75,21 +75,19 @@ func (from old) whole() work.FullVersion {
 		OriginalFormat: from.format, OriginalFileID: from.originalFile, Metadata: from.about,
 	}
 	for _, one := range from.blocks {
-		holder := block.Block{Definition: one.Definition, Hidden: one.Hidden, Elements: slices.Clone(one.Elements)}
-		for i, element := range holder.Elements {
-			prompts, ok := element.Content.(block.PromptList)
-			if !ok {
-				continue
-			}
-			prompts.Fragments = slices.Clone(prompts.Fragments)
-			for at, fragment := range prompts.Fragments {
-				if fragment.Private {
-					prompts.Fragments[at].Text = texts[fragment.ID]
+		for _, element := range one.Elements {
+			element.Hidden = one.Hidden
+			if prompts, ok := element.Content.(part.PromptList); ok {
+				prompts.Fragments = slices.Clone(prompts.Fragments)
+				for at, fragment := range prompts.Fragments {
+					if fragment.Private {
+						prompts.Fragments[at].Text = texts[fragment.ID]
+					}
 				}
+				element.Content = prompts
 			}
-			holder.Elements[i].Content = prompts
+			whole.Parts = append(whole.Parts, element)
 		}
-		whole.Blocks = append(whole.Blocks, holder)
 	}
 	for _, one := range from.kept {
 		whole.Preserved = append(whole.Preserved, work.VersionPreserved(one))
@@ -129,50 +127,42 @@ func sameJSON(a, b []byte) bool {
 }
 
 func (m *mover) compareParts(ctx context.Context, tx pgx.Tx, workID uuid.UUID, before, after work.FullVersion) error {
-	type held struct {
-		element block.Element
-		hidden  bool
+	readBack := slices.Clone(after.Parts)
+	if err := m.works.PutFiles(ctx, tx, workID, readBack); err != nil {
+		return err
 	}
-	moved := map[block.Role]held{}
-	for _, holder := range after.Blocks {
-		elements := slices.Clone(holder.Elements)
-		if err := m.works.PutFiles(ctx, tx, workID, elements); err != nil {
+	moved := map[part.Role]part.Part{}
+	for _, one := range readBack {
+		moved[one.Role] = one
+	}
+	for _, was := range before.Parts {
+		now, found := moved[was.Role]
+		if was.Role == "" || was.Role == part.RoleCreatorNotes && !found && (was.Hidden || was.Content.Empty()) {
+			continue
+		}
+		if !found || was.Role != part.RoleCreatorNotes && (now.ID != was.ID || now.Hidden != was.Hidden) {
+			return fmt.Errorf("its %s part is missing or out of place", was.Role)
+		}
+		if set, ok := was.Content.(part.ImageSet); ok && was.Role == part.RoleGallery {
+			kept := now.Content.(part.ImageSet)
+			if len(kept.Images) < len(set.Images) {
+				return errors.New("its gallery lost pictures")
+			}
+			now.Content = part.ImageSet{Images: kept.Images[:len(set.Images):len(set.Images)]}
+		}
+		if was.Role != part.RoleCreatorNotes && !reflect.DeepEqual(was.Options, now.Options) {
+			return fmt.Errorf("the options of its %s part differ", was.Role)
+		}
+		a, err := was.ContentJSON()
+		if err != nil {
 			return err
 		}
-		for _, element := range elements {
-			moved[element.Role] = held{element, holder.Hidden}
+		b, err := now.ContentJSON()
+		if err != nil {
+			return err
 		}
-	}
-	for _, holder := range before.Blocks {
-		for _, was := range holder.Elements {
-			now, found := moved[was.Role]
-			if was.Role == "" || was.Role == block.RoleCreatorNotes && !found && (holder.Hidden || was.Content.Empty()) {
-				continue
-			}
-			if !found || was.Role != block.RoleCreatorNotes && (now.element.ID != was.ID || now.hidden != holder.Hidden) {
-				return fmt.Errorf("its %s part is missing or out of place", was.Role)
-			}
-			if set, ok := was.Content.(block.ImageSet); ok && was.Role == block.RoleGallery {
-				kept := now.element.Content.(block.ImageSet)
-				if len(kept.Images) < len(set.Images) {
-					return errors.New("its gallery lost pictures")
-				}
-				now.element.Content = block.ImageSet{Images: kept.Images[:len(set.Images):len(set.Images)]}
-			}
-			if was.Role != block.RoleCreatorNotes && !reflect.DeepEqual(was.Options, now.element.Options) {
-				return fmt.Errorf("the options of its %s part differ", was.Role)
-			}
-			a, err := was.ContentJSON()
-			if err != nil {
-				return err
-			}
-			b, err := now.element.ContentJSON()
-			if err != nil {
-				return err
-			}
-			if !bytes.Equal(a, b) {
-				return fmt.Errorf("its %s part differs", was.Role)
-			}
+		if !bytes.Equal(a, b) {
+			return fmt.Errorf("its %s part differs", was.Role)
 		}
 	}
 	return nil
@@ -248,18 +238,18 @@ func comparePage(from old, to page, after work.FullVersion) error {
 	return nil
 }
 
-func findSection(from oldBlock, element block.Element, workType string, look pageLook, after work.FullVersion) error {
-	if element.Role == block.RoleCreatorNotes && from.Hidden && (workType == "character" || workType == "lorebook") {
+func findSection(from oldBlock, element part.Part, workType string, look pageLook, after work.FullVersion) error {
+	if element.Role == part.RoleCreatorNotes && from.Hidden && (workType == "character" || workType == "lorebook") {
 		if !slices.Contains(look.Hidden, "notes") {
 			return errors.New("its hidden notes are shown")
 		}
 		return nil
 	}
-	if element.Role != "" && !(element.Role == block.RoleCreatorNotes && from.Hidden) {
+	if element.Role != "" && !(element.Role == part.RoleCreatorNotes && from.Hidden) {
 		return nil
 	}
 	lost := fmt.Errorf("a section made of a %s lost something", element.Type)
-	if set, ok := element.Content.(block.ImageSet); ok {
+	if set, ok := element.Content.(part.ImageSet); ok {
 		for _, image := range set.Images {
 			if !pictureShown(image, from.Hidden, look, after) {
 				return lost
@@ -285,16 +275,16 @@ func findSection(from oldBlock, element block.Element, workType string, look pag
 	return nil
 }
 
-func pictureShown(image block.ImageItem, hidden bool, look pageLook, after work.FullVersion) bool {
+func pictureShown(image part.ImageItem, hidden bool, look pageLook, after work.FullVersion) bool {
 	if slices.ContainsFunc(look.Added, func(one pageSection) bool {
 		return one.Picture == image.MediaID.String() && strings.Contains(one.Caption, image.Name) &&
 			slices.Contains(look.Hidden, one.ID) == hidden
 	}) {
 		return true
 	}
-	return !hidden && slices.ContainsFunc(block.Elements(after.Blocks), func(element block.Element) bool {
-		set, ok := element.Content.(block.ImageSet)
-		return ok && element.Role == block.RoleGallery && slices.ContainsFunc(set.Images, func(one block.ImageItem) bool {
+	return !hidden && slices.ContainsFunc(after.Parts, func(element part.Part) bool {
+		set, ok := element.Content.(part.ImageSet)
+		return ok && element.Role == part.RoleGallery && slices.ContainsFunc(set.Images, func(one part.ImageItem) bool {
 			return one.MediaID == image.MediaID && strings.Contains(one.Name, image.Name)
 		})
 	})
@@ -328,19 +318,19 @@ func compareShelf(ctx context.Context, tx pgx.Tx, workID uuid.UUID, after work.F
 	return nil
 }
 
-func wordsOf(content block.Content) (words []string) {
+func wordsOf(content part.Content) (words []string) {
 	switch held := content.(type) {
-	case block.Prose:
+	case part.Prose:
 		words = append(words, held.Text)
-	case block.TextSet:
+	case part.TextSet:
 		for _, one := range held.Texts {
 			words = append(words, one.Name, one.Text)
 		}
-	case block.LinkList:
+	case part.LinkList:
 		for _, one := range held.Links {
 			words = append(words, one.Label, one.URL, one.Note)
 		}
-	case block.FieldList:
+	case part.FieldList:
 		for _, one := range held.Fields {
 			words = append(words, one.Name, one.Value)
 		}

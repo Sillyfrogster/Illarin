@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 )
 
 func TestPreservedDataComesBack(t *testing.T) {
@@ -29,11 +29,11 @@ func TestPreservedDataComesBack(t *testing.T) {
 		}
 	}`
 	parsed := resolveAndParse(t, jsonCard(t, source))
-	content, ok := elementContent(parsed.Elements, block.RoleLorebookEntries)
+	content, ok := elementContent(parsed.Parts, part.RoleLorebookEntries)
 	if !ok {
 		t.Fatal("the book did not become content")
 	}
-	entries := content.(block.EntryTable).Entries
+	entries := content.(part.EntryTable).Entries
 
 	written := map[string]json.RawMessage{
 		"name":        json.RawMessage(`"Ana"`),
@@ -90,8 +90,8 @@ func TestDeletedEntryTakesItsData(t *testing.T) {
 				{"keys":["two"],"content":"Second","uid":2}]}}
 	}`
 	parsed := resolveAndParse(t, jsonCard(t, source))
-	content, _ := elementContent(parsed.Elements, block.RoleLorebookEntries)
-	entries := content.(block.EntryTable).Entries
+	content, _ := elementContent(parsed.Parts, part.RoleLorebookEntries)
+	entries := content.(part.EntryTable).Entries
 
 	kept := entries[1:]
 	written := map[string]json.RawMessage{
@@ -114,7 +114,7 @@ func TestDeletedEntryTakesItsData(t *testing.T) {
 
 func bookAsWritten(
 	t *testing.T,
-	entries []block.Entry,
+	entries []part.Entry,
 	book map[string]json.RawMessage,
 ) json.RawMessage {
 	t.Helper()

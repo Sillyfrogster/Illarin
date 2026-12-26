@@ -3,9 +3,9 @@ package character
 import (
 	"encoding/json"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/book"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -18,18 +18,18 @@ const (
 type lorebook struct {
 	found            bool
 	insideExtensions bool
-	table            block.EntryTable
+	table            part.EntryTable
 	bookFields       json.RawMessage
 	entryFields      map[uuid.UUID]json.RawMessage
 }
 
-func (l lorebook) preserved(elements []block.Element) []format.Remainder {
+func (l lorebook) preserved(parts []part.Part) []format.Remainder {
 	if !l.found {
 		return nil
 	}
 	var holder uuid.UUID
-	for _, element := range elements {
-		if element.Role == block.RoleLorebookEntries {
+	for _, element := range parts {
+		if element.Role == part.RoleLorebookEntries {
 			holder = element.ID
 			break
 		}
@@ -75,7 +75,7 @@ func (c card) lorebook() lorebook {
 	read := lorebook{
 		found:            true,
 		insideExtensions: insideExtensions,
-		table:            block.EntryTable{Entries: entries},
+		table:            part.EntryTable{Entries: entries},
 		entryFields:      entryFields,
 	}
 	if len(source) > 0 {

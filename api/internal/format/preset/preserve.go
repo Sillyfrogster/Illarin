@@ -5,9 +5,9 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -89,7 +89,7 @@ func compareIDs(first, second uuid.UUID) int {
 }
 
 func scriptLeftovers(
-	scripts []block.Script,
+	scripts []part.Script,
 	namespace string,
 	fields map[uuid.UUID]map[string]json.RawMessage,
 ) map[uuid.UUID]itemLeftover {

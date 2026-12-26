@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"maps"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -67,11 +67,11 @@ const (
 	stInHistory = 1
 )
 
-var sillyTavernScriptTargets = map[float64]block.ScriptTarget{
-	1: block.TargetUserInput,
-	2: block.TargetModelOutput,
-	3: block.TargetSlashCommand,
-	5: block.TargetLorebook,
+var sillyTavernScriptTargets = map[float64]part.ScriptTarget{
+	1: part.TargetUserInput,
+	2: part.TargetModelOutput,
+	3: part.TargetSlashCommand,
+	5: part.TargetLorebook,
 }
 
 type SillyTavernModule struct{}
@@ -90,8 +90,8 @@ func (SillyTavernModule) Declaration() format.Declaration {
 				stPrompts: format.ValueArray, stOrder: format.ValueArray,
 			},
 		}},
-		Roles: map[block.Role]format.DirectionalRoleSupport{
-			block.RolePromptFragments: {
+		Roles: map[part.Role]format.DirectionalRoleSupport{
+			part.RolePromptFragments: {
 				Read: format.RoleSupport{Grade: format.SupportFull},
 				Write: format.RoleSupport{
 					Grade: format.SupportPartial,
@@ -102,29 +102,29 @@ func (SillyTavernModule) Declaration() format.Declaration {
 					},
 				},
 			},
-			block.RolePromptVariables: {
+			part.RolePromptVariables: {
 				Read:  format.RoleSupport{Grade: format.SupportNone},
 				Write: format.RoleSupport{Grade: format.SupportNone},
 			},
-			block.RoleSamplerSettings:    sillyTavernSettingSupport(named.samplers),
-			block.RoleCompletionSettings: sillyTavernSettingSupport(named.completion),
-			block.RoleAdvancedSettings:   sillyTavernSettingSupport(named.advanced),
-			block.RolePromptNudges: {
+			part.RoleSamplerSettings:    sillyTavernSettingSupport(named.samplers),
+			part.RoleCompletionSettings: sillyTavernSettingSupport(named.completion),
+			part.RoleAdvancedSettings:   sillyTavernSettingSupport(named.advanced),
+			part.RolePromptNudges: {
 				Read: format.RoleSupport{Grade: format.SupportFull},
 				Write: format.RoleSupport{
 					Grade:     format.SupportPartial,
 					Condition: unnamedNudge(named.nudges),
 				},
 			},
-			block.RoleRegexScripts: {
+			part.RoleRegexScripts: {
 				Read:  format.RoleSupport{Grade: format.SupportFull},
 				Write: format.RoleSupport{Grade: format.SupportFull},
 			},
-			block.RoleGallery: {
+			part.RoleGallery: {
 				Read:  format.RoleSupport{Grade: format.SupportNone},
 				Write: format.RoleSupport{Grade: format.SupportNone},
 			},
-			block.RoleCreatorNotes: {
+			part.RoleCreatorNotes: {
 				Read:  format.RoleSupport{Grade: format.SupportNone},
 				Write: format.RoleSupport{Grade: format.SupportNone},
 			},
@@ -132,8 +132,8 @@ func (SillyTavernModule) Declaration() format.Declaration {
 		Header: nil,
 		Slots:  declaredSlots(SillyTavern),
 		Limits: format.ContentLimits{
-			PayloadBytes: block.MaxPayloadBytes, CollectionItems: block.MaxCollectionItems,
-			ItemBytes: block.MaxItemBytes,
+			PayloadBytes: part.MaxPayloadBytes, CollectionItems: part.MaxCollectionItems,
+			ItemBytes: part.MaxItemBytes,
 		},
 		ConsumedKeys: sillyTavernConsumedKeys(named),
 		Boilerplate:  nil,
@@ -161,15 +161,15 @@ func sillyTavernSettingSupport(named []slot) format.DirectionalRoleSupport {
 	}
 }
 
-func hasHeadingOrHistoryPlacement(content block.Content) bool {
-	list, isList := content.(block.PromptList)
+func hasHeadingOrHistoryPlacement(content part.Content) bool {
+	list, isList := content.(part.PromptList)
 	if !isList {
 		return false
 	}
 	for _, fragment := range list.Fragments {
 		if fragment.GroupID != nil ||
-			fragment.Placement == block.BeforeHistory ||
-			fragment.Placement == block.AfterHistory {
+			fragment.Placement == part.BeforeHistory ||
+			fragment.Placement == part.AfterHistory {
 			return true
 		}
 	}
@@ -201,39 +201,39 @@ func (m SillyTavernModule) Parse(
 
 	live, ordered := takeLiveOrder(source)
 	list, leftovers := readSillyTavernPrompts(prompts, live, ordered)
-	elements := []block.Element{{
-		ID: uuid.New(), Type: block.TypePromptList, Role: block.RolePromptFragments,
+	parts := []part.Part{{
+		ID: uuid.New(), Type: part.TypePromptList, Role: part.RolePromptFragments,
 		Content: list,
 	}}
 
 	named := slotsByApp[SillyTavern]
 	for _, group := range []struct {
-		role  block.Role
+		role  part.Role
 		slots []slot
 	}{
-		{block.RoleSamplerSettings, named.samplers},
-		{block.RoleCompletionSettings, named.completion},
-		{block.RoleAdvancedSettings, named.advanced},
+		{part.RoleSamplerSettings, named.samplers},
+		{part.RoleCompletionSettings, named.completion},
+		{part.RoleAdvancedSettings, named.advanced},
 	} {
-		if element, filled := settingsElement(group.role, source, group.slots); filled {
-			elements = append(elements, element)
+		if element, filled := settingsPart(group.role, source, group.slots); filled {
+			parts = append(parts, element)
 		}
 	}
-	if element, filled := nudgesElement(source, named.nudges); filled {
-		elements = append(elements, element)
+	if element, filled := nudgesPart(source, named.nudges); filled {
+		parts = append(parts, element)
 	}
 
 	scripts, scriptFields := readSillyTavernScripts(source)
 	if len(scripts) > 0 {
-		elements = append(elements, block.Element{
-			ID: uuid.New(), Type: block.TypeScriptList, Role: block.RoleRegexScripts,
-			Content: block.ScriptList{Scripts: scripts},
+		parts = append(parts, part.Part{
+			ID: uuid.New(), Type: part.TypeScriptList, Role: part.RoleRegexScripts,
+			Content: part.ScriptList{Scripts: scripts},
 		})
 	}
 
 	return format.Parsed{
 		Type: Type, Format: SillyTavernID,
-		Elements: elements,
+		Parts: parts,
 		Remainder: sillyTavernPreservation.remainder(
 			source, leftovers,
 			scriptLeftovers(scripts, sillyTavernScriptNamespace, scriptFields),

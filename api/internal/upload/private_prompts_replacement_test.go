@@ -7,8 +7,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 )
@@ -27,8 +27,8 @@ func (privatePromptModule) Declaration() format.Declaration {
 	declaration.Direction.Write = true
 	declaration.Header = []format.HeaderField{format.HeaderName}
 	declaration.TestedOriginalFormats = append(declaration.TestedOriginalFormats, format.OriginalFormatIllarin)
-	declaration.Roles = map[block.Role]format.DirectionalRoleSupport{
-		block.RolePromptFragments: {
+	declaration.Roles = map[part.Role]format.DirectionalRoleSupport{
+		part.RolePromptFragments: {
 			Read:  format.RoleSupport{Grade: format.SupportFull},
 			Write: format.RoleSupport{Grade: format.SupportFull},
 		},
@@ -58,12 +58,12 @@ func privatePromptRemainder(fragmentID uuid.UUID, sourceID string) format.Remain
 	}
 }
 
-func promptListParsed(fragment block.PromptFragment, sourceID string) format.Parsed {
+func promptListParsed(fragment part.PromptFragment, sourceID string) format.Parsed {
 	return format.Parsed{
 		Type: "preset", Format: "preset_lumiverse", Header: format.Header{Name: "Sample preset"},
-		Elements: []block.Element{{
-			Type: block.TypePromptList, Role: block.RolePromptFragments,
-			Content: block.PromptList{Fragments: []block.PromptFragment{fragment}},
+		Parts: []part.Part{{
+			Type: part.TypePromptList, Role: part.RolePromptFragments,
+			Content: part.PromptList{Fragments: []part.PromptFragment{fragment}},
 		}},
 		Remainder: []format.Remainder{privatePromptRemainder(fragment.ID, sourceID)},
 	}
@@ -71,16 +71,16 @@ func promptListParsed(fragment block.PromptFragment, sourceID string) format.Par
 
 func TestMissingPromptTextIsNamed(t *testing.T) {
 	t.Parallel()
-	parsed := promptListParsed(block.PromptFragment{
-		ID: block.NewItemID(), Name: "Setup", Text: "Present", Enabled: true,
+	parsed := promptListParsed(part.PromptFragment{
+		ID: part.NewItemID(), Name: "Setup", Text: "Present", Enabled: true,
 	}, "setup")
 	svc, _ := newTestServiceWithRegistry(t, registryWithModule(t, privatePromptModule{parsed: &parsed}))
 	owner := originalFileOwner(t, svc, "unfillable.owner")
 	created := uploadOne(t, svc, owner, "loom.json", []byte(`{"payload":true}`))
 	publishImported(t, svc, owner, created)
 
-	arriving := block.NewItemID()
-	replacement := promptListParsed(block.PromptFragment{
+	arriving := part.NewItemID()
+	replacement := promptListParsed(part.PromptFragment{
 		ID: arriving, Name: "Late addition", Private: true, Enabled: true,
 	}, "late")
 	replacement.PrivatePrompts = []format.PrivatePrompt{{
@@ -104,7 +104,7 @@ func TestMissingPromptTextIsNamed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fragment := onlyFragment(t, working.Blocks)
+	fragment := onlyFragment(t, working.Parts)
 	if !fragment.Private || fragment.Text != "" {
 		t.Fatalf("fragment = %+v, want a private prompt awaiting its wording", fragment)
 	}
@@ -129,16 +129,14 @@ func stageReplacementFile(t *testing.T, svc *Service, owner, workID uuid.UUID) O
 	return staged
 }
 
-func onlyFragment(t *testing.T, blocks []block.Block) block.PromptFragment {
+func onlyFragment(t *testing.T, parts []part.Part) part.PromptFragment {
 	t.Helper()
-	for _, holder := range blocks {
-		for _, element := range holder.Elements {
-			list, ok := element.Content.(block.PromptList)
-			if ok && len(list.Fragments) == 1 {
-				return list.Fragments[0]
-			}
+	for _, element := range parts {
+		list, ok := element.Content.(part.PromptList)
+		if ok && len(list.Fragments) == 1 {
+			return list.Fragments[0]
 		}
 	}
-	t.Fatalf("no prompt fragment in %+v", blocks)
-	return block.PromptFragment{}
+	t.Fatalf("no prompt fragment in %+v", parts)
+	return part.PromptFragment{}
 }

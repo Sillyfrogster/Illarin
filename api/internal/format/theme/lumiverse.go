@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -51,13 +51,13 @@ func readLumiverse(ctx context.Context, file format.Inspection, payload format.P
 	if err != nil {
 		return format.Parsed{}, err
 	}
-	elements := []block.Element{{
-		ID: uuid.New(), Type: block.TypeColorSet, Role: block.RoleThemeTokens, Content: palette,
+	parts := []part.Part{{
+		ID: uuid.New(), Type: part.TypeColorSet, Role: part.RoleThemeTokens, Content: palette,
 	}}
 	if settings := readLumiverseControls(theme); len(settings) > 0 {
-		elements = append(elements, block.Element{
-			ID: uuid.New(), Type: block.TypeSettingGroup, Role: block.RoleThemeControls,
-			Content: block.SettingGroup{Settings: settings},
+		parts = append(parts, part.Part{
+			ID: uuid.New(), Type: part.TypeSettingGroup, Role: part.RoleThemeControls,
+			Content: part.SettingGroup{Settings: settings},
 		})
 	}
 	if len(theme) > 0 {
@@ -66,34 +66,34 @@ func readLumiverse(ctx context.Context, file format.Inspection, payload format.P
 
 	styles, itemRows := readLumiverseStyles(ctx, file, source)
 	if !styles.Empty() {
-		elements = append(elements, block.Element{
-			ID: uuid.New(), Type: block.TypeStylesheetSet, Role: block.RoleStylesheets,
+		parts = append(parts, part.Part{
+			ID: uuid.New(), Type: part.TypeStylesheetSet, Role: part.RoleStylesheets,
 			Content: styles,
 		})
 	}
 
 	return format.Parsed{
 		Type: Type, Format: LumiverseID, CreatedAt: createdAt,
-		Header: header, Elements: elements,
+		Header: header, Parts: parts,
 		Remainder: themeRemainder(lumiverseNamespace, source, itemRows...),
 	}, nil
 }
 
-func readLumiversePalette(theme map[string]json.RawMessage) (block.ColorSet, error) {
+func readLumiversePalette(theme map[string]json.RawMessage) (part.ColorSet, error) {
 	rawModes, present := theme["baseColorsByMode"]
 	if !present {
-		return block.ColorSet{}, format.MalformedInput(fmt.Errorf(
+		return part.ColorSet{}, format.MalformedInput(fmt.Errorf(
 			"%s palette: baseColorsByMode is required", LumiverseID,
 		))
 	}
 	var sourceModes map[string]json.RawMessage
 	if json.Unmarshal(rawModes, &sourceModes) != nil {
-		return block.ColorSet{}, format.MalformedInput(fmt.Errorf(
+		return part.ColorSet{}, format.MalformedInput(fmt.Errorf(
 			"%s palette: baseColorsByMode must be an object", LumiverseID,
 		))
 	}
 	delete(theme, "baseColorsByMode")
-	modes := make([]block.ColorMode, 0, len(sourceModes))
+	modes := make([]part.ColorMode, 0, len(sourceModes))
 	leftoverModes := make(map[string]json.RawMessage)
 	for _, modeName := range slices.Sorted(maps.Keys(sourceModes)) {
 		var colors map[string]json.RawMessage
@@ -101,33 +101,33 @@ func readLumiversePalette(theme map[string]json.RawMessage) (block.ColorSet, err
 			leftoverModes[modeName] = sourceModes[modeName]
 			continue
 		}
-		read := make([]block.Color, 0, len(lumiverseColors))
+		read := make([]part.Color, 0, len(lumiverseColors))
 		for _, name := range lumiverseColors {
 			var value string
 			if keys.Take(colors, name, &value) {
-				read = append(read, block.Color{ID: block.NewItemID(), Name: name, Value: value})
+				read = append(read, part.Color{ID: part.NewItemID(), Name: name, Value: value})
 			}
 		}
 		if len(read) > 0 {
-			modes = append(modes, block.ColorMode{Name: modeName, Colors: read})
+			modes = append(modes, part.ColorMode{Name: modeName, Colors: read})
 		}
 		if len(colors) > 0 {
 			leftoverModes[modeName] = raw(colors)
 		}
 	}
 	if len(modes) == 0 {
-		return block.ColorSet{}, format.MalformedInput(fmt.Errorf(
+		return part.ColorSet{}, format.MalformedInput(fmt.Errorf(
 			"%s palette: no supported colors were found", LumiverseID,
 		))
 	}
 	if len(leftoverModes) > 0 {
 		theme["baseColorsByMode"] = raw(leftoverModes)
 	}
-	return block.ColorSet{Modes: modes}, nil
+	return part.ColorSet{Modes: modes}, nil
 }
 
-func readLumiverseControls(theme map[string]json.RawMessage) []block.Setting {
-	settings := make([]block.Setting, 0, len(lumiverseControls))
+func readLumiverseControls(theme map[string]json.RawMessage) []part.Setting {
+	settings := make([]part.Setting, 0, len(lumiverseControls))
 	for _, slot := range lumiverseControls {
 		value, present := theme[slot.name]
 		if !present {
@@ -140,9 +140,9 @@ func readLumiverseControls(theme map[string]json.RawMessage) []block.Setting {
 			}
 			text := string(value)
 			delete(theme, slot.name)
-			settings = append(settings, block.Setting{
-				ID: block.NewItemID(), Name: slot.name, Type: block.SettingText,
-				Value: &block.Value{Text: &text},
+			settings = append(settings, part.Setting{
+				ID: part.NewItemID(), Name: slot.name, Type: part.SettingText,
+				Value: &part.Value{Text: &text},
 			})
 			continue
 		}
@@ -151,8 +151,8 @@ func readLumiverseControls(theme map[string]json.RawMessage) []block.Setting {
 			continue
 		}
 		delete(theme, slot.name)
-		settings = append(settings, block.Setting{
-			ID: block.NewItemID(), Name: slot.name, Type: slot.settingType, Value: read,
+		settings = append(settings, part.Setting{
+			ID: part.NewItemID(), Name: slot.name, Type: slot.settingType, Value: read,
 		})
 	}
 	return settings
@@ -162,9 +162,9 @@ func readLumiverseStyles(
 	ctx context.Context,
 	file format.Inspection,
 	source map[string]json.RawMessage,
-) (block.StylesheetSet, []itemRemainder) {
-	styles := block.StylesheetSet{
-		Stylesheets: []block.Stylesheet{}, Files: []block.StylesheetFile{},
+) (part.StylesheetSet, []itemRemainder) {
+	styles := part.StylesheetSet{
+		Stylesheets: []part.Stylesheet{}, Files: []part.StylesheetFile{},
 	}
 	keys.Take(source, "globalCSS", &styles.Global)
 	rows := make([]itemRemainder, 0)
@@ -187,8 +187,8 @@ func readLumiverseStyles(
 				}
 				enabled := true
 				keys.Take(fields, "enabled", &enabled)
-				id := block.NewItemID()
-				styles.Stylesheets = append(styles.Stylesheets, block.Stylesheet{
+				id := part.NewItemID()
+				styles.Stylesheets = append(styles.Stylesheets, part.Stylesheet{
 					ID: id, Name: name, CSS: css, Enabled: enabled,
 				})
 				rows = append(rows, itemRemainder{
@@ -229,8 +229,8 @@ func readLumiverseStyles(
 					unread = append(unread, descriptor)
 					continue
 				}
-				id := block.NewItemID()
-				styles.Files = append(styles.Files, block.StylesheetFile{
+				id := part.NewItemID()
+				styles.Files = append(styles.Files, part.StylesheetFile{
 					ID: id, Path: archivePath, MediaType: mediaType, Data: data,
 				})
 				rows = append(rows, itemRemainder{
@@ -255,8 +255,8 @@ func (LumiverseModule) Write(_ context.Context, work format.ExportWork) (format.
 	body["author"] = raw(work.Header.CreditedAuthor)
 	body["description"] = raw(work.Header.Blurb)
 
-	if content, ok := work.Content(block.RoleThemeTokens); ok {
-		if palette, isPalette := content.(block.ColorSet); isPalette {
+	if content, ok := work.Content(part.RoleThemeTokens); ok {
+		if palette, isPalette := content.(part.ColorSet); isPalette {
 			modes := make(map[string]map[string]json.RawMessage)
 			for name, preserved := range keys.Object(theme["baseColorsByMode"]) {
 				modes[name] = keys.Object(preserved)
@@ -274,7 +274,7 @@ func (LumiverseModule) Write(_ context.Context, work format.ExportWork) (format.
 			theme["baseColorsByMode"] = raw(modes)
 		}
 	}
-	if content, ok := work.Content(block.RoleThemeControls); ok {
+	if content, ok := work.Content(part.RoleThemeControls); ok {
 		for _, setting := range themeSettings(content) {
 			if setting.Value == nil || !slices.ContainsFunc(lumiverseControls, func(slot namedSlot) bool {
 				return slot.name == setting.Name
@@ -293,8 +293,8 @@ func (LumiverseModule) Write(_ context.Context, work format.ExportWork) (format.
 	}
 	body["theme"] = raw(theme)
 
-	if content, ok := work.Content(block.RoleStylesheets); ok {
-		if styles, isStyles := content.(block.StylesheetSet); isStyles {
+	if content, ok := work.Content(part.RoleStylesheets); ok {
+		if styles, isStyles := content.(part.StylesheetSet); isStyles {
 			body["globalCSS"] = raw(styles.Global)
 			components := keys.Object(body["components"])
 			for _, sheet := range styles.Stylesheets {
@@ -336,7 +336,7 @@ func preservedWorkDescriptors(value json.RawMessage) []json.RawMessage {
 	return descriptors
 }
 
-func writeLumiverseBundle(document map[string]json.RawMessage, files []block.StylesheetFile) (format.MainFile, error) {
+func writeLumiverseBundle(document map[string]json.RawMessage, files []part.StylesheetFile) (format.MainFile, error) {
 	encoded, err := json.Marshal(document)
 	if err != nil {
 		return format.MainFile{}, fmt.Errorf("write the Lumiverse theme: %w", err)

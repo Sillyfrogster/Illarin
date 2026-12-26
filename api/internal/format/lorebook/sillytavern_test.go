@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -49,7 +49,7 @@ const worldInfo = `{
 
 func TestWorldInfoIsRead(t *testing.T) {
 	t.Parallel()
-	table := onlyEntryTable(t, parse(t, worldInfo).Elements)
+	table := onlyEntryTable(t, parse(t, worldInfo).Parts)
 	if len(table.Entries) != 2 {
 		t.Fatalf("read %d entries, want two", len(table.Entries))
 	}
@@ -80,7 +80,7 @@ func TestWorldInfoIsRead(t *testing.T) {
 
 func TestDisabledWorldInfoStaysOff(t *testing.T) {
 	t.Parallel()
-	table := onlyEntryTable(t, parse(t, worldInfo).Elements)
+	table := onlyEntryTable(t, parse(t, worldInfo).Parts)
 	if !table.Entries[0].Enabled {
 		t.Error("an entry the file did not disable came back switched off")
 	}
@@ -88,7 +88,7 @@ func TestDisabledWorldInfoStaysOff(t *testing.T) {
 		t.Error("an entry the file disabled came back switched on")
 	}
 
-	table = onlyEntryTable(t, parse(t, `{"entries":{"0":{"key":["a"],"content":"x"}}}`).Elements)
+	table = onlyEntryTable(t, parse(t, `{"entries":{"0":{"key":["a"],"content":"x"}}}`).Parts)
 	if !table.Entries[0].Enabled {
 		t.Error("an entry that says nothing about being disabled came back switched off")
 	}
@@ -97,9 +97,9 @@ func TestDisabledWorldInfoStaysOff(t *testing.T) {
 func TestUnknownPlacementIsKept(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, worldInfo)
-	table := onlyEntryTable(t, parsed.Elements)
+	table := onlyEntryTable(t, parsed.Parts)
 
-	if table.Entries[0].Position != block.BeforeCharacter {
+	if table.Entries[0].Position != part.BeforeCharacter {
 		t.Errorf("position = %q, want before the character", table.Entries[0].Position)
 	}
 	if table.Entries[1].Position != "" {
@@ -115,7 +115,7 @@ func TestUnknownPlacementIsKept(t *testing.T) {
 func TestUnreadWorldInfoIsKept(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, worldInfo)
-	table := onlyEntryTable(t, parsed.Elements)
+	table := onlyEntryTable(t, parsed.Parts)
 
 	kept := entryLeftovers(t, parsed, table.Entries[0].ID)
 	for _, name := range []string{"uid", "probability", "useProbability", "depth"} {
@@ -133,12 +133,12 @@ func TestUnreadWorldInfoIsKept(t *testing.T) {
 func TestWorldInfoSurvivesRoundTrip(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, worldInfo)
-	table := onlyEntryTable(t, parsed.Elements)
+	table := onlyEntryTable(t, parsed.Parts)
 
 	artifact, err := SillyTavernModule{}.Write(context.Background(), format.ExportWork{
 		Type: Type,
-		Elements: []block.Element{{
-			Role: block.RoleLorebookEntries, Type: block.TypeEntryTable, Content: table,
+		Parts: []part.Part{{
+			Role: part.RoleLorebookEntries, Type: part.TypeEntryTable, Content: table,
 		}},
 		Preserved: parsed.Remainder,
 	})

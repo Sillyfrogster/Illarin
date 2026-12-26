@@ -1,5 +1,5 @@
 import type { WorkDetail } from "@/lib/api/query";
-import type { RecordListContent } from "@/lib/api/shapes/block";
+import type { RecordListContent } from "@/lib/api/shapes/part";
 import {
   addedTopics,
   captionsOf,

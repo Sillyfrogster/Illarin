@@ -33,9 +33,9 @@ Features, one per thing the product has:
 
 - `account` — sign-in, email, password, Discord, deletion, suspension.
 - `profile` — the profile, its avatar, banner and links.
-- `page` — a work's page and its listings: details, visibility, following,
+- `page` — a work's page and its listings: details, parts, visibility, following,
   deletion, browse, preserved data.
-- `block` — the page's blocks and elements; `block/edit` saves changes to them.
+- `part` — the parts a work holds and what each type can hold.
 - `version` — versions, drafted changes, history.
 - `upload` — reading a file in, found images, replacement preview.
 - `download` — formats, the main file, download records, format comparison.

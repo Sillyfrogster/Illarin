@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -21,7 +21,7 @@ type KeptFile struct {
 }
 
 // TakeFiles gives the same file in a work the same id, so an unchanged theme still compares equal
-func (s *Service) TakeFiles(ctx context.Context, workID uuid.UUID, blocks []block.Block) ([]KeptFile, error) {
+func (s *Service) TakeFiles(ctx context.Context, workID uuid.UUID, parts []part.Part) ([]KeptFile, error) {
 	var kept []KeptFile
 	store := func(mediaType string, data []byte) (uuid.UUID, error) {
 		stored, err := s.store.Put(ctx, bytes.NewReader(data))
@@ -32,18 +32,16 @@ func (s *Service) TakeFiles(ctx context.Context, workID uuid.UUID, blocks []bloc
 		kept = append(kept, KeptFile{ID: id, BlobID: stored.ID, MediaType: mediaType, Bytes: stored.ByteSize})
 		return id, nil
 	}
-	for i := range blocks {
-		for j, element := range blocks[i].Elements {
-			styles, ok := element.Content.(block.StylesheetSet)
-			if !ok {
-				continue
-			}
-			taken, err := styles.TakeFiles(store)
-			if err != nil {
-				return nil, err
-			}
-			blocks[i].Elements[j].Content = taken
+	for i := range parts {
+		styles, ok := parts[i].Content.(part.StylesheetSet)
+		if !ok {
+			continue
 		}
+		taken, err := styles.TakeFiles(store)
+		if err != nil {
+			return nil, err
+		}
+		parts[i].Content = taken
 	}
 	return kept, nil
 }
@@ -60,7 +58,7 @@ func (s *Service) KeepFiles(ctx context.Context, tx pgx.Tx, workID uuid.UUID, fi
 	return nil
 }
 
-func (s *Service) PutFiles(ctx context.Context, q db.DBTX, workID uuid.UUID, elements []block.Element) error {
+func (s *Service) PutFiles(ctx context.Context, q db.DBTX, workID uuid.UUID, parts []part.Part) error {
 	open := func(id uuid.UUID) ([]byte, bool, error) {
 		var blobID uuid.UUID
 		err := q.QueryRow(ctx,
@@ -79,8 +77,8 @@ func (s *Service) PutFiles(ctx context.Context, q db.DBTX, workID uuid.UUID, ele
 		data, err := io.ReadAll(opened)
 		return data, err == nil, err
 	}
-	for i, element := range elements {
-		styles, ok := element.Content.(block.StylesheetSet)
+	for i, element := range parts {
+		styles, ok := element.Content.(part.StylesheetSet)
 		if !ok {
 			continue
 		}
@@ -88,7 +86,7 @@ func (s *Service) PutFiles(ctx context.Context, q db.DBTX, workID uuid.UUID, ele
 		if err != nil {
 			return err
 		}
-		elements[i].Content = whole
+		parts[i].Content = whole
 	}
 	return nil
 }

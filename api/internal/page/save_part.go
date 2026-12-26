@@ -1,4 +1,4 @@
-package edit
+package page
 
 import (
 	"context"
@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/summary"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -27,32 +27,32 @@ func (s *Service) SavePart(
 	ctx context.Context,
 	ownerID uuid.UUID,
 	workID uuid.UUID,
-	role block.Role,
+	role part.Role,
 	update PartUpdate,
 	candidate *work.Candidate,
-) (block.WorkPart, error) {
+) (part.WorkPart, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return block.WorkPart{}, err
+		return part.WorkPart{}, err
 	}
 	defer tx.Rollback(ctx)
 
 	workType, err := candidate.LockDraft(ctx, tx, ownerID, workID)
 	if err != nil {
-		return block.WorkPart{}, err
+		return part.WorkPart{}, err
 	}
-	blocks, err := s.writePart(ctx, tx, ownerID, workType, workID, role, update)
+	parts, err := s.writePart(ctx, tx, ownerID, workType, workID, role, update)
 	if err != nil {
-		return block.WorkPart{}, err
+		return part.WorkPart{}, err
 	}
-	if err := private.RestoreWorkingPrompts(ctx, tx, workID, blocks); err != nil {
-		return block.WorkPart{}, err
+	if err := private.RestoreWorkingPrompts(ctx, tx, workID, parts); err != nil {
+		return part.WorkPart{}, err
 	}
-	parts, err := block.ServeParts(workType, blocks)
+	served, err := part.ServeParts(workType, parts)
 	if err != nil {
-		return block.WorkPart{}, err
+		return part.WorkPart{}, err
 	}
-	return parts[string(role)], candidate.Commit(ctx, tx, workID)
+	return served[string(role)], candidate.Commit(ctx, tx, workID)
 }
 
 func (s *Service) writePart(
@@ -61,25 +61,25 @@ func (s *Service) writePart(
 	ownerID uuid.UUID,
 	workType string,
 	workID uuid.UUID,
-	role block.Role,
+	role part.Role,
 	update PartUpdate,
-) ([]block.Block, error) {
-	before, err := block.ReadWorking(ctx, tx, workID)
+) ([]part.Part, error) {
+	before, err := part.ReadWorking(ctx, tx, workID)
 	if err != nil {
 		return nil, err
 	}
 	if err := private.RestoreWorkingPrompts(ctx, tx, workID, before); err != nil {
 		return nil, err
 	}
-	blocks, err := block.SetPart(workType, before, role, update.Content)
+	parts, err := part.SetPart(workType, before, role, update.Content)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.validatePrivatePromptApps(ctx, tx, workID, workType, blocks, update.AllowedApps); err != nil {
-		return nil, invalid(err)
+	if err := s.validatePrivatePromptApps(ctx, tx, workID, workType, parts, update.AllowedApps); err != nil {
+		return nil, fmt.Errorf("%w: %v", part.ErrInvalid, err)
 	}
 	if !update.MakePromptsPublic {
-		exposed, err := private.PromptsMadePublic(ctx, tx, workID, blocks)
+		exposed, err := private.PromptsMadePublic(ctx, tx, workID, parts)
 		if err != nil {
 			return nil, err
 		}
@@ -87,10 +87,10 @@ func (s *Service) writePart(
 			return nil, private.ExposureRefusal{Prompts: exposed}
 		}
 	}
-	if err := private.SyncPromptFragments(ctx, tx, workID, blocks, update.AllowedApps); err != nil {
-		return nil, invalid(err)
+	if err := private.SyncPromptFragments(ctx, tx, workID, parts, update.AllowedApps); err != nil {
+		return nil, fmt.Errorf("%w: %v", part.ErrInvalid, err)
 	}
-	files, err := s.works.TakeFiles(ctx, workID, blocks)
+	files, err := s.works.TakeFiles(ctx, workID, parts)
 	if err != nil {
 		return nil, err
 	}
@@ -104,17 +104,17 @@ func (s *Service) writePart(
 	if err := s.works.KeepFiles(ctx, tx, workID, files); err != nil {
 		return nil, err
 	}
-	if err := block.SaveDraft(ctx, tx, workID, blocks); err != nil {
+	if err := part.SaveDraft(ctx, tx, workID, parts); err != nil {
 		return nil, err
 	}
-	if err := work.DropRemovedElementData(ctx, tx, workID, blocks); err != nil {
+	if err := work.DropRemovedPartData(ctx, tx, workID, parts); err != nil {
 		return nil, err
 	}
 	if err := summary.Write(ctx, tx, s.reg, workID); err != nil {
 		return nil, err
 	}
 	_, err = tx.Exec(ctx, `update works set updated_at = now() where id = $1`, workID)
-	return blocks, err
+	return parts, err
 }
 
 func (s *Service) validatePrivatePromptApps(
@@ -122,10 +122,10 @@ func (s *Service) validatePrivatePromptApps(
 	q db.DBTX,
 	workID uuid.UUID,
 	workType string,
-	blocks []block.Block,
+	parts []part.Part,
 	allowedApps *[]string,
 ) error {
-	if allowedApps == nil || !private.HasPromptFragments(blocks) {
+	if allowedApps == nil || !private.HasPromptFragments(parts) {
 		return nil
 	}
 	var originalFormat string
@@ -133,7 +133,7 @@ func (s *Service) validatePrivatePromptApps(
 		return fmt.Errorf("read the work original format for private prompts: %w", err)
 	}
 	offered := s.reg.OfferedFormats(format.CapabilitySubject{
-		Type: workType, OriginalFormat: originalFormat, Elements: block.Elements(blocks),
+		Type: workType, OriginalFormat: originalFormat, Parts: parts,
 	})
 	eligible := private.EligibleApps(s.reg, format.OfferedIDs(offered))
 	for _, app := range *allowedApps {

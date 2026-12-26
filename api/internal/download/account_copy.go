@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/gin-gonic/gin"
@@ -27,9 +27,9 @@ type heldWork struct {
 }
 
 type copiedPage struct {
-	Work  json.RawMessage           `json:"work"`
-	Look  json.RawMessage           `json:"look"`
-	Parts map[string]block.WorkPart `json:"parts"`
+	Work  json.RawMessage          `json:"work"`
+	Look  json.RawMessage          `json:"look"`
+	Parts map[string]part.WorkPart `json:"parts"`
 }
 
 // accountDetails leaves out password hashes, tokens and the two-step key
@@ -151,10 +151,10 @@ func (s *Service) putWork(ctx context.Context, archive *zip.Writer, owner uuid.U
 	}
 	folder := "works/" + strings.TrimSuffix(format.Filename(subject.name, held.id.String()[:8], "", "."), ".") + "/"
 	missing := []string{}
-	if err := private.RestorePrompts(ctx, tx, subject.version.ID, subject.blocks); err != nil {
+	if err := private.RestorePrompts(ctx, tx, subject.version.ID, subject.parts); err != nil {
 		missing = append(missing, folder+"the text of some private prompts")
 	}
-	parts, err := block.ServeParts(subject.workType, subject.blocks)
+	parts, err := part.ServeParts(subject.workType, subject.parts)
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +167,7 @@ func (s *Service) putWork(ctx context.Context, archive *zip.Writer, owner uuid.U
 		return nil, err
 	}
 	missing = append(missing, left...)
-	subject.gallery = wholeGallery(subject.blocks)
+	subject.gallery = wholeGallery(subject.parts)
 	err = s.writeOffered(ctx, tx, subject, func(offered format.Offered, written format.MainFile, failed error) error {
 		name := folder + format.Filename(subject.name, "", offered.Label, written.Extension)
 		if failed != nil {
@@ -189,14 +189,12 @@ func (s *Service) putWork(ctx context.Context, archive *zip.Writer, owner uuid.U
 	return missing, put(archive, folder+"older-private-prompts.json", older.Body)
 }
 
-func wholeGallery(blocks []block.Block) *GallerySelection {
+func wholeGallery(parts []part.Part) *GallerySelection {
 	whole := &GallerySelection{}
-	for _, holder := range blocks {
-		for _, element := range holder.Elements {
-			if set, isSet := element.Content.(block.ImageSet); isSet {
-				for _, image := range set.Images {
-					whole.Images = append(whole.Images, image.MediaID)
-				}
+	for _, element := range parts {
+		if set, isSet := element.Content.(part.ImageSet); isSet {
+			for _, image := range set.Images {
+				whole.Images = append(whole.Images, image.MediaID)
 			}
 		}
 	}

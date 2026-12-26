@@ -14,9 +14,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -97,8 +97,8 @@ type preparedUpload struct {
 	Tags           []string
 	IsNSFW         *bool
 	Visibility     work.Visibility
-	Blocks         []block.Block
-	SuppliedRoles  []block.Role
+	Parts          []part.Part
+	SuppliedRoles  []part.Role
 	Header         format.Header
 	Remainder      []format.Remainder
 	PrivatePrompts []format.PrivatePrompt
@@ -112,8 +112,8 @@ type preparedUpload struct {
 
 type preparedImport struct {
 	Parsed         format.Parsed
-	Blocks         []block.Block
-	Elements       []block.Element
+	Parts          []part.Part
+	SuppliedRoles  []part.Role
 	Media          []work.PreparedMedia
 	Sections       []work.AddedText
 	HiddenSections []string
@@ -180,7 +180,7 @@ func (s *Service) readImport(
 	if expectedType != "" && parsed.Type != expectedType {
 		return preparedImport{}, errWrongType
 	}
-	if _, ok := block.Definitions(parsed.Type); !ok {
+	if _, ok := part.Definitions(parsed.Type); !ok {
 		return preparedImport{}, format.ErrUnsupportedFormat
 	}
 
@@ -188,11 +188,11 @@ func (s *Service) readImport(
 	if err != nil {
 		return preparedImport{}, err
 	}
-	elements := append(slices.Clone(parsed.Elements), work.ElementsForExtractedMedia(extracted)...)
-	if err := block.ValidateContentLimits(elements); err != nil {
+	supplied := append(slices.Clone(parsed.Parts), work.PartsForExtractedMedia(extracted)...)
+	if err := part.ValidateContentLimits(supplied); err != nil {
 		return preparedImport{}, format.LimitExceeded(err)
 	}
-	blocks, err := block.Place(parsed.Type, elements)
+	parts, err := part.Place(parsed.Type, supplied)
 	if err != nil {
 		return preparedImport{}, fmt.Errorf("place imported content: %w", err)
 	}
@@ -201,7 +201,7 @@ func (s *Service) readImport(
 		mediaType = "application/octet-stream"
 	}
 	return preparedImport{
-		Parsed: parsed, Blocks: blocks, Elements: elements, Media: extracted, MediaType: mediaType,
+		Parsed: parsed, Parts: parts, SuppliedRoles: suppliedRoles(supplied), Media: extracted, MediaType: mediaType,
 	}, nil
 }
 
@@ -329,9 +329,9 @@ func (s *Service) ProcessNextUpload(ctx context.Context) (bool, error) {
 	return true, nil
 }
 
-func suppliedRoles(elements []block.Element) []block.Role {
-	roles := make([]block.Role, 0, len(elements))
-	for _, element := range elements {
+func suppliedRoles(parts []part.Part) []part.Role {
+	roles := make([]part.Role, 0, len(parts))
+	for _, element := range parts {
 		if element.Role != "" {
 			roles = append(roles, element.Role)
 		}
@@ -450,13 +450,13 @@ func (s *Service) prepareUpload(ctx context.Context, job uploadJob, read prepare
 	if job.Target != nil {
 		workID = job.Target.WorkID
 	}
-	files, err := s.works.TakeFiles(ctx, workID, read.Blocks)
+	files, err := s.works.TakeFiles(ctx, workID, read.Parts)
 	if err != nil {
 		return preparedUpload{}, err
 	}
 	return preparedUpload{
 		WorkID: workID, Type: workType, Format: parsed.Format,
-		Blocks: read.Blocks, SuppliedRoles: suppliedRoles(read.Elements), Files: files,
+		Parts: read.Parts, SuppliedRoles: read.SuppliedRoles, Files: files,
 		Media: read.Media, MediaType: read.MediaType,
 		Sections: read.Sections, HiddenSections: read.HiddenSections,
 		Name: name, Blurb: blurb, Tags: tags, IsNSFW: isNSFW,
@@ -583,7 +583,7 @@ func (s *Service) importPrivatePrompts(
 	ctx context.Context,
 	tx pgx.Tx,
 	workID uuid.UUID,
-	blocks []block.Block,
+	parts []part.Part,
 	carried map[uuid.UUID]string,
 	prepared preparedUpload,
 ) error {
@@ -592,7 +592,7 @@ func (s *Service) importPrivatePrompts(
 	}
 	apps := private.EligibleApps(s.reg, []string{prepared.Format})
 	if err := private.ImportPromptFragments(
-		ctx, tx, workID, blocks, carried, prepared.PrivatePrompts, apps,
+		ctx, tx, workID, parts, carried, prepared.PrivatePrompts, apps,
 	); err != nil {
 		return fmt.Errorf("import private prompts: %w", err)
 	}
@@ -621,7 +621,7 @@ func (s *Service) writeUploadResultWithDecisions(
 		if _, err := candidate.LockDraft(ctx, tx, job.OwnerID, job.Target.WorkID); err != nil {
 			return uuid.Nil, err
 		}
-		existing, err := block.ReadWorking(ctx, tx, job.Target.WorkID)
+		existing, err := part.ReadWorking(ctx, tx, job.Target.WorkID)
 		if err != nil {
 			return uuid.Nil, err
 		}
@@ -633,13 +633,13 @@ func (s *Service) writeUploadResultWithDecisions(
 		if err != nil {
 			return uuid.Nil, err
 		}
-		blocks := mergeReplacementBlocks(existing, prepared.Blocks, prepared.SuppliedRoles, decisions)
+		parts := mergeReplacement(existing, prepared.Parts, prepared.SuppliedRoles, decisions)
 		if !makePromptsPublic {
 			identities, err := stableItemNames(ctx, tx, job.Target.WorkID, prepared.Remainder)
 			if err != nil {
 				return uuid.Nil, err
 			}
-			exposed, err := private.ReplacementMakesPublic(ctx, tx, job.Target.WorkID, blocks, identities, prepared.PrivatePrompts)
+			exposed, err := private.ReplacementMakesPublic(ctx, tx, job.Target.WorkID, parts, identities, prepared.PrivatePrompts)
 			if err != nil {
 				return uuid.Nil, err
 			}
@@ -647,12 +647,12 @@ func (s *Service) writeUploadResultWithDecisions(
 				return uuid.Nil, private.ExposureRefusal{Prompts: exposed}
 			}
 		}
-		if err := s.replaceContent(ctx, tx, job, prepared, existing, blocks, carried, decisions); err != nil {
+		if err := s.replaceContent(ctx, tx, job, prepared, existing, parts, carried, decisions); err != nil {
 			return uuid.Nil, err
 		}
 		return job.Target.WorkID, nil
 	}
-	workID, blocks := prepared.WorkID, prepared.Blocks
+	workID, parts := prepared.WorkID, prepared.Parts
 	a := work.Work{
 		ID: workID, Type: prepared.Type, Format: prepared.Format,
 		OriginalFormat: &prepared.Format,
@@ -668,13 +668,13 @@ func (s *Service) writeUploadResultWithDecisions(
 	if err := s.works.KeepFiles(ctx, tx, workID, prepared.Files); err != nil {
 		return uuid.Nil, err
 	}
-	if err := block.SaveDraft(ctx, tx, workID, blocks); err != nil {
+	if err := part.SaveDraft(ctx, tx, workID, parts); err != nil {
 		return uuid.Nil, err
 	}
 	if err := replacePreservedData(ctx, tx, workID, prepared.Remainder); err != nil {
 		return uuid.Nil, err
 	}
-	if err := s.importPrivatePrompts(ctx, tx, workID, blocks, nil, prepared); err != nil {
+	if err := s.importPrivatePrompts(ctx, tx, workID, parts, nil, prepared); err != nil {
 		return uuid.Nil, err
 	}
 	if err := writeOriginalFile(ctx, tx, workID, 1, job, prepared); err != nil {
@@ -697,7 +697,7 @@ func (s *Service) replaceContent(
 	tx pgx.Tx,
 	job uploadJob,
 	prepared preparedUpload,
-	existing, blocks []block.Block,
+	existing, parts []part.Part,
 	carried map[uuid.UUID]string,
 	decisions map[string]string,
 ) error {
@@ -707,7 +707,7 @@ func (s *Service) replaceContent(
 	if err := s.works.KeepFiles(ctx, tx, job.Target.WorkID, prepared.Files); err != nil {
 		return err
 	}
-	if err := block.SaveDraft(ctx, tx, job.Target.WorkID, blocks); err != nil {
+	if err := part.SaveDraft(ctx, tx, job.Target.WorkID, parts); err != nil {
 		return err
 	}
 	remainder, err := retainUnrepresentableRemainder(ctx, tx, job.Target.WorkID, existing, prepared.Remainder, decisions)
@@ -718,11 +718,11 @@ func (s *Service) replaceContent(
 		return err
 	}
 	if len(prepared.PrivatePrompts) > 0 {
-		if err := s.importPrivatePrompts(ctx, tx, job.Target.WorkID, blocks, carried, prepared); err != nil {
+		if err := s.importPrivatePrompts(ctx, tx, job.Target.WorkID, parts, carried, prepared); err != nil {
 			return err
 		}
 	} else if err := private.SyncPromptFragments(
-		ctx, tx, job.Target.WorkID, blocks, nil,
+		ctx, tx, job.Target.WorkID, parts, nil,
 	); err != nil {
 		return fmt.Errorf("reconcile private prompts: %w", err)
 	}

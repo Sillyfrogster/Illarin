@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -32,30 +32,30 @@ type AppFormat struct {
 }
 
 type WorkDetail struct {
-	AllowedApps           []AppName                 `json:"allowedApps"`
-	AppFormats            []AppFormat               `json:"appFormats"`
-	Blurb                 string                    `json:"blurb"`
-	CreatedAt             time.Time                 `json:"createdAt"`
-	Creator               string                    `json:"creator"`
-	Visibility            WorkDetailVisibility      `json:"visibility"`
-	Downloads             []DownloadFormat          `json:"downloads"`
-	EligibleApps          []AppName                 `json:"eligibleApps"`
-	Look                  json.RawMessage           `json:"look" tstype:"{ [key: string]: unknown }"`
-	ExtensionDependencies []ExtensionDependency     `json:"extensionDependencies"`
-	Id                    uuid.UUID                 `json:"id"`
-	Identifier            *string                   `json:"identifier,omitempty"`
-	InstalledAppVersions  []string                  `json:"installedAppVersions"`
-	IsNsfw                *bool                     `json:"isNsfw" tstype:"boolean | null,required"`
-	AdultByStaff          bool                      `json:"adultByStaff,omitempty"`
-	IsOwner               bool                      `json:"isOwner"`
-	Type                  WorkDetailType            `json:"type"`
-	LatestVersion         *RecordedVersion          `json:"latestVersion,omitempty"`
-	Lifecycle             WorkDetailLifecycle       `json:"lifecycle"`
-	HasPrivatePrompts     bool                      `json:"hasPrivatePrompts"`
-	Media                 []WorkImage               `json:"media"`
-	Name                  string                    `json:"name"`
-	Original              *OriginalUpload           `json:"original" tstype:"OriginalUpload | null,required"`
-	Parts                 map[string]block.WorkPart `json:"parts"`
+	AllowedApps           []AppName                `json:"allowedApps"`
+	AppFormats            []AppFormat              `json:"appFormats"`
+	Blurb                 string                   `json:"blurb"`
+	CreatedAt             time.Time                `json:"createdAt"`
+	Creator               string                   `json:"creator"`
+	Visibility            WorkDetailVisibility     `json:"visibility"`
+	Downloads             []DownloadFormat         `json:"downloads"`
+	EligibleApps          []AppName                `json:"eligibleApps"`
+	Look                  json.RawMessage          `json:"look" tstype:"{ [key: string]: unknown }"`
+	ExtensionDependencies []ExtensionDependency    `json:"extensionDependencies"`
+	Id                    uuid.UUID                `json:"id"`
+	Identifier            *string                  `json:"identifier,omitempty"`
+	InstalledAppVersions  []string                 `json:"installedAppVersions"`
+	IsNsfw                *bool                    `json:"isNsfw" tstype:"boolean | null,required"`
+	AdultByStaff          bool                     `json:"adultByStaff,omitempty"`
+	IsOwner               bool                     `json:"isOwner"`
+	Type                  WorkDetailType           `json:"type"`
+	LatestVersion         *RecordedVersion         `json:"latestVersion,omitempty"`
+	Lifecycle             WorkDetailLifecycle      `json:"lifecycle"`
+	HasPrivatePrompts     bool                     `json:"hasPrivatePrompts"`
+	Media                 []WorkImage              `json:"media"`
+	Name                  string                   `json:"name"`
+	Original              *OriginalUpload          `json:"original" tstype:"OriginalUpload | null,required"`
+	Parts                 map[string]part.WorkPart `json:"parts"`
 	// MissingParts is what the owner can still add
 	MissingParts          *[]string                `json:"missingParts,omitempty"`
 	Preview               *string                  `json:"preview" tstype:"string | null,required"`
@@ -454,11 +454,10 @@ const (
 )
 
 type ReadinessItem struct {
-	BlockId *uuid.UUID `json:"blockId,omitempty"`
-	Detail  string     `json:"detail"`
-	Id      string     `json:"id"`
-	Label   string     `json:"label"`
-	Met     bool       `json:"met"`
+	Detail string `json:"detail"`
+	Id     string `json:"id"`
+	Label  string `json:"label"`
+	Met    bool   `json:"met"`
 }
 
 type CandidateConflict struct {
@@ -494,3 +493,22 @@ type PreservedData struct {
 	Label string `json:"label"`
 	Name  string `json:"name"`
 }
+
+// SavePartRequest leaves content out to add an empty part the work does not have yet
+type SavePartRequest struct {
+	AllowedApps       *[]string       `json:"allowedApps,omitempty"`
+	Content           json.RawMessage `json:"content,omitempty" tstype:"ProseContent | TextSetContent | FieldListContent | DialogueSampleContent | ImageSetContent | LinkListContent | EntryTableContent | PromptListContent | VariableSchemaContent | SettingGroupContent | ScriptListContent | ColorSetContent | StylesheetSetContent | RecordListContent"`
+	MakePromptsPublic *bool           `json:"makePromptsPublic,omitempty"`
+}
+
+type PromptsMadePublicRefusal struct {
+	Code    PromptsMadePublicRefusalCode `json:"code" tstype:"'prompts_made_public',required"`
+	Error   string                       `json:"error"`
+	Prompts []string                     `json:"prompts"`
+}
+
+type PromptsMadePublicRefusalCode string
+
+const (
+	PromptsMadePublicRefusalCodePromptsMadePublic PromptsMadePublicRefusalCode = "prompts_made_public"
+)

@@ -6,9 +6,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -54,13 +54,12 @@ func Formats(ctx context.Context, q db.DBTX, reg *format.Registry, versionID uui
 	if err != nil {
 		return nil, fmt.Errorf("read the work to measure: %w", err)
 	}
-	blocks, err := block.Read(ctx, q, versionID)
+	parts, err := part.Read(ctx, q, versionID)
 	if err != nil {
 		return nil, err
 	}
-	elements := block.Elements(blocks)
 	return reg.OfferedFormats(format.CapabilitySubject{
-		Type: workType, OriginalFormat: originalFormat, Elements: elements,
+		Type: workType, OriginalFormat: originalFormat, Parts: parts,
 	}), nil
 }
 

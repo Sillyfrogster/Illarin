@@ -8,8 +8,8 @@ import (
 	"io"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -51,7 +51,7 @@ func TestPackSurvivesRoundTrip(t *testing.T) {
 	}
 
 	written := write(t, format.ExportWork{
-		Type: Type, Header: parsed.Header, Elements: parsed.Elements, Preserved: parsed.Remainder,
+		Type: Type, Header: parsed.Header, Parts: parsed.Parts, Preserved: parsed.Remainder,
 	})
 	var document map[string]json.RawMessage
 	if err := json.Unmarshal(written.Body, &document); err != nil {
@@ -79,7 +79,7 @@ func TestLoomOnlyPackSurvivesRoundTrip(t *testing.T) {
 	if len(packRecords(t, parsed).Records) != 0 {
 		t.Fatal("Loom entries became Lumia records")
 	}
-	written := write(t, format.ExportWork{Type: Type, Header: parsed.Header, Elements: parsed.Elements, Preserved: parsed.Remainder})
+	written := write(t, format.ExportWork{Type: Type, Header: parsed.Header, Parts: parsed.Parts, Preserved: parsed.Remainder})
 	var got, want map[string]json.RawMessage
 	if err := json.Unmarshal(written.Body, &got); err != nil {
 		t.Fatal(err)
@@ -98,10 +98,10 @@ func TestPackImagesPointToIllarin(t *testing.T) {
 	records := packRecords(t, parsed)
 	mediaID := uuid.New()
 	records.Records[0].AvatarURL = &mediaID
-	parsed.Elements[0].Content = records
+	parsed.Parts[0].Content = records
 
 	written := write(t, format.ExportWork{
-		Type: Type, Header: parsed.Header, Elements: parsed.Elements, Preserved: parsed.Remainder,
+		Type: Type, Header: parsed.Header, Parts: parsed.Parts, Preserved: parsed.Remainder,
 		Cover: &format.ExportMedia{URL: "https://illarin.test/media/cover"},
 		Images: map[uuid.UUID]format.ExportMedia{
 			mediaID: {URL: "https://illarin.test/media/item"},
@@ -173,16 +173,16 @@ func TestBadPackFieldsKeptUntilEdited(t *testing.T) {
 	}
 
 	assertMalformed(t, write(t, format.ExportWork{
-		Type: Type, Header: parsed.Header, Elements: parsed.Elements, Preserved: parsed.Remainder,
+		Type: Type, Header: parsed.Header, Parts: parsed.Parts, Preserved: parsed.Remainder,
 	}))
 
 	records := packRecords(t, parsed)
 	records.Records[0].LumiaDefinition = "Now modeled."
 	records.Records[0].GenderIdentity = 1
 	records.Records[0].Version = 4
-	parsed.Elements[0].Content = records
+	parsed.Parts[0].Content = records
 	written := write(t, format.ExportWork{
-		Type: Type, Header: parsed.Header, Elements: parsed.Elements, Preserved: parsed.Remainder,
+		Type: Type, Header: parsed.Header, Parts: parsed.Parts, Preserved: parsed.Remainder,
 	})
 	var document struct {
 		Items []struct {
@@ -200,18 +200,18 @@ func TestBadPackFieldsKeptUntilEdited(t *testing.T) {
 	}
 }
 
-func packRecords(t *testing.T, parsed format.Parsed) block.RecordList {
+func packRecords(t *testing.T, parsed format.Parsed) part.RecordList {
 	t.Helper()
-	for _, element := range parsed.Elements {
-		if element.Role == block.RolePackItems {
-			records, ok := element.Content.(block.RecordList)
+	for _, element := range parsed.Parts {
+		if element.Role == part.RolePackItems {
+			records, ok := element.Content.(part.RecordList)
 			if ok {
 				return records
 			}
 		}
 	}
 	t.Fatal("Pack parse returned no record list")
-	return block.RecordList{}
+	return part.RecordList{}
 }
 
 func parse(t *testing.T, data []byte) format.Parsed {

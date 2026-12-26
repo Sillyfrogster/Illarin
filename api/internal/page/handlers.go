@@ -35,6 +35,7 @@ func Register(routes api.Routes, h *Handlers) {
 	routes.Handle(http.MethodPost, "/v1/works/:id/restore", d.JSON, h.RestoreWork)
 	routes.Handle(http.MethodPost, "/v1/works/:id/views", d.JSON, h.RecordView)
 	routes.Handle(http.MethodPut, "/v1/works/:id/details", d.JSON, h.SetWorkDetails)
+	routes.Handle(http.MethodPut, "/v1/works/:id/parts/:role", d.JSON, h.SavePart)
 	routes.Handle(http.MethodPost, "/v1/works/:id/publish", d.JSON, h.PublishWork)
 	routes.Handle(http.MethodPut, "/v1/works/:id/visibility", d.JSON, h.SetWorkVisibility)
 	routes.Handle(http.MethodGet, "/v1/profiles/:handle/deleted", d.JSON, h.ListDeletedWorks)

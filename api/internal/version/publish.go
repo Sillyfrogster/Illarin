@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -91,14 +91,14 @@ func (s *Service) PublishLocked(ctx context.Context, tx pgx.Tx, in PublishReques
 		return Version{}, nil, ErrNothingToPublish
 	}
 
-	blocks, err := block.ReadWorking(ctx, tx, in.WorkID)
+	parts, err := part.ReadWorking(ctx, tx, in.WorkID)
 	if err != nil {
 		return Version{}, nil, err
 	}
-	if err := work.DropUnownedPreservedData(ctx, tx, in.WorkID, blocks); err != nil {
+	if err := work.DropUnownedPreservedData(ctx, tx, in.WorkID, parts); err != nil {
 		return Version{}, nil, err
 	}
-	items, err := s.works.CandidateReadiness(ctx, tx, in.WorkID, workType, name, isNSFW, blocks)
+	items, err := s.works.CandidateReadiness(ctx, tx, in.WorkID, workType, name, isNSFW, parts)
 	if err != nil {
 		return Version{}, nil, err
 	}

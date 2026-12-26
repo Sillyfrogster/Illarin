@@ -8,7 +8,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
-	"github.com/Sillyfrogster/Illarin/api/internal/block/edit"
 	"github.com/Sillyfrogster/Illarin/api/internal/blog"
 	"github.com/Sillyfrogster/Illarin/api/internal/connect"
 	"github.com/Sillyfrogster/Illarin/api/internal/download"
@@ -52,7 +51,6 @@ func Register(r *gin.Engine, s apitest.Services, d api.Deadlines) error {
 	profile.Register(routes, profile.NewHandlers(s.Accounts, s.Pages, s.Versions, s.Notifications, s.MaxUploadBytes))
 	notify.Register(routes, notify.NewHandlers(s.Notifications))
 	page.Register(routes, page.NewHandlers(s.Pages, s.Accounts, s.Sends, s.Notifications))
-	edit.Register(routes, edit.NewHandlers(s.Blocks))
 	version.Register(routes, version.NewHandlers(s.Versions))
 	upload.Register(routes, upload.NewHandlers(s.Uploads, s.MaxUploadBytes))
 	upload.RegisterGitHubReleases(routes, s.GitHubReleases)

@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -30,12 +30,12 @@ func (LumiverseModule) Write(
 	}
 	for _, group := range []struct {
 		key   string
-		role  block.Role
+		role  part.Role
 		slots []slot
 	}{
-		{lvSamplers, block.RoleSamplerSettings, named.samplers},
-		{lvCompletion, block.RoleCompletionSettings, named.completion},
-		{lvAdvanced, block.RoleAdvancedSettings, named.advanced},
+		{lvSamplers, part.RoleSamplerSettings, named.samplers},
+		{lvCompletion, part.RoleCompletionSettings, named.completion},
+		{lvAdvanced, part.RoleAdvancedSettings, named.advanced},
 	} {
 		writeNested(body, group.key, writeLumiverseSettings(work, group.role, group.slots))
 	}
@@ -70,13 +70,13 @@ func writeLumiverseBlocks(
 ) []map[string]json.RawMessage {
 	list := fragments(work)
 	names := lumiverseBlockNames(list, held)
-	forms := make(map[uuid.UUID][]block.Variable)
+	forms := make(map[uuid.UUID][]part.Variable)
 	for _, variable := range variables(work) {
 		if variable.FragmentID != nil {
 			forms[*variable.FragmentID] = append(forms[*variable.FragmentID], variable)
 		}
 	}
-	headings := make(map[uuid.UUID]block.PromptGroup, len(list.Groups))
+	headings := make(map[uuid.UUID]part.PromptGroup, len(list.Groups))
 	for _, group := range list.Groups {
 		headings[group.ID] = group
 	}
@@ -107,7 +107,7 @@ func writeLumiverseBlocks(
 	return written
 }
 
-func lumiverseBlockNames(list block.PromptList, held kept) map[uuid.UUID]string {
+func lumiverseBlockNames(list part.PromptList, held kept) map[uuid.UUID]string {
 	names := make(map[uuid.UUID]string, len(list.Groups)+len(list.Fragments))
 	for _, group := range list.Groups {
 		names[group.ID] = itemName(held, lumiverseCategoryNamespace, group.ID, lvBlockID)
@@ -119,7 +119,7 @@ func lumiverseBlockNames(list block.PromptList, held kept) map[uuid.UUID]string 
 }
 
 func writeLumiverseHeading(
-	group block.PromptGroup,
+	group part.PromptGroup,
 	names map[uuid.UUID]string,
 	held kept,
 ) map[string]json.RawMessage {
@@ -133,9 +133,9 @@ func writeLumiverseHeading(
 }
 
 func writeLumiverseFragment(
-	fragment block.PromptFragment,
+	fragment part.PromptFragment,
 	names map[uuid.UUID]string,
-	forms map[uuid.UUID][]block.Variable,
+	forms map[uuid.UUID][]part.Variable,
 	held kept,
 ) map[string]json.RawMessage {
 	written := map[string]json.RawMessage{
@@ -162,7 +162,7 @@ func writeLumiverseFragment(
 	return written
 }
 
-func writeLumiverseVariable(variable block.Variable, held kept) map[string]json.RawMessage {
+func writeLumiverseVariable(variable part.Variable, held kept) map[string]json.RawMessage {
 	fields := map[string]json.RawMessage{
 		lvVarID:     keys.Must(itemName(held, lumiverseVariableNamespace, variable.ID, lvVarID)),
 		lvVarName:   keys.Must(variable.Name),
@@ -219,7 +219,7 @@ func writeSavedValues(
 
 func writeLumiverseSettings(
 	work format.ExportWork,
-	role block.Role,
+	role part.Role,
 	named []slot,
 ) map[string]json.RawMessage {
 	written := make(map[string]json.RawMessage)
@@ -284,7 +284,7 @@ func namesFor[T comparable](values []T, known map[string]T) []string {
 	return names
 }
 
-func writeFreeValue(value block.Value) json.RawMessage {
+func writeFreeValue(value part.Value) json.RawMessage {
 	switch {
 	case value.Number != nil:
 		return keys.Must(*value.Number)

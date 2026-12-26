@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 )
 
 type App struct {
@@ -99,13 +99,13 @@ const (
 )
 
 type RoleLoss struct {
-	Role        block.Role   `json:"role"`
-	Label       string       `json:"label"`
-	Verdict     Verdict      `json:"verdict"`
-	Reason      string       `json:"reason,omitempty"`
-	Destination string       `json:"destination,omitempty"`
-	ShownBy     []string     `json:"shownBy,omitempty"`
-	Sample      block.Sample `json:"sample"`
+	Role        part.Role   `json:"role"`
+	Label       string      `json:"label"`
+	Verdict     Verdict     `json:"verdict"`
+	Reason      string      `json:"reason,omitempty"`
+	Destination string      `json:"destination,omitempty"`
+	ShownBy     []string    `json:"shownBy,omitempty"`
+	Sample      part.Sample `json:"sample"`
 }
 
 // reaches says whether what this role wrote arrives in the named app.
@@ -161,7 +161,7 @@ func (t Offered) Notes() int {
 type CapabilitySubject struct {
 	Type           string
 	OriginalFormat string
-	Elements       []block.Element
+	Parts          []part.Part
 }
 
 func (s CapabilitySubject) originalFormat() string {
@@ -213,10 +213,10 @@ func lossReport(declaration Declaration, subject CapabilitySubject) ([]RoleLoss,
 	if declaration.KeepsUpload {
 		return []RoleLoss{}, true
 	}
-	required := block.RequiredRoles(subject.Type)
-	report := make([]RoleLoss, 0, len(block.Roles()))
-	for _, role := range block.Roles() {
-		written := writtenContent(subject.Elements, role)
+	required := part.RequiredRoles(subject.Type)
+	report := make([]RoleLoss, 0, len(part.Roles()))
+	for _, role := range part.Roles() {
+		written := writtenContent(subject.Parts, role)
 		if len(written) == 0 {
 			continue
 		}
@@ -224,7 +224,7 @@ func lossReport(declaration Declaration, subject CapabilitySubject) ([]RoleLoss,
 		loss := RoleLoss{
 			Role: role, Label: role.Label(), Verdict: Carried,
 			Destination: support.Destination, ShownBy: support.ShownBy,
-			Sample: block.TakeSample(written),
+			Sample: part.TakeSample(written),
 		}
 		switch {
 		case support.Grade == SupportNone || matchesAny(support.DropWhen, written):
@@ -243,9 +243,9 @@ func lossReport(declaration Declaration, subject CapabilitySubject) ([]RoleLoss,
 	return report, true
 }
 
-func writtenContent(elements []block.Element, role block.Role) []block.Content {
-	written := make([]block.Content, 0, 1)
-	for _, element := range elements {
+func writtenContent(parts []part.Part, role part.Role) []part.Content {
+	written := make([]part.Content, 0, 1)
+	for _, element := range parts {
 		if element.Role != role || element.Content == nil || element.Content.Empty() {
 			continue
 		}
@@ -254,7 +254,7 @@ func writtenContent(elements []block.Element, role block.Role) []block.Content {
 	return written
 }
 
-func matchesAny(condition *ContentCondition, written []block.Content) bool {
+func matchesAny(condition *ContentCondition, written []part.Content) bool {
 	if condition == nil || condition.Matches == nil {
 		return false
 	}
@@ -326,7 +326,7 @@ func (r *Registry) CapabilityStamp() string {
 		fmt.Fprintf(digest, "module\x00%s\x00%s\x00%s\x00%s\n",
 			declaration.ID, declaration.Type, declaration.Label,
 			strings.Join(declaration.TestedOriginalFormats, ","))
-		for _, role := range block.Roles() {
+		for _, role := range part.Roles() {
 			support := declaration.Roles[role].Write
 			condition := ""
 			if support.Condition != nil {

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/summary"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -22,11 +22,10 @@ const (
 )
 
 type ReadinessItem struct {
-	ID      string
-	Label   string
-	Detail  string
-	Met     bool
-	BlockID *uuid.UUID
+	ID     string
+	Label  string
+	Detail string
+	Met    bool
 }
 
 func Ready(items []ReadinessItem) bool {
@@ -38,15 +37,15 @@ func Ready(items []ReadinessItem) bool {
 	return true
 }
 
-func PublishedShortfall(workType, name string, isNSFW *bool, blocks []block.Block) []ReadinessItem {
-	items := Readiness(workType, name, isNSFW, blocks)
+func PublishedShortfall(workType, name string, isNSFW *bool, parts []part.Part) []ReadinessItem {
+	items := Readiness(workType, name, isNSFW, parts)
 	if Ready(items) {
 		return nil
 	}
 	return items
 }
 
-func Readiness(workType, name string, isNSFW *bool, blocks []block.Block) []ReadinessItem {
+func Readiness(workType, name string, isNSFW *bool, parts []part.Part) []ReadinessItem {
 	items := []ReadinessItem{
 		{
 			ID:     nameRequirement,
@@ -61,10 +60,10 @@ func Readiness(workType, name string, isNSFW *bool, blocks []block.Block) []Read
 			Met:    isNSFW != nil,
 		},
 	}
-	for _, check := range block.ContentFloor(workType, blocks) {
+	for _, check := range part.ContentFloor(workType, parts) {
 		items = append(items, ReadinessItem{
 			ID: check.ID, Label: check.Label, Detail: check.Detail,
-			Met: check.Met, BlockID: check.BlockID,
+			Met: check.Met,
 		})
 	}
 	return items
@@ -76,9 +75,9 @@ func (s *Service) CandidateReadiness(
 	workID uuid.UUID,
 	workType, name string,
 	isNSFW *bool,
-	blocks []block.Block,
+	parts []part.Part,
 ) ([]ReadinessItem, error) {
-	items := Readiness(workType, name, isNSFW, blocks)
+	items := Readiness(workType, name, isNSFW, parts)
 	if err := missingWork(summary.Write(ctx, tx, s.reg, workID)); err != nil {
 		return nil, err
 	}

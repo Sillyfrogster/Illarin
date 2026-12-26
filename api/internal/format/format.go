@@ -8,16 +8,16 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/media"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
 type Media struct {
-	Role        media.Role
-	ImageID     uint32
-	ElementRole block.Role
-	Name        string
+	Role     media.Role
+	ImageID  uint32
+	PartRole part.Role
+	Name     string
 }
 
 type Parsed struct {
@@ -28,7 +28,7 @@ type Parsed struct {
 	Media          []Media
 	CreatedAt      *time.Time
 	Header         Header
-	Elements       []block.Element
+	Parts          []part.Part
 	Remainder      []Remainder
 	PrivatePrompts []PrivatePrompt
 	Readme         *Readme
@@ -227,7 +227,7 @@ const (
 
 type ContentCondition struct {
 	Description string
-	Matches     func(block.Content) bool
+	Matches     func(part.Content) bool
 }
 
 type RoleSupport struct {
@@ -337,7 +337,7 @@ type Declaration struct {
 	Type                     string
 	Direction                Direction
 	Recognition              []Recognition
-	Roles                    map[block.Role]DirectionalRoleSupport
+	Roles                    map[part.Role]DirectionalRoleSupport
 	Header                   []HeaderField
 	Slots                    []SlotDeclaration
 	Limits                   ContentLimits

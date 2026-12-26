@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -20,8 +20,8 @@ func (writerModule) Write(context.Context, ExportWork) (MainFile, error) {
 	return MainFile{}, nil
 }
 
-func writerDeclaration(id string, grades map[block.Role]SupportGrade) Declaration {
-	roles := make(map[block.Role]DirectionalRoleSupport, len(grades))
+func writerDeclaration(id string, grades map[part.Role]SupportGrade) Declaration {
+	roles := make(map[part.Role]DirectionalRoleSupport, len(grades))
 	for role, grade := range grades {
 		roles[role] = DirectionalRoleSupport{
 			Read:  RoleSupport{Grade: SupportNone},
@@ -49,34 +49,34 @@ func registryOf(t *testing.T, declarations ...Declaration) *Registry {
 	return registry
 }
 
-func fullCharacterGrades() map[block.Role]SupportGrade {
-	grades := make(map[block.Role]SupportGrade)
-	for _, role := range block.Roles() {
+func fullCharacterGrades() map[part.Role]SupportGrade {
+	grades := make(map[part.Role]SupportGrade)
+	for _, role := range part.Roles() {
 		grades[role] = SupportFull
 	}
 	return grades
 }
 
-func described(role block.Role, body string) block.Element {
-	return block.Element{
-		ID: uuid.New(), Type: block.TypeProse, Role: role, Content: block.Prose{Text: body},
+func described(role part.Role, body string) part.Part {
+	return part.Part{
+		ID: uuid.New(), Type: part.TypeProse, Role: role, Content: part.Prose{Text: body},
 	}
 }
 
-func writtenGreetings(texts ...string) block.Element {
-	items := make([]block.TextItem, 0, len(texts))
+func writtenGreetings(texts ...string) part.Part {
+	items := make([]part.TextItem, 0, len(texts))
 	for _, body := range texts {
-		items = append(items, block.TextItem{ID: uuid.New(), Text: body})
+		items = append(items, part.TextItem{ID: uuid.New(), Text: body})
 	}
-	return block.Element{
-		ID: uuid.New(), Type: block.TypeTextSet, Role: block.RoleGreetings,
-		Content: block.TextSet{Texts: items},
+	return part.Part{
+		ID: uuid.New(), Type: part.TypeTextSet, Role: part.RoleGreetings,
+		Content: part.TextSet{Texts: items},
 	}
 }
 
-func filledCharacter(extra ...block.Element) []block.Element {
-	return append([]block.Element{
-		described(block.RoleDescription, "Keeps the archive."),
+func filledCharacter(extra ...part.Part) []part.Part {
+	return append([]part.Part{
+		described(part.RoleDescription, "Keeps the archive."),
 		writtenGreetings("Hello"),
 	}, extra...)
 }
@@ -93,13 +93,13 @@ func formatNamed(offered []Offered, id string) (Offered, bool) {
 func TestFormatMustKeepRequiredParts(t *testing.T) {
 	t.Parallel()
 	grades := fullCharacterGrades()
-	grades[block.RoleGreetings] = SupportNone
+	grades[part.RoleGreetings] = SupportNone
 	registry := registryOf(t,
 		writerDeclaration("chara_card_v2", grades),
 		writerDeclaration("chara_card_v3", fullCharacterGrades()),
 	)
 	offered := registry.OfferedFormats(CapabilitySubject{
-		Type: "character", Elements: filledCharacter(),
+		Type: "character", Parts: filledCharacter(),
 	})
 	if _, found := formatNamed(offered, "chara_card_v2"); found {
 		t.Error("a format that drops every greeting was offered")
@@ -113,18 +113,18 @@ func TestLossShownOnlyWhenReal(t *testing.T) {
 	t.Parallel()
 	grades := fullCharacterGrades()
 	declaration := writerDeclaration("chara_card_v2", grades)
-	declaration.Roles[block.RoleGreetings] = DirectionalRoleSupport{
+	declaration.Roles[part.RoleGreetings] = DirectionalRoleSupport{
 		Read: RoleSupport{Grade: SupportNone},
 		Write: RoleSupport{
 			Grade: SupportPartial,
 			Condition: &ContentCondition{
 				Description: "a name written on a greeting",
-				Matches: func(content block.Content) bool {
-					set, ok := content.(block.TextSet)
+				Matches: func(content part.Content) bool {
+					set, ok := content.(part.TextSet)
 					if !ok {
 						return false
 					}
-					return slices.ContainsFunc(set.Texts, func(item block.TextItem) bool {
+					return slices.ContainsFunc(set.Texts, func(item part.TextItem) bool {
 						return item.Name != ""
 					})
 				},
@@ -134,20 +134,20 @@ func TestLossShownOnlyWhenReal(t *testing.T) {
 	registry := registryOf(t, declaration)
 
 	plain := registry.OfferedFormats(CapabilitySubject{
-		Type: "character", Elements: filledCharacter(),
+		Type: "character", Parts: filledCharacter(),
 	})
 	if losses := plain[0].Losses(); len(losses) != 0 {
 		t.Errorf("losses = %+v, want none where the condition does not hold", losses)
 	}
 
 	named := writtenGreetings("Hello")
-	set := named.Content.(block.TextSet)
+	set := named.Content.(part.TextSet)
 	set.Texts[0].Name = "First meeting"
 	named.Content = set
 	withName := registry.OfferedFormats(CapabilitySubject{
 		Type: "character",
-		Elements: []block.Element{
-			described(block.RoleDescription, "Keeps the archive."), named,
+		Parts: []part.Part{
+			described(part.RoleDescription, "Keeps the archive."), named,
 		},
 	})
 	losses := withName[0].Losses()

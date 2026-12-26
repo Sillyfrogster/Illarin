@@ -3,8 +3,8 @@ package preset
 import (
 	"encoding/json"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -52,8 +52,8 @@ func readSillyTavernPrompts(
 	prompts []json.RawMessage,
 	live []sent,
 	ordered bool,
-) (block.PromptList, map[uuid.UUID]itemLeftover) {
-	read := make([]block.PromptFragment, 0, len(prompts))
+) (part.PromptList, map[uuid.UUID]itemLeftover) {
+	read := make([]part.PromptFragment, 0, len(prompts))
 	named := make(map[string]int, len(prompts))
 	leftovers := make(map[uuid.UUID]itemLeftover, len(prompts))
 
@@ -65,7 +65,7 @@ func readSillyTavernPrompts(
 		var identifier string
 		keys.Take(fields, stIdentifier, &identifier)
 
-		fragment := block.PromptFragment{ID: block.NewItemID(), Enabled: !ordered}
+		fragment := part.PromptFragment{ID: part.NewItemID(), Enabled: !ordered}
 		keys.Take(fields, stName, &fragment.Name)
 		keys.Take(fields, stRole, &fragment.Role)
 		keys.Take(fields, stText, &fragment.Text)
@@ -80,7 +80,7 @@ func readSillyTavernPrompts(
 		var position, depth int
 		if keys.Take(fields, stPosition, &position) {
 			if position == stInHistory {
-				fragment.Placement = block.InHistory
+				fragment.Placement = part.InHistory
 				if keys.Take(fields, stDepth, &depth) {
 					fragment.Depth = &depth
 				}
@@ -102,7 +102,7 @@ func readSillyTavernPrompts(
 		}
 	}
 
-	list := block.PromptList{Fragments: make([]block.PromptFragment, 0, len(read))}
+	list := part.PromptList{Fragments: make([]part.PromptFragment, 0, len(read))}
 	placed := make([]bool, len(read))
 	for _, line := range live {
 		at, known := named[line.identifier]
@@ -123,7 +123,7 @@ func readSillyTavernPrompts(
 
 func readSillyTavernScripts(
 	source map[string]json.RawMessage,
-) ([]block.Script, map[uuid.UUID]map[string]json.RawMessage) {
+) ([]part.Script, map[uuid.UUID]map[string]json.RawMessage) {
 	extensions := keys.Object(source[stExtensions])
 	var listed []json.RawMessage
 	if !keys.Take(extensions, stScripts, &listed) {
@@ -138,14 +138,14 @@ func readSillyTavernScripts(
 		source[stExtensions], _ = json.Marshal(extensions)
 	}
 
-	scripts := make([]block.Script, 0, len(listed))
+	scripts := make([]part.Script, 0, len(listed))
 	fields := make(map[uuid.UUID]map[string]json.RawMessage, len(listed))
 	for _, raw := range listed {
 		script := keys.Object(raw)
 		if len(script) == 0 {
 			continue
 		}
-		read := block.Script{ID: block.NewItemID(), Enabled: true}
+		read := part.Script{ID: part.NewItemID(), Enabled: true}
 		keys.Take(script, stScriptName, &read.Name)
 		keys.Take(script, stScriptFind, &read.Find)
 		keys.Take(script, stScriptReplace, &read.Replace)
@@ -172,12 +172,12 @@ func readSillyTavernScripts(
 	return scripts, fields
 }
 
-func takeNumberedTargets(script map[string]json.RawMessage) []block.ScriptTarget {
+func takeNumberedTargets(script map[string]json.RawMessage) []part.ScriptTarget {
 	var numbered []float64
 	if !keys.Take(script, stScriptOver, &numbered) {
 		return nil
 	}
-	targets := make([]block.ScriptTarget, 0, len(numbered))
+	targets := make([]part.ScriptTarget, 0, len(numbered))
 	for _, number := range numbered {
 		target, wording := sillyTavernScriptTargets[number]
 		if !wording {
@@ -189,7 +189,7 @@ func takeNumberedTargets(script map[string]json.RawMessage) []block.ScriptTarget
 	return targets
 }
 
-func takeSillyTavernEffects(script map[string]json.RawMessage) []block.ScriptEffect {
+func takeSillyTavernEffects(script map[string]json.RawMessage) []part.ScriptEffect {
 	var display, prompt bool
 	shown := keys.Take(script, stScriptDisplay, &display)
 	sent := keys.Take(script, stScriptPrompt, &prompt)
@@ -198,10 +198,10 @@ func takeSillyTavernEffects(script map[string]json.RawMessage) []block.ScriptEff
 	}
 	switch {
 	case display && !prompt:
-		return []block.ScriptEffect{block.EffectDisplay}
+		return []part.ScriptEffect{part.EffectDisplay}
 	case prompt && !display:
-		return []block.ScriptEffect{block.EffectPrompt}
+		return []part.ScriptEffect{part.EffectPrompt}
 	default:
-		return []block.ScriptEffect{block.EffectDisplay, block.EffectPrompt}
+		return []part.ScriptEffect{part.EffectDisplay, part.EffectPrompt}
 	}
 }

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -104,15 +104,15 @@ func TestSillyTavernThemeRoundTrip(t *testing.T) {
 	if parsed.Header.Name != "Midnight violet" {
 		t.Errorf("name = %q, want the theme name", parsed.Header.Name)
 	}
-	palette := elementFor(t, parsed.Elements, block.RoleThemeTokens).(block.ColorSet)
+	palette := elementFor(t, parsed.Parts, part.RoleThemeTokens).(part.ColorSet)
 	if len(palette.Modes) != 1 || len(palette.Modes[0].Colors) != 10 {
 		t.Fatalf("palette = %+v, want the ten flat colours", palette)
 	}
-	controls := elementFor(t, parsed.Elements, block.RoleThemeControls).(block.SettingGroup)
+	controls := elementFor(t, parsed.Parts, part.RoleThemeControls).(part.SettingGroup)
 	if len(sillyTavernControls) != 24 || controls.Supplied() != len(sillyTavernControls) {
 		t.Errorf("supplied controls = %d of %d, want all 24", controls.Supplied(), len(sillyTavernControls))
 	}
-	styles := elementFor(t, parsed.Elements, block.RoleStylesheets).(block.StylesheetSet)
+	styles := elementFor(t, parsed.Parts, part.RoleStylesheets).(part.StylesheetSet)
 	if styles.Global != "body { letter-spacing: .01em; }" || len(styles.Stylesheets) != 0 {
 		t.Errorf("stylesheets = %+v, want the one custom CSS string", styles)
 	}
@@ -139,11 +139,11 @@ func TestLumiverseThemeRoundTrip(t *testing.T) {
 		parsed.Header.CreditedAuthor != "A creator" {
 		t.Errorf("header = %+v, want name, blurb and credited author", parsed.Header)
 	}
-	palette := elementFor(t, parsed.Elements, block.RoleThemeTokens).(block.ColorSet)
+	palette := elementFor(t, parsed.Parts, part.RoleThemeTokens).(part.ColorSet)
 	if len(palette.Modes) != 1 || palette.Modes[0].Name != "dark" || len(palette.Modes[0].Colors) != 9 {
 		t.Fatalf("palette = %+v, want the nine dark-mode colours", palette)
 	}
-	styles := elementFor(t, parsed.Elements, block.RoleStylesheets).(block.StylesheetSet)
+	styles := elementFor(t, parsed.Parts, part.RoleStylesheets).(part.StylesheetSet)
 	if len(styles.Stylesheets) != 2 || len(styles.Files) != 1 ||
 		!bytes.Equal(styles.Files[0].Data, []byte("font fixture")) {
 		t.Fatalf("stylesheets = %+v, want two components and the font", styles)
@@ -177,52 +177,52 @@ func TestStylesheetLossIsShown(t *testing.T) {
 			t.Fatalf("register %s: %v", module.ID(), err)
 		}
 	}
-	colors := block.Element{
-		ID: uuid.New(), Type: block.TypeColorSet, Role: block.RoleThemeTokens,
-		Content: block.ColorSet{Modes: []block.ColorMode{{Colors: []block.Color{
-			{ID: block.NewItemID(), Name: "main_text_color", Value: "rgba(244,241,246,1)"},
+	colors := part.Part{
+		ID: uuid.New(), Type: part.TypeColorSet, Role: part.RoleThemeTokens,
+		Content: part.ColorSet{Modes: []part.ColorMode{{Colors: []part.Color{
+			{ID: part.NewItemID(), Name: "main_text_color", Value: "rgba(244,241,246,1)"},
 		}}}},
 	}
 
 	tests := []struct {
 		name       string
-		styles     block.StylesheetSet
+		styles     part.StylesheetSet
 		verdict    format.Verdict
 		reasonPart string
 	}{
 		{
 			name:    "one stylesheet",
-			styles:  block.StylesheetSet{Global: "body {}"},
+			styles:  part.StylesheetSet{Global: "body {}"},
 			verdict: format.Carried,
 		},
 		{
 			name: "enabled component",
-			styles: block.StylesheetSet{Global: "body {}", Stylesheets: []block.Stylesheet{{
-				ID: block.NewItemID(), Name: "messages", CSS: ".message {}", Enabled: true,
+			styles: part.StylesheetSet{Global: "body {}", Stylesheets: []part.Stylesheet{{
+				ID: part.NewItemID(), Name: "messages", CSS: ".message {}", Enabled: true,
 			}}},
 			verdict: format.Reduced, reasonPart: "joined",
 		},
 		{
 			name: "disabled component alone",
-			styles: block.StylesheetSet{Stylesheets: []block.Stylesheet{{
-				ID: block.NewItemID(), Name: "messages", CSS: ".message {}", Enabled: false,
+			styles: part.StylesheetSet{Stylesheets: []part.Stylesheet{{
+				ID: part.NewItemID(), Name: "messages", CSS: ".message {}", Enabled: false,
 			}}},
 			verdict: format.Dropped,
 		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			elements := []block.Element{colors, {
-				ID: uuid.New(), Type: block.TypeStylesheetSet, Role: block.RoleStylesheets,
+			parts := []part.Part{colors, {
+				ID: uuid.New(), Type: part.TypeStylesheetSet, Role: part.RoleStylesheets,
 				Content: test.styles,
 			}}
 			targets := registry.OfferedFormats(format.CapabilitySubject{
-				Type: Type, Elements: elements,
+				Type: Type, Parts: parts,
 			})
 			if len(targets) != 1 || targets[0].Format != SillyTavernID {
 				t.Fatalf("targets = %+v, want only the SillyTavern theme", targets)
 			}
-			loss, ok := roleLoss(targets[0], block.RoleStylesheets)
+			loss, ok := roleLoss(targets[0], part.RoleStylesheets)
 			if !ok || loss.Verdict != test.verdict ||
 				(test.reasonPart != "" && !strings.Contains(loss.Reason, test.reasonPart)) {
 				t.Errorf("stylesheet loss = %+v, want %s containing %q",
@@ -236,13 +236,13 @@ func TestEnabledStylesheetsAreJoined(t *testing.T) {
 	t.Parallel()
 	written := write(t, SillyTavernModule{}, format.Parsed{
 		Header: format.Header{Name: "Violet archive"},
-		Elements: []block.Element{{
-			ID: uuid.New(), Type: block.TypeStylesheetSet, Role: block.RoleStylesheets,
-			Content: block.StylesheetSet{
+		Parts: []part.Part{{
+			ID: uuid.New(), Type: part.TypeStylesheetSet, Role: part.RoleStylesheets,
+			Content: part.StylesheetSet{
 				Global: "body {}",
-				Stylesheets: []block.Stylesheet{
-					{ID: block.NewItemID(), Name: "messages", CSS: ".message {}", Enabled: true},
-					{ID: block.NewItemID(), Name: "composer", CSS: ".composer {}", Enabled: false},
+				Stylesheets: []part.Stylesheet{
+					{ID: part.NewItemID(), Name: "messages", CSS: ".message {}", Enabled: true},
+					{ID: part.NewItemID(), Name: "composer", CSS: ".composer {}", Enabled: false},
 				},
 			},
 		}},
@@ -262,7 +262,7 @@ func TestEnabledStylesheetsAreJoined(t *testing.T) {
 	}
 }
 
-func roleLoss(target format.Offered, role block.Role) (format.RoleLoss, bool) {
+func roleLoss(target format.Offered, role part.Role) (format.RoleLoss, bool) {
 	for _, loss := range target.Roles {
 		if loss.Role == role {
 			return loss, true
@@ -271,14 +271,14 @@ func roleLoss(target format.Offered, role block.Role) (format.RoleLoss, bool) {
 	return format.RoleLoss{}, false
 }
 
-func elementFor(t *testing.T, elements []block.Element, role block.Role) block.Content {
+func elementFor(t *testing.T, parts []part.Part, role part.Role) part.Content {
 	t.Helper()
-	for _, element := range elements {
+	for _, element := range parts {
 		if element.Role == role {
 			return element.Content
 		}
 	}
-	t.Fatalf("no %s element in %+v", role, elements)
+	t.Fatalf("no %s element in %+v", role, parts)
 	return nil
 }
 
@@ -302,7 +302,7 @@ func write(t *testing.T, module format.Reader, parsed format.Parsed) format.Main
 	t.Helper()
 	writer := module.(format.Writer)
 	written, err := writer.Write(context.Background(), format.ExportWork{
-		Type: Type, Header: parsed.Header, Elements: parsed.Elements, Preserved: parsed.Remainder,
+		Type: Type, Header: parsed.Header, Parts: parsed.Parts, Preserved: parsed.Remainder,
 	})
 	if err != nil {
 		t.Fatalf("write %s: %v", module.ID(), err)

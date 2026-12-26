@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/connect"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/summary"
 	"github.com/google/uuid"
@@ -59,7 +59,7 @@ func (s *Service) SendableWork(
 	for _, one := range offered {
 		found.Formats = append(found.Formats, connect.SendFormat{Format: one.Format, Label: one.Label})
 	}
-	blocks, err := block.Read(ctx, q, versionID)
+	parts, err := part.Read(ctx, q, versionID)
 	if err != nil {
 		return connect.Sendable{}, err
 	}
@@ -68,10 +68,10 @@ func (s *Service) SendableWork(
 		return connect.Sendable{}, err
 	}
 	if len(apps) == 0 && !owned {
-		if err := private.ApplyPublishedPolicy(ctx, q, workID, blocks); err != nil {
+		if err := private.ApplyPublishedPolicy(ctx, q, workID, parts); err != nil {
 			return connect.Sendable{}, err
 		}
-		if private.HasPromptFragments(blocks) {
+		if private.HasPromptFragments(parts) {
 			return connect.Sendable{}, connect.ErrNotSendable
 		}
 	}
@@ -85,7 +85,7 @@ func (s *Service) SendableWork(
 		}
 		found.Formats = filtered
 	}
-	found.Pictures, err = s.sendPictures(ctx, q, versionID, coverID, blocks)
+	found.Pictures, err = s.sendPictures(ctx, q, versionID, coverID, parts)
 	if err != nil {
 		return connect.Sendable{}, err
 	}
@@ -118,9 +118,9 @@ func (s *Service) sendPictures(
 	q db.DBTX,
 	versionID uuid.UUID,
 	coverID *uuid.UUID,
-	blocks []block.Block,
+	parts []part.Part,
 ) ([]connect.SendPicture, error) {
-	leftBehind := galleryImagesLeftBehind(blocks)
+	leftBehind := galleryImagesLeftBehind(parts)
 	rows, err := q.Query(ctx, `
 		select media.id, media.role
 		  from work_media media join work_version_media kept on kept.media_id = media.id
@@ -150,18 +150,16 @@ func (s *Service) sendPictures(
 }
 
 // galleryImagesLeftBehind names the gallery images the creator keeps out of downloads.
-func galleryImagesLeftBehind(blocks []block.Block) map[uuid.UUID]bool {
+func galleryImagesLeftBehind(parts []part.Part) map[uuid.UUID]bool {
 	leftBehind := make(map[uuid.UUID]bool)
-	for _, holder := range blocks {
-		for _, element := range holder.Elements {
-			set, isSet := element.Content.(block.ImageSet)
-			if !isSet || element.Role != block.RoleGallery {
-				continue
-			}
-			for _, image := range set.Images {
-				if image.OmitFromDownloads {
-					leftBehind[image.MediaID] = true
-				}
+	for _, element := range parts {
+		set, isSet := element.Content.(part.ImageSet)
+		if !isSet || element.Role != part.RoleGallery {
+			continue
+		}
+		for _, image := range set.Images {
+			if image.OmitFromDownloads {
+				leftBehind[image.MediaID] = true
 			}
 		}
 	}

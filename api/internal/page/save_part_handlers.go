@@ -1,4 +1,4 @@
-package edit
+package page
 
 import (
 	"errors"
@@ -6,8 +6,7 @@ import (
 	"strings"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
-	"github.com/Sillyfrogster/Illarin/api/internal/page"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -33,11 +32,11 @@ func (h *Handlers) SavePart(c *gin.Context) {
 		return
 	}
 	candidate := &work.Candidate{Version: version}
-	saved, err := h.parts.SavePart(c.Request.Context(), owner.ID, id, block.Role(c.Param("role")), PartUpdate{
+	saved, err := h.works.SavePart(c.Request.Context(), owner.ID, id, part.Role(c.Param("role")), PartUpdate{
 		Content: request.Content, AllowedApps: request.AllowedApps,
 		MakePromptsPublic: request.MakePromptsPublic != nil && *request.MakePromptsPublic,
 	}, candidate)
-	if page.CandidateResult(c, candidate, err) {
+	if CandidateResult(c, candidate, err) {
 		return
 	}
 	var exposure private.ExposureRefusal
@@ -53,7 +52,7 @@ func (h *Handlers) SavePart(c *gin.Context) {
 	switch {
 	case errors.Is(err, work.ErrNotFound):
 		api.Refuse(c, http.StatusNotFound, "No such work.")
-	case errors.Is(err, block.ErrInvalid):
+	case errors.Is(err, part.ErrInvalid):
 		api.Refuse(c, http.StatusBadRequest, err.Error())
 	case errors.Is(err, work.ErrStorageCap):
 		api.Refuse(c, http.StatusRequestEntityTooLarge, "Your account does not have enough storage left for this file.")

@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/character"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/lorebook"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -113,7 +113,7 @@ func TestDisabledScriptStaysOff(t *testing.T) {
 		{"sillytavern", strings.Replace(sillyTavernPreset, `"disabled": false`, `"disabled": true`, 1)},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			list := scriptList(t, parse(t, test.body).Elements)
+			list := scriptList(t, parse(t, test.body).Parts)
 			if len(list.Scripts) != 1 || list.Scripts[0].Enabled {
 				t.Errorf("scripts = %+v, want the disabled one switched off", list.Scripts)
 			}
@@ -182,7 +182,7 @@ func TestPresetSurvivesRoundTrip(t *testing.T) {
 			if again.Format != parsed.Format {
 				t.Fatalf("the written file reads as %q, want %q", again.Format, parsed.Format)
 			}
-			before, after := stripIDs(parsed.Elements), stripIDs(again.Elements)
+			before, after := stripIDs(parsed.Parts), stripIDs(again.Parts)
 			if !reflect.DeepEqual(before, after) {
 				t.Errorf("the round trip changed the preset:\n%+v\n%+v", before, after)
 			}
@@ -199,9 +199,9 @@ func TestPresetKeepsItsOwnFormat(t *testing.T) {
 		t.Run(test.originalFormat, func(t *testing.T) {
 			targets := testRegistry(t).OfferedFormats(format.CapabilitySubject{
 				Type: Type, OriginalFormat: test.originalFormat,
-				Elements: []block.Element{{
-					ID: uuid.New(), Type: block.TypePromptList, Role: block.RolePromptFragments,
-					Content: block.PromptList{Fragments: []block.PromptFragment{{Text: "kept"}}},
+				Parts: []part.Part{{
+					ID: uuid.New(), Type: part.TypePromptList, Role: part.RolePromptFragments,
+					Content: part.PromptList{Fragments: []part.PromptFragment{{Text: "kept"}}},
 				}},
 			})
 			if len(targets) != 1 || targets[0].Format != test.offered {
@@ -236,12 +236,12 @@ func assertPreservedComesBack(t *testing.T, rows []format.Remainder, written []b
 	}
 }
 
-func stripIDs(elements []block.Element) []block.Element {
-	stripped := make([]block.Element, 0, len(elements))
-	for _, element := range elements {
+func stripIDs(parts []part.Part) []part.Part {
+	stripped := make([]part.Part, 0, len(parts))
+	for _, element := range parts {
 		element.ID = uuid.Nil
 		switch content := element.Content.(type) {
-		case block.PromptList:
+		case part.PromptList:
 			groups := make(map[uuid.UUID]int, len(content.Groups))
 			for i := range content.Groups {
 				groups[content.Groups[i].ID] = i
@@ -255,23 +255,23 @@ func stripIDs(elements []block.Element) []block.Element {
 				}
 			}
 			element.Content = content
-		case block.VariableSchema:
+		case part.VariableSchema:
 			for i := range content.Variables {
 				content.Variables[i].ID = uuid.Nil
 				content.Variables[i].FragmentID = nil
 			}
 			element.Content = content
-		case block.SettingGroup:
+		case part.SettingGroup:
 			for i := range content.Settings {
 				content.Settings[i].ID = uuid.Nil
 			}
 			element.Content = content
-		case block.ScriptList:
+		case part.ScriptList:
 			for i := range content.Scripts {
 				content.Scripts[i].ID = uuid.Nil
 			}
 			element.Content = content
-		case block.TextSet:
+		case part.TextSet:
 			for i := range content.Texts {
 				content.Texts[i].ID = uuid.Nil
 			}
@@ -319,7 +319,7 @@ func write(t *testing.T, module format.Reader, parsed format.Parsed) format.Main
 		t.Fatalf("%s does not write", module.ID())
 	}
 	written, err := writer.Write(context.Background(), format.ExportWork{
-		Type: Type, Header: parsed.Header, Elements: parsed.Elements,
+		Type: Type, Header: parsed.Header, Parts: parsed.Parts,
 		Preserved: parsed.Remainder,
 	})
 	if err != nil {
@@ -331,40 +331,40 @@ func write(t *testing.T, module format.Reader, parsed format.Parsed) format.Main
 	return written
 }
 
-func elementFor(t *testing.T, elements []block.Element, role block.Role) block.Content {
+func elementFor(t *testing.T, parts []part.Part, role part.Role) part.Content {
 	t.Helper()
-	for _, element := range elements {
+	for _, element := range parts {
 		if element.Role == role {
 			return element.Content
 		}
 	}
-	t.Fatalf("no %s element in %+v", role, elements)
+	t.Fatalf("no %s element in %+v", role, parts)
 	return nil
 }
 
-func promptList(t *testing.T, elements []block.Element) block.PromptList {
+func promptList(t *testing.T, parts []part.Part) part.PromptList {
 	t.Helper()
-	return elementFor(t, elements, block.RolePromptFragments).(block.PromptList)
+	return elementFor(t, parts, part.RolePromptFragments).(part.PromptList)
 }
 
-func variableSchema(t *testing.T, elements []block.Element) block.VariableSchema {
+func variableSchema(t *testing.T, parts []part.Part) part.VariableSchema {
 	t.Helper()
-	return elementFor(t, elements, block.RolePromptVariables).(block.VariableSchema)
+	return elementFor(t, parts, part.RolePromptVariables).(part.VariableSchema)
 }
 
-func settingGroup(t *testing.T, elements []block.Element, role block.Role) block.SettingGroup {
+func settingGroup(t *testing.T, parts []part.Part, role part.Role) part.SettingGroup {
 	t.Helper()
-	return elementFor(t, elements, role).(block.SettingGroup)
+	return elementFor(t, parts, role).(part.SettingGroup)
 }
 
-func textSet(t *testing.T, elements []block.Element) block.TextSet {
+func textSet(t *testing.T, parts []part.Part) part.TextSet {
 	t.Helper()
-	return elementFor(t, elements, block.RolePromptNudges).(block.TextSet)
+	return elementFor(t, parts, part.RolePromptNudges).(part.TextSet)
 }
 
-func scriptList(t *testing.T, elements []block.Element) block.ScriptList {
+func scriptList(t *testing.T, parts []part.Part) part.ScriptList {
 	t.Helper()
-	return elementFor(t, elements, block.RoleRegexScripts).(block.ScriptList)
+	return elementFor(t, parts, part.RoleRegexScripts).(part.ScriptList)
 }
 
 func preserved(
@@ -444,8 +444,8 @@ func TestEmptyScriptListIsKept(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			parsed := parse(t, test.body)
-			for _, element := range parsed.Elements {
-				if element.Role == block.RoleRegexScripts {
+			for _, element := range parsed.Parts {
+				if element.Role == part.RoleRegexScripts {
 					t.Fatal("an empty script list became a block on the page")
 				}
 			}

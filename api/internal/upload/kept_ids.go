@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -18,7 +18,7 @@ const sameGreeting = 0.5
 type listedItem map[string]any
 
 // keepIDs gives what a replacement file still holds the ids that the page and links use
-func keepIDs(ctx context.Context, tx pgx.Tx, workID uuid.UUID, existing []block.Block, prepared preparedUpload) (preparedUpload, error) {
+func keepIDs(ctx context.Context, tx pgx.Tx, workID uuid.UUID, existing []part.Part, prepared preparedUpload) (preparedUpload, error) {
 	kept, err := keptPictures(ctx, tx, workID, prepared)
 	if err != nil {
 		return preparedUpload{}, err
@@ -38,7 +38,7 @@ func keepIDs(ctx context.Context, tx pgx.Tx, workID uuid.UUID, existing []block.
 	if err != nil {
 		return preparedUpload{}, err
 	}
-	after, err := listsByRole(prepared.Blocks)
+	after, err := listsByRole(prepared.Parts)
 	if err != nil {
 		return preparedUpload{}, err
 	}
@@ -174,13 +174,13 @@ func (item listedItem) whole() string {
 }
 
 type itemList struct {
-	role block.Role
+	role part.Role
 	name string
 }
 
-func listsByRole(blocks []block.Block) (map[itemList][]listedItem, error) {
+func listsByRole(parts []part.Part) (map[itemList][]listedItem, error) {
 	found := make(map[itemList][]listedItem)
-	for _, element := range block.Elements(blocks) {
+	for _, element := range parts {
 		if element.Content == nil {
 			continue
 		}

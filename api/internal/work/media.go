@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -62,14 +62,14 @@ type MediaRequest struct {
 }
 
 type PreparedMedia struct {
-	ID          uuid.UUID
-	BlobID      uuid.UUID
-	Role        MediaRole
-	ElementRole block.Role
-	Name        string
-	Width       int
-	Height      int
-	Seeded      bool
+	ID       uuid.UUID
+	BlobID   uuid.UUID
+	Role     MediaRole
+	PartRole part.Role
+	Name     string
+	Width    int
+	Height   int
+	Seeded   bool
 }
 
 type sourceErrorReader struct {
@@ -240,7 +240,7 @@ func (s *Service) PrepareExtractedMedia(
 			}
 			results[index] = &PreparedMedia{
 				ID: uuid.New(), BlobID: stored.ID, Role: role,
-				ElementRole: item.ElementRole, Name: item.Name,
+				PartRole: item.PartRole, Name: item.Name,
 				Width: image.Width, Height: image.Height,
 			}
 			return nil
@@ -262,28 +262,28 @@ func localImageReadFailure(err error) bool {
 	return err != nil && !errors.Is(err, format.ErrRangeRead) && !errors.Is(err, context.Canceled)
 }
 
-func ElementsForExtractedMedia(media []PreparedMedia) []block.Element {
-	grouped := make(map[block.Role][]block.ImageItem)
-	order := make([]block.Role, 0, 2)
+func PartsForExtractedMedia(media []PreparedMedia) []part.Part {
+	grouped := make(map[part.Role][]part.ImageItem)
+	order := make([]part.Role, 0, 2)
 	for _, item := range media {
-		if item.ElementRole == "" {
+		if item.PartRole == "" {
 			continue
 		}
-		if _, seen := grouped[item.ElementRole]; !seen {
-			order = append(order, item.ElementRole)
+		if _, seen := grouped[item.PartRole]; !seen {
+			order = append(order, item.PartRole)
 		}
-		grouped[item.ElementRole] = append(grouped[item.ElementRole], block.ImageItem{
-			ID: block.NewItemID(), MediaID: item.ID, Name: item.Name,
+		grouped[item.PartRole] = append(grouped[item.PartRole], part.ImageItem{
+			ID: part.NewItemID(), MediaID: item.ID, Name: item.Name,
 		})
 	}
-	elements := make([]block.Element, 0, len(order))
+	parts := make([]part.Part, 0, len(order))
 	for _, role := range order {
-		elements = append(elements, block.Element{
-			ID: uuid.New(), Type: block.TypeImageSet, Role: role,
-			Content: block.ImageSet{Images: grouped[role]},
+		parts = append(parts, part.Part{
+			ID: uuid.New(), Type: part.TypeImageSet, Role: role,
+			Content: part.ImageSet{Images: grouped[role]},
 		})
 	}
-	return elements
+	return parts
 }
 
 func insertWorkMedia(

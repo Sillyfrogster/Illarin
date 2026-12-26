@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
@@ -44,14 +44,14 @@ func (s *Service) Source(
 	if err != nil {
 		return Source{}, err
 	}
-	blocks, err := block.ReadShown(ctx, tx, workID)
+	parts, err := part.ReadShown(ctx, tx, workID)
 	if err != nil {
 		return Source{}, err
 	}
-	if err := private.ApplyPublishedPolicy(ctx, tx, workID, blocks); err != nil {
+	if err := private.ApplyPublishedPolicy(ctx, tx, workID, parts); err != nil {
 		return Source{}, err
 	}
-	if (len(apps) > 0 || private.HasPromptFragments(blocks)) && (viewerID == nil || location.OwnerID == nil || *viewerID != *location.OwnerID) {
+	if (len(apps) > 0 || private.HasPromptFragments(parts)) && (viewerID == nil || location.OwnerID == nil || *viewerID != *location.OwnerID) {
 		return Source{}, ErrPrivatePrompts
 	}
 	redirect, err := s.store.InternalRedirect(ctx, location.BlobID)

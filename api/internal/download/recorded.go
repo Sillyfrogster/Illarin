@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
@@ -57,7 +57,7 @@ type RecordedDownloads struct {
 	HasPrivatePrompts bool
 	Downloads         []format.Offered
 	AppFormats        []format.AppFormat
-	Blocks            []block.Block
+	Parts             []part.Part
 	Media             []work.DetailImage
 }
 
@@ -80,12 +80,12 @@ func (s *Service) RecordedDownloads(
 	}
 	offered := RecordedDownloads{
 		Version: subject.version.Version, Type: subject.workType, HasPrivatePrompts: hasPrivatePrompts,
-		Downloads: []format.Offered{}, AppFormats: []format.AppFormat{}, Blocks: []block.Block{},
+		Downloads: []format.Offered{}, AppFormats: []format.AppFormat{}, Parts: []part.Part{},
 	}
 	if !hasPrivatePrompts {
 		offered.Downloads = s.reg.OfferedFormats(subject.capability())
 		offered.AppFormats = format.AppFormats(offered.Downloads, s.reg)
-		offered.Blocks = subject.blocks
+		offered.Parts = subject.parts
 	}
 	offered.Media, err = s.recordedPictures(ctx, tx, subject, preference)
 	if err != nil {
@@ -167,7 +167,7 @@ func (s *Service) recordedExportSubject(
 	}
 	subject.versionNumber = &version.Number
 	subject.older = true
-	if private.HasPromptFragments(subject.blocks) {
+	if private.HasPromptFragments(subject.parts) {
 		return subject, true, nil
 	}
 	if owned {

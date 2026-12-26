@@ -12,9 +12,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/jscode"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -62,7 +62,7 @@ var codeEndings = []string{".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts",
 // readAdditions reads what an extension's code adds to its app, from the files the app loads and the files they import.
 func readAdditions(
 	ctx context.Context, file format.Inspection, entries []string, rules []rule, limit time.Duration,
-) (*block.Element, error) {
+) (*part.Part, error) {
 	reading, stop := context.WithTimeout(ctx, limit)
 	defer stop()
 	archive, err := file.OpenZIPFiles(reading)
@@ -190,19 +190,19 @@ func (l *additionList) add(found ...addition) {
 	}
 }
 
-func (l *additionList) element() *block.Element {
+func (l *additionList) element() *part.Part {
 	if l.count == 0 {
 		return nil
 	}
-	fields := make([]block.FieldItem, 0, l.count)
+	fields := make([]part.FieldItem, 0, l.count)
 	for group, names := range l.byGroup {
 		for _, name := range names {
-			fields = append(fields, block.FieldItem{ID: block.NewItemID(), Name: groupTitles[group], Value: name})
+			fields = append(fields, part.FieldItem{ID: part.NewItemID(), Name: groupTitles[group], Value: name})
 		}
 	}
-	return &block.Element{
-		ID: uuid.New(), Type: block.TypeFieldList, Role: block.RoleExtensionAdditions,
-		Content: block.FieldList{Fields: fields},
+	return &part.Part{
+		ID: uuid.New(), Type: part.TypeFieldList, Role: part.RoleExtensionAdditions,
+		Content: part.FieldList{Fields: fields},
 	}
 }
 

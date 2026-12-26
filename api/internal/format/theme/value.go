@@ -3,63 +3,63 @@ package theme
 import (
 	"encoding/json"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 )
 
-func readSetting(raw json.RawMessage, valueType block.SettingType) (*block.Value, bool) {
+func readSetting(raw json.RawMessage, valueType part.SettingType) (*part.Value, bool) {
 	if string(raw) == "null" {
 		return nil, true
 	}
 	switch valueType {
-	case block.SettingNumber:
+	case part.SettingNumber:
 		var value float64
 		if json.Unmarshal(raw, &value) == nil {
-			return &block.Value{Number: &value}, true
+			return &part.Value{Number: &value}, true
 		}
-	case block.SettingBoolean:
+	case part.SettingBoolean:
 		var value bool
 		if json.Unmarshal(raw, &value) == nil {
-			return &block.Value{Boolean: &value}, true
+			return &part.Value{Boolean: &value}, true
 		}
-	case block.SettingText:
+	case part.SettingText:
 		var value string
 		if json.Unmarshal(raw, &value) == nil {
-			return &block.Value{Text: &value}, true
+			return &part.Value{Text: &value}, true
 		}
-	case block.SettingStrings:
+	case part.SettingStrings:
 		var value []string
 		if json.Unmarshal(raw, &value) == nil {
-			return &block.Value{Strings: value}, true
+			return &part.Value{Strings: value}, true
 		}
 	}
 	return nil, false
 }
 
-func writeSetting(setting block.Setting) json.RawMessage {
+func writeSetting(setting part.Setting) json.RawMessage {
 	if setting.Value == nil {
 		return json.RawMessage("null")
 	}
 	switch setting.Type {
-	case block.SettingNumber:
+	case part.SettingNumber:
 		if setting.Value.Number != nil {
 			return raw(*setting.Value.Number)
 		}
-	case block.SettingBoolean:
+	case part.SettingBoolean:
 		if setting.Value.Boolean != nil {
 			return raw(*setting.Value.Boolean)
 		}
-	case block.SettingText:
+	case part.SettingText:
 		if setting.Value.Text != nil {
 			return raw(*setting.Value.Text)
 		}
-	case block.SettingStrings:
+	case part.SettingStrings:
 		return raw(setting.Value.Strings)
 	}
 	return json.RawMessage("null")
 }
 
-func themeSettings(fileContent block.Content) []block.Setting {
-	group, ok := fileContent.(block.SettingGroup)
+func themeSettings(fileContent part.Content) []part.Setting {
+	group, ok := fileContent.(part.SettingGroup)
 	if !ok {
 		return nil
 	}

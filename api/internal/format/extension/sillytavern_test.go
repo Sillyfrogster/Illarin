@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 )
 
 const tavernManifest = `{
@@ -41,7 +41,7 @@ func TestSillyTavernManifestIsRead(t *testing.T) {
 		t.Errorf("header = %+v, want %+v", parsed.Header, want)
 	}
 
-	dependencies := textsOf(t, parsed, block.RoleExtensionDependencies)
+	dependencies := textsOf(t, parsed, part.RoleExtensionDependencies)
 	if len(dependencies) != 2 ||
 		dependencies[0].Text != "third-party/SillyTavern-LALib" || dependencies[1].Text != "vectors" {
 		t.Fatalf("dependencies = %+v, want each name once in manifest order", dependencies)
@@ -50,19 +50,19 @@ func TestSillyTavernManifestIsRead(t *testing.T) {
 		t.Errorf("dependencies refer to %q and %q, want the third-party folder and nothing for the built-in",
 			dependencies[0].Name, dependencies[1].Name)
 	}
-	details := elementOf(t, parsed, block.RoleExtensionDetails).Content.(block.FieldList)
+	details := elementOf(t, parsed, part.RoleExtensionDetails).Content.(part.FieldList)
 	if len(details.Fields) != 2 ||
 		details.Fields[0].Name != "Version" || details.Fields[0].Value != "1.0.0" ||
 		details.Fields[1].Name != "Minimum SillyTavern version" || details.Fields[1].Value != "1.12.0" {
 		t.Errorf("details = %+v", details.Fields)
 	}
-	links := elementOf(t, parsed, block.RoleExtensionLinks).Content.(block.LinkList)
+	links := elementOf(t, parsed, part.RoleExtensionLinks).Content.(part.LinkList)
 	if len(links.Links) != 1 || links.Links[0].Label != "Repository" ||
 		links.Links[0].URL != "https://github.com/example/Extension-CustomSliders.git" {
 		t.Errorf("links = %+v", links.Links)
 	}
-	for _, element := range parsed.Elements {
-		if element.Role == block.RoleExtensionGrantedPermissions || element.Role == block.RoleExtensionApprovedPermissions {
+	for _, element := range parsed.Parts {
+		if element.Role == part.RoleExtensionGrantedPermissions || element.Role == part.RoleExtensionApprovedPermissions {
 			t.Errorf("a SillyTavern extension has a %s element, and SillyTavern asks for no permissions", element.Role)
 		}
 	}

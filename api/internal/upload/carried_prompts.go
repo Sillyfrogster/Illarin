@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -41,7 +41,7 @@ func carriedPromptText(
 	ctx context.Context,
 	tx pgx.Tx,
 	workID uuid.UUID,
-	existing []block.Block,
+	existing []part.Part,
 	incoming []format.Remainder,
 ) (map[uuid.UUID]string, error) {
 	held, err := readSourceIdentities(ctx, tx, workID)
@@ -136,18 +136,16 @@ func invertSourceIdentities(held map[uuid.UUID]sourceIdentity) map[sourceIdentit
 	return byIdentity
 }
 
-func promptTextByItem(blocks []block.Block) map[uuid.UUID]string {
+func promptTextByItem(parts []part.Part) map[uuid.UUID]string {
 	text := make(map[uuid.UUID]string)
-	for _, holder := range blocks {
-		for _, element := range holder.Elements {
-			list, ok := element.Content.(block.PromptList)
-			if !ok {
-				continue
-			}
-			for _, fragment := range list.Fragments {
-				if fragment.Text != "" {
-					text[fragment.ID] = fragment.Text
-				}
+	for _, element := range parts {
+		list, ok := element.Content.(part.PromptList)
+		if !ok {
+			continue
+		}
+		for _, fragment := range list.Fragments {
+			if fragment.Text != "" {
+				text[fragment.ID] = fragment.Text
 			}
 		}
 	}

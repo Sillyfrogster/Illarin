@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -17,7 +17,7 @@ const (
 type ExportWork struct {
 	Type      string
 	Header    Header
-	Elements  []block.Element
+	Parts     []part.Part
 	Cover     *ExportMedia
 	Images    map[uuid.UUID]ExportMedia
 	Preserved []Remainder
@@ -30,16 +30,16 @@ type ExportMedia struct {
 	URL       string
 }
 
-func (a ExportWork) Element(role block.Role) (block.Element, bool) {
-	for _, element := range a.Elements {
+func (a ExportWork) Element(role part.Role) (part.Part, bool) {
+	for _, element := range a.Parts {
 		if element.Role == role && element.Content != nil && !element.Content.Empty() {
 			return element, true
 		}
 	}
-	return block.Element{}, false
+	return part.Part{}, false
 }
 
-func (a ExportWork) Content(role block.Role) (block.Content, bool) {
+func (a ExportWork) Content(role part.Role) (part.Content, bool) {
 	element, ok := a.Element(role)
 	if !ok {
 		return nil, false
@@ -47,12 +47,12 @@ func (a ExportWork) Content(role block.Role) (block.Content, bool) {
 	return element.Content, true
 }
 
-func (a ExportWork) Text(role block.Role) string {
+func (a ExportWork) Text(role part.Role) string {
 	content, ok := a.Content(role)
 	if !ok {
 		return ""
 	}
-	prose, isProse := content.(block.Prose)
+	prose, isProse := content.(part.Prose)
 	if !isProse {
 		return ""
 	}

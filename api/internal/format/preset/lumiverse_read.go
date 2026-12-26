@@ -6,15 +6,15 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
 type readBlocks struct {
-	list           block.PromptList
-	variables      []block.Variable
+	list           part.PromptList
+	variables      []part.Variable
 	leftovers      map[uuid.UUID]itemLeftover
 	privatePrompts []format.PrivatePrompt
 }
@@ -41,7 +41,7 @@ func readLumiverseBlocks(
 			if err := validateLumiverseHeadingIsPublic(fields); err != nil {
 				return readBlocks{}, err
 			}
-			group := block.PromptGroup{ID: block.NewItemID()}
+			group := part.PromptGroup{ID: part.NewItemID()}
 			keys.Take(fields, lvBlockName, &group.Name)
 			read.list.Groups = append(read.list.Groups, group)
 			headings[fileID] = group.ID
@@ -50,7 +50,7 @@ func readLumiverseBlocks(
 			continue
 		}
 
-		fragment := block.PromptFragment{ID: block.NewItemID(), Marker: marker}
+		fragment := part.PromptFragment{ID: part.NewItemID(), Marker: marker}
 		keys.Take(fields, lvBlockName, &fragment.Name)
 		keys.Take(fields, lvBlockRole, &fragment.Role)
 		textPresent := keys.Take(fields, lvBlockText, &fragment.Text)
@@ -234,18 +234,18 @@ func readLumiverseVariables(
 	fragmentID uuid.UUID,
 	saved map[string]json.RawMessage,
 	read *readBlocks,
-) []block.Variable {
+) []part.Variable {
 	var defined []json.RawMessage
 	if !keys.Take(fields, lvBlockVars, &defined) {
 		return nil
 	}
-	variables := make([]block.Variable, 0, len(defined))
+	variables := make([]part.Variable, 0, len(defined))
 	for _, raw := range defined {
 		definition := keys.Object(raw)
 		if len(definition) == 0 {
 			continue
 		}
-		variable := block.Variable{ID: block.NewItemID(), FragmentID: &fragmentID}
+		variable := part.Variable{ID: part.NewItemID(), FragmentID: &fragmentID}
 		keys.Take(definition, lvVarName, &variable.Name)
 		keys.Take(definition, lvVarWidget, &variable.Widget)
 		keys.Take(definition, lvVarLabel, &variable.Label)
@@ -254,7 +254,7 @@ func readLumiverseVariables(
 		keys.Take(definition, lvVarRows, &variable.Rows)
 		if !variable.Widget.Known() {
 			definition[lvVarWidget] = keys.Must(variable.Widget)
-			variable.Widget = block.WidgetText
+			variable.Widget = part.WidgetText
 		}
 		variable.Options = readLumiverseOptions(definition)
 		variable.Range = readLumiverseRange(definition)
@@ -277,15 +277,15 @@ func readLumiverseVariables(
 	return variables
 }
 
-func readLumiverseOptions(definition map[string]json.RawMessage) []block.VariableOption {
+func readLumiverseOptions(definition map[string]json.RawMessage) []part.VariableOption {
 	var listed []json.RawMessage
 	if !keys.Take(definition, lvVarOptions, &listed) {
 		return nil
 	}
-	options := make([]block.VariableOption, 0, len(listed))
+	options := make([]part.VariableOption, 0, len(listed))
 	for _, raw := range listed {
 		choice := keys.Object(raw)
-		option := block.VariableOption{}
+		option := part.VariableOption{}
 		keys.Take(choice, lvOptionKey, &option.Key)
 		keys.Take(choice, lvOptionLabel, &option.Label)
 		keys.Take(choice, lvOptionValue, &option.Value)
@@ -294,8 +294,8 @@ func readLumiverseOptions(definition map[string]json.RawMessage) []block.Variabl
 	return options
 }
 
-func readLumiverseRange(definition map[string]json.RawMessage) *block.VariableRange {
-	bounds := block.VariableRange{}
+func readLumiverseRange(definition map[string]json.RawMessage) *part.VariableRange {
+	bounds := part.VariableRange{}
 	var min, max, step float64
 	bounded := keys.Take(definition, lvVarMin, &min)
 	if bounded {
@@ -313,7 +313,7 @@ func readLumiverseRange(definition map[string]json.RawMessage) *block.VariableRa
 	return &bounds
 }
 
-func readFreeValue(raw json.RawMessage) (*block.Value, bool) {
+func readFreeValue(raw json.RawMessage) (*part.Value, bool) {
 	if len(raw) == 0 || keys.IsNull(raw) {
 		return nil, false
 	}
@@ -325,28 +325,28 @@ func readFreeValue(raw json.RawMessage) (*block.Value, bool) {
 	case float64:
 		var number float64
 		_ = json.Unmarshal(raw, &number)
-		return &block.Value{Number: &number}, true
+		return &part.Value{Number: &number}, true
 	case bool:
 		var yes bool
 		_ = json.Unmarshal(raw, &yes)
-		return &block.Value{Boolean: &yes}, true
+		return &part.Value{Boolean: &yes}, true
 	case string:
 		var text string
 		_ = json.Unmarshal(raw, &text)
-		return &block.Value{Text: &text}, true
+		return &part.Value{Text: &text}, true
 	case []any:
 		var strings []string
 		if json.Unmarshal(raw, &strings) != nil {
 			return nil, false
 		}
-		return &block.Value{Strings: strings}, true
+		return &part.Value{Strings: strings}, true
 	}
 	return nil, false
 }
 
 func readLumiverseScripts(
 	source map[string]json.RawMessage,
-) ([]block.Script, map[uuid.UUID]map[string]json.RawMessage) {
+) ([]part.Script, map[uuid.UUID]map[string]json.RawMessage) {
 	listed, present := takeLumiverseScriptList(source)
 	if !present {
 		return nil, nil
@@ -356,14 +356,14 @@ func readLumiverseScripts(
 		return nil, nil
 	}
 
-	scripts := make([]block.Script, 0, len(listed))
+	scripts := make([]part.Script, 0, len(listed))
 	fields := make(map[uuid.UUID]map[string]json.RawMessage, len(listed))
 	for _, raw := range listed {
 		script := keys.Object(raw)
 		if len(script) == 0 {
 			continue
 		}
-		read := block.Script{ID: block.NewItemID(), Enabled: true}
+		read := part.Script{ID: part.NewItemID(), Enabled: true}
 		keys.Take(script, lvScriptName, &read.Name)
 		keys.Take(script, lvScriptDescription, &read.Description)
 		keys.Take(script, lvScriptFind, &read.Find)
@@ -434,13 +434,13 @@ func writeLumiverseExtensions(
 func takeScriptTargets(
 	script map[string]json.RawMessage,
 	key string,
-	known map[string]block.ScriptTarget,
-) []block.ScriptTarget {
+	known map[string]part.ScriptTarget,
+) []part.ScriptTarget {
 	var named []string
 	if !keys.Take(script, key, &named) {
 		return nil
 	}
-	targets := make([]block.ScriptTarget, 0, len(named))
+	targets := make([]part.ScriptTarget, 0, len(named))
 	for _, name := range named {
 		target, wording := known[name]
 		if !wording {
@@ -455,13 +455,13 @@ func takeScriptTargets(
 func takeScriptEffects(
 	script map[string]json.RawMessage,
 	key string,
-	known map[string]block.ScriptEffect,
-) []block.ScriptEffect {
+	known map[string]part.ScriptEffect,
+) []part.ScriptEffect {
 	var named []string
 	if !keys.Take(script, key, &named) {
 		return nil
 	}
-	effects := make([]block.ScriptEffect, 0, len(named))
+	effects := make([]part.ScriptEffect, 0, len(named))
 	for _, name := range named {
 		effect, wording := known[name]
 		if !wording {

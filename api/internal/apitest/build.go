@@ -7,11 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
-	"github.com/Sillyfrogster/Illarin/api/internal/block/edit"
 	"github.com/Sillyfrogster/Illarin/api/internal/download"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/summary"
 	"github.com/Sillyfrogster/Illarin/api/internal/testdb"
@@ -59,10 +58,6 @@ func Pages(works *work.Service) *page.Service {
 	return page.NewService(works.Pool(), works)
 }
 
-func Blocks(works *work.Service) *edit.Service {
-	return edit.NewService(works.Pool(), works)
-}
-
 func Downloads(works *work.Service) *download.Service {
 	return download.NewService(works.Pool(), works)
 }
@@ -77,7 +72,7 @@ func StartedDraft(t *testing.T, works *work.Service) (uuid.UUID, uuid.UUID) {
 // EmptyDraft writes a draft with nothing in it, which no reader of files can make
 func EmptyDraft(t *testing.T, works *work.Service, owner uuid.UUID, workType string) uuid.UUID {
 	t.Helper()
-	blocks, err := block.Place(workType, nil)
+	parts, err := part.Place(workType, nil)
 	if err != nil {
 		t.Fatalf("place an empty %s: %v", workType, err)
 	}
@@ -89,7 +84,7 @@ func EmptyDraft(t *testing.T, works *work.Service, owner uuid.UUID, workType str
 		if _, err := work.InsertWork(t.Context(), tx, draft, owner, nil); err != nil {
 			return err
 		}
-		if err := block.SaveDraft(t.Context(), tx, draft.ID, blocks); err != nil {
+		if err := part.SaveDraft(t.Context(), tx, draft.ID, parts); err != nil {
 			return err
 		}
 		return summary.Write(t.Context(), tx, works.Registry(), draft.ID)
@@ -112,25 +107,25 @@ func CurrentCandidate(t *testing.T, works *work.Service, id uuid.UUID) *work.Can
 	return &candidate
 }
 
-func PartOf(t *testing.T, blocks []block.Block, role block.Role) block.Element {
+func PartOf(t *testing.T, parts []part.Part, role part.Role) part.Part {
 	t.Helper()
-	for _, element := range block.Elements(blocks) {
+	for _, element := range parts {
 		if element.Role == role {
 			return element
 		}
 	}
 	t.Fatalf("no %s part", role)
-	return block.Element{}
+	return part.Part{}
 }
 
-func WritePart(t *testing.T, works *work.Service, owner, draft uuid.UUID, role block.Role, content block.Content) {
+func WritePart(t *testing.T, works *work.Service, owner, draft uuid.UUID, role part.Role, content part.Content) {
 	t.Helper()
 	written, err := json.Marshal(content)
 	if err != nil {
 		t.Fatalf("write %s: %v", role, err)
 	}
-	if _, err := Blocks(works).SavePart(
-		context.Background(), owner, draft, role, edit.PartUpdate{Content: written}, CurrentCandidate(t, works, draft),
+	if _, err := Pages(works).SavePart(
+		context.Background(), owner, draft, role, page.PartUpdate{Content: written}, CurrentCandidate(t, works, draft),
 	); err != nil {
 		t.Fatalf("save %s: %v", role, err)
 	}
@@ -138,13 +133,13 @@ func WritePart(t *testing.T, works *work.Service, owner, draft uuid.UUID, role b
 
 func SaveDescription(t *testing.T, works *work.Service, owner, draft uuid.UUID, text string) {
 	t.Helper()
-	WritePart(t, works, owner, draft, block.RoleDescription, block.Prose{Text: text})
+	WritePart(t, works, owner, draft, part.RoleDescription, part.Prose{Text: text})
 }
 
 func SaveGreeting(t *testing.T, works *work.Service, owner, draft uuid.UUID, text string) {
 	t.Helper()
-	WritePart(t, works, owner, draft, block.RoleGreetings, block.TextSet{
-		Texts: []block.TextItem{{ID: block.NewItemID(), Text: text}},
+	WritePart(t, works, owner, draft, part.RoleGreetings, part.TextSet{
+		Texts: []part.TextItem{{ID: part.NewItemID(), Text: text}},
 	})
 }
 

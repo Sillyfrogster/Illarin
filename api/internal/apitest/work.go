@@ -151,11 +151,10 @@ func SavePartWith(
 }
 
 type ReadinessItem struct {
-	ID      string  `json:"id"`
-	Label   string  `json:"label"`
-	Detail  string  `json:"detail"`
-	Met     bool    `json:"met"`
-	BlockID *string `json:"blockId"`
+	ID     string `json:"id"`
+	Label  string `json:"label"`
+	Detail string `json:"detail"`
+	Met    bool   `json:"met"`
 }
 
 func SaveDetails(

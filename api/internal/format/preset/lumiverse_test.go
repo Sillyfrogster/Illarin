@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 )
 
@@ -82,7 +82,7 @@ func TestLumiversePresetIsRead(t *testing.T) {
 		t.Errorf("blurb = %q, want the preset's description", parsed.Header.Blurb)
 	}
 
-	list := promptList(t, parsed.Elements)
+	list := promptList(t, parsed.Parts)
 	if len(list.Groups) != 1 || list.Groups[0].Name != "Core" {
 		t.Fatalf("headings = %+v, want the one the file carries", list.Groups)
 	}
@@ -91,8 +91,8 @@ func TestLumiversePresetIsRead(t *testing.T) {
 	}
 	first, second := list.Fragments[0], list.Fragments[1]
 	if first.Name != "House rules" || first.Text != "Write plainly." ||
-		first.Role != block.PromptSystem || !first.Enabled ||
-		first.Placement != block.BeforeHistory {
+		first.Role != part.PromptSystem || !first.Enabled ||
+		first.Placement != part.BeforeHistory {
 		t.Errorf("first fragment = %+v", first)
 	}
 	if first.GroupID == nil || *first.GroupID != list.Groups[0].ID {
@@ -102,16 +102,16 @@ func TestLumiversePresetIsRead(t *testing.T) {
 		t.Error("the fragment with no heading key did not take the heading above it")
 	}
 	if second.Marker != "chat_history" || second.Enabled ||
-		second.Placement != block.InHistory || second.Depth == nil || *second.Depth != 2 {
+		second.Placement != part.InHistory || second.Depth == nil || *second.Depth != 2 {
 		t.Errorf("second fragment = %+v", second)
 	}
 
-	schema := variableSchema(t, parsed.Elements)
+	schema := variableSchema(t, parsed.Parts)
 	if len(schema.Variables) != 1 {
 		t.Fatalf("read %d variables, want 1", len(schema.Variables))
 	}
 	variable := schema.Variables[0]
-	if variable.Name != "tone" || variable.Widget != block.WidgetSelect ||
+	if variable.Name != "tone" || variable.Widget != part.WidgetSelect ||
 		variable.FragmentID == nil || *variable.FragmentID != first.ID {
 		t.Errorf("variable = %+v, want it on the fragment it belongs to", variable)
 	}
@@ -126,11 +126,11 @@ func TestLumiversePresetIsRead(t *testing.T) {
 		t.Errorf("saved choice = %+v, want the one the creator saved", variable.Value)
 	}
 
-	samplers := settingGroup(t, parsed.Elements, block.RoleSamplerSettings)
+	samplers := settingGroup(t, parsed.Parts, part.RoleSamplerSettings)
 	if len(samplers.Settings) != 2 {
 		t.Fatalf("read %d samplers, want the two names this app has", len(samplers.Settings))
 	}
-	byName := make(map[string]block.Setting)
+	byName := make(map[string]part.Setting)
 	for _, setting := range samplers.Settings {
 		byName[setting.Name] = setting
 	}
@@ -144,10 +144,10 @@ func TestLumiversePresetIsRead(t *testing.T) {
 		t.Error("the module read a name belonging to the other preset format")
 	}
 
-	if texts := textSet(t, parsed.Elements); len(texts.Texts) != 2 {
+	if texts := textSet(t, parsed.Parts); len(texts.Texts) != 2 {
 		t.Errorf("nudges = %+v, want the two the file carries", texts.Texts)
 	}
-	list2 := scriptList(t, parsed.Elements)
+	list2 := scriptList(t, parsed.Parts)
 	if len(list2.Scripts) != 1 {
 		t.Fatalf("read %d scripts, want 1", len(list2.Scripts))
 	}
@@ -159,8 +159,8 @@ func TestLumiversePresetIsRead(t *testing.T) {
 		script.MinDepth == nil || *script.MinDepth != 1 {
 		t.Errorf("script = %+v", script)
 	}
-	if !reflect.DeepEqual(script.Targets, []block.ScriptTarget{block.TargetModelOutput}) ||
-		!reflect.DeepEqual(script.Affects, []block.ScriptEffect{block.EffectDisplay}) {
+	if !reflect.DeepEqual(script.Targets, []part.ScriptTarget{part.TargetModelOutput}) ||
+		!reflect.DeepEqual(script.Affects, []part.ScriptEffect{part.EffectDisplay}) {
 		t.Errorf("script runs over %v and changes %v", script.Targets, script.Affects)
 	}
 
@@ -209,7 +209,7 @@ func TestBundledScriptsAreRead(t *testing.T) {
 		}
 	}`)
 
-	list := scriptList(t, parsed.Elements)
+	list := scriptList(t, parsed.Parts)
 	if len(list.Scripts) != 1 {
 		t.Fatalf("read %d bundled scripts, want 1", len(list.Scripts))
 	}
@@ -218,8 +218,8 @@ func TestBundledScriptsAreRead(t *testing.T) {
 		script.Replace != "$1" || script.Flags != "gis" || !script.Enabled || !script.RunOnEdit {
 		t.Errorf("script = %+v", script)
 	}
-	if !reflect.DeepEqual(script.Targets, []block.ScriptTarget{block.TargetModelOutput}) ||
-		!reflect.DeepEqual(script.Affects, []block.ScriptEffect{block.EffectDisplay, block.EffectPrompt}) {
+	if !reflect.DeepEqual(script.Targets, []part.ScriptTarget{part.TargetModelOutput}) ||
+		!reflect.DeepEqual(script.Affects, []part.ScriptEffect{part.EffectDisplay, part.EffectPrompt}) {
 		t.Errorf("script runs over %v and changes %v", script.Targets, script.Affects)
 	}
 	if _, held := preserved(parsed.Remainder, format.OwnerWork, "another_extension"); !held {
@@ -251,13 +251,13 @@ func TestBundledScriptsAreRead(t *testing.T) {
 func TestPrivateMarkIsNotWritten(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, lumiversePreset)
-	list := promptList(t, parsed.Elements)
+	list := promptList(t, parsed.Parts)
 	const restored = "Sent only to an allowed app."
 	list.Fragments[0].Text = restored
 	list.Fragments[0].Private = true
-	for index := range parsed.Elements {
-		if parsed.Elements[index].Role == block.RolePromptFragments {
-			parsed.Elements[index].Content = list
+	for index := range parsed.Parts {
+		if parsed.Parts[index].Role == part.RolePromptFragments {
+			parsed.Parts[index].Content = list
 			break
 		}
 	}
@@ -297,7 +297,7 @@ func TestPrivatePromptTextIsSeparated(t *testing.T) {
 		]
 	}`)
 
-	list := promptList(t, parsed.Elements)
+	list := promptList(t, parsed.Parts)
 	if len(list.Fragments) != 2 {
 		t.Fatalf("read %d fragments, want 2", len(list.Fragments))
 	}
@@ -318,9 +318,9 @@ func TestPrivatePromptTextIsSeparated(t *testing.T) {
 	}
 
 	list.Fragments[1].Text = private.Text
-	for index := range parsed.Elements {
-		if parsed.Elements[index].Role == block.RolePromptFragments {
-			parsed.Elements[index].Content = list
+	for index := range parsed.Parts {
+		if parsed.Parts[index].Role == part.RolePromptFragments {
+			parsed.Parts[index].Content = list
 			break
 		}
 	}
@@ -357,7 +357,7 @@ func TestPlaceholderReusesPrivateText(t *testing.T) {
 		}]
 	}`)
 
-	fragment := promptList(t, parsed.Elements).Fragments[0]
+	fragment := promptList(t, parsed.Parts).Fragments[0]
 	if !fragment.Private || fragment.Text != "" {
 		t.Errorf("placeholder stub = %+v", fragment)
 	}
@@ -427,7 +427,7 @@ func TestSillyTavernGetsNoPrivatePrompts(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, sillyTavernPreset)
 	offered := testRegistry(t).OfferedFormats(format.CapabilitySubject{
-		Type: Type, OriginalFormat: SillyTavernID, Elements: parsed.Elements,
+		Type: Type, OriginalFormat: SillyTavernID, Parts: parsed.Parts,
 	})
 	if apps := private.EligibleApps(testRegistry(t), format.OfferedIDs(offered)); len(apps) != 0 {
 		t.Fatalf("apps allowed private prompts from a SillyTavern original format = %v, want none", apps)
@@ -457,10 +457,10 @@ func TestLargePresetIsRead(t *testing.T) {
 			len(body), declaration.Limits.PayloadBytes)
 	}
 	parsed := parse(t, body)
-	if got := len(promptList(t, parsed.Elements).Fragments); got != len(blocks) {
+	if got := len(promptList(t, parsed.Parts).Fragments); got != len(blocks) {
 		t.Fatalf("read %d fragments out of %d", got, len(blocks))
 	}
-	if err := block.ValidateContentLimits(parsed.Elements); err != nil {
+	if err := part.ValidateContentLimits(parsed.Parts); err != nil {
 		t.Fatalf("content limits: %v", err)
 	}
 }
@@ -522,8 +522,8 @@ func TestVariableKeepsItsPrompt(t *testing.T) {
 	written := write(t, LumiverseModule{}, parsed)
 	again := parse(t, string(written.Body))
 
-	list := promptList(t, again.Elements)
-	schema := variableSchema(t, again.Elements)
+	list := promptList(t, again.Parts)
+	schema := variableSchema(t, again.Parts)
 	if len(schema.Variables) != 1 {
 		t.Fatalf("read %d variables back, want 1", len(schema.Variables))
 	}

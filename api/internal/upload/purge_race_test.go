@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/testdb"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -46,7 +46,7 @@ func TestEraseBeatsUploadInProgress(t *testing.T) {
 		WorkID: uuid.New(), Type: "character", Format: "unknown", Name: "Race", Tags: []string{},
 		Visibility: work.VisibilityListed, MediaType: "application/octet-stream",
 	}
-	prepared.Blocks, err = block.Place(prepared.Type, nil)
+	prepared.Parts, err = part.Place(prepared.Type, nil)
 	if err != nil {
 		t.Fatalf("place fixture: %v", err)
 	}

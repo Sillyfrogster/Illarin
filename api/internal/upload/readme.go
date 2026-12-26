@@ -92,7 +92,7 @@ func inArchive(root, folder string, has func(entry string) bool) findEntry {
 	}
 }
 
-type part struct {
+type readmePart struct {
 	node     ast.Node
 	depth    int
 	words    string
@@ -102,7 +102,7 @@ type part struct {
 	anchors  bool
 }
 
-func (s *readmeSection) add(p part) {
+func (s *readmeSection) add(p readmePart) {
 	for _, image := range p.images {
 		if !containsEntry(s.Images, image.Entry) {
 			s.Images = append(s.Images, image)
@@ -117,12 +117,12 @@ func (s *readmeSection) add(p part) {
 	s.Text += p.text
 }
 
-func divide(document ast.Node, source []byte, find findEntry) []part {
-	var parts []part
+func divide(document ast.Node, source []byte, find findEntry) []readmePart {
+	var parts []readmePart
 	var starts []int
 	for node := document.FirstChild(); node != nil; node = node.NextSibling() {
 		if offset, ok := firstOffset(node, source); ok {
-			parts = append(parts, part{node: node})
+			parts = append(parts, readmePart{node: node})
 			starts = append(starts, lineStart(source, offset))
 		}
 	}
@@ -137,7 +137,7 @@ func divide(document ast.Node, source []byte, find findEntry) []part {
 	return parts
 }
 
-func (p *part) read(source []byte, find findEntry) {
+func (p *readmePart) read(source []byte, find findEntry) {
 	switch node := p.node.(type) {
 	case *ast.Heading:
 		p.depth = node.Level
@@ -159,7 +159,7 @@ func (p *part) read(source []byte, find findEntry) {
 	}
 }
 
-func titlePart(parts []part) int {
+func titlePart(parts []readmePart) int {
 	for index, candidate := range parts {
 		if candidate.pictures {
 			continue
@@ -177,7 +177,7 @@ func titlePart(parts []part) int {
 	return -1
 }
 
-func sectionDepth(parts []part, title int) int {
+func sectionDepth(parts []readmePart, title int) int {
 	depth := 0
 	for index, candidate := range parts {
 		if index != title && candidate.depth > 0 && (depth == 0 || candidate.depth < depth) {
@@ -188,7 +188,7 @@ func sectionDepth(parts []part, title int) int {
 }
 
 // kept leaves out sections holding nothing or only a contents list
-func kept(sections []readmeSection, parts []part, title int, starts func(int) bool) []readmeSection {
+func kept(sections []readmeSection, parts []readmePart, title int, starts func(int) bool) []readmeSection {
 	anchorsOnly := make([]bool, 0, len(sections))
 	for index, candidate := range parts {
 		switch {

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/summary"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -43,14 +43,14 @@ func (s *Service) RestoreVersion(ctx context.Context, ownerID, workID uuid.UUID,
 	if recorded.Type != workType {
 		return work.ErrNotFound
 	}
-	if err := private.PrepareRestoration(ctx, tx, workID, recorded.ID, recorded.Blocks); err != nil {
+	if err := private.PrepareRestoration(ctx, tx, workID, recorded.ID, recorded.Parts); err != nil {
 		return err
 	}
 	var notes string
 	if err := tx.QueryRow(ctx, `select creator_notes from drafted_works where id = $1`, workID).Scan(&notes); err != nil {
 		return fmt.Errorf("read the notes to keep: %w", err)
 	}
-	if err := block.SaveDraft(ctx, tx, workID, recorded.Blocks); err != nil {
+	if err := part.SaveDraft(ctx, tx, workID, recorded.Parts); err != nil {
 		return fmt.Errorf("restore the recorded parts: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `

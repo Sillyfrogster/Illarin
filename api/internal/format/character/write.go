@@ -14,10 +14,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/book"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 )
 
 const (
@@ -249,30 +249,30 @@ func chunkName(formatID string) string {
 func cardFields(
 	work format.ExportWork,
 	formatID string,
-) (map[string]json.RawMessage, []block.Entry) {
-	greetings := textItems(work, block.RoleGreetings)
+) (map[string]json.RawMessage, []part.Entry) {
+	greetings := textItems(work, part.RoleGreetings)
 	first := ""
 	if len(greetings) > 0 {
 		first = greetings[0].Text
 	}
 	body := map[string]json.RawMessage{
 		"name":                      keys.Must(work.Header.Name),
-		"description":               keys.Must(work.Text(block.RoleDescription)),
-		"personality":               keys.Must(work.Text(block.RolePersonality)),
-		"scenario":                  keys.Must(work.Text(block.RoleScenario)),
+		"description":               keys.Must(work.Text(part.RoleDescription)),
+		"personality":               keys.Must(work.Text(part.RolePersonality)),
+		"scenario":                  keys.Must(work.Text(part.RoleScenario)),
 		"first_mes":                 keys.Must(first),
 		"alternate_greetings":       keys.Must(textsOf(greetings[min(1, len(greetings)):])),
 		"mes_example":               keys.Must(dialogueText(work)),
-		"system_prompt":             keys.Must(work.Text(block.RoleSystemPrompt)),
-		"post_history_instructions": keys.Must(work.Text(block.RolePostHistoryInstructions)),
-		"creator_notes":             keys.Must(work.Text(block.RoleCreatorNotes)),
+		"system_prompt":             keys.Must(work.Text(part.RoleSystemPrompt)),
+		"post_history_instructions": keys.Must(work.Text(part.RolePostHistoryInstructions)),
+		"creator_notes":             keys.Must(work.Text(part.RoleCreatorNotes)),
 		"creator":                   keys.Must(work.Header.CreditedAuthor),
 		"character_version":         keys.Must(work.Header.WorkVersion),
 	}
 	if formatID != V2 {
 		body["nickname"] = keys.Must(work.Header.Nickname)
 		body["group_only_greetings"] = keys.Must(
-			textsOf(textItems(work, block.RoleGroupGreetings)),
+			textsOf(textItems(work, part.RoleGroupGreetings)),
 		)
 	}
 	entries := bookEntries(work)
@@ -282,19 +282,19 @@ func cardFields(
 	return body, entries
 }
 
-func textItems(work format.ExportWork, role block.Role) []block.TextItem {
+func textItems(work format.ExportWork, role part.Role) []part.TextItem {
 	content, ok := work.Content(role)
 	if !ok {
 		return nil
 	}
-	set, isSet := content.(block.TextSet)
+	set, isSet := content.(part.TextSet)
 	if !isSet {
 		return nil
 	}
 	return set.Texts
 }
 
-func textsOf(items []block.TextItem) []string {
+func textsOf(items []part.TextItem) []string {
 	texts := make([]string, 0, len(items))
 	for _, item := range items {
 		texts = append(texts, item.Text)
@@ -303,11 +303,11 @@ func textsOf(items []block.TextItem) []string {
 }
 
 func dialogueText(work format.ExportWork) string {
-	content, ok := work.Content(block.RoleExampleDialogue)
+	content, ok := work.Content(part.RoleExampleDialogue)
 	if !ok {
 		return ""
 	}
-	sample, isSample := content.(block.DialogueSample)
+	sample, isSample := content.(part.DialogueSample)
 	if !isSample || len(sample.Turns) == 0 {
 		return ""
 	}
@@ -323,19 +323,19 @@ func dialogueText(work format.ExportWork) string {
 	return strings.Join(lines, "\n")
 }
 
-func bookEntries(work format.ExportWork) []block.Entry {
-	content, ok := work.Content(block.RoleLorebookEntries)
+func bookEntries(work format.ExportWork) []part.Entry {
+	content, ok := work.Content(part.RoleLorebookEntries)
 	if !ok {
 		return nil
 	}
-	table, isTable := content.(block.EntryTable)
+	table, isTable := content.(part.EntryTable)
 	if !isTable {
 		return nil
 	}
 	return table.Entries
 }
 
-func writtenBook(entries []block.Entry) json.RawMessage {
+func writtenBook(entries []part.Entry) json.RawMessage {
 	return keys.Must(map[string]any{"entries": book.Write(entries)})
 }
 
@@ -425,17 +425,17 @@ func exportedPictures(work format.ExportWork) []exportedPicture {
 		})
 	}
 	for _, role := range []struct {
-		role     block.Role
+		role     part.Role
 		workType string
 	}{
-		{block.RoleExpressions, emotionFileType},
-		{block.RoleGallery, galleryFileType},
+		{part.RoleExpressions, emotionFileType},
+		{part.RoleGallery, galleryFileType},
 	} {
-		for _, element := range work.Elements {
+		for _, element := range work.Parts {
 			if element.Role != role.role {
 				continue
 			}
-			set, isSet := element.Content.(block.ImageSet)
+			set, isSet := element.Content.(part.ImageSet)
 			if !isSet {
 				continue
 			}

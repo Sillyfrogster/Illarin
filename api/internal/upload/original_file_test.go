@@ -6,10 +6,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/character"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 )
@@ -96,9 +96,9 @@ func TestNewFileKeepsPublishedDownload(t *testing.T) {
 	t.Parallel()
 	registry := registryWithModule(t, recognizedModule{parsed: format.Parsed{
 		Type: "character", Format: "recognized", Header: format.Header{Name: "Seeded", Blurb: "Seeded blurb"},
-		Elements: []block.Element{
-			{Type: block.TypeProse, Role: block.RoleDescription, Content: block.Prose{Text: "Description"}},
-			{Type: block.TypeTextSet, Role: block.RoleGreetings, Content: block.TextSet{Texts: []block.TextItem{{ID: block.NewItemID(), Text: "Hello"}}}},
+		Parts: []part.Part{
+			{Type: part.TypeProse, Role: part.RoleDescription, Content: part.Prose{Text: "Description"}},
+			{Type: part.TypeTextSet, Role: part.RoleGreetings, Content: part.TextSet{Texts: []part.TextItem{{ID: part.NewItemID(), Text: "Hello"}}}},
 		},
 	}})
 	svc, pool := newTestServiceWithRegistry(t, registry)

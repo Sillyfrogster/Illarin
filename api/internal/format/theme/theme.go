@@ -1,12 +1,12 @@
 package theme
 
-import "github.com/Sillyfrogster/Illarin/api/internal/block"
+import "github.com/Sillyfrogster/Illarin/api/internal/part"
 
 const Type = "theme"
 
 type namedSlot struct {
 	name        string
-	settingType block.SettingType
+	settingType part.SettingType
 }
 
 var lumiverseColors = []string{
@@ -22,38 +22,38 @@ var sillyTavernColors = []string{
 }
 
 var lumiverseControls = []namedSlot{
-	{"accent", block.SettingText},
-	{"radiusScale", block.SettingNumber},
-	{"enableGlass", block.SettingBoolean},
-	{"fontScale", block.SettingNumber},
-	{"uiScale", block.SettingNumber},
-	{"mode", block.SettingText},
-	{"characterAware", block.SettingBoolean},
+	{"accent", part.SettingText},
+	{"radiusScale", part.SettingNumber},
+	{"enableGlass", part.SettingBoolean},
+	{"fontScale", part.SettingNumber},
+	{"uiScale", part.SettingNumber},
+	{"mode", part.SettingText},
+	{"characterAware", part.SettingBoolean},
 }
 
 var sillyTavernControls = []namedSlot{
-	{"blur_strength", block.SettingNumber},
-	{"shadow_width", block.SettingNumber},
-	{"font_scale", block.SettingNumber},
-	{"avatar_style", block.SettingNumber},
-	{"chat_display", block.SettingNumber},
-	{"toastr_position", block.SettingText},
-	{"chat_width", block.SettingNumber},
-	{"fast_ui_mode", block.SettingBoolean},
-	{"waifuMode", block.SettingBoolean},
-	{"noShadows", block.SettingBoolean},
-	{"timer_enabled", block.SettingBoolean},
-	{"timestamps_enabled", block.SettingBoolean},
-	{"timestamp_model_icon", block.SettingBoolean},
-	{"mesIDDisplay_enabled", block.SettingBoolean},
-	{"hideChatAvatars_enabled", block.SettingBoolean},
-	{"message_token_count_enabled", block.SettingBoolean},
-	{"expand_message_actions", block.SettingBoolean},
-	{"enableZenSliders", block.SettingBoolean},
-	{"enableLabMode", block.SettingBoolean},
-	{"hotswap_enabled", block.SettingBoolean},
-	{"bogus_folders", block.SettingBoolean},
-	{"zoomed_avatar_magnification", block.SettingBoolean},
-	{"reduced_motion", block.SettingBoolean},
-	{"compact_input_area", block.SettingBoolean},
+	{"blur_strength", part.SettingNumber},
+	{"shadow_width", part.SettingNumber},
+	{"font_scale", part.SettingNumber},
+	{"avatar_style", part.SettingNumber},
+	{"chat_display", part.SettingNumber},
+	{"toastr_position", part.SettingText},
+	{"chat_width", part.SettingNumber},
+	{"fast_ui_mode", part.SettingBoolean},
+	{"waifuMode", part.SettingBoolean},
+	{"noShadows", part.SettingBoolean},
+	{"timer_enabled", part.SettingBoolean},
+	{"timestamps_enabled", part.SettingBoolean},
+	{"timestamp_model_icon", part.SettingBoolean},
+	{"mesIDDisplay_enabled", part.SettingBoolean},
+	{"hideChatAvatars_enabled", part.SettingBoolean},
+	{"message_token_count_enabled", part.SettingBoolean},
+	{"expand_message_actions", part.SettingBoolean},
+	{"enableZenSliders", part.SettingBoolean},
+	{"enableLabMode", part.SettingBoolean},
+	{"hotswap_enabled", part.SettingBoolean},
+	{"bogus_folders", part.SettingBoolean},
+	{"zoomed_avatar_magnification", part.SettingBoolean},
+	{"reduced_motion", part.SettingBoolean},
+	{"compact_input_area", part.SettingBoolean},
 }

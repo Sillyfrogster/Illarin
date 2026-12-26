@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -21,8 +21,8 @@ func TestNewCharacterWritesEveryFormat(t *testing.T) {
 	work := format.ExportWork{
 		Type:   Type,
 		Header: format.Header{Name: "Ana", WorkVersion: "1.2", CreditedAuthor: "Wren"},
-		Elements: []block.Element{
-			prose(block.RoleDescription, "Keeps the archive."),
+		Parts: []part.Part{
+			prose(part.RoleDescription, "Keeps the archive."),
 			greetings("Hello", "You again."),
 		},
 	}
@@ -53,12 +53,12 @@ func TestV2CardHasNoV3Fields(t *testing.T) {
 	work := format.ExportWork{
 		Type:   Type,
 		Header: format.Header{Name: "Ana", Nickname: "Archivist"},
-		Elements: []block.Element{
-			prose(block.RoleDescription, "Quiet"),
+		Parts: []part.Part{
+			prose(part.RoleDescription, "Quiet"),
 			greetings("Hello"),
 			{
-				ID: uuid.New(), Type: block.TypeTextSet, Role: block.RoleGroupGreetings,
-				Content: block.TextSet{Texts: []block.TextItem{
+				ID: uuid.New(), Type: part.TypeTextSet, Role: part.RoleGroupGreetings,
+				Content: part.TextSet{Texts: []part.TextItem{
 					{ID: uuid.New(), Text: "All of you made it."},
 				}},
 			},
@@ -84,10 +84,10 @@ func TestCardIsWrittenIntoItsPNG(t *testing.T) {
 	t.Parallel()
 	picture := testPNG(t)
 	withCover := format.ExportWork{
-		Type:     Type,
-		Header:   format.Header{Name: "Ana"},
-		Elements: []block.Element{prose(block.RoleDescription, "Quiet"), greetings("Hello")},
-		Cover:    &format.ExportMedia{MediaType: "image/png", Data: picture},
+		Type:   Type,
+		Header: format.Header{Name: "Ana"},
+		Parts:  []part.Part{prose(part.RoleDescription, "Quiet"), greetings("Hello")},
+		Cover:  &format.ExportMedia{MediaType: "image/png", Data: picture},
 	}
 	embedded := write(t, CCv3Module{}, withCover)
 	if embedded.MediaType != "image/png" || embedded.Extension != ".png" {
@@ -112,10 +112,10 @@ func TestCardIsWrittenIntoItsPNG(t *testing.T) {
 func TestJPEGCoverIsKept(t *testing.T) {
 	t.Parallel()
 	work := format.ExportWork{
-		Type:     Type,
-		Header:   format.Header{Name: "Ana"},
-		Elements: []block.Element{prose(block.RoleDescription, "Quiet"), greetings("Hello")},
-		Cover:    &format.ExportMedia{MediaType: "image/jpeg", Data: []byte("\xff\xd8\xff not a png")},
+		Type:   Type,
+		Header: format.Header{Name: "Ana"},
+		Parts:  []part.Part{prose(part.RoleDescription, "Quiet"), greetings("Hello")},
+		Cover:  &format.ExportMedia{MediaType: "image/jpeg", Data: []byte("\xff\xd8\xff not a png")},
 	}
 	written := write(t, CCv3Module{}, work)
 	if written.MediaType != "application/json" {
@@ -133,13 +133,13 @@ func TestCharXHoldsEveryPicture(t *testing.T) {
 	work := format.ExportWork{
 		Type:   Type,
 		Header: format.Header{Name: "Ana"},
-		Elements: []block.Element{
-			prose(block.RoleDescription, "Quiet"),
+		Parts: []part.Part{
+			prose(part.RoleDescription, "Quiet"),
 			greetings("Hello"),
-			images(block.RoleExpressions, block.ImageItem{
+			images(part.RoleExpressions, part.ImageItem{
 				ID: uuid.New(), MediaID: expressionID, Name: "happy",
 			}),
-			images(block.RoleGallery, block.ImageItem{ID: uuid.New(), MediaID: galleryID}),
+			images(part.RoleGallery, part.ImageItem{ID: uuid.New(), MediaID: galleryID}),
 		},
 		Cover: &format.ExportMedia{MediaType: "image/png", Data: testPNG(t)},
 		Images: map[uuid.UUID]format.ExportMedia{
@@ -197,33 +197,33 @@ func TestCardSurvivesRoundTrip(t *testing.T) {
 	written := write(t, CCv3Module{}, exportWorkOf(parsed))
 	reread := resolveAndParse(t, inspect(t, written.Body, "ana.json"))
 
-	for _, role := range []block.Role{
-		block.RoleDescription, block.RolePersonality, block.RoleScenario,
-		block.RoleCreatorNotes,
+	for _, role := range []part.Role{
+		part.RoleDescription, part.RolePersonality, part.RoleScenario,
+		part.RoleCreatorNotes,
 	} {
-		before, _ := elementContent(parsed.Elements, role)
-		after, _ := elementContent(reread.Elements, role)
-		if before.(block.Prose).Text != after.(block.Prose).Text {
+		before, _ := elementContent(parsed.Parts, role)
+		after, _ := elementContent(reread.Parts, role)
+		if before.(part.Prose).Text != after.(part.Prose).Text {
 			t.Errorf("%s = %q, want %q", role, after, before)
 		}
 	}
-	for _, role := range []block.Role{block.RoleGreetings, block.RoleGroupGreetings} {
-		before, _ := elementContent(parsed.Elements, role)
-		after, ok := elementContent(reread.Elements, role)
+	for _, role := range []part.Role{part.RoleGreetings, part.RoleGroupGreetings} {
+		before, _ := elementContent(parsed.Parts, role)
+		after, ok := elementContent(reread.Parts, role)
 		if !ok {
 			t.Fatalf("%s did not survive the write", role)
 		}
-		if !slices.Equal(textsOf(before.(block.TextSet).Texts), textsOf(after.(block.TextSet).Texts)) {
+		if !slices.Equal(textsOf(before.(part.TextSet).Texts), textsOf(after.(part.TextSet).Texts)) {
 			t.Errorf("%s = %+v, want %+v", role, after, before)
 		}
 	}
-	before, _ := elementContent(parsed.Elements, block.RoleExampleDialogue)
-	after, _ := elementContent(reread.Elements, block.RoleExampleDialogue)
-	if len(after.(block.DialogueSample).Turns) != len(before.(block.DialogueSample).Turns) {
+	before, _ := elementContent(parsed.Parts, part.RoleExampleDialogue)
+	after, _ := elementContent(reread.Parts, part.RoleExampleDialogue)
+	if len(after.(part.DialogueSample).Turns) != len(before.(part.DialogueSample).Turns) {
 		t.Errorf("example dialogue = %+v, want %+v", after, before)
 	}
-	book, ok := elementContent(reread.Elements, block.RoleLorebookEntries)
-	if !ok || book.(block.EntryTable).Entries[0].Text != "A debt." {
+	book, ok := elementContent(reread.Parts, part.RoleLorebookEntries)
+	if !ok || book.(part.EntryTable).Entries[0].Text != "A debt." {
 		t.Errorf("the book = %+v, want the entry back", book)
 	}
 }
@@ -244,7 +244,7 @@ func write(t *testing.T, module format.Module, work format.ExportWork) format.Ma
 func exportWorkOf(parsed format.Parsed) format.ExportWork {
 	return format.ExportWork{
 		Type: parsed.Type, Header: parsed.Header,
-		Elements: parsed.Elements, Preserved: parsed.Remainder,
+		Parts: parsed.Parts, Preserved: parsed.Remainder,
 	}
 }
 
@@ -304,27 +304,27 @@ func text(t *testing.T, raw json.RawMessage) string {
 	return value
 }
 
-func prose(role block.Role, body string) block.Element {
-	return block.Element{
-		ID: uuid.New(), Type: block.TypeProse, Role: role, Content: block.Prose{Text: body},
+func prose(role part.Role, body string) part.Part {
+	return part.Part{
+		ID: uuid.New(), Type: part.TypeProse, Role: role, Content: part.Prose{Text: body},
 	}
 }
 
-func greetings(texts ...string) block.Element {
-	items := make([]block.TextItem, 0, len(texts))
+func greetings(texts ...string) part.Part {
+	items := make([]part.TextItem, 0, len(texts))
 	for _, body := range texts {
-		items = append(items, block.TextItem{ID: uuid.New(), Text: body})
+		items = append(items, part.TextItem{ID: uuid.New(), Text: body})
 	}
-	return block.Element{
-		ID: uuid.New(), Type: block.TypeTextSet, Role: block.RoleGreetings,
-		Content: block.TextSet{Texts: items},
+	return part.Part{
+		ID: uuid.New(), Type: part.TypeTextSet, Role: part.RoleGreetings,
+		Content: part.TextSet{Texts: items},
 	}
 }
 
-func images(role block.Role, items ...block.ImageItem) block.Element {
-	return block.Element{
-		ID: uuid.New(), Type: block.TypeImageSet, Role: role,
-		Content: block.ImageSet{Images: items},
+func images(role part.Role, items ...part.ImageItem) part.Part {
+	return part.Part{
+		ID: uuid.New(), Type: part.TypeImageSet, Role: role,
+		Content: part.ImageSet{Images: items},
 	}
 }
 
@@ -365,10 +365,10 @@ func TestCardConvertsToEveryFormat(t *testing.T) {
 func TestV3CardHoldsV2Copy(t *testing.T) {
 	t.Parallel()
 	work := format.ExportWork{
-		Type:     Type,
-		Header:   format.Header{Name: "Ana", Nickname: "Archivist"},
-		Elements: []block.Element{prose(block.RoleDescription, "Quiet"), greetings("Hello")},
-		Cover:    &format.ExportMedia{MediaType: "image/png", Data: testPNG(t)},
+		Type:   Type,
+		Header: format.Header{Name: "Ana", Nickname: "Archivist"},
+		Parts:  []part.Part{prose(part.RoleDescription, "Quiet"), greetings("Hello")},
+		Cover:  &format.ExportMedia{MediaType: "image/png", Data: testPNG(t)},
 	}
 	picture := write(t, CCv3Module{}, work).Body
 	chunks := cardChunks(t, picture)
@@ -397,9 +397,9 @@ func TestV3CardHoldsV2Copy(t *testing.T) {
 func TestV3CardRepeatsOldFields(t *testing.T) {
 	t.Parallel()
 	work := format.ExportWork{
-		Type:     Type,
-		Header:   format.Header{Name: "Ana"},
-		Elements: []block.Element{prose(block.RoleDescription, "Quiet"), greetings("Hello")},
+		Type:   Type,
+		Header: format.Header{Name: "Ana"},
+		Parts:  []part.Part{prose(part.RoleDescription, "Quiet"), greetings("Hello")},
 	}
 	written := write(t, CCv3Module{}, work)
 	document := decodeObject(t, written.Body)
@@ -472,8 +472,8 @@ func TestDeclaredHeaderIsWritten(t *testing.T) {
 		Header: format.Header{
 			Name: "Ana", WorkVersion: "1.2", CreditedAuthor: "Wren", Nickname: "Archivist",
 		},
-		Elements: []block.Element{
-			prose(block.RoleDescription, "Keeps the archive."),
+		Parts: []part.Part{
+			prose(part.RoleDescription, "Keeps the archive."),
 			greetings("Hello"),
 		},
 	}
@@ -501,10 +501,10 @@ func TestMissingPictureIsNotListed(t *testing.T) {
 	work := format.ExportWork{
 		Type:   Type,
 		Header: format.Header{Name: "Ana"},
-		Elements: []block.Element{
-			prose(block.RoleDescription, "Quiet"),
+		Parts: []part.Part{
+			prose(part.RoleDescription, "Quiet"),
 			greetings("Hello"),
-			images(block.RoleGallery, block.ImageItem{
+			images(part.RoleGallery, part.ImageItem{
 				ID: uuid.New(), MediaID: travelling, Name: "At the door",
 			}),
 		},

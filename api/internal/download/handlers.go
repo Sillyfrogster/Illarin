@@ -10,10 +10,10 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/connect"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/readerkey"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/gin-gonic/gin"
@@ -216,7 +216,7 @@ func (h *Handlers) GetRecordedVersionDownloads(c *gin.Context) {
 		api.Fail(c, err, "Could not read the version's downloads.")
 		return
 	}
-	parts, err := block.ServeParts(offered.Type, offered.Blocks)
+	parts, err := part.ServeParts(offered.Type, offered.Parts)
 	if err != nil {
 		api.Fail(c, err, "Could not read the version's downloads.")
 		return

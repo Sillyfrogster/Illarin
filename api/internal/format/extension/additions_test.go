@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -103,7 +103,7 @@ func (store *stallingStore) ReadRange(ctx context.Context, _ uuid.UUID, offset, 
 // additions reads what the parsed extension adds, each as its group and what it names.
 func additions(t *testing.T, parsed format.Parsed) []string {
 	t.Helper()
-	list := elementOf(t, parsed, block.RoleExtensionAdditions).Content.(block.FieldList)
+	list := elementOf(t, parsed, part.RoleExtensionAdditions).Content.(part.FieldList)
 	named := make([]string, 0, len(list.Fields))
 	for _, field := range list.Fields {
 		if field.ID == uuid.Nil {

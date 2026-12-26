@@ -1,4 +1,4 @@
-package edit_test
+package page_test
 
 import (
 	"encoding/json"

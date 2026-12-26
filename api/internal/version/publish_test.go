@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/preset"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/upload"
 	"github.com/Sillyfrogster/Illarin/api/internal/version"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -46,7 +46,7 @@ func TestUploadReplacesPresetScripts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scripts := apitest.PartOf(t, working.Blocks, block.RoleRegexScripts).Content.(block.ScriptList).Scripts
+	scripts := apitest.PartOf(t, working.Parts, part.RoleRegexScripts).Content.(part.ScriptList).Scripts
 	if len(scripts) != 1 || scripts[0].Find != "/updated/g" {
 		t.Fatalf("working scripts = %+v", scripts)
 	}
@@ -102,8 +102,8 @@ func TestPublishRecordsNewVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	description := apitest.PartOf(t, page.Blocks, block.RoleDescription)
-	if description.Content.(block.Prose).Text != "Second description" {
+	description := apitest.PartOf(t, page.Parts, part.RoleDescription)
+	if description.Content.(part.Prose).Text != "Second description" {
 		t.Fatal("readers still have the earlier description")
 	}
 	exported, err := apitest.Downloads(svc).OpenExport(ctx, id, nil, "test_opaque", nil)
@@ -158,8 +158,8 @@ func TestWaitingUploadBlocksPublish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	description := apitest.PartOf(t, page.Blocks, block.RoleDescription)
-	if description.Content.(block.Prose).Text != "Published description" {
+	description := apitest.PartOf(t, page.Parts, part.RoleDescription)
+	if description.Content.(part.Prose).Text != "Published description" {
 		t.Fatal("the refused publication reached readers")
 	}
 }

@@ -19,6 +19,7 @@ var (
 	deletedWorkAliases       = map[string]string{"type": "kind"}
 	dependencyAliases        = map[string]string{"works": "assets"}
 	visibilityRequestAliases = map[string]string{"visibility": "discovery"}
+	savePartAliases          = map[string]string{"makePromptsPublic": "exposeProtected"}
 )
 
 // registerAliases serves the paths a work's page had before the rename, for sixty days
@@ -72,4 +73,9 @@ func (d ExtensionDependency) MarshalJSON() ([]byte, error) {
 func (r *WorkVisibilityRequest) UnmarshalJSON(data []byte) error {
 	type plain WorkVisibilityRequest
 	return api.UnmarshalAliased(data, (*plain)(r), visibilityRequestAliases)
+}
+
+func (r *SavePartRequest) UnmarshalJSON(data []byte) error {
+	type plain SavePartRequest
+	return api.UnmarshalAliased(data, (*plain)(r), savePartAliases)
 }

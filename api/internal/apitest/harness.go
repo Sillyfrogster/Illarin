@@ -10,7 +10,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
 	"github.com/Sillyfrogster/Illarin/api/internal/alert"
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
-	"github.com/Sillyfrogster/Illarin/api/internal/block/edit"
 	"github.com/Sillyfrogster/Illarin/api/internal/blog"
 	"github.com/Sillyfrogster/Illarin/api/internal/connect"
 	"github.com/Sillyfrogster/Illarin/api/internal/download"
@@ -38,7 +37,6 @@ func init() {
 type Services struct {
 	Works          *work.Service
 	Pages          *page.Service
-	Blocks         *edit.Service
 	Versions       *version.Service
 	Uploads        *upload.Service
 	GitHubReleases *upload.GitHubReleases
@@ -154,7 +152,6 @@ func NewServicesWithSends(
 	return Services{
 		Works:          works,
 		Pages:          pages,
-		Blocks:         edit.NewService(pool, works),
 		Versions:       versions,
 		Uploads:        uploads,
 		GitHubReleases: upload.NewGitHubReleases(uploads, versions, ProofKey),
@@ -189,7 +186,6 @@ func NewServicesOver(
 	return Services{
 		Works:          works,
 		Pages:          pages,
-		Blocks:         edit.NewService(pool, works),
 		Versions:       versions,
 		Uploads:        uploads,
 		GitHubReleases: upload.NewGitHubReleases(uploads, versions, ProofKey),

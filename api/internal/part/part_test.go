@@ -1,4 +1,4 @@
-package block
+package part
 
 import (
 	"encoding/json"
@@ -13,7 +13,7 @@ func TestNewerContentRefused(t *testing.T) {
 	stored := `{"id":"` + uuid.New().String() + `","type":"prose","slot":"top",` +
 		`"version":99,"options":{},"content":{"text":"From the future."}}`
 
-	var element Element
+	var element Part
 	err := json.Unmarshal([]byte(stored), &element)
 	if err == nil {
 		t.Fatalf("content at an unknown schema version was read as if it were current")

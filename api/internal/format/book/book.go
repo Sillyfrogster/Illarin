@@ -3,16 +3,16 @@ package book
 import (
 	"encoding/json"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
-func Read(payloads []json.RawMessage) ([]block.Entry, map[uuid.UUID]json.RawMessage) {
-	entries := make([]block.Entry, 0, len(payloads))
+func Read(payloads []json.RawMessage) ([]part.Entry, map[uuid.UUID]json.RawMessage) {
+	entries := make([]part.Entry, 0, len(payloads))
 	leftovers := make(map[uuid.UUID]json.RawMessage)
 	for _, payload := range payloads {
-		item := block.Entry{ID: block.NewItemID(), Enabled: true}
+		item := part.Entry{ID: part.NewItemID(), Enabled: true}
 		var fields map[string]json.RawMessage
 		if json.Unmarshal(payload, &fields) != nil || fields == nil {
 			leftovers[item.ID] = payload
@@ -28,7 +28,7 @@ func Read(payloads []json.RawMessage) ([]block.Entry, map[uuid.UUID]json.RawMess
 	return entries, leftovers
 }
 
-func ReadEntry(fields map[string]json.RawMessage, item *block.Entry) {
+func ReadEntry(fields map[string]json.RawMessage, item *part.Entry) {
 	keys.Take(fields, "name", &item.Name)
 	keys.Take(fields, "keys", &item.Keys)
 	keys.Take(fields, "secondary_keys", &item.SecondaryKeys)
@@ -45,16 +45,16 @@ func ReadEntry(fields map[string]json.RawMessage, item *block.Entry) {
 	switch position {
 	case "", "before_char", "before_character":
 		if position != "" {
-			item.Position = block.BeforeCharacter
+			item.Position = part.BeforeCharacter
 		}
 	case "after_char", "after_character":
-		item.Position = block.AfterCharacter
+		item.Position = part.AfterCharacter
 	default:
 		fields["position"], _ = json.Marshal(position)
 	}
 }
 
-func Write(entries []block.Entry) []map[string]json.RawMessage {
+func Write(entries []part.Entry) []map[string]json.RawMessage {
 	written := make([]map[string]json.RawMessage, 0, len(entries))
 	for _, entry := range entries {
 		fields := map[string]json.RawMessage{
@@ -74,8 +74,8 @@ func Write(entries []block.Entry) []map[string]json.RawMessage {
 	return written
 }
 
-func writtenPosition(position block.EntryPosition) string {
-	if position == block.AfterCharacter {
+func writtenPosition(position part.EntryPosition) string {
+	if position == part.AfterCharacter {
 		return "after_char"
 	}
 	return "before_char"

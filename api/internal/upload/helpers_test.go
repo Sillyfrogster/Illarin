@@ -2,11 +2,12 @@ package upload
 
 import (
 	"context"
+	"slices"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/testdb"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -46,8 +47,8 @@ func testReaderDeclaration(id, workType string) format.Declaration {
 			Required: map[string]format.ValueType{"payload": format.ValueBoolean},
 		}},
 		Limits: format.ContentLimits{
-			PayloadBytes: block.MaxPayloadBytes, CollectionItems: block.MaxCollectionItems,
-			ItemBytes: block.MaxItemBytes,
+			PayloadBytes: part.MaxPayloadBytes, CollectionItems: part.MaxCollectionItems,
+			ItemBytes: part.MaxItemBytes,
 		},
 		ConsumedKeys:          []string{"payload"},
 		Preservation:          format.PreservationDeclaration{Body: "test"},
@@ -73,12 +74,12 @@ func (opaqueTestModule) Declaration() format.Declaration {
 	declaration.Direction.Write = true
 	declaration.Header = []format.HeaderField{format.HeaderName, format.HeaderWorkVersion}
 	declaration.TestedOriginalFormats = append(declaration.TestedOriginalFormats, format.OriginalFormatIllarin)
-	declaration.Roles = map[block.Role]format.DirectionalRoleSupport{
-		block.RoleDescription: {
+	declaration.Roles = map[part.Role]format.DirectionalRoleSupport{
+		part.RoleDescription: {
 			Read:  format.RoleSupport{Grade: format.SupportFull},
 			Write: format.RoleSupport{Grade: format.SupportFull},
 		},
-		block.RoleGreetings: {
+		part.RoleGreetings: {
 			Read:  format.RoleSupport{Grade: format.SupportFull},
 			Write: format.RoleSupport{Grade: format.SupportFull},
 		},
@@ -87,7 +88,7 @@ func (opaqueTestModule) Declaration() format.Declaration {
 }
 func (opaqueTestModule) Write(_ context.Context, written format.ExportWork) (format.MainFile, error) {
 	return format.MainFile{
-		Body:      []byte(written.Text(block.RoleDescription)),
+		Body:      []byte(written.Text(part.RoleDescription)),
 		MediaType: "text/plain", Extension: ".txt",
 	}, nil
 }
@@ -97,9 +98,9 @@ func (opaqueTestModule) Match(file format.Inspection) (format.Match, bool) {
 func (opaqueTestModule) Parse(context.Context, format.Inspection, format.Match) (format.Parsed, error) {
 	return format.Parsed{
 		Type: "character", Format: "test_opaque",
-		Elements: []block.Element{
-			{Type: block.TypeProse, Role: block.RoleDescription, Content: block.Prose{Text: "Test description"}},
-			{Type: block.TypeTextSet, Role: block.RoleGreetings, Content: block.TextSet{Texts: []block.TextItem{{ID: block.NewItemID(), Text: "Hello"}}}},
+		Parts: []part.Part{
+			{Type: part.TypeProse, Role: part.RoleDescription, Content: part.Prose{Text: "Test description"}},
+			{Type: part.TypeTextSet, Role: part.RoleGreetings, Content: part.TextSet{Texts: []part.TextItem{{ID: part.NewItemID(), Text: "Hello"}}}},
 		},
 	}, nil
 }
@@ -129,8 +130,8 @@ func (replacingModule) Declaration() format.Declaration {
 	declaration.Direction.Write = true
 	declaration.Header = []format.HeaderField{format.HeaderName, format.HeaderWorkVersion}
 	declaration.TestedOriginalFormats = append(declaration.TestedOriginalFormats, format.OriginalFormatIllarin)
-	declaration.Roles = map[block.Role]format.DirectionalRoleSupport{
-		block.RoleDescription: {
+	declaration.Roles = map[part.Role]format.DirectionalRoleSupport{
+		part.RoleDescription: {
 			Read:  format.RoleSupport{Grade: format.SupportFull},
 			Write: format.RoleSupport{Grade: format.SupportFull},
 		},
@@ -153,15 +154,13 @@ func currentCandidate(t *testing.T, svc *Service, id uuid.UUID) *work.Candidate 
 	return &candidate
 }
 
-func blockFor(t *testing.T, blocks []block.Block, definition block.DefinitionID) block.Block {
+func proseIn(t *testing.T, parts []part.Part, role part.Role) string {
 	t.Helper()
-	for _, holder := range blocks {
-		if holder.Definition == definition {
-			return holder
-		}
+	at := slices.IndexFunc(parts, func(one part.Part) bool { return one.Role == role })
+	if at < 0 {
+		t.Fatalf("the work has no %s part", role)
 	}
-	t.Fatalf("no %s block on the page", definition)
-	return block.Block{}
+	return parts[at].Content.(part.Prose).Text
 }
 
 func works(s *Service) *page.Service {

@@ -10,9 +10,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/character"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -94,13 +94,13 @@ func TestLorebookIsRead(t *testing.T) {
 	if parsed.Header.Blurb != "A compendium of events, factions and locations." {
 		t.Errorf("blurb = %q, want the book's description", parsed.Header.Blurb)
 	}
-	table := onlyEntryTable(t, parsed.Elements)
+	table := onlyEntryTable(t, parsed.Parts)
 	if len(table.Entries) != 2 {
 		t.Fatalf("read %d entries, want 2", len(table.Entries))
 	}
 	first := table.Entries[0]
 	if first.Name != "Story Timeline" || !first.Constant || !first.Enabled ||
-		first.Order != 100 || first.Position != block.AfterCharacter ||
+		first.Order != 100 || first.Position != part.AfterCharacter ||
 		!reflect.DeepEqual(first.Keys, []string{"Timeline", "2167"}) {
 		t.Errorf("first entry = %+v, want the book's own values", first)
 	}
@@ -132,7 +132,7 @@ func TestBadEntryFieldIsKept(t *testing.T) {
 			"not an entry at all"
 		]
 	}`)
-	table := onlyEntryTable(t, parsed.Elements)
+	table := onlyEntryTable(t, parsed.Parts)
 	if len(table.Entries) != 3 {
 		t.Fatalf("read %d entries, want all 3 kept", len(table.Entries))
 	}
@@ -182,7 +182,7 @@ func TestLorebookSurvivesRoundTrip(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, twoEntries)
 	written, err := Module{}.Write(context.Background(), format.ExportWork{
-		Type: Type, Header: parsed.Header, Elements: parsed.Elements,
+		Type: Type, Header: parsed.Header, Parts: parsed.Parts,
 		Preserved: parsed.Remainder,
 	})
 	if err != nil {
@@ -223,7 +223,7 @@ func TestLorebookSurvivesRoundTrip(t *testing.T) {
 	}
 
 	again := parse(t, string(written.Body))
-	before, after := onlyEntryTable(t, parsed.Elements), onlyEntryTable(t, again.Elements)
+	before, after := onlyEntryTable(t, parsed.Parts), onlyEntryTable(t, again.Parts)
 	for i := range before.Entries {
 		before.Entries[i].ID = uuid.Nil
 		after.Entries[i].ID = uuid.Nil
@@ -237,29 +237,29 @@ func TestLorebookLossesAreShown(t *testing.T) {
 	t.Parallel()
 	targets := testRegistry(t).OfferedFormats(format.CapabilitySubject{
 		Type: Type, OriginalFormat: ID,
-		Elements: []block.Element{
+		Parts: []part.Part{
 			{
-				ID: uuid.New(), Type: block.TypeEntryTable, Role: block.RoleLorebookEntries,
-				Content: block.EntryTable{Entries: []block.Entry{{Text: "kept"}}},
+				ID: uuid.New(), Type: part.TypeEntryTable, Role: part.RoleLorebookEntries,
+				Content: part.EntryTable{Entries: []part.Entry{{Text: "kept"}}},
 			},
 			{
-				ID: uuid.New(), Type: block.TypeImageSet, Role: block.RoleGallery,
-				Content: block.ImageSet{Images: []block.ImageItem{{MediaID: uuid.New()}}},
+				ID: uuid.New(), Type: part.TypeImageSet, Role: part.RoleGallery,
+				Content: part.ImageSet{Images: []part.ImageItem{{MediaID: uuid.New()}}},
 			},
 		},
 	})
 	if len(targets) != 1 || targets[0].Format != ID || !targets[0].Recommended {
 		t.Fatalf("offered %+v, want the lorebook format alone and recommended", targets)
 	}
-	verdicts := make(map[block.Role]format.Verdict)
+	verdicts := make(map[part.Role]format.Verdict)
 	for _, loss := range targets[0].Roles {
 		verdicts[loss.Role] = loss.Verdict
 	}
-	if verdicts[block.RoleLorebookEntries] != format.Carried {
-		t.Errorf("entries verdict = %q, want carried", verdicts[block.RoleLorebookEntries])
+	if verdicts[part.RoleLorebookEntries] != format.Carried {
+		t.Errorf("entries verdict = %q, want carried", verdicts[part.RoleLorebookEntries])
 	}
-	if verdicts[block.RoleGallery] != format.Dropped {
-		t.Errorf("gallery verdict = %q, want dropped", verdicts[block.RoleGallery])
+	if verdicts[part.RoleGallery] != format.Dropped {
+		t.Errorf("gallery verdict = %q, want dropped", verdicts[part.RoleGallery])
 	}
 }
 
@@ -291,20 +291,20 @@ func parse(t *testing.T, body string) format.Parsed {
 	return parsed
 }
 
-func onlyEntryTable(t *testing.T, elements []block.Element) block.EntryTable {
+func onlyEntryTable(t *testing.T, parts []part.Part) part.EntryTable {
 	t.Helper()
-	for _, element := range elements {
-		if element.Role != block.RoleLorebookEntries {
+	for _, element := range parts {
+		if element.Role != part.RoleLorebookEntries {
 			continue
 		}
-		table, ok := element.Content.(block.EntryTable)
+		table, ok := element.Content.(part.EntryTable)
 		if !ok {
 			t.Fatalf("the entries element holds %T", element.Content)
 		}
 		return table
 	}
-	t.Fatalf("no entries element in %+v", elements)
-	return block.EntryTable{}
+	t.Fatalf("no entries element in %+v", parts)
+	return part.EntryTable{}
 }
 
 func preserved(

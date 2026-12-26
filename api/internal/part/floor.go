@@ -1,6 +1,4 @@
-package block
-
-import "github.com/google/uuid"
+package part
 
 type Requirement struct {
 	ID     string
@@ -11,8 +9,7 @@ type Requirement struct {
 
 type Check struct {
 	Requirement
-	Met     bool
-	BlockID *uuid.UUID
+	Met bool
 }
 
 var contentFloors = map[string][]Requirement{
@@ -72,25 +69,15 @@ var contentFloors = map[string][]Requirement{
 	},
 }
 
-func ContentFloor(workType string, blocks []Block) []Check {
+func ContentFloor(workType string, parts []Part) []Check {
 	requirements := contentFloors[workType]
 	checks := make([]Check, 0, len(requirements))
 	for _, requirement := range requirements {
-		check := Check{Requirement: requirement}
-		for _, holder := range blocks {
-			for _, element := range holder.Elements {
-				if element.Role != requirement.Role {
-					continue
-				}
-				written := element.Content != nil && !element.Content.Empty()
-				if check.BlockID == nil || (written && !check.Met) {
-					id := holder.ID
-					check.BlockID = &id
-				}
-				check.Met = check.Met || written
-			}
-		}
-		checks = append(checks, check)
+		at := indexOf(parts, requirement.Role)
+		checks = append(checks, Check{
+			Requirement: requirement,
+			Met:         at >= 0 && parts[at].Content != nil && !parts[at].Content.Empty(),
+		})
 	}
 	return checks
 }

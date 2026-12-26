@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/book"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -30,12 +30,12 @@ func (Module) Write(_ context.Context, work format.ExportWork) (format.MainFile,
 	}, nil
 }
 
-func bookEntries(work format.ExportWork) []block.Entry {
-	content, ok := work.Content(block.RoleLorebookEntries)
+func bookEntries(work format.ExportWork) []part.Entry {
+	content, ok := work.Content(part.RoleLorebookEntries)
 	if !ok {
 		return nil
 	}
-	table, isTable := content.(block.EntryTable)
+	table, isTable := content.(part.EntryTable)
 	if !isTable {
 		return nil
 	}
@@ -44,7 +44,7 @@ func bookEntries(work format.ExportWork) []block.Entry {
 
 func restorePreserved(
 	body map[string]json.RawMessage,
-	entries []block.Entry,
+	entries []part.Entry,
 	rows []format.Remainder,
 ) error {
 	extensions := keys.Object(body[extensionsKey])

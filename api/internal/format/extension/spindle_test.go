@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -49,7 +49,7 @@ func TestSpindleManifestIsRead(t *testing.T) {
 			parsed.Remainder, parsed.Media)
 	}
 
-	granted := textsOf(t, parsed, block.RoleExtensionGrantedPermissions)
+	granted := textsOf(t, parsed, part.RoleExtensionGrantedPermissions)
 	if len(granted) != 2 || granted[0].Name != "ui_panels" || granted[1].Name != "a_future_permission" {
 		t.Fatalf("granted permissions = %+v, want ui_panels and the unknown one", granted)
 	}
@@ -59,18 +59,18 @@ func TestSpindleManifestIsRead(t *testing.T) {
 	if granted[1].Text == "" {
 		t.Error("an unknown permission has no words, so the element would read as empty")
 	}
-	approved := textsOf(t, parsed, block.RoleExtensionApprovedPermissions)
+	approved := textsOf(t, parsed, part.RoleExtensionApprovedPermissions)
 	if len(approved) != 2 || approved[0].Name != "generation" || approved[1].Name != "chats" {
 		t.Fatalf("approved permissions = %+v, want generation and chats", approved)
 	}
 
-	details := elementOf(t, parsed, block.RoleExtensionDetails).Content.(block.FieldList)
+	details := elementOf(t, parsed, part.RoleExtensionDetails).Content.(part.FieldList)
 	if len(details.Fields) != 2 ||
 		details.Fields[0].Name != "Version" || details.Fields[0].Value != "2.0.0" ||
 		details.Fields[1].Name != "Minimum Lumiverse version" || details.Fields[1].Value != "0.1.0" {
 		t.Errorf("details = %+v", details.Fields)
 	}
-	links := elementOf(t, parsed, block.RoleExtensionLinks).Content.(block.LinkList)
+	links := elementOf(t, parsed, part.RoleExtensionLinks).Content.(part.LinkList)
 	if len(links.Links) != 2 ||
 		links.Links[0].Label != "Repository" || links.Links[0].URL != "https://github.com/example/quiet_toolbox" ||
 		links.Links[1].Label != "Homepage" || links.Links[1].URL != "https://example.com/quiet-toolbox" {
@@ -204,20 +204,20 @@ func withManifest(old, replacement string) map[string]string {
 	}
 }
 
-func textsOf(t *testing.T, parsed format.Parsed, role block.Role) []block.TextItem {
+func textsOf(t *testing.T, parsed format.Parsed, role part.Role) []part.TextItem {
 	t.Helper()
-	return elementOf(t, parsed, role).Content.(block.TextSet).Texts
+	return elementOf(t, parsed, role).Content.(part.TextSet).Texts
 }
 
-func elementOf(t *testing.T, parsed format.Parsed, role block.Role) block.Element {
+func elementOf(t *testing.T, parsed format.Parsed, role part.Role) part.Part {
 	t.Helper()
-	for _, element := range parsed.Elements {
+	for _, element := range parsed.Parts {
 		if element.Role == role {
 			return element
 		}
 	}
-	t.Fatalf("no %s element in %+v", role, parsed.Elements)
-	return block.Element{}
+	t.Fatalf("no %s element in %+v", role, parsed.Parts)
+	return part.Part{}
 }
 
 func parseSpindle(t *testing.T, data []byte) format.Parsed {

@@ -10,9 +10,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/media"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -48,19 +48,19 @@ func declaration(id string) format.Declaration {
 			Path: []string{"spec"}, Values: []string{V3},
 		}}
 	}
-	roles := make(map[block.Role]format.DirectionalRoleSupport)
-	for _, role := range []block.Role{
-		block.RoleDescription, block.RolePersonality, block.RoleScenario,
-		block.RoleGroupGreetings, block.RoleSystemPrompt,
-		block.RolePostHistoryInstructions, block.RoleCreatorNotes,
-		block.RoleLorebookEntries, block.RoleGallery, block.RoleExpressions,
+	roles := make(map[part.Role]format.DirectionalRoleSupport)
+	for _, role := range []part.Role{
+		part.RoleDescription, part.RolePersonality, part.RoleScenario,
+		part.RoleGroupGreetings, part.RoleSystemPrompt,
+		part.RolePostHistoryInstructions, part.RoleCreatorNotes,
+		part.RoleLorebookEntries, part.RoleGallery, part.RoleExpressions,
 	} {
 		roles[role] = format.DirectionalRoleSupport{
 			Read:  format.RoleSupport{Grade: format.SupportFull},
 			Write: format.RoleSupport{Grade: format.SupportFull},
 		}
 	}
-	roles[block.RoleGreetings] = format.DirectionalRoleSupport{
+	roles[part.RoleGreetings] = format.DirectionalRoleSupport{
 		Read: format.RoleSupport{Grade: format.SupportFull},
 		Write: format.RoleSupport{
 			Grade: format.SupportPartial,
@@ -70,7 +70,7 @@ func declaration(id string) format.Declaration {
 			},
 		},
 	}
-	roles[block.RoleExampleDialogue] = format.DirectionalRoleSupport{
+	roles[part.RoleExampleDialogue] = format.DirectionalRoleSupport{
 		Read: format.RoleSupport{Grade: format.SupportFull},
 		Write: format.RoleSupport{
 			Grade: format.SupportPartial,
@@ -81,8 +81,8 @@ func declaration(id string) format.Declaration {
 		},
 	}
 	if id == V2 {
-		for _, role := range []block.Role{
-			block.RoleGroupGreetings, block.RoleGallery, block.RoleExpressions,
+		for _, role := range []part.Role{
+			part.RoleGroupGreetings, part.RoleGallery, part.RoleExpressions,
 		} {
 			roles[role] = format.DirectionalRoleSupport{
 				Read:  format.RoleSupport{Grade: format.SupportNone},
@@ -91,7 +91,7 @@ func declaration(id string) format.Declaration {
 		}
 	}
 	if id == V3 {
-		for _, role := range []block.Role{block.RoleGallery, block.RoleExpressions} {
+		for _, role := range []part.Role{part.RoleGallery, part.RoleExpressions} {
 			roles[role] = format.DirectionalRoleSupport{
 				Read:  format.RoleSupport{Grade: format.SupportNone},
 				Write: format.RoleSupport{Grade: format.SupportFull},
@@ -99,16 +99,16 @@ func declaration(id string) format.Declaration {
 		}
 	}
 	if id != V2 {
-		expressions := roles[block.RoleExpressions]
+		expressions := roles[part.RoleExpressions]
 		expressions.Write.Grade = format.SupportPartial
 		expressions.Write.Condition = &format.ContentCondition{
 			Description: "an expression with no name, because apps match each expression to a mood by its name",
 			Matches:     hasUnnamedImage,
 		}
-		roles[block.RoleExpressions] = expressions
+		roles[part.RoleExpressions] = expressions
 	}
 	if id == V3 {
-		for _, role := range []block.Role{block.RoleGallery, block.RoleExpressions} {
+		for _, role := range []part.Role{part.RoleGallery, part.RoleExpressions} {
 			pictures := roles[role]
 			pictures.Write.Destination = "Written into the card itself."
 			pictures.Write.ShownBy = []string{"risu"}
@@ -135,8 +135,8 @@ func declaration(id string) format.Declaration {
 		Direction:   format.Direction{Read: true, Write: true},
 		Recognition: recognition, Roles: roles, Header: header, WritesCover: true,
 		Limits: format.ContentLimits{
-			PayloadBytes: block.MaxPayloadBytes, CollectionItems: block.MaxCollectionItems,
-			ItemBytes: block.MaxItemBytes, ArchiveFiles: format.MaxArchiveFiles,
+			PayloadBytes: part.MaxPayloadBytes, CollectionItems: part.MaxCollectionItems,
+			ItemBytes: part.MaxItemBytes, ArchiveFiles: format.MaxArchiveFiles,
 		},
 		ConsumedKeys: consumedKeys,
 		Boilerplate: []format.Boilerplate{
@@ -201,7 +201,7 @@ func (c card) parsed(formatID string, pictures []format.Media) (format.Parsed, e
 		}
 	}
 	book := c.lorebook()
-	elements := c.elements(formatID, book)
+	parts := c.parts(formatID, book)
 	return format.Parsed{
 		Type:      Type,
 		Format:    formatID,
@@ -213,15 +213,15 @@ func (c card) parsed(formatID string, pictures []format.Media) (format.Parsed, e
 			WorkVersion:    c.text("character_version"),
 			CreditedAuthor: c.text("creator"), Nickname: c.text("nickname"),
 		},
-		Elements:  elements,
-		Remainder: c.remainder(formatID, book, elements),
+		Parts:     parts,
+		Remainder: c.remainder(formatID, book, parts),
 	}, nil
 }
 
 func (c card) remainder(
 	formatID string,
 	book lorebook,
-	elements []block.Element,
+	parts []part.Part,
 ) []format.Remainder {
 	consumed := c.consumed(formatID, book)
 	extensions := c.extensions()
@@ -247,7 +247,7 @@ func (c card) remainder(
 
 	if consumed[bookKey] {
 		delete(extensions, bookKey)
-		remainder = append(remainder, book.preserved(elements)...)
+		remainder = append(remainder, book.preserved(parts)...)
 	}
 	for _, namespace := range slices.Sorted(maps.Keys(extensions)) {
 		remainder = append(remainder, format.Remainder{
@@ -281,64 +281,64 @@ func (c card) consumed(formatID string, book lorebook) map[string]bool {
 	return consumed
 }
 
-func (c card) elements(formatID string, book lorebook) []block.Element {
-	elements := []block.Element{
-		{Type: block.TypeProse, Role: block.RoleDescription, Content: block.Prose{Text: c.text("description")}},
-		{Type: block.TypeProse, Role: block.RolePersonality, Content: block.Prose{Text: c.text("personality")}},
-		{Type: block.TypeProse, Role: block.RoleScenario, Content: block.Prose{Text: c.text("scenario")}},
-		{Type: block.TypeTextSet, Role: block.RoleGreetings, Content: block.TextSet{Texts: c.greetings("first_mes", "alternate_greetings")}},
-		{Type: block.TypeDialogueSample, Role: block.RoleExampleDialogue, Content: block.DialogueSample{Turns: dialogueTurns(c.text("mes_example"))}},
+func (c card) parts(formatID string, book lorebook) []part.Part {
+	parts := []part.Part{
+		{Type: part.TypeProse, Role: part.RoleDescription, Content: part.Prose{Text: c.text("description")}},
+		{Type: part.TypeProse, Role: part.RolePersonality, Content: part.Prose{Text: c.text("personality")}},
+		{Type: part.TypeProse, Role: part.RoleScenario, Content: part.Prose{Text: c.text("scenario")}},
+		{Type: part.TypeTextSet, Role: part.RoleGreetings, Content: part.TextSet{Texts: c.greetings("first_mes", "alternate_greetings")}},
+		{Type: part.TypeDialogueSample, Role: part.RoleExampleDialogue, Content: part.DialogueSample{Turns: dialogueTurns(c.text("mes_example"))}},
 	}
 	optionalProse := []struct {
 		field string
-		role  block.Role
+		role  part.Role
 	}{
-		{"system_prompt", block.RoleSystemPrompt},
-		{"post_history_instructions", block.RolePostHistoryInstructions},
-		{"creator_notes", block.RoleCreatorNotes},
+		{"system_prompt", part.RoleSystemPrompt},
+		{"post_history_instructions", part.RolePostHistoryInstructions},
+		{"creator_notes", part.RoleCreatorNotes},
 	}
 	for _, item := range optionalProse {
 		if text := c.text(item.field); text != "" {
-			elements = append(elements, block.Element{
-				Type: block.TypeProse, Role: item.role, Content: block.Prose{Text: text},
+			parts = append(parts, part.Part{
+				Type: part.TypeProse, Role: item.role, Content: part.Prose{Text: text},
 			})
 		}
 	}
 	if greetings := c.greetings("", "group_only_greetings"); formatID != V2 && len(greetings) > 0 {
-		elements = append(elements, block.Element{
-			Type: block.TypeTextSet, Role: block.RoleGroupGreetings,
-			Content: block.TextSet{Texts: greetings},
+		parts = append(parts, part.Part{
+			Type: part.TypeTextSet, Role: part.RoleGroupGreetings,
+			Content: part.TextSet{Texts: greetings},
 		})
 	}
 	if book.found {
-		elements = append(elements, block.Element{
-			Type: block.TypeEntryTable, Role: block.RoleLorebookEntries, Content: book.table,
+		parts = append(parts, part.Part{
+			Type: part.TypeEntryTable, Role: part.RoleLorebookEntries, Content: book.table,
 		})
 	}
-	for i := range elements {
-		elements[i].ID = uuid.New()
+	for i := range parts {
+		parts[i].ID = uuid.New()
 	}
-	return elements
+	return parts
 }
 
-func (c card) greetings(primary, alternates string) []block.TextItem {
-	items := make([]block.TextItem, 0)
+func (c card) greetings(primary, alternates string) []part.TextItem {
+	items := make([]part.TextItem, 0)
 	if primary != "" {
-		items = append(items, block.TextItem{ID: block.NewItemID(), Text: c.text(primary)})
+		items = append(items, part.TextItem{ID: part.NewItemID(), Text: c.text(primary)})
 	}
 	var values []string
 	if raw, ok := c.fields[alternates]; ok {
 		_ = json.Unmarshal(raw, &values)
 	}
 	for _, value := range values {
-		items = append(items, block.TextItem{ID: block.NewItemID(), Text: value})
+		items = append(items, part.TextItem{ID: part.NewItemID(), Text: value})
 	}
 	return items
 }
 
-func dialogueTurns(sample string) []block.DialogueTurn {
+func dialogueTurns(sample string) []part.DialogueTurn {
 	lines := strings.Split(strings.ReplaceAll(sample, "\r\n", "\n"), "\n")
-	turns := make([]block.DialogueTurn, 0, len(lines))
+	turns := make([]part.DialogueTurn, 0, len(lines))
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" || line == "<START>" {
@@ -349,8 +349,8 @@ func dialogueTurns(sample string) []block.DialogueTurn {
 			speaker = ""
 			text = line
 		}
-		turns = append(turns, block.DialogueTurn{
-			ID:      block.NewItemID(),
+		turns = append(turns, part.DialogueTurn{
+			ID:      part.NewItemID(),
 			Speaker: strings.TrimSpace(speaker), Text: strings.TrimSpace(text),
 		})
 	}
@@ -442,8 +442,8 @@ func Modules() []format.Reader {
 	return []format.Reader{CCv2Module{}, CCv3Module{}, CharXModule{}}
 }
 
-func hasNamedText(content block.Content) bool {
-	set, ok := content.(block.TextSet)
+func hasNamedText(content part.Content) bool {
+	set, ok := content.(part.TextSet)
 	if !ok {
 		return false
 	}
@@ -455,15 +455,15 @@ func hasNamedText(content block.Content) bool {
 	return false
 }
 
-func hasUnnamedImage(content block.Content) bool {
-	set, ok := content.(block.ImageSet)
-	return ok && slices.ContainsFunc(set.Images, func(image block.ImageItem) bool {
+func hasUnnamedImage(content part.Content) bool {
+	set, ok := content.(part.ImageSet)
+	return ok && slices.ContainsFunc(set.Images, func(image part.ImageItem) bool {
 		return strings.TrimSpace(image.Name) == ""
 	})
 }
 
-func hasMultilineTurn(content block.Content) bool {
-	sample, ok := content.(block.DialogueSample)
+func hasMultilineTurn(content part.Content) bool {
+	sample, ok := content.(part.DialogueSample)
 	if !ok {
 		return false
 	}

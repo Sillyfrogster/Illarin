@@ -14,9 +14,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/media"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -40,49 +40,49 @@ func TestCardFieldsAreRead(t *testing.T) {
 		parsed.Header.WorkVersion != "main" || parsed.Header.CreditedAuthor != "A. Writer" {
 		t.Fatalf("header = %+v", parsed.Header)
 	}
-	want := map[block.Role]block.Content{
-		block.RoleDescription:             block.Prose{Text: "Keeps the quiet archive."},
-		block.RolePersonality:             block.Prose{Text: "Patient"},
-		block.RoleScenario:                block.Prose{Text: "After closing"},
-		block.RoleSystemPrompt:            block.Prose{Text: "Stay in character."},
-		block.RolePostHistoryInstructions: block.Prose{Text: "Answer softly."},
-		block.RoleCreatorNotes:            block.Prose{Text: "Made for quiet scenes."},
+	want := map[part.Role]part.Content{
+		part.RoleDescription:             part.Prose{Text: "Keeps the quiet archive."},
+		part.RolePersonality:             part.Prose{Text: "Patient"},
+		part.RoleScenario:                part.Prose{Text: "After closing"},
+		part.RoleSystemPrompt:            part.Prose{Text: "Stay in character."},
+		part.RolePostHistoryInstructions: part.Prose{Text: "Answer softly."},
+		part.RoleCreatorNotes:            part.Prose{Text: "Made for quiet scenes."},
 	}
 	for role, content := range want {
-		got, ok := elementContent(parsed.Elements, role)
+		got, ok := elementContent(parsed.Parts, role)
 		if !ok {
-			t.Errorf("no %s element in %+v", role, parsed.Elements)
+			t.Errorf("no %s element in %+v", role, parsed.Parts)
 			continue
 		}
 		if !reflect.DeepEqual(got, content) {
 			t.Errorf("%s content = %#v, want %#v", role, got, content)
 		}
 	}
-	wantTexts := map[block.Role][]string{
-		block.RoleGreetings:      {"Welcome back.", "You found me."},
-		block.RoleGroupGreetings: {"All of you made it."},
+	wantTexts := map[part.Role][]string{
+		part.RoleGreetings:      {"Welcome back.", "You found me."},
+		part.RoleGroupGreetings: {"All of you made it."},
 	}
 	for role, texts := range wantTexts {
-		got, ok := elementContent(parsed.Elements, role)
+		got, ok := elementContent(parsed.Parts, role)
 		if !ok {
-			t.Errorf("no %s element in %+v", role, parsed.Elements)
+			t.Errorf("no %s element in %+v", role, parsed.Parts)
 			continue
 		}
 		read := make([]string, 0, len(texts))
-		for _, item := range got.(block.TextSet).Texts {
+		for _, item := range got.(part.TextSet).Texts {
 			read = append(read, item.Text)
 		}
 		if !slices.Equal(read, texts) {
 			t.Errorf("%s texts = %v, want %v", role, read, texts)
 		}
 	}
-	if _, ok := elementContent(parsed.Elements, block.RoleExampleDialogue); !ok {
+	if _, ok := elementContent(parsed.Parts, part.RoleExampleDialogue); !ok {
 		t.Error("no example_dialogue element")
 	}
 }
 
-func elementContent(elements []block.Element, role block.Role) (block.Content, bool) {
-	for _, element := range elements {
+func elementContent(parts []part.Part, role part.Role) (part.Content, bool) {
+	for _, element := range parts {
 		if element.Role == role {
 			return element.Content, true
 		}
@@ -156,7 +156,7 @@ func TestV2CardKeepsV3Fields(t *testing.T) {
 			"assets":[{"type":"emotion","uri":"remote://happy","name":"happy"}]}
 	}`)
 	parsed := resolveAndParse(t, file)
-	if _, ok := elementContent(parsed.Elements, block.RoleGroupGreetings); ok {
+	if _, ok := elementContent(parsed.Parts, part.RoleGroupGreetings); ok {
 		t.Error("CCv2 materialized a V3-only group greeting")
 	}
 	if len(parsed.Remainder) != 1 ||
@@ -209,7 +209,7 @@ func TestBadOptionalFieldIsKept(t *testing.T) {
 		}
 	}`)
 	parsed := resolveAndParse(t, file)
-	if _, ok := elementContent(parsed.Elements, block.RoleCreatorNotes); ok {
+	if _, ok := elementContent(parsed.Parts, part.RoleCreatorNotes); ok {
 		t.Error("the unreadable creator notes became an element")
 	}
 	if len(parsed.Remainder) != 1 || parsed.Remainder[0].Namespace != "card" ||
@@ -242,11 +242,11 @@ func TestBadLorebookValuesAreKept(t *testing.T) {
 		t.Fatalf("marshal card: %v", err)
 	}
 	parsed := resolveAndParse(t, jsonCard(t, string(body)))
-	content, ok := elementContent(parsed.Elements, block.RoleLorebookEntries)
+	content, ok := elementContent(parsed.Parts, part.RoleLorebookEntries)
 	if !ok {
 		t.Fatal("the readable lorebook did not become an element")
 	}
-	book := content.(block.EntryTable)
+	book := content.(part.EntryTable)
 	if len(book.Entries) != 285 {
 		t.Fatalf("entries = %d, want all 285", len(book.Entries))
 	}
@@ -421,13 +421,13 @@ func TestCharXPicturesFindTheirPlace(t *testing.T) {
 	want := []struct {
 		role  media.Role
 		name  string
-		place block.Role
+		place part.Role
 	}{
 		{media.Avatar, "main", ""},
-		{media.Gallery, "At the door", block.RoleGallery},
-		{media.Expression, "happy", block.RoleExpressions},
-		{media.Gallery, "On the stair", block.RoleGallery},
-		{media.Gallery, "", block.RoleGallery},
+		{media.Gallery, "At the door", part.RoleGallery},
+		{media.Expression, "happy", part.RoleExpressions},
+		{media.Gallery, "On the stair", part.RoleGallery},
+		{media.Gallery, "", part.RoleGallery},
 	}
 	if len(parsed.Media) != len(want) {
 		t.Fatalf("media = %+v, want %d pictures", parsed.Media, len(want))
@@ -435,9 +435,9 @@ func TestCharXPicturesFindTheirPlace(t *testing.T) {
 	for i, expected := range want {
 		got := parsed.Media[i]
 		if got.Role != expected.role || got.Name != expected.name ||
-			got.ElementRole != expected.place {
+			got.PartRole != expected.place {
 			t.Errorf("media %d = role %q name %q element %q, want %q %q %q",
-				i, got.Role, got.Name, got.ElementRole,
+				i, got.Role, got.Name, got.PartRole,
 				expected.role, expected.name, expected.place)
 		}
 	}
@@ -467,8 +467,8 @@ func TestUnlistedPicturesAreFound(t *testing.T) {
 			t.Errorf("media %d role = %q, want %q", i, parsed.Media[i].Role, role)
 		}
 	}
-	if parsed.Media[2].ElementRole != block.RoleGallery {
-		t.Errorf("an image under works/other went to %q", parsed.Media[2].ElementRole)
+	if parsed.Media[2].PartRole != part.RoleGallery {
+		t.Errorf("an image under works/other went to %q", parsed.Media[2].PartRole)
 	}
 }
 
@@ -486,7 +486,7 @@ func TestLumiverseExpressionsAreRead(t *testing.T) {
 	parsed := resolveAndParse(t, file)
 	got := make(map[string]string)
 	for _, picture := range parsed.Media {
-		got[string(picture.ElementRole)+":"+picture.Name] = string(picture.Role)
+		got[string(picture.PartRole)+":"+picture.Name] = string(picture.Role)
 	}
 	want := map[string]string{
 		"expressions:happy": "expression", "expressions:Ana/sad": "expression", "gallery:": "gallery",

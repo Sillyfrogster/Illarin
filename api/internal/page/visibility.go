@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -95,14 +95,14 @@ func (s *Service) Publish(
 		visibility = *chosen
 	}
 
-	blocks, err := block.ReadWorking(ctx, tx, workID)
+	parts, err := part.ReadWorking(ctx, tx, workID)
 	if err != nil {
 		return nil, err
 	}
-	if err := work.DropUnownedPreservedData(ctx, tx, workID, blocks); err != nil {
+	if err := work.DropUnownedPreservedData(ctx, tx, workID, parts); err != nil {
 		return nil, err
 	}
-	items, err := s.works.CandidateReadiness(ctx, tx, workID, workType, name, isNSFW, blocks)
+	items, err := s.works.CandidateReadiness(ctx, tx, workID, workType, name, isNSFW, parts)
 	if err != nil {
 		return nil, err
 	}

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/book"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -40,16 +40,16 @@ func (Module) Declaration() format.Declaration {
 			Containers: []format.Container{format.JSON},
 			Required:   map[string]format.ValueType{entriesKey: format.ValueArray},
 		}},
-		Roles: map[block.Role]format.DirectionalRoleSupport{
-			block.RoleLorebookEntries: {
+		Roles: map[part.Role]format.DirectionalRoleSupport{
+			part.RoleLorebookEntries: {
 				Read:  format.RoleSupport{Grade: format.SupportFull},
 				Write: format.RoleSupport{Grade: format.SupportFull},
 			},
-			block.RoleGallery: {
+			part.RoleGallery: {
 				Read:  format.RoleSupport{Grade: format.SupportNone},
 				Write: format.RoleSupport{Grade: format.SupportNone},
 			},
-			block.RoleCreatorNotes: {
+			part.RoleCreatorNotes: {
 				Read:  format.RoleSupport{Grade: format.SupportNone},
 				Write: format.RoleSupport{Grade: format.SupportNone},
 			},
@@ -57,8 +57,8 @@ func (Module) Declaration() format.Declaration {
 		Header: []format.HeaderField{format.HeaderName},
 		Slots:  nil,
 		Limits: format.ContentLimits{
-			PayloadBytes: block.MaxPayloadBytes, CollectionItems: block.MaxCollectionItems,
-			ItemBytes: block.MaxItemBytes,
+			PayloadBytes: part.MaxPayloadBytes, CollectionItems: part.MaxCollectionItems,
+			ItemBytes: part.MaxItemBytes,
 		},
 		ConsumedKeys: []string{entriesKey, "name"},
 		Boilerplate:  nil,
@@ -94,9 +94,9 @@ func (m Module) Parse(
 	delete(source, entriesKey)
 
 	entries, entryFields := book.Read(entryPayloads)
-	element := block.Element{
-		ID: uuid.New(), Type: block.TypeEntryTable, Role: block.RoleLorebookEntries,
-		Content: block.EntryTable{Entries: entries},
+	element := part.Part{
+		ID: uuid.New(), Type: part.TypeEntryTable, Role: part.RoleLorebookEntries,
+		Content: part.EntryTable{Entries: entries},
 	}
 
 	name, named := text(source, "name")
@@ -107,14 +107,14 @@ func (m Module) Parse(
 	return format.Parsed{
 		Type: Type, Format: ID,
 		Header:    format.Header{Name: strings.TrimSpace(name), Blurb: seeded},
-		Elements:  []block.Element{element},
+		Parts:     []part.Part{element},
 		Remainder: remainder(source, entries, entryFields),
 	}, nil
 }
 
 func remainder(
 	source map[string]json.RawMessage,
-	entries []block.Entry,
+	entries []part.Entry,
 	entryFields map[uuid.UUID]json.RawMessage,
 ) []format.Remainder {
 	extensions := make(map[string]json.RawMessage)

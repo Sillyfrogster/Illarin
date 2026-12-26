@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -32,32 +32,29 @@ func (s *Service) workDigest(ctx context.Context, tx pgx.Tx, version FullVersion
 	if err := digestDetails(ctx, tx, version, whole); err != nil {
 		return versionDigest{}, err
 	}
-	for _, holder := range version.Blocks {
-		fmt.Fprintf(whole, "page\x00%s\x00%t\n", holder.Definition, holder.Hidden)
-		for _, element := range holder.Elements {
-			if element.Content == nil || element.Content.Empty() {
-				continue
+	for _, element := range version.Parts {
+		if element.Content == nil || element.Content.Empty() {
+			continue
+		}
+		options, err := json.Marshal(element.Options)
+		if err != nil {
+			return versionDigest{}, err
+		}
+		if prompts, ok := element.Content.(part.PromptList); ok {
+			for _, fragment := range prompts.Fragments {
+				if fragment.Private {
+					fmt.Fprintf(whole, "private\x00%s\n", fragment.ID)
+				}
 			}
-			options, err := json.Marshal(element.Options)
+		}
+		if element.Role == part.RoleCreatorNotes {
+			notes, err := element.ContentJSON()
 			if err != nil {
 				return versionDigest{}, err
 			}
-			if prompts, ok := element.Content.(block.PromptList); ok {
-				for _, fragment := range prompts.Fragments {
-					if fragment.Private {
-						fmt.Fprintf(whole, "private\x00%s\n", fragment.ID)
-					}
-				}
-			}
-			if element.Role == block.RoleCreatorNotes {
-				notes, err := element.ContentJSON()
-				if err != nil {
-					return versionDigest{}, err
-				}
-				fmt.Fprintf(whole, "notes\x00%s\n", notes)
-			}
-			fmt.Fprintf(whole, "display\x00%s\x00%s\x00%s\n", element.Type, element.Role, options)
+			fmt.Fprintf(whole, "notes\x00%s\n", notes)
 		}
+		fmt.Fprintf(whole, "part\x00%s\x00%t\x00%s\n", element.Role, element.Hidden, options)
 	}
 	return versionDigest{content: content, whole: hex.EncodeToString(whole.Sum(nil))}, nil
 }
@@ -114,7 +111,7 @@ func (s *Service) DraftedChanges(ctx context.Context, tx pgx.Tx, workID uuid.UUI
 		if err != nil {
 			return Drafted{}, err
 		}
-		if err := private.RestorePrompts(ctx, tx, version.ID, version.Blocks); err != nil {
+		if err := private.RestorePrompts(ctx, tx, version.ID, version.Parts); err != nil {
 			return Drafted{}, err
 		}
 		if digests[i], err = s.workDigest(ctx, tx, version); err != nil {

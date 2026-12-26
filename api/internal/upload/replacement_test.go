@@ -6,9 +6,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 )
 
@@ -17,11 +17,11 @@ func TestReplacementWaitsForAccept(t *testing.T) {
 	parsed := format.Parsed{
 		Type: "character", Format: "replacing",
 		Header: format.Header{Name: "Wren"},
-		Elements: []block.Element{{
-			Type: block.TypeProse, Role: block.RoleDescription, Content: block.Prose{Text: "Before"},
+		Parts: []part.Part{{
+			Type: part.TypeProse, Role: part.RoleDescription, Content: part.Prose{Text: "Before"},
 		}, {
-			Type: block.TypeTextSet, Role: block.RoleGreetings,
-			Content: block.TextSet{Texts: []block.TextItem{{ID: block.NewItemID(), Text: "Hello"}}},
+			Type: part.TypeTextSet, Role: part.RoleGreetings,
+			Content: part.TextSet{Texts: []part.TextItem{{ID: part.NewItemID(), Text: "Hello"}}},
 		}},
 	}
 	svc, _ := newTestServiceWithRegistry(t, registryWithModule(t, replacingModule{parsed: &parsed}))
@@ -29,7 +29,7 @@ func TestReplacementWaitsForAccept(t *testing.T) {
 	created := uploadOne(t, svc, owner, "wren.json", []byte(`{"payload":true}`))
 	publishImported(t, svc, owner, created)
 
-	parsed.Elements[0].Content = block.Prose{Text: "After"}
+	parsed.Parts[0].Content = part.Prose{Text: "After"}
 	candidate := currentCandidate(t, svc, created.ID)
 	preview := stageReplacementFile(t, svc, owner, created.ID)
 	if preview.Status != UploadPreview || preview.Preview == nil {
@@ -39,7 +39,7 @@ func TestReplacementWaitsForAccept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text := blockFor(t, public.Blocks, block.CharacterCore).Elements[0].Content.(block.Prose).Text; text != "Before" {
+	if text := proseIn(t, public.Parts, part.RoleDescription); text != "Before" {
 		t.Fatalf("published description = %q, want Before", text)
 	}
 	accepted, err := svc.AcceptReplacement(context.Background(), owner, created.ID, preview.ID, candidate, nil, false)
@@ -53,23 +53,23 @@ func TestReplacementWaitsForAccept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text := blockFor(t, working.Blocks, block.CharacterCore).Elements[0].Content.(block.Prose).Text; text != "After" {
+	if text := proseIn(t, working.Parts, part.RoleDescription); text != "After" {
 		t.Fatalf("working description = %q, want After", text)
 	}
 }
 
 func TestReplacementKeepsGreetingIDs(t *testing.T) {
 	t.Parallel()
-	greetings := func(texts ...string) []block.Element {
-		items := make([]block.TextItem, len(texts))
+	greetings := func(texts ...string) []part.Part {
+		items := make([]part.TextItem, len(texts))
 		for index, text := range texts {
-			items[index] = block.TextItem{ID: block.NewItemID(), Text: text}
+			items[index] = part.TextItem{ID: part.NewItemID(), Text: text}
 		}
-		return []block.Element{{Type: block.TypeTextSet, Role: block.RoleGreetings, Content: block.TextSet{Texts: items}}}
+		return []part.Part{{Type: part.TypeTextSet, Role: part.RoleGreetings, Content: part.TextSet{Texts: items}}}
 	}
 	parsed := format.Parsed{
 		Type: "character", Format: "replacing", Header: format.Header{Name: "Wren"},
-		Elements: greetings("The door opens.", "Rain hits the old window.", "She waves."),
+		Parts: greetings("The door opens.", "Rain hits the old window.", "She waves."),
 	}
 	svc, _ := newTestServiceWithRegistry(t, registryWithModule(t, replacingModule{parsed: &parsed}))
 	owner := originalFileOwner(t, svc, "greeting.owner")
@@ -80,8 +80,8 @@ func TestReplacementKeepsGreetingIDs(t *testing.T) {
 			t.Fatal(err)
 		}
 		ids := map[string]string{}
-		for _, element := range block.Elements(working.Blocks) {
-			if set, ok := element.Content.(block.TextSet); ok && element.Role == block.RoleGreetings {
+		for _, element := range working.Parts {
+			if set, ok := element.Content.(part.TextSet); ok && element.Role == part.RoleGreetings {
 				for _, item := range set.Texts {
 					ids[item.Text] = item.ID.String()
 				}
@@ -91,7 +91,7 @@ func TestReplacementKeepsGreetingIDs(t *testing.T) {
 	}
 	before := held()
 
-	parsed.Elements = greetings("A brand new start.", "She waves.", "Rain hits the old, cracked window.", "The door opens.")
+	parsed.Parts = greetings("A brand new start.", "She waves.", "Rain hits the old, cracked window.", "The door opens.")
 	preview := stageReplacementFile(t, svc, owner, created.ID)
 	if _, err := svc.AcceptReplacement(context.Background(), owner, created.ID, preview.ID, currentCandidate(t, svc, created.ID), nil, false); err != nil {
 		t.Fatal(err)
@@ -116,7 +116,7 @@ func TestStaleReplacementRefused(t *testing.T) {
 	t.Parallel()
 	parsed := format.Parsed{
 		Type: "character", Format: "replacing", Header: format.Header{Name: "Wren"},
-		Elements: []block.Element{{Type: block.TypeProse, Role: block.RoleDescription, Content: block.Prose{Text: "Before"}}},
+		Parts: []part.Part{{Type: part.TypeProse, Role: part.RoleDescription, Content: part.Prose{Text: "Before"}}},
 	}
 	svc, _ := newTestServiceWithRegistry(t, registryWithModule(t, replacingModule{parsed: &parsed}))
 	owner := originalFileOwner(t, svc, "stale.preview.owner")
@@ -140,18 +140,18 @@ func TestLostContentNeedsChoice(t *testing.T) {
 	t.Parallel()
 	parsed := format.Parsed{
 		Type: "character", Format: "replacing", Header: format.Header{Name: "Wren"},
-		Elements: []block.Element{
-			{Type: block.TypeProse, Role: block.RoleDescription, Content: block.Prose{Text: "Before"}},
-			{Type: block.TypeProse, Role: block.RolePersonality, Content: block.Prose{Text: "Patient"}},
+		Parts: []part.Part{
+			{Type: part.TypeProse, Role: part.RoleDescription, Content: part.Prose{Text: "Before"}},
+			{Type: part.TypeProse, Role: part.RolePersonality, Content: part.Prose{Text: "Patient"}},
 		},
 	}
 	svc, _ := newTestServiceWithRegistry(t, registryWithModule(t, replacingModule{parsed: &parsed}))
 	owner := originalFileOwner(t, svc, "unrepresentable.preview.owner")
 	created := uploadOne(t, svc, owner, "wren.json", []byte(`{"payload":true}`))
-	parsed.Elements = parsed.Elements[:1]
+	parsed.Parts = parsed.Parts[:1]
 	candidate := currentCandidate(t, svc, created.ID)
 	preview := stageReplacementFile(t, svc, owner, created.ID)
-	if !slices.Contains(preview.Preview.Unrepresentable, string(block.RolePersonality)) {
+	if !slices.Contains(preview.Preview.Unrepresentable, string(part.RolePersonality)) {
 		t.Fatalf("unrepresentable content = %+v", preview.Preview)
 	}
 	if _, err := svc.AcceptReplacement(context.Background(), owner, created.ID, preview.ID, candidate, nil, false); !errors.Is(err, ErrReplacementDecision) {
@@ -168,30 +168,21 @@ func TestLostContentNeedsChoice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !hasRole(blockFor(t, working.Blocks, block.CharacterCore).Elements, block.RolePersonality) {
-		t.Fatal("kept personality disappeared from the candidate")
+	if text := proseIn(t, working.Parts, part.RolePersonality); text != "Patient" {
+		t.Fatalf("the kept personality reads %q", text)
 	}
-}
-
-func hasRole(elements []block.Element, role block.Role) bool {
-	for _, element := range elements {
-		if element.Role == role {
-			return true
-		}
-	}
-	return false
 }
 
 func TestCancelledReplacementDoesNothing(t *testing.T) {
 	t.Parallel()
 	parsed := format.Parsed{
 		Type: "character", Format: "replacing", Header: format.Header{Name: "Wren"},
-		Elements: []block.Element{{Type: block.TypeProse, Role: block.RoleDescription, Content: block.Prose{Text: "Before"}}},
+		Parts: []part.Part{{Type: part.TypeProse, Role: part.RoleDescription, Content: part.Prose{Text: "Before"}}},
 	}
 	svc, _ := newTestServiceWithRegistry(t, registryWithModule(t, replacingModule{parsed: &parsed}))
 	owner := originalFileOwner(t, svc, "cancel.preview.owner")
 	created := uploadOne(t, svc, owner, "wren.json", []byte(`{"payload":true}`))
-	parsed.Elements[0].Content = block.Prose{Text: "After"}
+	parsed.Parts[0].Content = part.Prose{Text: "After"}
 	operation := stageReplacementFile(t, svc, owner, created.ID)
 	if err := svc.CancelReplacement(context.Background(), owner, created.ID, operation.ID); err != nil {
 		t.Fatal(err)
@@ -204,7 +195,7 @@ func TestCancelledReplacementDoesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text := blockFor(t, working.Blocks, block.CharacterCore).Elements[0].Content.(block.Prose).Text; text != "Before" {
+	if text := proseIn(t, working.Parts, part.RoleDescription); text != "Before" {
 		t.Fatalf("working description after cancellation = %q, want Before", text)
 	}
 }

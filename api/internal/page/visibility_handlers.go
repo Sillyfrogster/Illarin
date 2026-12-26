@@ -123,10 +123,6 @@ func ToReadiness(items []work.ReadinessItem) *[]ReadinessItem {
 		served := ReadinessItem{
 			Id: item.ID, Label: item.Label, Detail: item.Detail, Met: item.Met,
 		}
-		if item.BlockID != nil {
-			blockID := *item.BlockID
-			served.BlockId = &blockID
-		}
 		out = append(out, served)
 	}
 	return &out

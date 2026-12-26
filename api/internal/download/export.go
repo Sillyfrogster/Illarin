@@ -10,9 +10,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
@@ -53,7 +53,7 @@ type exportSubject struct {
 	name           string
 	originalFormat string
 	header         format.Header
-	blocks         []block.Block
+	parts          []part.Part
 	cover          *uuid.UUID
 	ownerID        *uuid.UUID
 	lifecycle      work.Lifecycle
@@ -85,14 +85,14 @@ func (s *Service) OpenExport(
 		return Export{}, err
 	}
 	subject.gallery = gallery
-	if err := private.ApplyPublishedPolicy(ctx, tx, workID, subject.blocks); err != nil {
+	if err := private.ApplyPublishedPolicy(ctx, tx, workID, subject.parts); err != nil {
 		return Export{}, err
 	}
 	apps, err := private.Apps(ctx, tx, workID)
 	if err != nil {
 		return Export{}, err
 	}
-	if len(apps) > 0 || private.HasPromptFragments(subject.blocks) {
+	if len(apps) > 0 || private.HasPromptFragments(subject.parts) {
 		return Export{}, ErrPrivatePrompts
 	}
 	offered := s.reg.OfferedFormats(subject.capability())
@@ -174,14 +174,14 @@ func (s *Service) OpenExportForSend(
 		return Export{}, ErrFormatNotOffered
 	}
 	if len(apps) == 0 && !owned {
-		if err := private.ApplyPublishedPolicy(ctx, tx, workID, subject.blocks); err != nil {
+		if err := private.ApplyPublishedPolicy(ctx, tx, workID, subject.parts); err != nil {
 			return Export{}, err
 		}
-		if private.HasPromptFragments(subject.blocks) {
+		if private.HasPromptFragments(subject.parts) {
 			return Export{}, ErrPrivatePrompts
 		}
 	}
-	if err := private.RestorePrompts(ctx, tx, subject.version.ID, subject.blocks); err != nil {
+	if err := private.RestorePrompts(ctx, tx, subject.version.ID, subject.parts); err != nil {
 		return Export{}, err
 	}
 	if !offersFormat(s.reg.OfferedFormats(subject.capability()), formatID) {
@@ -252,13 +252,13 @@ func (s *Service) writeExport(
 	subject exportSubject,
 	writer format.Writer,
 ) (format.MainFile, error) {
-	travelling := subject.travellingElements()
+	travelling := subject.travellingParts()
 	s.writeOutNotes(travelling)
 	if err := s.works.PutFiles(ctx, q, subject.workID, travelling); err != nil {
 		return format.MainFile{}, err
 	}
 	work := format.ExportWork{
-		Type: subject.workType, Header: subject.header, Elements: travelling,
+		Type: subject.workType, Header: subject.header, Parts: travelling,
 	}
 	cover, images, err := s.exportImages(ctx, q, subject, travelling)
 	if err != nil {
@@ -283,13 +283,13 @@ func (s *Service) writeExport(
 }
 
 // writeOutNotes gives pictures in the notes their full address, the only kind an app can open
-func (s *Service) writeOutNotes(elements []block.Element) {
-	for i, element := range elements {
-		notes, written := element.Content.(block.Prose)
-		if !written || element.Role != block.RoleCreatorNotes {
+func (s *Service) writeOutNotes(parts []part.Part) {
+	for i, element := range parts {
+		notes, written := element.Content.(part.Prose)
+		if !written || element.Role != part.RoleCreatorNotes {
 			continue
 		}
-		elements[i].Content = block.Prose{Text: notePicture.ReplaceAllStringFunc(notes.Text, func(found string) string {
+		parts[i].Content = part.Prose{Text: notePicture.ReplaceAllStringFunc(notes.Text, func(found string) string {
 			id, err := uuid.Parse(strings.TrimPrefix(found, "](media:"))
 			if err != nil {
 				return found
@@ -318,31 +318,29 @@ func (s *Service) readUpload(ctx context.Context, q db.DBTX, subject exportSubje
 	return upload.Data, nil
 }
 
-func (subject exportSubject) elements() []block.Element { return block.Elements(subject.blocks) }
-
-// travellingElements drops the gallery images this download leaves behind.
-func (subject exportSubject) travellingElements() []block.Element {
-	elements := subject.elements()
-	for i, element := range elements {
-		if element.Role != block.RoleGallery {
+// travellingParts drops the gallery images this download leaves behind
+func (subject exportSubject) travellingParts() []part.Part {
+	parts := slices.Clone(subject.parts)
+	for i, element := range parts {
+		if element.Role != part.RoleGallery {
 			continue
 		}
-		set, isSet := element.Content.(block.ImageSet)
+		set, isSet := element.Content.(part.ImageSet)
 		if !isSet {
 			continue
 		}
-		travelling := make([]block.ImageItem, 0, len(set.Images))
+		travelling := make([]part.ImageItem, 0, len(set.Images))
 		for _, image := range set.Images {
 			if subject.carries(image) {
 				travelling = append(travelling, image)
 			}
 		}
-		elements[i].Content = block.ImageSet{Images: travelling}
+		parts[i].Content = part.ImageSet{Images: travelling}
 	}
-	return elements
+	return parts
 }
 
-func (subject exportSubject) carries(image block.ImageItem) bool {
+func (subject exportSubject) carries(image part.ImageItem) bool {
 	if subject.gallery == nil {
 		return !image.OmitFromDownloads
 	}
@@ -351,7 +349,7 @@ func (subject exportSubject) carries(image block.ImageItem) bool {
 
 func (subject exportSubject) capability() format.CapabilitySubject {
 	return format.CapabilitySubject{
-		Type: subject.workType, OriginalFormat: subject.originalFormat, Elements: subject.elements(),
+		Type: subject.workType, OriginalFormat: subject.originalFormat, Parts: subject.parts,
 	}
 }
 
@@ -411,7 +409,7 @@ func subjectOf(workID uuid.UUID, version work.FullVersion) exportSubject {
 			Name: about.Name, Blurb: about.Blurb, WorkVersion: about.WorkVersion,
 			CreditedAuthor: about.CreditedAuthor, Nickname: about.Nickname,
 		},
-		blocks: version.Blocks, cover: about.Cover, originalFileID: version.OriginalFileID, version: version,
+		parts: version.Parts, cover: about.Cover, originalFileID: version.OriginalFileID, version: version,
 	}
 }
 
@@ -437,16 +435,16 @@ func (s *Service) exportImages(
 	ctx context.Context,
 	q db.DBTX,
 	subject exportSubject,
-	travelling []block.Element,
+	travelling []part.Part,
 ) (*format.ExportMedia, map[uuid.UUID]format.ExportMedia, error) {
 	wanted := make([]uuid.UUID, 0)
 	for _, element := range travelling {
 		switch content := element.Content.(type) {
-		case block.ImageSet:
+		case part.ImageSet:
 			for _, image := range content.Images {
 				wanted = append(wanted, image.MediaID)
 			}
-		case block.RecordList:
+		case part.RecordList:
 			for _, record := range content.Records {
 				if record.AvatarURL != nil {
 					wanted = append(wanted, *record.AvatarURL)

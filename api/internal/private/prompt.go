@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -19,22 +19,20 @@ func ImportPromptFragments(
 	ctx context.Context,
 	tx pgx.Tx,
 	workID uuid.UUID,
-	blocks []block.Block,
+	parts []part.Part,
 	carried map[uuid.UUID]string,
 	imports []format.PrivatePrompt,
 	initialApps []string,
 ) error {
 	owners := make(map[uuid.UUID]bool, len(imports))
-	for _, holder := range blocks {
-		for _, element := range holder.Elements {
-			list, ok := element.Content.(block.PromptList)
-			if !ok {
-				continue
-			}
-			for _, fragment := range list.Fragments {
-				if fragment.Private && fragment.Text == "" {
-					owners[fragment.ID] = true
-				}
+	for _, element := range parts {
+		list, ok := element.Content.(part.PromptList)
+		if !ok {
+			continue
+		}
+		for _, fragment := range list.Fragments {
+			if fragment.Private && fragment.Text == "" {
+				owners[fragment.ID] = true
 			}
 		}
 	}
@@ -188,17 +186,15 @@ func EligibleApps(reg *format.Registry, offered []string) []string {
 	return apps
 }
 
-func HasPromptFragments(blocks []block.Block) bool {
-	for _, holder := range blocks {
-		for _, element := range holder.Elements {
-			list, ok := element.Content.(block.PromptList)
-			if !ok {
-				continue
-			}
-			for _, fragment := range list.Fragments {
-				if fragment.Private {
-					return true
-				}
+func HasPromptFragments(parts []part.Part) bool {
+	for _, element := range parts {
+		list, ok := element.Content.(part.PromptList)
+		if !ok {
+			continue
+		}
+		for _, fragment := range list.Fragments {
+			if fragment.Private {
+				return true
 			}
 		}
 	}
@@ -220,30 +216,28 @@ func SyncPromptFragments(
 	ctx context.Context,
 	tx pgx.Tx,
 	workID uuid.UUID,
-	blocks []block.Block,
+	parts []part.Part,
 	allowedApps *[]string,
 ) error {
 	privateValues := make(map[uuid.UUID]promptValue)
-	for blockIndex := range blocks {
-		for elementIndex := range blocks[blockIndex].Elements {
-			element := &blocks[blockIndex].Elements[elementIndex]
-			list, ok := element.Content.(block.PromptList)
-			if !ok {
+	for index := range parts {
+		element := &parts[index]
+		list, ok := element.Content.(part.PromptList)
+		if !ok {
+			continue
+		}
+		for itemIndex := range list.Fragments {
+			fragment := &list.Fragments[itemIndex]
+			if !fragment.Private {
 				continue
 			}
-			for itemIndex := range list.Fragments {
-				fragment := &list.Fragments[itemIndex]
-				if !fragment.Private {
-					continue
-				}
-				if fragment.Marker != "" {
-					return fmt.Errorf("a prompt marker cannot be private")
-				}
-				privateValues[fragment.ID] = promptValue{text: fragment.Text}
-				fragment.Text = ""
+			if fragment.Marker != "" {
+				return fmt.Errorf("a prompt marker cannot be private")
 			}
-			element.Content = list
+			privateValues[fragment.ID] = promptValue{text: fragment.Text}
+			fragment.Text = ""
 		}
+		element.Content = list
 	}
 
 	if len(privateValues) == 0 {
@@ -341,16 +335,16 @@ func policy(ctx context.Context, tx pgx.Tx, workID uuid.UUID, supplied *[]string
 	return apps, rows.Err()
 }
 
-// RestorePrompts puts the text of a version's private prompts back into its blocks
-func RestorePrompts(ctx context.Context, q db.DBTX, versionID uuid.UUID, blocks []block.Block) error {
-	return restorePrompts(ctx, q, "$1", versionID, blocks)
+// RestorePrompts puts the text of a version's private prompts back into its parts
+func RestorePrompts(ctx context.Context, q db.DBTX, versionID uuid.UUID, parts []part.Part) error {
+	return restorePrompts(ctx, q, "$1", versionID, parts)
 }
 
-func RestoreWorkingPrompts(ctx context.Context, q db.DBTX, workID uuid.UUID, blocks []block.Block) error {
-	return restorePrompts(ctx, q, "working_of($1)", workID, blocks)
+func RestoreWorkingPrompts(ctx context.Context, q db.DBTX, workID uuid.UUID, parts []part.Part) error {
+	return restorePrompts(ctx, q, "working_of($1)", workID, parts)
 }
 
-func restorePrompts(ctx context.Context, q db.DBTX, find string, of uuid.UUID, blocks []block.Block) error {
+func restorePrompts(ctx context.Context, q db.DBTX, find string, of uuid.UUID, parts []part.Part) error {
 	rows, err := q.Query(ctx, `select prompt_id, text from work_private_prompts where version_id = `+find, of)
 	if err != nil {
 		return fmt.Errorf("read private prompts: %w", err)
@@ -365,7 +359,7 @@ func restorePrompts(ctx context.Context, q db.DBTX, find string, of uuid.UUID, b
 		return fmt.Errorf("read private prompts: %w", err)
 	}
 	var missing error
-	forEachFragment(blocks, func(fragment *block.PromptFragment) {
+	forEachFragment(parts, func(fragment *part.PromptFragment) {
 		if !fragment.Private {
 			return
 		}

@@ -9,8 +9,8 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -80,7 +80,7 @@ func uploadBlobIDs(job uploadJob, prepared preparedUpload) []uuid.UUID {
 }
 
 func (s *Service) replacementPreview(ctx context.Context, tx pgx.Tx, workID uuid.UUID, prepared preparedUpload) (Preview, error) {
-	working, err := block.ReadWorking(ctx, tx, workID)
+	working, err := part.ReadWorking(ctx, tx, workID)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -90,11 +90,11 @@ func (s *Service) replacementPreview(ctx context.Context, tx pgx.Tx, workID uuid
 	if prepared, err = keepIDs(ctx, tx, workID, working, prepared); err != nil {
 		return Preview{}, err
 	}
-	public, err := block.ReadShown(ctx, tx, workID)
+	public, err := part.ReadShown(ctx, tx, workID)
 	if err != nil {
 		return Preview{}, err
 	}
-	incoming := blocksWithSuppliedRoles(prepared.Blocks, prepared.SuppliedRoles)
+	incoming := suppliedParts(prepared.Parts, prepared.SuppliedRoles)
 	carried, err := carriedPromptText(ctx, tx, workID, working, prepared.Remainder)
 	if err != nil {
 		return Preview{}, err
@@ -105,7 +105,7 @@ func (s *Service) replacementPreview(ctx context.Context, tx pgx.Tx, workID uuid
 	}
 	missingWording := promptNames(incoming, unfillable)
 	keepMissingPromptsEmpty(prepared.PrivatePrompts, unfillable)
-	arriving := mergeReplacementBlocks(working, prepared.Blocks, prepared.SuppliedRoles, nil)
+	arriving := mergeReplacement(working, prepared.Parts, prepared.SuppliedRoles, nil)
 	fillPrivatePrompts(arriving, carried, prepared.PrivatePrompts)
 
 	currentRemainder, err := readRemainder(ctx, tx, "working_of", workID)
@@ -161,22 +161,20 @@ func (s *Service) replacementPreview(ctx context.Context, tx pgx.Tx, workID uuid
 	}, nil
 }
 
-func promptNames(incoming []block.Block, fragments []uuid.UUID) []string {
+func promptNames(incoming []part.Part, fragments []uuid.UUID) []string {
 	wanted := make(map[uuid.UUID]bool, len(fragments))
 	for _, id := range fragments {
 		wanted[id] = true
 	}
 	names := make([]string, 0, len(fragments))
-	for _, holder := range incoming {
-		for _, element := range holder.Elements {
-			list, ok := element.Content.(block.PromptList)
-			if !ok {
-				continue
-			}
-			for _, fragment := range list.Fragments {
-				if wanted[fragment.ID] {
-					names = append(names, private.PromptName(fragment))
-				}
+	for _, element := range incoming {
+		list, ok := element.Content.(part.PromptList)
+		if !ok {
+			continue
+		}
+		for _, fragment := range list.Fragments {
+			if wanted[fragment.ID] {
+				names = append(names, private.PromptName(fragment))
 			}
 		}
 	}
@@ -197,7 +195,7 @@ func keepMissingPromptsEmpty(imports []format.PrivatePrompt, fragments []uuid.UU
 	}
 }
 
-func fillPrivatePrompts(blocks []block.Block, carried map[uuid.UUID]string, imports []format.PrivatePrompt) {
+func fillPrivatePrompts(parts []part.Part, carried map[uuid.UUID]string, imports []format.PrivatePrompt) {
 	if len(imports) == 0 {
 		return
 	}
@@ -209,22 +207,20 @@ func fillPrivatePrompts(blocks []block.Block, carried map[uuid.UUID]string, impo
 		}
 		text[imported.FragmentID] = imported.Text
 	}
-	for blockIndex := range blocks {
-		for elementIndex := range blocks[blockIndex].Elements {
-			element := &blocks[blockIndex].Elements[elementIndex]
-			list, ok := element.Content.(block.PromptList)
-			if !ok {
-				continue
-			}
-			fragments := slices.Clone(list.Fragments)
-			for itemIndex := range fragments {
-				if held, isPrivate := text[fragments[itemIndex].ID]; isPrivate {
-					fragments[itemIndex].Text = held
-				}
-			}
-			list.Fragments = fragments
-			element.Content = list
+	for index := range parts {
+		element := &parts[index]
+		list, ok := element.Content.(part.PromptList)
+		if !ok {
+			continue
 		}
+		fragments := slices.Clone(list.Fragments)
+		for itemIndex := range fragments {
+			if held, isPrivate := text[fragments[itemIndex].ID]; isPrivate {
+				fragments[itemIndex].Text = held
+			}
+		}
+		list.Fragments = fragments
+		element.Content = list
 	}
 }
 
@@ -264,14 +260,14 @@ func comparePictureSets(current, incoming []uuid.UUID) []Change {
 
 // replacementConflicts names the subjects where the file would overwrite an unpublished edit
 func replacementConflicts(
-	working, public, arriving []block.Block,
+	working, public, arriving []part.Part,
 	currentRemainder, publicRemainder, incomingRemainder []format.Remainder,
 	currentImages, publicImages, incomingImages []uuid.UUID,
 ) []string {
 	current := roleContent(working)
 	baseline := roleContent(public)
 	replacement := roleContent(arriving)
-	roles := make(map[block.Role]struct{}, len(current)+len(replacement))
+	roles := make(map[part.Role]struct{}, len(current)+len(replacement))
 	for role := range current {
 		roles[role] = struct{}{}
 	}
@@ -343,108 +339,62 @@ type roleValue struct {
 	Items   []uuid.UUID
 }
 
-func roleContent(blocks []block.Block) map[block.Role]roleValue {
-	found := make(map[block.Role]roleValue)
-	for _, holder := range blocks {
-		for _, element := range holder.Elements {
-			if element.Role == "" || element.Content == nil || element.Content.Empty() {
-				continue
-			}
-			content, err := json.Marshal(element.Content)
-			if err == nil {
-				found[element.Role] = roleValue{Content: content, Items: block.ItemIDs(element.Content)}
-			}
+func roleContent(parts []part.Part) map[part.Role]roleValue {
+	found := make(map[part.Role]roleValue)
+	for _, element := range parts {
+		if element.Role == "" || element.Content == nil || element.Content.Empty() {
+			continue
+		}
+		content, err := json.Marshal(element.Content)
+		if err == nil {
+			found[element.Role] = roleValue{Content: content, Items: part.ItemIDs(element.Content)}
 		}
 	}
 	return found
 }
 
-func blocksWithSuppliedRoles(blocks []block.Block, supplied []block.Role) []block.Block {
-	known := make(map[block.Role]struct{}, len(supplied))
-	for _, role := range supplied {
-		known[role] = struct{}{}
-	}
-	filtered := make([]block.Block, len(blocks))
-	for index, holder := range blocks {
-		filtered[index] = holder
-		filtered[index].Elements = make([]block.Element, 0, len(holder.Elements))
-		for _, element := range holder.Elements {
-			if _, ok := known[element.Role]; ok {
-				filtered[index].Elements = append(filtered[index].Elements, element)
-			}
-		}
-	}
-	return filtered
+func suppliedParts(parts []part.Part, supplied []part.Role) []part.Part {
+	return slices.DeleteFunc(slices.Clone(parts), func(one part.Part) bool {
+		return !slices.Contains(supplied, one.Role)
+	})
 }
 
-func mergeReplacementBlocks(existing, incoming []block.Block, supplied []block.Role, decisions map[string]string) []block.Block {
-	incoming = blocksWithSuppliedRoles(incoming, supplied)
-	byDefinition := make(map[block.DefinitionID]block.Block, len(incoming))
-	for _, holder := range incoming {
-		byDefinition[holder.Definition] = holder
-	}
-	merged := make([]block.Block, 0, len(existing)+len(incoming))
-	for _, holder := range existing {
-		replacement, supplied := byDefinition[holder.Definition]
-		if !supplied {
-			if keepUnrepresentable(holder, decisions) {
-				merged = append(merged, holder)
-			}
+// mergeReplacement keeps how a part is shown, and keeps a part the file lacks only when told to
+func mergeReplacement(existing, incoming []part.Part, supplied []part.Role, decisions map[string]string) []part.Part {
+	arriving := suppliedParts(incoming, supplied)
+	merged := make([]part.Part, 0, len(existing)+len(arriving))
+	for _, prior := range existing {
+		at := slices.IndexFunc(arriving, func(one part.Part) bool { return one.Role == prior.Role })
+		if at >= 0 {
+			arriving[at].Hidden, arriving[at].Options = prior.Hidden, prior.Options
+		}
+		if decisions[string(prior.Role)] != "keep" {
 			continue
 		}
-		delete(byDefinition, holder.Definition)
-		replacement.ID = holder.ID
-		replacement.Hidden = holder.Hidden
-		for _, prior := range holder.Elements {
-			at := slices.IndexFunc(replacement.Elements, func(one block.Element) bool { return one.Role == prior.Role })
-			switch {
-			case decisions[string(prior.Role)] != "keep":
-				if at >= 0 {
-					replacement.Elements[at].Options = prior.Options
-				}
-			case at < 0:
-				replacement.Elements = append(replacement.Elements, prior)
-			default:
-				replacement.Elements[at] = prior
-			}
-		}
-		merged = append(merged, replacement)
-	}
-	for _, holder := range incoming {
-		if _, left := byDefinition[holder.Definition]; left {
-			merged = append(merged, holder)
+		merged = append(merged, prior)
+		if at >= 0 {
+			arriving = slices.Delete(arriving, at, at+1)
 		}
 	}
-	return merged
-}
-
-func keepUnrepresentable(holder block.Block, decisions map[string]string) bool {
-	for _, element := range holder.Elements {
-		if decisions[string(element.Role)] == "keep" {
-			return true
-		}
-	}
-	return false
+	return append(merged, arriving...)
 }
 
 func retainUnrepresentableRemainder(
 	ctx context.Context,
 	tx pgx.Tx,
 	workID uuid.UUID,
-	blocks []block.Block,
+	parts []part.Part,
 	incoming []format.Remainder,
 	decisions map[string]string,
 ) ([]format.Remainder, error) {
 	kept := make(map[uuid.UUID]struct{})
-	for _, holder := range blocks {
-		for _, element := range holder.Elements {
-			if decisions[string(element.Role)] != "keep" {
-				continue
-			}
-			kept[element.ID] = struct{}{}
-			for _, itemID := range block.ItemIDs(element.Content) {
-				kept[itemID] = struct{}{}
-			}
+	for _, element := range parts {
+		if decisions[string(element.Role)] != "keep" {
+			continue
+		}
+		kept[element.ID] = struct{}{}
+		for _, itemID := range part.ItemIDs(element.Content) {
+			kept[itemID] = struct{}{}
 		}
 	}
 	if len(kept) == 0 {

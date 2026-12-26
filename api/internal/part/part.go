@@ -1,4 +1,4 @@
-package block
+package part
 
 import (
 	"bytes"
@@ -115,10 +115,11 @@ type Options struct {
 	ItemSize ItemSize `json:"itemSize,omitempty"`
 }
 
-type Element struct {
+type Part struct {
 	ID      uuid.UUID
 	Type    Type
 	Role    Role
+	Hidden  bool
 	Options Options
 	Content Content
 }
@@ -219,7 +220,7 @@ func (l LinkList) Empty() bool {
 func (t Type) Empty() (Content, error) {
 	known, ok := schemas[t]
 	if !ok {
-		return nil, fmt.Errorf("no element type %q", t)
+		return nil, fmt.Errorf("no part type %q", t)
 	}
 	return known.empty(), nil
 }
@@ -231,7 +232,7 @@ func (t Type) Known() bool {
 
 func DecodeContent(elementType Type, raw json.RawMessage) (Content, error) {
 	if !elementType.Known() {
-		return nil, fmt.Errorf("no element type %q", elementType)
+		return nil, fmt.Errorf("no part type %q", elementType)
 	}
 	switch elementType {
 	case TypeProse:
@@ -364,7 +365,7 @@ func DecodeContent(elementType Type, raw json.RawMessage) (Content, error) {
 		}
 		return ImageSet{Images: images}, nil
 	default:
-		return nil, fmt.Errorf("no element type %q", elementType)
+		return nil, fmt.Errorf("no part type %q", elementType)
 	}
 }
 
@@ -394,53 +395,54 @@ func decodeContentJSON(raw json.RawMessage, destination any) error {
 	return nil
 }
 
-type wireElement struct {
+type wirePart struct {
 	ID      uuid.UUID       `json:"id"`
 	Type    Type            `json:"type"`
 	Role    Role            `json:"role,omitempty"`
+	Hidden  bool            `json:"hidden,omitempty"`
 	Version int             `json:"version"`
 	Options Options         `json:"options"`
 	Content json.RawMessage `json:"content"`
 }
 
-func (e Element) MarshalJSON() ([]byte, error) {
-	known, ok := schemas[e.Type]
+func (p Part) MarshalJSON() ([]byte, error) {
+	known, ok := schemas[p.Type]
 	if !ok {
-		return nil, fmt.Errorf("no element type %q", e.Type)
+		return nil, fmt.Errorf("no part type %q", p.Type)
 	}
-	content, err := json.Marshal(withEmptyCollections(e.Content))
+	content, err := json.Marshal(withEmptyCollections(p.Content))
 	if err != nil {
-		return nil, fmt.Errorf("write %s content: %w", e.Type, err)
+		return nil, fmt.Errorf("write %s content: %w", p.Type, err)
 	}
-	return json.Marshal(wireElement{
-		ID: e.ID, Type: e.Type, Role: e.Role,
-		Version: known.version(), Options: e.Options, Content: content,
+	return json.Marshal(wirePart{
+		ID: p.ID, Type: p.Type, Role: p.Role, Hidden: p.Hidden,
+		Version: known.version(), Options: p.Options, Content: content,
 	})
 }
 
-func (e Element) ContentJSON() (json.RawMessage, error) {
-	body, err := json.Marshal(withEmptyCollections(e.Content))
+func (p Part) ContentJSON() (json.RawMessage, error) {
+	body, err := json.Marshal(withEmptyCollections(p.Content))
 	if err != nil {
-		return nil, fmt.Errorf("write %s content: %w", e.Type, err)
+		return nil, fmt.Errorf("write %s content: %w", p.Type, err)
 	}
 	return body, nil
 }
 
-func (e *Element) UnmarshalJSON(data []byte) error {
-	var stored wireElement
+func (p *Part) UnmarshalJSON(data []byte) error {
+	var stored wirePart
 	if err := json.Unmarshal(data, &stored); err != nil {
 		return err
 	}
 	known, ok := schemas[stored.Type]
 	if !ok {
-		return fmt.Errorf("no element type %q", stored.Type)
+		return fmt.Errorf("no part type %q", stored.Type)
 	}
 	content, err := known.read(stored.Version, stored.Content)
 	if err != nil {
 		return fmt.Errorf("read %s content: %w", stored.Type, err)
 	}
-	*e = Element{
-		ID: stored.ID, Type: stored.Type, Role: stored.Role,
+	*p = Part{
+		ID: stored.ID, Type: stored.Type, Role: stored.Role, Hidden: stored.Hidden,
 		Options: stored.Options, Content: content,
 	}
 	return nil
@@ -498,11 +500,11 @@ var typeLabels = map[Type]string{
 	TypeRecordList:     "Records",
 }
 
-func (e Element) Label() string {
-	if label := e.Role.Label(); label != "" {
+func (p Part) Label() string {
+	if label := p.Role.Label(); label != "" {
 		return label
 	}
-	return typeLabels[e.Type]
+	return typeLabels[p.Type]
 }
 
 func (r Role) Label() string { return labels[r] }

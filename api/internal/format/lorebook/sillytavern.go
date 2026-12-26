@@ -9,10 +9,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/book"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -55,16 +55,16 @@ func (SillyTavernModule) Declaration() format.Declaration {
 			Containers: []format.Container{format.JSON},
 			Required:   map[string]format.ValueType{entriesKey: format.ValueObject},
 		}},
-		Roles: map[block.Role]format.DirectionalRoleSupport{
-			block.RoleLorebookEntries: {
+		Roles: map[part.Role]format.DirectionalRoleSupport{
+			part.RoleLorebookEntries: {
 				Read:  format.RoleSupport{Grade: format.SupportFull},
 				Write: format.RoleSupport{Grade: format.SupportFull},
 			},
-			block.RoleGallery: {
+			part.RoleGallery: {
 				Read:  format.RoleSupport{Grade: format.SupportNone},
 				Write: format.RoleSupport{Grade: format.SupportNone},
 			},
-			block.RoleCreatorNotes: {
+			part.RoleCreatorNotes: {
 				Read:  format.RoleSupport{Grade: format.SupportNone},
 				Write: format.RoleSupport{Grade: format.SupportNone},
 			},
@@ -72,8 +72,8 @@ func (SillyTavernModule) Declaration() format.Declaration {
 		Header: nil,
 		Slots:  nil,
 		Limits: format.ContentLimits{
-			PayloadBytes: block.MaxPayloadBytes, CollectionItems: block.MaxCollectionItems,
-			ItemBytes: block.MaxItemBytes,
+			PayloadBytes: part.MaxPayloadBytes, CollectionItems: part.MaxCollectionItems,
+			ItemBytes: part.MaxItemBytes,
 		},
 		ConsumedKeys:          []string{entriesKey},
 		Boilerplate:           nil,
@@ -105,7 +105,7 @@ func (m SillyTavernModule) Parse(
 	}
 	delete(source, entriesKey)
 
-	entries := make([]block.Entry, 0, len(keyed))
+	entries := make([]part.Entry, 0, len(keyed))
 	leftovers := make(map[uuid.UUID]json.RawMessage, len(keyed))
 	for _, key := range entryOrder(keyed) {
 		entry, kept := readSillyTavernEntry(keyed[key])
@@ -115,13 +115,13 @@ func (m SillyTavernModule) Parse(
 		}
 	}
 
-	element := block.Element{
-		ID: uuid.New(), Type: block.TypeEntryTable, Role: block.RoleLorebookEntries,
-		Content: block.EntryTable{Entries: entries},
+	element := part.Part{
+		ID: uuid.New(), Type: part.TypeEntryTable, Role: part.RoleLorebookEntries,
+		Content: part.EntryTable{Entries: entries},
 	}
 	return format.Parsed{
 		Type: Type, Format: SillyTavernID,
-		Elements:  []block.Element{element},
+		Parts:     []part.Part{element},
 		Remainder: sillyTavernRemainder(source, entries, leftovers),
 	}, nil
 }
@@ -145,8 +145,8 @@ func entryOrder(keyed map[string]json.RawMessage) []string {
 	return keys
 }
 
-func readSillyTavernEntry(payload json.RawMessage) (block.Entry, json.RawMessage) {
-	entry := block.Entry{ID: block.NewItemID(), Enabled: true}
+func readSillyTavernEntry(payload json.RawMessage) (part.Entry, json.RawMessage) {
+	entry := part.Entry{ID: part.NewItemID(), Enabled: true}
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(payload, &fields) != nil || fields == nil {
 		return entry, payload
@@ -173,9 +173,9 @@ func readSillyTavernEntry(payload json.RawMessage) (block.Entry, json.RawMessage
 	if keys.Take(fields, stPosition, &placement) {
 		switch placement {
 		case stBeforeCharacter:
-			entry.Position = block.BeforeCharacter
+			entry.Position = part.BeforeCharacter
 		case stAfterCharacter:
-			entry.Position = block.AfterCharacter
+			entry.Position = part.AfterCharacter
 		default:
 			fields[stPosition], _ = json.Marshal(placement)
 		}
@@ -189,7 +189,7 @@ func readSillyTavernEntry(payload json.RawMessage) (block.Entry, json.RawMessage
 
 func sillyTavernRemainder(
 	source map[string]json.RawMessage,
-	entries []block.Entry,
+	entries []part.Entry,
 	leftovers map[uuid.UUID]json.RawMessage,
 ) []format.Remainder {
 	rows := make([]format.Remainder, 0, len(leftovers)+1)
@@ -259,7 +259,7 @@ func (SillyTavernModule) Write(
 	}, nil
 }
 
-func writeSillyTavernEntry(entry block.Entry) map[string]json.RawMessage {
+func writeSillyTavernEntry(entry part.Entry) map[string]json.RawMessage {
 	fields := map[string]json.RawMessage{
 		stKeys:    keys.Must(book.OrEmptyStrings(entry.Keys)),
 		stText:    keys.Must(entry.Text),
@@ -276,7 +276,7 @@ func writeSillyTavernEntry(entry block.Entry) map[string]json.RawMessage {
 	keys.WriteIfSet(fields, stDelayUntil, entry.Recursion.DelayUntil, entry.Recursion.DelayUntil)
 	if entry.Position != "" {
 		placement := stBeforeCharacter
-		if entry.Position == block.AfterCharacter {
+		if entry.Position == part.AfterCharacter {
 			placement = stAfterCharacter
 		}
 		fields[stPosition] = keys.Must(placement)

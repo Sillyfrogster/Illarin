@@ -12,9 +12,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -42,20 +42,20 @@ func (s *Service) contentFingerprint(ctx context.Context, q db.DBTX, version Ful
 		fmt.Fprintf(digest, "header\x00%s\x00%s\n", field, values[field])
 	}
 
-	elements := block.Elements(version.Blocks)
-	names, err := fingerprintNames(ctx, q, version.ID, elements)
+	parts := slices.Clone(version.Parts)
+	names, err := fingerprintNames(ctx, q, version.ID, parts)
 	if err != nil {
 		return "", err
 	}
-	slices.SortFunc(elements, func(a, b block.Element) int {
+	slices.SortFunc(parts, func(a, b part.Part) int {
 		return strings.Compare(names[a.ID], names[b.ID])
 	})
-	for _, element := range elements {
-		if element.Content == nil || element.Content.Empty() || element.Role == block.RoleCreatorNotes {
+	for _, element := range parts {
+		if element.Content == nil || element.Content.Empty() || element.Role == part.RoleCreatorNotes {
 			continue
 		}
-		if prompts, ok := element.Content.(block.PromptList); ok {
-			prompts.Fragments = append([]block.PromptFragment(nil), prompts.Fragments...)
+		if prompts, ok := element.Content.(part.PromptList); ok {
+			prompts.Fragments = append([]part.PromptFragment(nil), prompts.Fragments...)
 			for index := range prompts.Fragments {
 				prompts.Fragments[index].Private = false
 			}
@@ -63,7 +63,7 @@ func (s *Service) contentFingerprint(ctx context.Context, q db.DBTX, version Ful
 		}
 		content, err := element.ContentJSON()
 		if err != nil {
-			return "", fmt.Errorf("fingerprint the %s element: %w", element.Role, err)
+			return "", fmt.Errorf("fingerprint the %s part: %w", element.Role, err)
 		}
 		var value any
 		decoder := json.NewDecoder(strings.NewReader(string(content)))
@@ -85,7 +85,7 @@ func (s *Service) contentFingerprint(ctx context.Context, q db.DBTX, version Ful
 	if !slices.Contains(s.reg.FileFields(version.Type), "cover") {
 		ownCover = nil
 	}
-	if err := fingerprintPictures(ctx, q, version.ID, elements, ownCover, names, digest); err != nil {
+	if err := fingerprintPictures(ctx, q, version.ID, parts, ownCover, names, digest); err != nil {
 		return "", err
 	}
 	return hex.EncodeToString(digest.Sum(nil)), nil
@@ -114,16 +114,16 @@ func (s *Service) fingerprintUpload(ctx context.Context, q db.DBTX, version Full
 	return nil
 }
 
-// fingerprintNames gives imported elements, items and pictures stable comparison keys.
-func fingerprintNames(ctx context.Context, q db.DBTX, versionID uuid.UUID, elements []block.Element) (map[uuid.UUID]string, error) {
+// fingerprintNames gives imported parts, items and pictures stable comparison keys
+func fingerprintNames(ctx context.Context, q db.DBTX, versionID uuid.UUID, parts []part.Part) (map[uuid.UUID]string, error) {
 	names := make(map[uuid.UUID]string)
 	counts := make(map[string]int)
-	for _, element := range elements {
+	for _, element := range parts {
 		key := string(element.Type) + "/" + string(element.Role)
 		counts[key]++
 		key += "/" + strconv.Itoa(counts[key])
 		names[element.ID] = key
-		for index, id := range block.ItemIDs(element.Content) {
+		for index, id := range part.ItemIDs(element.Content) {
 			names[id] = key + "/" + strconv.Itoa(index)
 		}
 	}
@@ -175,7 +175,7 @@ func fingerprintPictures(
 	ctx context.Context,
 	q db.DBTX,
 	versionID uuid.UUID,
-	elements []block.Element,
+	parts []part.Part,
 	cover *uuid.UUID,
 	names map[uuid.UUID]string,
 	digest hash.Hash,
@@ -184,8 +184,8 @@ func fingerprintPictures(
 	if cover != nil {
 		wanted = append(wanted, *cover)
 	}
-	for _, element := range elements {
-		set, isSet := element.Content.(block.ImageSet)
+	for _, element := range parts {
+		set, isSet := element.Content.(part.ImageSet)
 		if !isSet {
 			continue
 		}

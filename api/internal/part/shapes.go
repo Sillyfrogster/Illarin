@@ -1,4 +1,4 @@
-package block
+package part
 
 import (
 	"encoding/json"
@@ -14,7 +14,7 @@ type WorkPart struct {
 	Hidden   bool             `json:"hidden"`
 	IsEmpty  bool             `json:"isEmpty"`
 	Label    string           `json:"label"`
-	Type     ElementType      `json:"type"`
+	Type     PartType         `json:"type"`
 }
 
 type WorkPartDisplay string
@@ -292,21 +292,21 @@ type LinkListContent struct {
 	} `json:"links"`
 }
 
-type ElementType string
+type PartType string
 
 const (
-	ElementTypeColorSet       ElementType = "color_set"
-	ElementTypeDialogueSample ElementType = "dialogue_sample"
-	ElementTypeEntryTable     ElementType = "entry_table"
-	ElementTypeFieldList      ElementType = "field_list"
-	ElementTypeImageSet       ElementType = "image_set"
-	ElementTypeLinkList       ElementType = "link_list"
-	ElementTypePromptList     ElementType = "prompt_list"
-	ElementTypeProse          ElementType = "prose"
-	ElementTypeRecordList     ElementType = "record_list"
-	ElementTypeScriptList     ElementType = "script_list"
-	ElementTypeSettingGroup   ElementType = "setting_group"
-	ElementTypeStylesheetSet  ElementType = "stylesheet_set"
-	ElementTypeTextSet        ElementType = "text_set"
-	ElementTypeVariableSchema ElementType = "variable_schema"
+	PartTypeColorSet       PartType = "color_set"
+	PartTypeDialogueSample PartType = "dialogue_sample"
+	PartTypeEntryTable     PartType = "entry_table"
+	PartTypeFieldList      PartType = "field_list"
+	PartTypeImageSet       PartType = "image_set"
+	PartTypeLinkList       PartType = "link_list"
+	PartTypePromptList     PartType = "prompt_list"
+	PartTypeProse          PartType = "prose"
+	PartTypeRecordList     PartType = "record_list"
+	PartTypeScriptList     PartType = "script_list"
+	PartTypeSettingGroup   PartType = "setting_group"
+	PartTypeStylesheetSet  PartType = "stylesheet_set"
+	PartTypeTextSet        PartType = "text_set"
+	PartTypeVariableSchema PartType = "variable_schema"
 )

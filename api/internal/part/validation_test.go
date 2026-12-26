@@ -1,4 +1,4 @@
-package block
+package part
 
 import (
 	"encoding/json"
@@ -12,7 +12,7 @@ import (
 func TestTooManyItemsRefused(t *testing.T) {
 	t.Parallel()
 	texts := make([]TextItem, MaxCollectionItems+1)
-	err := ValidateContentLimits([]Element{{
+	err := ValidateContentLimits([]Part{{
 		ID: uuid.New(), Type: TypeTextSet, Role: RoleGreetings, Content: TextSet{Texts: texts},
 	}})
 	if err == nil || !strings.Contains(err.Error(), "5001") || !strings.Contains(err.Error(), "5000") {
@@ -23,14 +23,14 @@ func TestTooManyItemsRefused(t *testing.T) {
 func TestOversizedContentRefused(t *testing.T) {
 	t.Parallel()
 	text := strings.Repeat("x", MaxPayloadBytes)
-	element := Element{
+	element := Part{
 		Type: TypeProse, Role: RoleDescription, Content: Prose{Text: text},
 	}
 	encoded, err := json.Marshal(element.Content)
 	if err != nil {
 		t.Fatalf("marshal fixture: %v", err)
 	}
-	err = ValidateContentLimits([]Element{element})
+	err = ValidateContentLimits([]Part{element})
 	if err == nil || !strings.Contains(err.Error(), strconv.Itoa(len(encoded))) ||
 		!strings.Contains(err.Error(), strconv.Itoa(MaxPayloadBytes)) {
 		t.Fatalf("limit error = %v, want actual %d and limit %d", err, len(encoded), MaxPayloadBytes)

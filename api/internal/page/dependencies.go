@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 )
@@ -30,8 +30,8 @@ type dependencySubject struct {
 }
 
 // extensionDependencies pairs each dependency the archive names with the listed works whose identifier it refers to
-func extensionDependencies(ctx context.Context, q db.DBTX, subject dependencySubject, blocks []block.Block) ([]Dependency, error) {
-	items := dependencyItems(blocks)
+func extensionDependencies(ctx context.Context, q db.DBTX, subject dependencySubject, parts []part.Part) ([]Dependency, error) {
+	items := dependencyItems(parts)
 	dependencies := make([]Dependency, len(items))
 	identifiers := make([]string, 0, len(items))
 	for i, item := range items {
@@ -77,12 +77,10 @@ func extensionDependencies(ctx context.Context, q db.DBTX, subject dependencySub
 	return dependencies, nil
 }
 
-func dependencyItems(blocks []block.Block) []block.TextItem {
-	for _, holder := range blocks {
-		for _, element := range holder.Elements {
-			if set, ok := element.Content.(block.TextSet); ok && element.Role == block.RoleExtensionDependencies {
-				return set.Texts
-			}
+func dependencyItems(parts []part.Part) []part.TextItem {
+	for _, element := range parts {
+		if set, ok := element.Content.(part.TextSet); ok && element.Role == part.RoleExtensionDependencies {
+			return set.Texts
 		}
 	}
 	return nil

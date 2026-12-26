@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -37,16 +37,16 @@ func (Module) Declaration() format.Declaration {
 				"loomItems": format.ValueArray,
 			},
 		}},
-		Roles: map[block.Role]format.DirectionalRoleSupport{
-			block.RolePackItems: {
+		Roles: map[part.Role]format.DirectionalRoleSupport{
+			part.RolePackItems: {
 				Read:  format.RoleSupport{Grade: format.SupportFull},
 				Write: format.RoleSupport{Grade: format.SupportFull},
 			},
-			block.RoleGallery: {
+			part.RoleGallery: {
 				Read:  format.RoleSupport{Grade: format.SupportNone},
 				Write: format.RoleSupport{Grade: format.SupportNone},
 			},
-			block.RoleCreatorNotes: {
+			part.RoleCreatorNotes: {
 				Read:  format.RoleSupport{Grade: format.SupportNone},
 				Write: format.RoleSupport{Grade: format.SupportNone},
 			},
@@ -66,8 +66,8 @@ func (Module) Declaration() format.Declaration {
 			{Name: "version", Type: format.ValueNumber},
 		},
 		Limits: format.ContentLimits{
-			PayloadBytes: block.MaxPayloadBytes, CollectionItems: block.MaxCollectionItems,
-			ItemBytes: block.MaxItemBytes,
+			PayloadBytes: part.MaxPayloadBytes, CollectionItems: part.MaxCollectionItems,
+			ItemBytes: part.MaxItemBytes,
 		},
 		ConsumedKeys:             []string{"packName", "packAuthor", "version", "lumiaItems"},
 		Preservation:             format.PreservationDeclaration{Body: packNamespace},
@@ -118,22 +118,22 @@ func (Module) Parse(
 	if len(unread) > 0 {
 		source["lumiaItems"] = keys.Must(unread)
 	}
-	element := block.Element{
-		ID: uuid.New(), Type: block.TypeRecordList, Role: block.RolePackItems,
-		Content: block.RecordList{Schema: block.LumiaRecordSchema, Records: records, LoomItems: loomItems},
+	element := part.Part{
+		ID: uuid.New(), Type: part.TypeRecordList, Role: part.RolePackItems,
+		Content: part.RecordList{Schema: part.LumiaRecordSchema, Records: records, LoomItems: loomItems},
 	}
 	return format.Parsed{
-		Type: Type, Format: ID, Header: header, Elements: []block.Element{element},
+		Type: Type, Format: ID, Header: header, Parts: []part.Part{element},
 		Remainder: remainder(source, leftovers),
 	}, nil
 }
 
 func readItems(rawItems []json.RawMessage) (
-	[]block.LumiaRecord,
+	[]part.LumiaRecord,
 	map[uuid.UUID]map[string]json.RawMessage,
 	[]json.RawMessage,
 ) {
-	records := make([]block.LumiaRecord, 0, len(rawItems))
+	records := make([]part.LumiaRecord, 0, len(rawItems))
 	leftovers := make(map[uuid.UUID]map[string]json.RawMessage)
 	unread := make([]json.RawMessage, 0)
 	for _, rawItem := range rawItems {
@@ -147,8 +147,8 @@ func readItems(rawItems []json.RawMessage) (
 			unread = append(unread, rawItem)
 			continue
 		}
-		record := block.LumiaRecord{
-			ID: block.NewItemID(), LumiaName: name, GenderIdentity: 2, Version: 1,
+		record := part.LumiaRecord{
+			ID: part.NewItemID(), LumiaName: name, GenderIdentity: 2, Version: 1,
 		}
 		keys.Take(fields, "lumiaDefinition", &record.LumiaDefinition)
 		keys.Take(fields, "lumiaPersonality", &record.LumiaPersonality)
@@ -228,8 +228,8 @@ func (Module) Write(_ context.Context, work format.ExportWork) (format.MainFile,
 	}
 
 	items := make([]json.RawMessage, 0, len(unread))
-	if content, ok := work.Content(block.RolePackItems); ok {
-		if list, isList := content.(block.RecordList); isList && list.Schema == block.LumiaRecordSchema {
+	if content, ok := work.Content(part.RolePackItems); ok {
+		if list, isList := content.(part.RecordList); isList && list.Schema == part.LumiaRecordSchema {
 			if len(list.LoomItems) > 0 {
 				body["loomItems"] = keys.Must(list.LoomItems)
 			}

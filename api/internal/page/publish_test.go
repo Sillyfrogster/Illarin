@@ -37,12 +37,6 @@ func TestIncompleteDraftNotPublished(t *testing.T) {
 			t.Errorf("%s = %+v, want wording a creator can act on", id, item)
 		}
 	}
-	if apitest.ItemNamed(t, refusal.Readiness, "description").BlockID == nil {
-		t.Error("a missing description links to no block")
-	}
-	if apitest.ItemNamed(t, refusal.Readiness, "name").BlockID != nil {
-		t.Error("the name links to a block, and it is a header field")
-	}
 
 	page := apitest.FetchStartedWork(t, r, session, started.ID)
 	if page.Lifecycle != "draft" {

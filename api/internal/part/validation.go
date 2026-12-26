@@ -1,4 +1,4 @@
-package block
+package part
 
 import (
 	"encoding/json"
@@ -14,8 +14,8 @@ const (
 	MaxItemBytes       = 8 << 20
 )
 
-func ValidateContentLimits(elements []Element) error {
-	for _, element := range elements {
+func ValidateContentLimits(parts []Part) error {
+	for _, element := range parts {
 		items := elementItems(element.Content)
 		if len(items) > MaxCollectionItems {
 			return fmt.Errorf(
@@ -50,7 +50,7 @@ func ValidateContentLimits(elements []Element) error {
 }
 
 // validateDownloadChoice keeps the gallery's export choice off the roles that have none.
-func validateDownloadChoice(element Element, name string) error {
+func validateDownloadChoice(element Part, name string) error {
 	if element.Role == RoleGallery {
 		return nil
 	}
@@ -69,7 +69,7 @@ func validateDownloadChoice(element Element, name string) error {
 	return nil
 }
 
-func validateItemIDs(element Element, name string) error {
+func validateItemIDs(element Part, name string) error {
 	seen := make(map[uuid.UUID]struct{})
 	for index, id := range ItemIDs(element.Content) {
 		if id == uuid.Nil {
@@ -155,13 +155,13 @@ func elementItems(content Content) []any {
 	return items
 }
 
-func ValidateParts(elements []Element) error {
-	if err := ValidateContentLimits(elements); err != nil {
+func ValidateParts(parts []Part) error {
+	if err := ValidateContentLimits(parts); err != nil {
 		return err
 	}
-	identities := make(map[uuid.UUID]string, len(elements))
-	for i, element := range elements {
-		name := elementName(element, i)
+	identities := make(map[uuid.UUID]string, len(parts))
+	for i, element := range parts {
+		name := partName(element, i)
 		if element.ID == uuid.Nil {
 			return fmt.Errorf("%s must keep a valid id before saving", name)
 		}
@@ -179,11 +179,11 @@ func ValidateParts(elements []Element) error {
 	return nil
 }
 
-func elementName(element Element, index int) string {
+func partName(element Part, index int) string {
 	if name := element.Label(); name != "" {
 		return name
 	}
-	return fmt.Sprintf("Element %d", index+1)
+	return fmt.Sprintf("Part %d", index+1)
 }
 
 func joinWithOr(names []string) string {

@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
-	"github.com/Sillyfrogster/Illarin/api/internal/block/edit"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
@@ -186,9 +185,9 @@ func (h *Handlers) AcceptWorkOriginalFile(c *gin.Context) {
 	}
 	var exposure private.ExposureRefusal
 	if errors.As(err, &exposure) {
-		c.JSON(http.StatusConflict, edit.PromptsMadePublicRefusal{
+		c.JSON(http.StatusConflict, page.PromptsMadePublicRefusal{
 			Error:   "This replacement makes private prompts public. Confirm that text in this work and its recorded versions may become public immediately.",
-			Code:    edit.PromptsMadePublicRefusalCodePromptsMadePublic,
+			Code:    page.PromptsMadePublicRefusalCodePromptsMadePublic,
 			Prompts: exposure.Prompts,
 		})
 		return

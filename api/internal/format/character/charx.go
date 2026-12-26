@@ -10,10 +10,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
 	"github.com/Sillyfrogster/Illarin/api/internal/media"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 )
 
 const embeddedPrefix = "embeded://"
@@ -308,7 +308,7 @@ func archivedImages(read card, file format.Inspection, lumiverse lumiverseNames)
 			hasAvatar = true
 		}
 		found = append(found, format.Media{
-			Role: role, ImageID: image, ElementRole: elementRole(role), Name: entry.Name,
+			Role: role, ImageID: image, PartRole: elementRole(role), Name: entry.Name,
 		})
 	}
 	for _, image := range file.Images {
@@ -328,7 +328,7 @@ func archivedImages(read card, file format.Inspection, lumiverse lumiverseNames)
 			hasAvatar = true
 		}
 		found = append(found, format.Media{
-			Role: role, ImageID: image.ID, ElementRole: elementRole(role), Name: name,
+			Role: role, ImageID: image.ID, PartRole: elementRole(role), Name: name,
 		})
 	}
 	if !hasAvatar && len(spareIcons) > 0 {
@@ -349,12 +349,12 @@ func archivedRole(folder string) media.Role {
 	}
 }
 
-func elementRole(role media.Role) block.Role {
+func elementRole(role media.Role) part.Role {
 	switch role {
 	case media.Expression:
-		return block.RoleExpressions
+		return part.RoleExpressions
 	case media.Gallery:
-		return block.RoleGallery
+		return part.RoleGallery
 	default:
 		return ""
 	}

@@ -3,8 +3,8 @@ package modules
 import (
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -14,12 +14,12 @@ func TestAppsGetExpressionsAsCharX(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	offered := registry.OfferedFormats(format.CapabilitySubject{Type: "character", Elements: []block.Element{
-		{ID: uuid.New(), Type: block.TypeTextSet, Role: block.RoleGreetings, Content: block.TextSet{
-			Texts: []block.TextItem{{ID: uuid.New(), Text: "Hello"}},
+	offered := registry.OfferedFormats(format.CapabilitySubject{Type: "character", Parts: []part.Part{
+		{ID: uuid.New(), Type: part.TypeTextSet, Role: part.RoleGreetings, Content: part.TextSet{
+			Texts: []part.TextItem{{ID: uuid.New(), Text: "Hello"}},
 		}},
-		{ID: uuid.New(), Type: block.TypeImageSet, Role: block.RoleExpressions, Content: block.ImageSet{
-			Images: []block.ImageItem{{ID: uuid.New(), MediaID: uuid.New(), Name: "joy"}},
+		{ID: uuid.New(), Type: part.TypeImageSet, Role: part.RoleExpressions, Content: part.ImageSet{
+			Images: []part.ImageItem{{ID: uuid.New(), MediaID: uuid.New(), Name: "joy"}},
 		}},
 	}})
 	want := map[string]string{"sillytavern": "charx", "lumiverse": "charx"}

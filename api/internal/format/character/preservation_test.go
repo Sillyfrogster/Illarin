@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -72,11 +72,11 @@ func TestLorebookIsKeptOnce(t *testing.T) {
 	}`)
 	parsed := resolveAndParse(t, file)
 
-	content, ok := elementContent(parsed.Elements, block.RoleLorebookEntries)
+	content, ok := elementContent(parsed.Parts, part.RoleLorebookEntries)
 	if !ok {
 		t.Fatal("the book inside extensions did not become content")
 	}
-	entries := content.(block.EntryTable).Entries
+	entries := content.(part.EntryTable).Entries
 	if len(entries) != 1 || entries[0].Text != "A debt." {
 		t.Fatalf("entries = %+v, want the book read as content", entries)
 	}
@@ -97,8 +97,8 @@ func TestUnreadLorebookFieldsKept(t *testing.T) {
 				"entries":[{"keys":["ledger"],"content":"A debt.","uid":91,"probability":75}]}}
 	}`)
 	parsed := resolveAndParse(t, file)
-	content, _ := elementContent(parsed.Elements, block.RoleLorebookEntries)
-	entry := content.(block.EntryTable).Entries[0]
+	content, _ := elementContent(parsed.Parts, part.RoleLorebookEntries)
+	entry := content.(part.EntryTable).Entries[0]
 
 	var bookRow, entryRow format.Remainder
 	for _, remainder := range parsed.Remainder {
@@ -166,9 +166,9 @@ func TestImportedItemsGetIDs(t *testing.T) {
 			"character_book":{"entries":[{"keys":["ledger"],"content":"A debt."}]}}
 	}`)
 
-	seen := make(map[uuid.UUID]block.Role)
-	for _, element := range resolveAndParse(t, file).Elements {
-		ids := block.ItemIDs(element.Content)
+	seen := make(map[uuid.UUID]part.Role)
+	for _, element := range resolveAndParse(t, file).Parts {
+		ids := part.ItemIDs(element.Content)
 		for index, id := range ids {
 			if id == uuid.Nil {
 				t.Errorf("%s item %d arrived with no id", element.Role, index+1)

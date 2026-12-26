@@ -5,26 +5,26 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
 // ApplyPublishedPolicy keeps a published private prompt private until the change is published too
-func ApplyPublishedPolicy(ctx context.Context, q db.DBTX, workID uuid.UUID, blocks []block.Block) error {
-	if err := restorePrompts(ctx, q, "shown_of($1)", workID, blocks); err != nil {
+func ApplyPublishedPolicy(ctx context.Context, q db.DBTX, workID uuid.UUID, parts []part.Part) error {
+	if err := restorePrompts(ctx, q, "shown_of($1)", workID, parts); err != nil {
 		return err
 	}
-	published, err := promptsIn(ctx, q, workID, block.ReadShown)
+	published, err := promptsIn(ctx, q, workID, part.ReadShown)
 	if err != nil {
 		return err
 	}
-	if err := markCurrentPrivacy(ctx, q, workID, blocks, published); err != nil {
+	if err := markCurrentPrivacy(ctx, q, workID, parts, published); err != nil {
 		return err
 	}
-	forEachFragment(blocks, func(fragment *block.PromptFragment) {
+	forEachFragment(parts, func(fragment *part.PromptFragment) {
 		if fragment.Private {
 			fragment.Text = ""
 		}
@@ -36,15 +36,15 @@ func markCurrentPrivacy(
 	ctx context.Context,
 	q db.DBTX,
 	workID uuid.UUID,
-	blocks []block.Block,
+	parts []part.Part,
 	published map[uuid.UUID]promptState,
 ) error {
-	current, err := promptsIn(ctx, q, workID, block.ReadWorking)
+	current, err := promptsIn(ctx, q, workID, part.ReadWorking)
 	if err != nil {
 		return err
 	}
 	recorded := map[uuid.UUID]bool{}
-	forEachFragment(blocks, func(fragment *block.PromptFragment) {
+	forEachFragment(parts, func(fragment *part.PromptFragment) {
 		recorded[fragment.ID] = true
 	})
 	isPrivate := func(id uuid.UUID) bool { return current[id].isPrivate || published[id].isPrivate }
@@ -54,7 +54,7 @@ func markCurrentPrivacy(
 			uncertain = true
 		}
 	}
-	forEachFragment(blocks, func(fragment *block.PromptFragment) {
+	forEachFragment(parts, func(fragment *part.PromptFragment) {
 		_, matched := current[fragment.ID]
 		fragment.Private = uncertain || isPrivate(fragment.ID) || (!matched && fragment.Private)
 	})
@@ -67,20 +67,20 @@ func PrepareRestoration(
 	tx pgx.Tx,
 	workID uuid.UUID,
 	versionID uuid.UUID,
-	blocks []block.Block,
+	parts []part.Part,
 ) error {
-	if err := RestorePrompts(ctx, tx, versionID, blocks); err != nil {
+	if err := RestorePrompts(ctx, tx, versionID, parts); err != nil {
 		return err
 	}
 	wasPrivate := map[uuid.UUID]bool{}
-	forEachFragment(blocks, func(fragment *block.PromptFragment) {
+	forEachFragment(parts, func(fragment *part.PromptFragment) {
 		wasPrivate[fragment.ID] = fragment.Private
 	})
-	if err := markCurrentPrivacy(ctx, tx, workID, blocks, nil); err != nil {
+	if err := markCurrentPrivacy(ctx, tx, workID, parts, nil); err != nil {
 		return err
 	}
 	privateValues := map[uuid.UUID]promptValue{}
-	forEachFragment(blocks, func(fragment *block.PromptFragment) {
+	forEachFragment(parts, func(fragment *part.PromptFragment) {
 		fragment.Private = fragment.Private || wasPrivate[fragment.ID]
 		if fragment.Private {
 			privateValues[fragment.ID] = promptValue{text: fragment.Text}
@@ -98,7 +98,7 @@ func PromptsMadePublic(
 	ctx context.Context,
 	q db.DBTX,
 	workID uuid.UUID,
-	blocks []block.Block,
+	parts []part.Part,
 ) ([]string, error) {
 	rows, err := q.Query(ctx, `
 		select prompt_id from work_private_prompts where version_id = draft_of($1)
@@ -119,7 +119,7 @@ func PromptsMadePublic(
 		return nil, fmt.Errorf("read private prompts: %w", err)
 	}
 	exposed := []string{}
-	forEachFragment(blocks, func(fragment *block.PromptFragment) {
+	forEachFragment(parts, func(fragment *part.PromptFragment) {
 		if isPrivate[fragment.ID] && !fragment.Private {
 			exposed = append(exposed, PromptName(*fragment))
 		}
@@ -127,7 +127,7 @@ func PromptsMadePublic(
 	return exposed, nil
 }
 
-func PromptName(fragment block.PromptFragment) string {
+func PromptName(fragment part.PromptFragment) string {
 	if fragment.Name != "" {
 		return fragment.Name
 	}
@@ -139,18 +139,18 @@ func ReplacementMakesPublic(
 	ctx context.Context,
 	q db.DBTX,
 	workID uuid.UUID,
-	blocks []block.Block,
+	parts []part.Part,
 	identities map[uuid.UUID]string,
 	imports []format.PrivatePrompt,
 ) ([]string, error) {
-	current, err := promptsIn(ctx, q, workID, block.ReadWorking)
+	current, err := promptsIn(ctx, q, workID, part.ReadWorking)
 	if err != nil {
 		return nil, err
 	}
 	isPrivate := map[uuid.UUID]bool{}
 	byIdentity := map[string]uuid.UUID{}
 	duplicate := map[string]bool{}
-	forEachFragment(blocks, func(fragment *block.PromptFragment) {
+	forEachFragment(parts, func(fragment *part.PromptFragment) {
 		isPrivate[fragment.ID] = fragment.Private
 		if identity := identities[fragment.ID]; identity != "" {
 			if _, found := byIdentity[identity]; found {
@@ -212,32 +212,30 @@ func promptsIn(
 	ctx context.Context,
 	q db.DBTX,
 	workID uuid.UUID,
-	read func(context.Context, db.DBTX, uuid.UUID) ([]block.Block, error),
+	read func(context.Context, db.DBTX, uuid.UUID) ([]part.Part, error),
 ) (map[uuid.UUID]promptState, error) {
-	blocks, err := read(ctx, q, workID)
+	parts, err := read(ctx, q, workID)
 	if err != nil {
 		return nil, fmt.Errorf("read private prompts: %w", err)
 	}
 	found := map[uuid.UUID]promptState{}
-	forEachFragment(blocks, func(fragment *block.PromptFragment) {
+	forEachFragment(parts, func(fragment *part.PromptFragment) {
 		found[fragment.ID] = promptState{isPrivate: fragment.Private, name: PromptName(*fragment)}
 	})
 	return found, nil
 }
 
-func forEachFragment(blocks []block.Block, visit func(*block.PromptFragment)) {
-	for blockIndex := range blocks {
-		for elementIndex := range blocks[blockIndex].Elements {
-			element := &blocks[blockIndex].Elements[elementIndex]
-			list, ok := element.Content.(block.PromptList)
-			if !ok {
-				continue
-			}
-			for fragmentIndex := range list.Fragments {
-				visit(&list.Fragments[fragmentIndex])
-			}
-			element.Content = list
+func forEachFragment(parts []part.Part, visit func(*part.PromptFragment)) {
+	for index := range parts {
+		element := &parts[index]
+		list, ok := element.Content.(part.PromptList)
+		if !ok {
+			continue
 		}
+		for fragmentIndex := range list.Fragments {
+			visit(&list.Fragments[fragmentIndex])
+		}
+		element.Content = list
 	}
 }
 

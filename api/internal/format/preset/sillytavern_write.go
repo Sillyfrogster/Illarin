@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -26,12 +26,12 @@ func (SillyTavernModule) Write(
 		stOrder:   keys.Must(writeSillyTavernOrder(list, identifiers, held)),
 	}
 	for _, group := range []struct {
-		role  block.Role
+		role  part.Role
 		slots []slot
 	}{
-		{block.RoleSamplerSettings, named.samplers},
-		{block.RoleCompletionSettings, named.completion},
-		{block.RoleAdvancedSettings, named.advanced},
+		{part.RoleSamplerSettings, named.samplers},
+		{part.RoleCompletionSettings, named.completion},
+		{part.RoleAdvancedSettings, named.advanced},
 	} {
 		for _, setting := range settings(work, group.role) {
 			if setting.Value == nil || !slices.ContainsFunc(group.slots, func(s slot) bool {
@@ -63,9 +63,9 @@ func (SillyTavernModule) Write(
 	}, nil
 }
 
-func sillyTavernFragments(list block.PromptList) block.PromptList {
+func sillyTavernFragments(list part.PromptList) part.PromptList {
 	read := list.Fragments
-	list.Fragments = make([]block.PromptFragment, 0, len(read))
+	list.Fragments = make([]part.PromptFragment, 0, len(read))
 	markers := make(map[string]int)
 	for _, fragment := range read {
 		if fragment.Marker != "" && fragment.Marker != "nsfw" && fragment.Marker != "enhanceDefinitions" {
@@ -80,7 +80,7 @@ func sillyTavernFragments(list block.PromptList) block.PromptList {
 	return list
 }
 
-func sillyTavernIdentifiers(list block.PromptList, held kept) map[uuid.UUID]string {
+func sillyTavernIdentifiers(list part.PromptList, held kept) map[uuid.UUID]string {
 	identifiers := make(map[uuid.UUID]string, len(list.Fragments))
 	for _, fragment := range list.Fragments {
 		identifiers[fragment.ID] = itemName(
@@ -94,7 +94,7 @@ func sillyTavernIdentifiers(list block.PromptList, held kept) map[uuid.UUID]stri
 }
 
 func writeSillyTavernPrompts(
-	list block.PromptList,
+	list part.PromptList,
 	identifiers map[uuid.UUID]string,
 	held kept,
 ) []map[string]json.RawMessage {
@@ -109,7 +109,7 @@ func writeSillyTavernPrompts(
 		keys.WriteIfSet(fields, stRole, fragment.Role != "", fragment.Role)
 		keys.WriteIfSet(fields, stText,
 			fragment.Text != "" || fragment.Marker == "", fragment.Text)
-		if fragment.Placement == block.InHistory {
+		if fragment.Placement == part.InHistory {
 			fields[stPosition] = keys.Must(stInHistory)
 			keys.WriteIfSet(fields, stDepth, fragment.Depth != nil, fragment.Depth)
 		}
@@ -129,7 +129,7 @@ func writeSillyTavernPrompts(
 }
 
 func writeSillyTavernOrder(
-	list block.PromptList,
+	list part.PromptList,
 	identifiers map[uuid.UUID]string,
 	held kept,
 ) []map[string]json.RawMessage {
@@ -171,12 +171,12 @@ func writeSillyTavernScripts(
 			numbersFor(script.Targets))
 		if len(script.Affects) > 0 {
 			fields[stScriptDisplay] = keys.Must(
-				slices.Contains(script.Affects, block.EffectDisplay) &&
-					!slices.Contains(script.Affects, block.EffectPrompt),
+				slices.Contains(script.Affects, part.EffectDisplay) &&
+					!slices.Contains(script.Affects, part.EffectPrompt),
 			)
 			fields[stScriptPrompt] = keys.Must(
-				slices.Contains(script.Affects, block.EffectPrompt) &&
-					!slices.Contains(script.Affects, block.EffectDisplay),
+				slices.Contains(script.Affects, part.EffectPrompt) &&
+					!slices.Contains(script.Affects, part.EffectDisplay),
 			)
 		}
 		keys.MergeAbsent(fields, held.item(sillyTavernScriptNamespace, script.ID))
@@ -185,7 +185,7 @@ func writeSillyTavernScripts(
 	return written
 }
 
-func numbersFor(targets []block.ScriptTarget) []float64 {
+func numbersFor(targets []part.ScriptTarget) []float64 {
 	numbered := make([]float64, 0, len(targets))
 	for _, target := range targets {
 		for number, wording := range sillyTavernScriptTargets {

@@ -9,12 +9,12 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/config"
 	"github.com/Sillyfrogster/Illarin/api/internal/download"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/modules"
 	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
 	"github.com/Sillyfrogster/Illarin/api/internal/outside"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/postgres"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/summary"
@@ -338,7 +338,7 @@ func readOld(row pgx.CollectableRow) (old, error) {
 }
 
 func writeVersion(ctx context.Context, tx pgx.Tx, workID uuid.UUID, from old, to page) error {
-	if err := block.WriteParts(ctx, tx, "$1::uuid", from.id, to.parts); err != nil {
+	if err := part.WriteParts(ctx, tx, "$1::uuid", from.id, to.parts); err != nil {
 		return err
 	}
 	if len(to.sections)+len(to.hidden) > 0 {

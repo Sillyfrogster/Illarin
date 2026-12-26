@@ -35,8 +35,8 @@ packages:
     include_files:
       - "inbox_shapes.go"
       - "follow_shapes.go"
-  - path: "github.com/Sillyfrogster/Illarin/api/internal/block"
-    output_path: "../web/src/lib/api/shapes/block.ts"
+  - path: "github.com/Sillyfrogster/Illarin/api/internal/part"
+    output_path: "../web/src/lib/api/shapes/part.ts"
     enum_style: "union"
     preserve_comments: "none"
     type_mappings:
@@ -44,19 +44,19 @@ packages:
       json.RawMessage: "unknown"
     include_files:
       - "shapes.go"
-  - path: "github.com/Sillyfrogster/Illarin/api/internal/block/edit"
-    output_path: "../web/src/lib/api/shapes/edit.ts"
+  - path: "github.com/Sillyfrogster/Illarin/api/internal/page"
+    output_path: "../web/src/lib/api/shapes/work.ts"
     enum_style: "union"
     preserve_comments: "none"
     frontmatter: |
       import type {
         ColorSetContent,
         DialogueSampleContent,
-        ElementType,
         EntryTableContent,
         FieldListContent,
         ImageSetContent,
         LinkListContent,
+        PartType,
         PromptListContent,
         ProseContent,
         RecordListContent,
@@ -65,26 +65,15 @@ packages:
         StylesheetSetContent,
         TextSetContent,
         VariableSchemaContent,
-      } from "./block";
-    type_mappings:
-      uuid.UUID: "string"
-      json.RawMessage: "unknown"
-      block.ElementType: "ElementType"
-    include_files:
-      - "save_shapes.go"
-  - path: "github.com/Sillyfrogster/Illarin/api/internal/page"
-    output_path: "../web/src/lib/api/shapes/work.ts"
-    enum_style: "union"
-    preserve_comments: "none"
-    frontmatter: |
-      import type { WorkPart, ElementType } from "./block";
+        WorkPart,
+      } from "./part";
       import type { WorkFollow } from "./notify";
     type_mappings:
       time.Time: "string"
       uuid.UUID: "string"
       json.RawMessage: "unknown"
-      block.WorkPart: "WorkPart"
-      block.ElementType: "ElementType"
+      part.WorkPart: "WorkPart"
+      part.PartType: "PartType"
       notify.WorkFollow: "WorkFollow"
     include_files:
       - "shapes.go"
@@ -106,13 +95,13 @@ packages:
     enum_style: "union"
     preserve_comments: "none"
     frontmatter: |
-      import type { WorkPart } from "./block";
+      import type { WorkPart } from "./part";
       import type { AppName } from "./work";
     type_mappings:
       time.Time: "string"
       uuid.UUID: "string"
       page.AppName: "AppName"
-      block.WorkPart: "WorkPart"
+      part.WorkPart: "WorkPart"
     include_files:
       - "shapes.go"
   - path: "github.com/Sillyfrogster/Illarin/api/internal/download"
@@ -120,7 +109,7 @@ packages:
     enum_style: "union"
     preserve_comments: "none"
     frontmatter: |
-      import type { WorkPart } from "./block";
+      import type { WorkPart } from "./part";
       import type {
         AppFormat,
         AppName,
@@ -130,8 +119,8 @@ packages:
       } from "./work";
     type_mappings:
       uuid.UUID: "string"
-      block.WorkPart: "WorkPart"
-      block.Role: "string"
+      part.WorkPart: "WorkPart"
+      part.Role: "string"
       page.AppFormat: "AppFormat"
       page.AppName: "AppName"
       page.WorkImage: "WorkImage"
@@ -196,12 +185,12 @@ packages:
     enum_style: "union"
     preserve_comments: "none"
     frontmatter: |
-      import type { WorkPart } from "./block";
+      import type { WorkPart } from "./part";
       import type { TakedownStep } from "./work";
     type_mappings:
       time.Time: "string"
       uuid.UUID: "string"
-      block.WorkPart: "WorkPart"
+      part.WorkPart: "WorkPart"
       page.TakedownStep: "TakedownStep"
     include_files:
       - "shapes.go"
@@ -211,11 +200,10 @@ packages:
     preserve_comments: "none"
     frontmatter: |
       export * from "./shapes/account";
-      export * from "./shapes/block";
+      export * from "./shapes/part";
       export * from "./shapes/blog";
       export * from "./shapes/connect";
       export * from "./shapes/download";
-      export * from "./shapes/edit";
       export * from "./shapes/failure";
       export * from "./shapes/health";
       export * from "./shapes/notify";

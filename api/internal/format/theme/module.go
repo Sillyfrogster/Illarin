@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 )
 
 const (
@@ -68,7 +68,7 @@ func (SillyTavernModule) Declaration() format.Declaration {
 		},
 		[]format.HeaderField{format.HeaderName},
 	)
-	tokens := declaration.Roles[block.RoleThemeTokens]
+	tokens := declaration.Roles[part.RoleThemeTokens]
 	tokens.Write = format.RoleSupport{
 		Grade: format.SupportPartial,
 		Condition: &format.ContentCondition{
@@ -77,7 +77,7 @@ func (SillyTavernModule) Declaration() format.Declaration {
 		},
 		DropWhen: &format.ContentCondition{Matches: sillyTavernColorsDropped},
 	}
-	declaration.Roles[block.RoleThemeTokens] = tokens
+	declaration.Roles[part.RoleThemeTokens] = tokens
 	return declaration
 }
 
@@ -100,8 +100,8 @@ func themeDeclaration(
 		ID: id, Label: label, Type: Type,
 		Direction:   format.Direction{Read: true, Write: true},
 		Recognition: recognition,
-		Roles: map[block.Role]format.DirectionalRoleSupport{
-			block.RoleThemeTokens: {
+		Roles: map[part.Role]format.DirectionalRoleSupport{
+			part.RoleThemeTokens: {
 				Read: format.RoleSupport{Grade: format.SupportFull},
 				Write: format.RoleSupport{
 					Grade: format.SupportPartial,
@@ -112,7 +112,7 @@ func themeDeclaration(
 					DropWhen: &format.ContentCondition{Matches: hasNoKnownColors(colors)},
 				},
 			},
-			block.RoleThemeControls: {
+			part.RoleThemeControls: {
 				Read: format.RoleSupport{Grade: format.SupportFull},
 				Write: format.RoleSupport{
 					Grade: format.SupportPartial,
@@ -122,15 +122,15 @@ func themeDeclaration(
 					},
 				},
 			},
-			block.RoleStylesheets: {
+			part.RoleStylesheets: {
 				Read: format.RoleSupport{Grade: format.SupportFull}, Write: styles,
 			},
 		},
 		Header: header,
 		Slots:  append(declaredColorSlots(colors), declaredControlSlots(controls)...),
 		Limits: format.ContentLimits{
-			PayloadBytes: block.MaxPayloadBytes, CollectionItems: block.MaxCollectionItems,
-			ItemBytes: block.MaxItemBytes, ArchiveFiles: format.MaxArchiveFiles,
+			PayloadBytes: part.MaxPayloadBytes, CollectionItems: part.MaxCollectionItems,
+			ItemBytes: part.MaxItemBytes, ArchiveFiles: format.MaxArchiveFiles,
 		},
 		ConsumedKeys:          themeConsumedKeys(id, colors, controls),
 		Boilerplate:           themeBoilerplate(id),
@@ -162,11 +162,11 @@ func declaredControlSlots(slots []namedSlot) []format.SlotDeclaration {
 	for _, slot := range slots {
 		valueType := format.ValueString
 		switch slot.settingType {
-		case block.SettingNumber:
+		case part.SettingNumber:
 			valueType = format.ValueNumber
-		case block.SettingBoolean:
+		case part.SettingBoolean:
 			valueType = format.ValueBoolean
-		case block.SettingStrings:
+		case part.SettingStrings:
 			valueType = format.ValueArray
 		}
 		result = append(result, format.SlotDeclaration{Name: slot.name, Type: valueType})
@@ -186,9 +186,9 @@ func themeConsumedKeys(id string, colors []string, controls []namedSlot) []strin
 	return keys
 }
 
-func hasUnknownColors(known []string) func(block.Content) bool {
-	return func(content block.Content) bool {
-		set, ok := content.(block.ColorSet)
+func hasUnknownColors(known []string) func(part.Content) bool {
+	return func(content part.Content) bool {
+		set, ok := content.(part.ColorSet)
 		if !ok {
 			return false
 		}
@@ -203,9 +203,9 @@ func hasUnknownColors(known []string) func(block.Content) bool {
 	}
 }
 
-func hasNoKnownColors(known []string) func(block.Content) bool {
-	return func(content block.Content) bool {
-		set, ok := content.(block.ColorSet)
+func hasNoKnownColors(known []string) func(part.Content) bool {
+	return func(content part.Content) bool {
+		set, ok := content.(part.ColorSet)
 		if !ok {
 			return false
 		}
@@ -220,8 +220,8 @@ func hasNoKnownColors(known []string) func(block.Content) bool {
 	}
 }
 
-func sillyTavernColorsReduced(content block.Content) bool {
-	set, ok := content.(block.ColorSet)
+func sillyTavernColorsReduced(content part.Content) bool {
+	set, ok := content.(part.ColorSet)
 	if !ok {
 		return false
 	}
@@ -238,8 +238,8 @@ func sillyTavernColorsReduced(content block.Content) bool {
 	return false
 }
 
-func sillyTavernColorsDropped(content block.Content) bool {
-	set, ok := content.(block.ColorSet)
+func sillyTavernColorsDropped(content part.Content) bool {
+	set, ok := content.(part.ColorSet)
 	if !ok || len(set.Modes) == 0 {
 		return false
 	}
@@ -251,9 +251,9 @@ func sillyTavernColorsDropped(content block.Content) bool {
 	return true
 }
 
-func hasUnknownControls(known []namedSlot) func(block.Content) bool {
-	return func(content block.Content) bool {
-		group, ok := content.(block.SettingGroup)
+func hasUnknownControls(known []namedSlot) func(part.Content) bool {
+	return func(content part.Content) bool {
+		group, ok := content.(part.SettingGroup)
 		if !ok {
 			return false
 		}
@@ -268,8 +268,8 @@ func hasUnknownControls(known []namedSlot) func(block.Content) bool {
 	}
 }
 
-func sillyTavernStylesReduced(content block.Content) bool {
-	styles, ok := content.(block.StylesheetSet)
+func sillyTavernStylesReduced(content part.Content) bool {
+	styles, ok := content.(part.StylesheetSet)
 	if !ok {
 		return false
 	}
@@ -279,13 +279,13 @@ func sillyTavernStylesReduced(content block.Content) bool {
 	return len(styles.Stylesheets) > 0 && (styles.Global != "" || hasEnabledStylesheet(styles))
 }
 
-func sillyTavernStylesDropped(content block.Content) bool {
-	styles, ok := content.(block.StylesheetSet)
+func sillyTavernStylesDropped(content part.Content) bool {
+	styles, ok := content.(part.StylesheetSet)
 	return ok && styles.Global == "" && !hasEnabledStylesheet(styles)
 }
 
-func hasEnabledStylesheet(styles block.StylesheetSet) bool {
-	return slices.ContainsFunc(styles.Stylesheets, func(sheet block.Stylesheet) bool {
+func hasEnabledStylesheet(styles part.StylesheetSet) bool {
+	return slices.ContainsFunc(styles.Stylesheets, func(sheet part.Stylesheet) bool {
 		return sheet.Enabled && sheet.CSS != ""
 	})
 }

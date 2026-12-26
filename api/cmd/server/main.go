@@ -17,7 +17,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
 	"github.com/Sillyfrogster/Illarin/api/internal/alert"
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
-	"github.com/Sillyfrogster/Illarin/api/internal/block/edit"
 	"github.com/Sillyfrogster/Illarin/api/internal/blog"
 	"github.com/Sillyfrogster/Illarin/api/internal/config"
 	"github.com/Sillyfrogster/Illarin/api/internal/connect"
@@ -218,7 +217,6 @@ func run() error {
 	parts := services{
 		Works:          svc,
 		Pages:          pages,
-		Blocks:         edit.NewService(pool, svc),
 		Versions:       versions,
 		Uploads:        uploads,
 		GitHubReleases: githubReleases,

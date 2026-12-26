@@ -1,4 +1,4 @@
-package block
+package part
 
 import (
 	"encoding/json"
@@ -67,7 +67,7 @@ func TestOldItemsGetIDs(t *testing.T) {
 		`{"keys":["ledger"],"enabled":true,"text":"A debt."},` +
 		`{"keys":["mira"],"enabled":true,"text":"A name."}]}}`
 
-	var element Element
+	var element Part
 	if err := json.Unmarshal([]byte(stored), &element); err != nil {
 		t.Fatalf("read stored entries: %v", err)
 	}

@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -47,7 +47,7 @@ type FullVersion struct {
 	OriginalFormat string
 	OriginalFileID *uuid.UUID
 	Metadata       VersionMetadata
-	Blocks         []block.Block
+	Parts          []part.Part
 	Preserved      []VersionPreserved
 }
 
@@ -109,7 +109,7 @@ func readVersion(ctx context.Context, tx pgx.Tx, which string, args ...any) (Ful
 	if err != nil {
 		return FullVersion{}, fmt.Errorf("read a version: %w", err)
 	}
-	if found.Blocks, err = block.Read(ctx, tx, found.ID); err != nil {
+	if found.Parts, err = part.Read(ctx, tx, found.ID); err != nil {
 		return FullVersion{}, err
 	}
 	found.Preserved, err = ReadPreserved(ctx, tx, found.ID)

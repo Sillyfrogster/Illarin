@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -341,8 +341,8 @@ type FilePicture struct {
 
 // File leaves the text of private prompts out
 type File struct {
-	Parts    map[string]block.WorkPart `json:"parts"`
-	Look     json.RawMessage           `json:"look" tstype:"{ [key: string]: unknown }"`
-	Unseen   []FileText                `json:"unseen"`
-	Pictures []FilePicture             `json:"pictures"`
+	Parts    map[string]part.WorkPart `json:"parts"`
+	Look     json.RawMessage          `json:"look" tstype:"{ [key: string]: unknown }"`
+	Unseen   []FileText               `json:"unseen"`
+	Pictures []FilePicture            `json:"pictures"`
 }

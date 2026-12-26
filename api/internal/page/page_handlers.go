@@ -7,9 +7,9 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -133,13 +133,13 @@ func (h *Handlers) GetWork(c *gin.Context) {
 
 func ToPage(found Detail, preference work.NSFWPreference) (WorkDetail, error) {
 	media := ToImages(found.Media)
-	parts, err := block.ServeParts(found.Type, found.Blocks)
+	parts, err := part.ServeParts(found.Type, found.Parts)
 	if err != nil {
 		return WorkDetail{}, err
 	}
 	var missing *[]string
 	if found.IsOwner {
-		roles := block.MissingRoles(found.Type, found.Blocks)
+		roles := part.MissingRoles(found.Type, found.Parts)
 		missing = &roles
 	}
 	return WorkDetail{
@@ -271,7 +271,7 @@ func ToAppFormats(apps []format.AppFormat) []AppFormat {
 	return picked
 }
 
-func toAPIDownloadSample(sample block.Sample) DownloadSample {
+func toAPIDownloadSample(sample part.Sample) DownloadSample {
 	converted := DownloadSample{Count: sample.Count}
 	if len(sample.Texts) > 0 {
 		texts := sample.Texts

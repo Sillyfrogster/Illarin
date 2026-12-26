@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -35,14 +35,14 @@ func (s *Service) File(ctx context.Context, id uuid.UUID) (File, error) {
 	if err != nil {
 		return File{}, fmt.Errorf("read the work of a file: %w", err)
 	}
-	blocks, err := block.Read(ctx, tx, version)
+	parts, err := part.Read(ctx, tx, version)
 	if err != nil {
 		return File{}, err
 	}
-	if err := private.ApplyPublishedPolicy(ctx, tx, id, blocks); err != nil {
+	if err := private.ApplyPublishedPolicy(ctx, tx, id, parts); err != nil {
 		return File{}, err
 	}
-	if file.Parts, err = block.ServeParts(kind, blocks); err != nil {
+	if file.Parts, err = part.ServeParts(kind, parts); err != nil {
 		return File{}, err
 	}
 	if file.Unseen, err = unseen(ctx, tx, version); err != nil {

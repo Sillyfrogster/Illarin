@@ -11,9 +11,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/jscode"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -40,16 +40,16 @@ func (Spindle) Declaration() format.Declaration {
 			Type: format.RecognitionEntry, Containers: []format.Container{format.ZIP},
 			Entry: spindleManifest,
 		}},
-		Roles: map[block.Role]format.DirectionalRoleSupport{
-			block.RoleExtensionGrantedPermissions:  written,
-			block.RoleExtensionApprovedPermissions: written,
-			block.RoleExtensionDetails:             written,
-			block.RoleExtensionLinks:               written,
-			block.RoleExtensionAdditions:           written,
+		Roles: map[part.Role]format.DirectionalRoleSupport{
+			part.RoleExtensionGrantedPermissions:  written,
+			part.RoleExtensionApprovedPermissions: written,
+			part.RoleExtensionDetails:             written,
+			part.RoleExtensionLinks:               written,
+			part.RoleExtensionAdditions:           written,
 		},
 		Limits: format.ContentLimits{
-			PayloadBytes: block.MaxPayloadBytes, CollectionItems: block.MaxCollectionItems,
-			ItemBytes: block.MaxItemBytes, ArchiveFiles: MaxArchiveFiles,
+			PayloadBytes: part.MaxPayloadBytes, CollectionItems: part.MaxCollectionItems,
+			ItemBytes: part.MaxItemBytes, ArchiveFiles: MaxArchiveFiles,
 		},
 		ConsumedKeys: []string{
 			"version", "name", "identifier", "author", "github", "homepage", "description",
@@ -109,12 +109,12 @@ func (s Spindle) Parse(ctx context.Context, file format.Inspection, match format
 	if utf8.RuneCountInString(manifest.Description) <= format.MaxBlurbRunes {
 		header.Blurb = manifest.Description
 	}
-	elements := spindleElements(manifest)
+	parts := spindleParts(manifest)
 	if adds != nil {
-		elements = append(elements, *adds)
+		parts = append(parts, *adds)
 	}
 	return format.Parsed{
-		Type: Type, Format: SpindleID, Header: header, Elements: elements, Readme: readme,
+		Type: Type, Format: SpindleID, Header: header, Parts: parts, Readme: readme,
 	}, nil
 }
 
@@ -235,43 +235,43 @@ func paletteCommands(call jscode.Call) []addition {
 	return found
 }
 
-func spindleElements(manifest spindleManifestFields) []block.Element {
-	granted := block.TextSet{Texts: []block.TextItem{}}
-	approved := block.TextSet{Texts: []block.TextItem{}}
+func spindleParts(manifest spindleManifestFields) []part.Part {
+	granted := part.TextSet{Texts: []part.TextItem{}}
+	approved := part.TextSet{Texts: []part.TextItem{}}
 	seen := make(map[string]bool, len(manifest.Permissions))
 	for _, name := range manifest.Permissions {
 		if seen[name] {
 			continue
 		}
 		seen[name] = true
-		item := block.TextItem{ID: block.NewItemID(), Name: name, Text: describePermission(name)}
+		item := part.TextItem{ID: part.NewItemID(), Name: name, Text: describePermission(name)}
 		if approvedByAdmin[name] {
 			approved.Texts = append(approved.Texts, item)
 		} else {
 			granted.Texts = append(granted.Texts, item)
 		}
 	}
-	details := block.FieldList{Fields: []block.FieldItem{
-		{ID: block.NewItemID(), Name: "Version", Value: manifest.Version},
+	details := part.FieldList{Fields: []part.FieldItem{
+		{ID: part.NewItemID(), Name: "Version", Value: manifest.Version},
 	}}
 	if manifest.MinimumVersion != "" {
-		details.Fields = append(details.Fields, block.FieldItem{
-			ID: block.NewItemID(), Name: "Minimum Lumiverse version", Value: manifest.MinimumVersion,
+		details.Fields = append(details.Fields, part.FieldItem{
+			ID: part.NewItemID(), Name: "Minimum Lumiverse version", Value: manifest.MinimumVersion,
 		})
 	}
-	links := block.LinkList{Links: []block.LinkItem{
-		{ID: block.NewItemID(), Label: "Repository", URL: manifest.GitHub},
+	links := part.LinkList{Links: []part.LinkItem{
+		{ID: part.NewItemID(), Label: "Repository", URL: manifest.GitHub},
 	}}
 	if manifest.Homepage != manifest.GitHub {
-		links.Links = append(links.Links, block.LinkItem{
-			ID: block.NewItemID(), Label: "Homepage", URL: manifest.Homepage,
+		links.Links = append(links.Links, part.LinkItem{
+			ID: part.NewItemID(), Label: "Homepage", URL: manifest.Homepage,
 		})
 	}
-	return []block.Element{
-		{ID: uuid.New(), Type: block.TypeTextSet, Role: block.RoleExtensionGrantedPermissions, Content: granted},
-		{ID: uuid.New(), Type: block.TypeTextSet, Role: block.RoleExtensionApprovedPermissions, Content: approved},
-		{ID: uuid.New(), Type: block.TypeFieldList, Role: block.RoleExtensionDetails, Content: details},
-		{ID: uuid.New(), Type: block.TypeLinkList, Role: block.RoleExtensionLinks, Content: links},
+	return []part.Part{
+		{ID: uuid.New(), Type: part.TypeTextSet, Role: part.RoleExtensionGrantedPermissions, Content: granted},
+		{ID: uuid.New(), Type: part.TypeTextSet, Role: part.RoleExtensionApprovedPermissions, Content: approved},
+		{ID: uuid.New(), Type: part.TypeFieldList, Role: part.RoleExtensionDetails, Content: details},
+		{ID: uuid.New(), Type: part.TypeLinkList, Role: part.RoleExtensionLinks, Content: links},
 	}
 }
 

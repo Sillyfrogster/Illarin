@@ -10,9 +10,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/jscode"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -38,15 +38,15 @@ func (SillyTavern) Declaration() format.Declaration {
 			Type: format.RecognitionEntry, Containers: []format.Container{format.ZIP},
 			Entry: sillyTavernManifest,
 		}},
-		Roles: map[block.Role]format.DirectionalRoleSupport{
-			block.RoleExtensionDependencies: written,
-			block.RoleExtensionDetails:      written,
-			block.RoleExtensionLinks:        written,
-			block.RoleExtensionAdditions:    written,
+		Roles: map[part.Role]format.DirectionalRoleSupport{
+			part.RoleExtensionDependencies: written,
+			part.RoleExtensionDetails:      written,
+			part.RoleExtensionLinks:        written,
+			part.RoleExtensionAdditions:    written,
 		},
 		Limits: format.ContentLimits{
-			PayloadBytes: block.MaxPayloadBytes, CollectionItems: block.MaxCollectionItems,
-			ItemBytes: block.MaxItemBytes, ArchiveFiles: MaxArchiveFiles,
+			PayloadBytes: part.MaxPayloadBytes, CollectionItems: part.MaxCollectionItems,
+			ItemBytes: part.MaxItemBytes, ArchiveFiles: MaxArchiveFiles,
 		},
 		ConsumedKeys: []string{
 			"display_name", "js", "author", "version", "description", "dependencies",
@@ -105,12 +105,12 @@ func (SillyTavern) Parse(ctx context.Context, file format.Inspection, match form
 	if utf8.RuneCountInString(manifest.Description) <= format.MaxBlurbRunes {
 		header.Blurb = manifest.Description
 	}
-	elements := sillyTavernElements(manifest)
+	parts := sillyTavernParts(manifest)
 	if adds != nil {
-		elements = append(elements, *adds)
+		parts = append(parts, *adds)
 	}
 	return format.Parsed{
-		Type: Type, Format: SillyTavernID, Header: header, Elements: elements, Readme: readme,
+		Type: Type, Format: SillyTavernID, Header: header, Parts: parts, Readme: readme,
 	}, nil
 }
 
@@ -198,45 +198,45 @@ func eventHook(call jscode.Call) []addition {
 	return one(hooks, event, asWritten)
 }
 
-func sillyTavernElements(manifest sillyTavernManifestFields) []block.Element {
-	details := block.FieldList{Fields: []block.FieldItem{}}
+func sillyTavernParts(manifest sillyTavernManifestFields) []part.Part {
+	details := part.FieldList{Fields: []part.FieldItem{}}
 	if manifest.Version != "" {
-		details.Fields = append(details.Fields, block.FieldItem{
-			ID: block.NewItemID(), Name: "Version", Value: manifest.Version,
+		details.Fields = append(details.Fields, part.FieldItem{
+			ID: part.NewItemID(), Name: "Version", Value: manifest.Version,
 		})
 	}
 	if manifest.MinimumVersion != "" {
-		details.Fields = append(details.Fields, block.FieldItem{
-			ID: block.NewItemID(), Name: "Minimum SillyTavern version", Value: manifest.MinimumVersion,
+		details.Fields = append(details.Fields, part.FieldItem{
+			ID: part.NewItemID(), Name: "Minimum SillyTavern version", Value: manifest.MinimumVersion,
 		})
 	}
 	if len(details.Fields) == 0 {
-		details.Fields = append(details.Fields, block.FieldItem{
-			ID: block.NewItemID(), Name: "Script", Value: manifest.Script,
+		details.Fields = append(details.Fields, part.FieldItem{
+			ID: part.NewItemID(), Name: "Script", Value: manifest.Script,
 		})
 	}
-	elements := []block.Element{
-		{ID: uuid.New(), Type: block.TypeFieldList, Role: block.RoleExtensionDetails, Content: details},
+	parts := []part.Part{
+		{ID: uuid.New(), Type: part.TypeFieldList, Role: part.RoleExtensionDetails, Content: details},
 	}
 	if _, ok := repositoryAddress(manifest.Home); ok {
-		elements = append(elements, block.Element{
-			ID: uuid.New(), Type: block.TypeLinkList, Role: block.RoleExtensionLinks,
-			Content: block.LinkList{Links: []block.LinkItem{
-				{ID: block.NewItemID(), Label: "Repository", URL: manifest.Home},
+		parts = append(parts, part.Part{
+			ID: uuid.New(), Type: part.TypeLinkList, Role: part.RoleExtensionLinks,
+			Content: part.LinkList{Links: []part.LinkItem{
+				{ID: part.NewItemID(), Label: "Repository", URL: manifest.Home},
 			}},
 		})
 	}
 	if dependencies := dependencyTexts(manifest.Dependencies); len(dependencies.Texts) > 0 {
-		elements = append(elements, block.Element{
-			ID: uuid.New(), Type: block.TypeTextSet, Role: block.RoleExtensionDependencies, Content: dependencies,
+		parts = append(parts, part.Part{
+			ID: uuid.New(), Type: part.TypeTextSet, Role: part.RoleExtensionDependencies, Content: dependencies,
 		})
 	}
-	return elements
+	return parts
 }
 
 // dependencyTexts names each dependency by the identifier it refers to, which only a third-party extension has.
-func dependencyTexts(names []string) block.TextSet {
-	dependencies := block.TextSet{Texts: []block.TextItem{}}
+func dependencyTexts(names []string) part.TextSet {
+	dependencies := part.TextSet{Texts: []part.TextItem{}}
 	seen := make(map[string]bool, len(names))
 	for _, name := range names {
 		if seen[name] {
@@ -247,7 +247,7 @@ func dependencyTexts(names []string) block.TextSet {
 		if folder == name || strings.Contains(folder, "/") {
 			folder = ""
 		}
-		dependencies.Texts = append(dependencies.Texts, block.TextItem{ID: block.NewItemID(), Name: folder, Text: name})
+		dependencies.Texts = append(dependencies.Texts, part.TextItem{ID: part.NewItemID(), Name: folder, Text: name})
 	}
 	return dependencies
 }

@@ -23,7 +23,6 @@ import type {
   DeletedWorkList,
   DialogueSampleContent,
   DownloadFormat,
-  ElementType,
   EntryTableContent,
   ExtensionDependency,
   FieldListContent,
@@ -31,6 +30,7 @@ import type {
   LinkListContent,
   ListWorksParams,
   NsfwPreferenceRequest,
+  PartType,
   Post,
   PostAction,
   PostArchive,
@@ -93,7 +93,7 @@ export type {
   ColorSetContent,
   DeletedWork,
   DownloadFormat,
-  ElementType,
+  PartType,
   EntryTableContent,
   DialogueSampleContent,
   FieldListContent,
@@ -215,7 +215,7 @@ function writeRefusal(error: unknown, fallback: string): Error {
   }
   return new Error(
     typeof detail?.error === "string"
-      ? detail.error.replace(/^invalid block:\s*/i, "")
+      ? detail.error.replace(/^invalid part:\s*/i, "")
       : fallback,
   );
 }

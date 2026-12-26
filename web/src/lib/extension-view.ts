@@ -3,7 +3,7 @@ import type {
   FieldListContent,
   LinkListContent,
   TextSetContent,
-} from "@/lib/api/shapes/block";
+} from "@/lib/api/shapes/part";
 import { permissionChoices, permissionRisks } from "./extension-permissions";
 import {
   type Choice,

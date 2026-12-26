@@ -1,8 +1,8 @@
 package download
 
 import (
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 )
 
 type DownloadExportParams struct {
@@ -12,7 +12,7 @@ type DownloadExportParams struct {
 
 type RecordedVersionDownloads struct {
 	AppFormats        []page.AppFormat             `json:"appFormats"`
-	Parts             map[string]block.WorkPart    `json:"parts"`
+	Parts             map[string]part.WorkPart     `json:"parts"`
 	Downloads         []page.DownloadFormat        `json:"downloads"`
 	Type              RecordedVersionDownloadsType `json:"type"`
 	HasPrivatePrompts bool                         `json:"hasPrivatePrompts"`

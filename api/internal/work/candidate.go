@@ -84,7 +84,7 @@ func LockEditable(
 		return "", ErrNotFound
 	}
 	if err != nil {
-		return "", fmt.Errorf("read block owner: %w", err)
+		return "", fmt.Errorf("read the owner of a work: %w", err)
 	}
 	if frozen {
 		return "", ErrWorkFrozen

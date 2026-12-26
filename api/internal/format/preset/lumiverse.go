@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"maps"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
 
@@ -96,13 +96,13 @@ const (
 )
 
 var (
-	lumiverseScriptTargets = map[string]block.ScriptTarget{
-		"user_input": block.TargetUserInput,
-		"ai_output":  block.TargetModelOutput,
+	lumiverseScriptTargets = map[string]part.ScriptTarget{
+		"user_input": part.TargetUserInput,
+		"ai_output":  part.TargetModelOutput,
 	}
-	lumiverseScriptEffects = map[string]block.ScriptEffect{
-		"display": block.EffectDisplay,
-		"prompt":  block.EffectPrompt,
+	lumiverseScriptEffects = map[string]part.ScriptEffect{
+		"display": part.EffectDisplay,
+		"prompt":  part.EffectPrompt,
 	}
 )
 
@@ -121,12 +121,12 @@ func (LumiverseModule) Declaration() format.Declaration {
 			Path:       []string{lvSchemaVersion},
 			Values:     []string{"1", "2"},
 		}},
-		Roles: map[block.Role]format.DirectionalRoleSupport{
-			block.RolePromptFragments: {
+		Roles: map[part.Role]format.DirectionalRoleSupport{
+			part.RolePromptFragments: {
 				Read:  format.RoleSupport{Grade: format.SupportFull},
 				Write: format.RoleSupport{Grade: format.SupportFull},
 			},
-			block.RolePromptVariables: {
+			part.RolePromptVariables: {
 				Read: format.RoleSupport{Grade: format.SupportFull},
 				Write: format.RoleSupport{
 					Grade: format.SupportPartial,
@@ -137,25 +137,25 @@ func (LumiverseModule) Declaration() format.Declaration {
 					},
 				},
 			},
-			block.RoleSamplerSettings:    lumiverseSettingSupport(named.samplers),
-			block.RoleCompletionSettings: lumiverseSettingSupport(named.completion),
-			block.RoleAdvancedSettings:   lumiverseSettingSupport(named.advanced),
-			block.RolePromptNudges: {
+			part.RoleSamplerSettings:    lumiverseSettingSupport(named.samplers),
+			part.RoleCompletionSettings: lumiverseSettingSupport(named.completion),
+			part.RoleAdvancedSettings:   lumiverseSettingSupport(named.advanced),
+			part.RolePromptNudges: {
 				Read: format.RoleSupport{Grade: format.SupportFull},
 				Write: format.RoleSupport{
 					Grade:     format.SupportPartial,
 					Condition: unnamedNudge(named.nudges),
 				},
 			},
-			block.RoleRegexScripts: {
+			part.RoleRegexScripts: {
 				Read:  format.RoleSupport{Grade: format.SupportFull},
 				Write: format.RoleSupport{Grade: format.SupportFull},
 			},
-			block.RoleGallery: {
+			part.RoleGallery: {
 				Read:  format.RoleSupport{Grade: format.SupportNone},
 				Write: format.RoleSupport{Grade: format.SupportNone},
 			},
-			block.RoleCreatorNotes: {
+			part.RoleCreatorNotes: {
 				Read:  format.RoleSupport{Grade: format.SupportNone},
 				Write: format.RoleSupport{Grade: format.SupportNone},
 			},
@@ -165,8 +165,8 @@ func (LumiverseModule) Declaration() format.Declaration {
 		},
 		Slots: declaredSlots(Lumiverse),
 		Limits: format.ContentLimits{
-			PayloadBytes: block.MaxPayloadBytes, CollectionItems: block.MaxCollectionItems,
-			ItemBytes: block.MaxItemBytes,
+			PayloadBytes: part.MaxPayloadBytes, CollectionItems: part.MaxCollectionItems,
+			ItemBytes: part.MaxItemBytes,
 		},
 		ConsumedKeys: []string{
 			lvName, lvDescription, lvVersion, lvBlocks, lvSaved, lvSamplers,
@@ -218,47 +218,47 @@ func (m LumiverseModule) Parse(
 		return format.Parsed{}, format.MalformedInput(err)
 	}
 
-	elements := []block.Element{{
-		ID: uuid.New(), Type: block.TypePromptList, Role: block.RolePromptFragments,
+	parts := []part.Part{{
+		ID: uuid.New(), Type: part.TypePromptList, Role: part.RolePromptFragments,
 		Content: read.list,
 	}}
 	if len(read.variables) > 0 {
-		elements = append(elements, block.Element{
-			ID: uuid.New(), Type: block.TypeVariableSchema, Role: block.RolePromptVariables,
-			Content: block.VariableSchema{Variables: read.variables},
+		parts = append(parts, part.Part{
+			ID: uuid.New(), Type: part.TypeVariableSchema, Role: part.RolePromptVariables,
+			Content: part.VariableSchema{Variables: read.variables},
 		})
 	}
 	named := slotsByApp[Lumiverse]
 	for _, group := range []struct {
 		key   string
-		role  block.Role
+		role  part.Role
 		slots []slot
 	}{
-		{lvSamplers, block.RoleSamplerSettings, named.samplers},
-		{lvCompletion, block.RoleCompletionSettings, named.completion},
-		{lvAdvanced, block.RoleAdvancedSettings, named.advanced},
+		{lvSamplers, part.RoleSamplerSettings, named.samplers},
+		{lvCompletion, part.RoleCompletionSettings, named.completion},
+		{lvAdvanced, part.RoleAdvancedSettings, named.advanced},
 	} {
 		if element, filled := readNested(source, group.key, func(
 			values map[string]json.RawMessage,
-		) (block.Element, bool) {
-			return settingsElement(group.role, values, group.slots)
+		) (part.Part, bool) {
+			return settingsPart(group.role, values, group.slots)
 		}); filled {
-			elements = append(elements, element)
+			parts = append(parts, element)
 		}
 	}
 	if element, filled := readNested(source, lvBehaviour, func(
 		values map[string]json.RawMessage,
-	) (block.Element, bool) {
-		return nudgesElement(values, named.nudges)
+	) (part.Part, bool) {
+		return nudgesPart(values, named.nudges)
 	}); filled {
-		elements = append(elements, element)
+		parts = append(parts, element)
 	}
 
 	scripts, scriptFields := readLumiverseScripts(source)
 	if len(scripts) > 0 {
-		elements = append(elements, block.Element{
-			ID: uuid.New(), Type: block.TypeScriptList, Role: block.RoleRegexScripts,
-			Content: block.ScriptList{Scripts: scripts},
+		parts = append(parts, part.Part{
+			ID: uuid.New(), Type: part.TypeScriptList, Role: part.RoleRegexScripts,
+			Content: part.ScriptList{Scripts: scripts},
 		})
 	}
 
@@ -268,8 +268,8 @@ func (m LumiverseModule) Parse(
 
 	return format.Parsed{
 		Type: Type, Format: LumiverseID,
-		Header:   format.Header{Name: name, Blurb: boundBlurb(source), WorkVersion: version},
-		Elements: elements,
+		Header: format.Header{Name: name, Blurb: boundBlurb(source), WorkVersion: version},
+		Parts:  parts,
 		Remainder: lumiversePreservation.remainder(
 			source, read.leftovers,
 			scriptLeftovers(scripts, lumiverseScriptNamespace, scriptFields),
@@ -293,15 +293,15 @@ func boundBlurb(source map[string]json.RawMessage) string {
 func readNested(
 	source map[string]json.RawMessage,
 	key string,
-	read func(map[string]json.RawMessage) (block.Element, bool),
-) (block.Element, bool) {
+	read func(map[string]json.RawMessage) (part.Part, bool),
+) (part.Part, bool) {
 	raw, present := source[key]
 	if !present {
-		return block.Element{}, false
+		return part.Part{}, false
 	}
 	var values map[string]json.RawMessage
 	if json.Unmarshal(raw, &values) != nil || values == nil {
-		return block.Element{}, false
+		return part.Part{}, false
 	}
 	element, filled := read(values)
 	if len(values) == 0 {
