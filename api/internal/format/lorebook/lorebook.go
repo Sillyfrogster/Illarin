@@ -172,6 +172,11 @@ func (m Module) listed(raw json.RawMessage) ([]json.RawMessage, bool) {
 	if m.layout != book.SillyTavern {
 		return entries, json.Unmarshal(raw, &entries) == nil
 	}
+	return Keyed(raw)
+}
+
+func Keyed(raw json.RawMessage) ([]json.RawMessage, bool) {
+	var entries []json.RawMessage
 	var keyed map[string]json.RawMessage
 	if json.Unmarshal(raw, &keyed) != nil {
 		return nil, false

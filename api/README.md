@@ -68,12 +68,18 @@ Everything else is plumbing a feature reaches for:
 - `config` — what the server reads from the environment.
 - `apitest`, `apitest/full`, `testdb` — test helpers, as above.
 
-`cmd/` holds four programs: `server` serves the API, `backup` writes and
+`cmd/` holds five programs: `server` serves the API, `backup` writes and
 restores a dump, `make-admin` makes an existing account an admin, and
 `move-works` copies works from the old tables into the new ones and checks that
 every download is unchanged. It also writes blog posts from the old format as
 Markdown, and copies the pictures that notes and biographies show from other
 sites. With `make move-works OFFLINE=1` it leaves those alone.
+
+`repair-works` runs once after it. It reads each uploaded file again and
+restores what the first reader lost, such as lorebook entry names and regex
+scripts. A part edited since its upload stays as it is, and so does a work with
+no uploaded file. `make repair-works OFFLINE=1` skips packs with
+pictures on other sites.
 
 ## Generated code
 
