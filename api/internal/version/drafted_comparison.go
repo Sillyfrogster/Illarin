@@ -18,7 +18,7 @@ func (s *Service) CompareDraftedChanges(ctx context.Context, ownerID, workID uui
 	if _, err := candidate.Lock(ctx, tx, ownerID, workID); err != nil {
 		return nil, err
 	}
-	later, err := readForOwner(ctx, tx, workID, work.ReadDraft)
+	later, err := readForOwner(ctx, tx, workID, work.ReadWorking)
 	if err != nil {
 		return nil, err
 	}

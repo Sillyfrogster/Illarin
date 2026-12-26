@@ -626,6 +626,16 @@ export async function restoreWorkVersion(
   if (error) throw writeRefusal(error, "That version could not be restored.");
 }
 
+export async function discardDraftedChanges(candidate: Candidate, id: string) {
+  const { error } = await api<void>(
+    "DELETE",
+    `/v1/works/${id}/versions/drafted-changes`,
+    { candidate },
+  );
+  if (error)
+    throw writeRefusal(error, "Your changes weren't discarded. Try again.");
+}
+
 export async function correctWorkVersionNotes(
   id: string,
   number: number,

@@ -95,7 +95,7 @@ func (s *Service) Publish(
 		visibility = *chosen
 	}
 
-	blocks, err := block.ReadDraft(ctx, tx, workID)
+	blocks, err := block.ReadWorking(ctx, tx, workID)
 	if err != nil {
 		return nil, err
 	}

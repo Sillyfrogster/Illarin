@@ -95,8 +95,9 @@ func Read(ctx context.Context, q db.DBTX, versionID uuid.UUID) ([]Block, error) 
 	return blocks, nil
 }
 
-func ReadDraft(ctx context.Context, q db.DBTX, workID uuid.UUID) ([]Block, error) {
-	return readFrom(ctx, q, `select draft_of($1)`, workID)
+// ReadWorking returns what a work's owner edits: its draft, or else what is published
+func ReadWorking(ctx context.Context, q db.DBTX, workID uuid.UUID) ([]Block, error) {
+	return readFrom(ctx, q, `select working_of($1)`, workID)
 }
 
 // ReadShown returns what readers see of a work, or its draft until it is published

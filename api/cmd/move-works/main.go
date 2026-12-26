@@ -57,9 +57,14 @@ func run(ctx context.Context) error {
 	return nil
 }
 
-// move takes the works that have no draft in the new tables, so running it again changes nothing
+// move takes the works with nothing in the new tables, so running it again changes nothing
 func move(ctx context.Context, pool *pgxpool.Pool, works *work.Service, registry *format.Registry) (counts, error) {
-	rows, err := pool.Query(ctx, `select id, type from works where draft_of(id) is null order by created_at, id`)
+	rows, err := pool.Query(ctx, `
+		select id, type from works
+		 where draft_of(id) is null
+		   and not exists (select from work_versions version join work_parts part on part.version_id = version.id
+		                    where version.work_id = works.id)
+		 order by created_at, id`)
 	if err != nil {
 		return counts{}, fmt.Errorf("list the works to move: %w", err)
 	}
@@ -167,6 +172,24 @@ func moveWork(ctx context.Context, tx pgx.Tx, works *work.Service, id uuid.UUID,
 		moved.sections += len(one.sections)
 	}
 	moved.files += len(files)
+	return dropUnchangedDraft(ctx, tx, works, id)
+}
+
+func dropUnchangedDraft(ctx context.Context, tx pgx.Tx, works *work.Service, id uuid.UUID) error {
+	var published bool
+	if err := tx.QueryRow(ctx, `select published_version_id is not null from works where id = $1`, id).Scan(&published); err != nil {
+		return fmt.Errorf("read the published version: %w", err)
+	}
+	if !published {
+		return nil
+	}
+	changed, err := works.UnpublishedChanges(ctx, tx, id)
+	if err != nil || changed {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `delete from work_versions where id = draft_of($1)`, id); err != nil {
+		return fmt.Errorf("drop an unchanged draft: %w", err)
+	}
 	return nil
 }
 

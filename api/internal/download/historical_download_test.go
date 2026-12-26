@@ -259,19 +259,59 @@ func TestOldVersionsKeepPromptsPrivate(t *testing.T) {
 	if got := apitest.PublishWorkVersion(t, router, session, started.ID, `{}`); got.Code != http.StatusOK {
 		t.Fatalf("publish the public prompt: %d %s", got.Code, got.Body.String())
 	}
-	first := downloadVersion(t, router, nil, started.ID, "preset_lumiverse", "?version=1")
-	if first.Code != http.StatusOK {
-		t.Fatalf("download version 1 once public: %d %s", first.Code, first.Body.String())
-	}
-	if !strings.Contains(first.Body.String(), firstSecret) || strings.Contains(first.Body.String(), secondSecret) {
-		t.Error("version 1 does not carry the instruction it recorded, and only that one")
+	if first := downloadVersion(t, router, nil, started.ID, "preset_lumiverse", "?version=1"); first.Code != http.StatusNotFound {
+		t.Errorf("the version still holding a private prompt was downloaded: %d", first.Code)
 	}
 	second := downloadVersion(t, router, nil, started.ID, "preset_lumiverse", "?version=2")
-	if second.Code != http.StatusOK {
-		t.Fatalf("download version 2 once public: %d %s", second.Code, second.Body.String())
+	if second.Code != http.StatusOK || !strings.Contains(second.Body.String(), secondSecret) {
+		t.Fatalf("the version made public = %d: %s", second.Code, second.Body.String())
 	}
-	if !strings.Contains(second.Body.String(), secondSecret) {
-		t.Error("version 2 does not carry the instruction it recorded")
+	restore := apitest.Send(t, router, apitest.Authorized(httptest.NewRequest(http.MethodPost,
+		"/v1/works/"+started.ID+"/versions/1/restore", nil), session))
+	if restore.Code != http.StatusNoContent {
+		t.Fatalf("restore version 1: %d %s", restore.Code, restore.Body.String())
+	}
+	restored := apitest.FetchStartedWork(t, router, session, started.ID)
+	if !strings.Contains(string(restored.Parts["prompt_fragments"].Content), `"private":true`) {
+		t.Error("restoring a version made its private prompt public")
+	}
+}
+
+func TestOnlyOwnerGetsOldPresets(t *testing.T) {
+	t.Parallel()
+	router, session := harness.NewVerifiedRouter(t)
+	started := apitest.StartPreset(t, router, session, "lumiverse")
+	id := uuid.New()
+	prompts := func(text string) json.RawMessage {
+		return json.RawMessage(`{"groups":[],"fragments":[{"id":"` + id.String() +
+			`","name":"House rule","role":"system","text":"` + text + `","enabled":true}]}`)
+	}
+	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", apitest.PartSave{Content: prompts("Open words.")}); got.Code != http.StatusOK {
+		t.Fatalf("write the prompt: %d %s", got.Code, got.Body.String())
+	}
+	if got := apitest.SaveDetails(t, router, session, started.ID, `{"name":"Night shift","blurb":"","isNsfw":false}`); got.Code != http.StatusNoContent {
+		t.Fatalf("name the preset: %d %s", got.Code, got.Body.String())
+	}
+	if got := apitest.PublishWork(t, router, session, started.ID); got.Code != http.StatusOK {
+		t.Fatalf("publish: %d %s", got.Code, got.Body.String())
+	}
+	hidden := apitest.MakeEveryFragmentPrivate(t, prompts("Hidden words."), []string{"lumiverse"})
+	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", hidden); got.Code != http.StatusOK {
+		t.Fatalf("make the prompt private: %d %s", got.Code, got.Body.String())
+	}
+	if got := apitest.PublishWorkVersion(t, router, session, started.ID, `{}`); got.Code != http.StatusOK {
+		t.Fatalf("publish the private prompt: %d %s", got.Code, got.Body.String())
+	}
+
+	if got := downloadVersion(t, router, nil, started.ID, "preset_lumiverse", "?version=1"); got.Code != http.StatusNotFound {
+		t.Fatalf("a visitor downloaded the older version: %d", got.Code)
+	}
+	owned := downloadVersion(t, router, session, started.ID, "preset_lumiverse", "?version=1")
+	if owned.Code != http.StatusOK || !strings.Contains(owned.Body.String(), "Open words.") {
+		t.Fatalf("the owner's older version = %d: %s", owned.Code, owned.Body.String())
+	}
+	if got := downloadVersion(t, router, session, started.ID, "preset_lumiverse", "?version=2"); got.Code != http.StatusNotFound {
+		t.Fatalf("the owner downloaded a version that holds a private prompt: %d", got.Code)
 	}
 }
 

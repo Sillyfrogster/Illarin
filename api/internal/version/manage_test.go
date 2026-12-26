@@ -170,6 +170,7 @@ func TestRestoredVersionMustBeReady(t *testing.T) {
 	}
 
 	for _, sql := range []string{
+		`select start_draft($1)`,
 		`update work_parts set content = '{"texts":[]}' where version_id = draft_of($1) and role = 'greetings'`,
 		`select publish_draft($1, 'Recorded under an older rule', null, null)`,
 	} {

@@ -187,6 +187,7 @@ func TestVersionCannotBeRewritten(t *testing.T) {
 		insert into work_private_prompts (version_id, prompt_id, text, source_key)
 		values (draft_of($1), $2, 'Private original', 'original-key')`, id, promptID)
 	versionExec(t, pool, `select publish_draft($1, null, null, null)`, id)
+	versionExec(t, pool, `select start_draft($1)`, id)
 	versionExec(t, pool, `update work_versions set name = 'Edited', blurb = 'Edited', tags = '{}', look = '{}'
 		where id = draft_of($1)`, id)
 	versionExec(t, pool, `delete from work_parts where version_id = draft_of($1)`, id)

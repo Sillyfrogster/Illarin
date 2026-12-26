@@ -163,6 +163,7 @@ export function VersionDetail({
           current={current}
           onChanged={onChanged}
           owner={owner}
+          typeName={typeName}
           version={version}
         />
       ) : null}
@@ -175,12 +176,14 @@ function VersionManagement({
   current,
   onChanged,
   owner,
+  typeName,
   version,
 }: {
   workId: string;
   current: boolean;
   onChanged: () => void;
   owner: HistoryOwner;
+  typeName: string;
   version: RecordedVersion;
 }) {
   const [mode, setMode] = useState<"" | "restore" | "correct" | "withdraw">("");
@@ -254,12 +257,13 @@ function VersionManagement({
       {mode === "restore" ? (
         <div className="grid gap-4 pt-4 pb-1">
           <p className="text-meta text-mute">
-            This replaces your unpublished changes. Prompts you made private
-            stay private.
+            This brings back the {typeName} with its name, cover and adult
+            rating. Your notes, tags, short description and style stay, and
+            visitors see nothing new until you publish.
           </p>
           <ActionRow
             busy={busy}
-            confirm="Replace unpublished changes"
+            confirm="Restore this version"
             onCancel={() => setMode("")}
             onConfirm={() =>
               runMutation(

@@ -15,9 +15,9 @@ import {
 import { toast } from "@/components/ui/toast";
 import {
   addWorkImage,
+  discardDraftedChanges,
   fetchWork,
   publishWorkVersion,
-  restoreWorkVersion,
   saveWorkDetails,
   saveWorkPart,
   type WorkDetail,
@@ -299,11 +299,21 @@ export function OwnerProvider({
     router.refresh();
   }, [router]);
 
-  async function act(kind: NonNullable<Owner["busy"]>, run: () => unknown) {
+  const stopSaving = async () => {
+    clearTimeout(rest.current);
+    await running.current;
+    return true;
+  };
+
+  async function act(
+    kind: NonNullable<Owner["busy"]>,
+    run: () => unknown,
+    ready: () => Promise<boolean> = settle,
+  ) {
     if (busy) return;
     setBusy(kind);
     try {
-      if (await settle()) await run();
+      if (await ready()) await run();
     } catch (error) {
       toast.error(said(error));
     } finally {
@@ -404,12 +414,18 @@ export function OwnerProvider({
         router.refresh();
       }),
     discard: () =>
-      void act("discard", async () => {
-        if (!work.latestVersion) return;
-        await restoreWorkVersion(candidate, work.id, work.latestVersion.number);
-        startOver();
-        toast.success("Changes discarded");
-      }),
+      void act(
+        "discard",
+        async () => {
+          await discardDraftedChanges(candidate, work.id);
+          await stopSaving();
+          startOver();
+          setSaving(false);
+          setTrouble("");
+          toast.success("Changes discarded");
+        },
+        stopSaving,
+      ),
     epoch,
     file,
     hasNotes: notes !== null,

@@ -61,7 +61,6 @@ type RecordedDownloads struct {
 	Media             []work.DetailImage
 }
 
-// RecordedDownloads reads a historical version's download choices under the current private prompts.
 func (s *Service) RecordedDownloads(
 	ctx context.Context,
 	workID uuid.UUID,
@@ -146,7 +145,7 @@ func (s *Service) recordedPictures(
 	return pictures, rows.Err()
 }
 
-// recordedExportSubject loads a historical version under current access and private prompts.
+// recordedExportSubject keeps older versions from visitors while the work has a private prompt
 func (s *Service) recordedExportSubject(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -162,20 +161,18 @@ func (s *Service) recordedExportSubject(
 		return exportSubject{}, false, err
 	}
 	version := &subject.version
-	if version.WithdrawnAt != nil && (viewerID == nil || subject.ownerID == nil || *viewerID != *subject.ownerID) {
+	owned := viewerID != nil && subject.ownerID != nil && *viewerID == *subject.ownerID
+	if version.WithdrawnAt != nil && !owned {
 		return exportSubject{}, false, work.ErrNotFound
-	}
-	if err := private.RestorePrompts(ctx, tx, version.ID, subject.blocks); err != nil {
-		return exportSubject{}, false, err
-	}
-	if _, err := private.ApplyRecordedPolicy(ctx, tx, workID, &version.ID, subject.blocks); err != nil {
-		return exportSubject{}, false, err
-	}
-	apps, err := private.Apps(ctx, tx, workID)
-	if err != nil {
-		return exportSubject{}, false, err
 	}
 	subject.versionNumber = &version.Number
 	subject.older = true
-	return subject, len(apps) > 0 || private.HasPromptFragments(subject.blocks), nil
+	if private.HasPromptFragments(subject.blocks) {
+		return subject, true, nil
+	}
+	if owned {
+		return subject, false, nil
+	}
+	keeps, err := private.KeepsPrompts(ctx, tx, workID)
+	return subject, keeps, err
 }

@@ -28,7 +28,7 @@ func (s *Service) PreservedData(
 	rows, err := s.pool.Query(ctx, `
 		select namespace, sum(length(payload::text))::bigint, min(payload::text)
 		  from work_kept_data
-		 where version_id = draft_of($1)
+		 where version_id = working_of($1)
 		 group by namespace
 		 order by namespace
 	`, workID)
@@ -66,7 +66,7 @@ func (s *Service) DeletePreservedData(
 	}
 	defer tx.Rollback(ctx)
 
-	if _, err := candidate.Lock(ctx, tx, ownerID, workID); err != nil {
+	if _, err := candidate.LockDraft(ctx, tx, ownerID, workID); err != nil {
 		return err
 	}
 	result, err := tx.Exec(ctx, `

@@ -8,7 +8,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
+	"github.com/Sillyfrogster/Illarin/api/internal/summary"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -23,13 +25,14 @@ var (
 	ErrVersionAlreadyWithdrawn       = errors.New("the version is already withdrawn")
 )
 
+// RestoreVersion puts an earlier version's work into the draft and leaves the page as it is
 func (s *Service) RestoreVersion(ctx context.Context, ownerID, workID uuid.UUID, number int, candidate *work.Candidate) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	workType, err := candidate.Lock(ctx, tx, ownerID, workID)
+	workType, err := candidate.LockDraft(ctx, tx, ownerID, workID)
 	if err != nil {
 		return err
 	}
@@ -43,40 +46,35 @@ func (s *Service) RestoreVersion(ctx context.Context, ownerID, workID uuid.UUID,
 	if err := private.PrepareRestoration(ctx, tx, workID, recorded.ID, recorded.Blocks); err != nil {
 		return err
 	}
-
-	metadata := recorded.Metadata
-	_, err = tx.Exec(ctx, `
-		update work_versions draft set name = $2, blurb = $3, tags = $4, is_nsfw = $5,
-		       credited_author = $6, nickname = $7, work_version = $8,
-		       original_format = nullif($9, ''), original_file_id = $10, cover_media_id = $11,
-		       look = case when work.published_version_id = $12 then $13 else draft.look end
-		  from works work
-		 where work.id = draft.work_id and draft.work_id = $1 and draft.number is null
-	`, workID, metadata.Name, metadata.Blurb, metadata.Tags, metadata.IsNSFW,
-		metadata.CreditedAuthor, metadata.Nickname, metadata.WorkVersion,
-		recorded.OriginalFormat, recorded.OriginalFileID, metadata.Cover,
-		recorded.ID, metadata.Look)
-	if err != nil {
-		return fmt.Errorf("restore the recorded header: %w", err)
+	var notes string
+	if err := tx.QueryRow(ctx, `select creator_notes from drafted_works where id = $1`, workID).Scan(&notes); err != nil {
+		return fmt.Errorf("read the notes to keep: %w", err)
 	}
 	if err := block.SaveDraft(ctx, tx, workID, recorded.Blocks); err != nil {
 		return fmt.Errorf("restore the recorded parts: %w", err)
 	}
-	for _, statement := range []string{
-		`delete from work_version_media where version_id = draft_of($1)`,
-		`insert into work_version_media (version_id, work_id, media_id)
-		 select draft_of($1), $1, media_id from work_version_media where version_id = $2`,
-		`delete from work_kept_data where version_id = draft_of($1)`,
-		`insert into work_kept_data (version_id, owner_type, owner_id, namespace, payload)
-		 select draft_of($1), owner_type, owner_id, namespace, payload from work_kept_data where version_id = $2`,
-	} {
-		args := []any{workID}
-		if strings.Contains(statement, "$2") {
-			args = append(args, recorded.ID)
-		}
-		if _, err := tx.Exec(ctx, statement, args...); err != nil {
-			return fmt.Errorf("restore the recorded pictures and data: %w", err)
-		}
+	if _, err := tx.Exec(ctx, `
+		update work_versions draft
+		   set (name, is_nsfw, credited_author, nickname, work_version, original_format, original_file_id, cover_media_id)
+		     = (recorded.name, recorded.is_nsfw, recorded.credited_author, recorded.nickname, recorded.work_version,
+		        recorded.original_format, recorded.original_file_id, recorded.cover_media_id),
+		       creator_notes = $3
+		  from work_versions recorded
+		 where draft.id = draft_of($1) and recorded.id = $2
+	`, workID, recorded.ID, notes); err != nil {
+		return fmt.Errorf("restore the recorded details: %w", err)
+	}
+	if err := restorePictures(ctx, tx, workID, recorded.ID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `delete from work_kept_data where version_id = draft_of($1)`, workID); err != nil {
+		return fmt.Errorf("clear the data to restore: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		insert into work_kept_data (version_id, owner_type, owner_id, namespace, payload)
+		select draft_of($1), owner_type, owner_id, namespace, payload from work_kept_data where version_id = $2
+	`, workID, recorded.ID); err != nil {
+		return fmt.Errorf("restore the recorded data: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `update works set updated_at = now() where id = $1`, workID); err != nil {
 		return fmt.Errorf("mark the work as changed: %w", err)
@@ -84,7 +82,66 @@ func (s *Service) RestoreVersion(ctx context.Context, ownerID, workID uuid.UUID,
 	if err := s.writeSummary(ctx, tx, workID); err != nil {
 		return err
 	}
+	if err := s.matchApps(ctx, tx, workID); err != nil {
+		return err
+	}
 	return candidate.Commit(ctx, tx, workID)
+}
+
+// restorePictures keeps the pictures the page itself uses beside the recorded ones
+func restorePictures(ctx context.Context, tx pgx.Tx, workID, recordedID uuid.UUID) error {
+	if _, err := tx.Exec(ctx, `
+		delete from work_version_media kept using work_versions draft
+		 where draft.id = draft_of($1) and kept.version_id = draft.id
+		   and position(kept.media_id::text in draft.look::text || draft.creator_notes) = 0
+	`, workID); err != nil {
+		return fmt.Errorf("clear the pictures to restore: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		insert into work_version_media (version_id, work_id, media_id)
+		select draft_of($1), $1, media_id from work_version_media where version_id = $2 on conflict do nothing
+	`, workID, recordedID); err != nil {
+		return fmt.Errorf("restore the recorded pictures: %w", err)
+	}
+	return nil
+}
+
+// DiscardChanges deletes the draft of a published work, which leaves what visitors see
+func (s *Service) DiscardChanges(ctx context.Context, ownerID, workID uuid.UUID, candidate *work.Candidate) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := candidate.Lock(ctx, tx, ownerID, workID); err != nil {
+		return err
+	}
+	var published bool
+	if err := tx.QueryRow(ctx, `select published_version_id is not null from works where id = $1`, workID).Scan(&published); err != nil {
+		return fmt.Errorf("read the work to discard changes of: %w", err)
+	}
+	if !published {
+		return work.ErrWorkIsDraft
+	}
+	if _, err := tx.Exec(ctx, `delete from work_versions where id = draft_of($1)`, workID); err != nil {
+		return fmt.Errorf("discard the draft: %w", err)
+	}
+	if err := s.matchApps(ctx, tx, workID); err != nil {
+		return err
+	}
+	return candidate.Commit(ctx, tx, workID)
+}
+
+func (s *Service) matchApps(ctx context.Context, tx pgx.Tx, workID uuid.UUID) error {
+	var stored []byte
+	if err := tx.QueryRow(ctx, `select formats from drafted_works where id = $1`, workID).Scan(&stored); err != nil {
+		return fmt.Errorf("read the formats of a work: %w", err)
+	}
+	offered, err := summary.Offered(stored)
+	if err != nil {
+		return err
+	}
+	return private.MatchApps(ctx, tx, workID, private.EligibleApps(s.reg, format.OfferedIDs(offered)))
 }
 
 func (s *Service) CorrectVersionNotes(ctx context.Context, ownerID, workID uuid.UUID, number int, summary, notes string) error {

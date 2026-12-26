@@ -616,13 +616,12 @@ func (s *Service) writeUploadResultWithDecisions(
 	decisions map[string]string,
 	makePromptsPublic bool,
 ) (uuid.UUID, error) {
-	blocks := prepared.Blocks
 	if job.Target != nil {
 		candidate := &work.Candidate{Version: job.Target.Version}
-		if _, err := candidate.Lock(ctx, tx, job.OwnerID, job.Target.WorkID); err != nil {
+		if _, err := candidate.LockDraft(ctx, tx, job.OwnerID, job.Target.WorkID); err != nil {
 			return uuid.Nil, err
 		}
-		existing, err := block.ReadDraft(ctx, tx, job.Target.WorkID)
+		existing, err := block.ReadWorking(ctx, tx, job.Target.WorkID)
 		if err != nil {
 			return uuid.Nil, err
 		}
@@ -630,7 +629,7 @@ func (s *Service) writeUploadResultWithDecisions(
 		if err != nil {
 			return uuid.Nil, err
 		}
-		blocks = mergeReplacementBlocks(existing, blocks, prepared.SuppliedRoles, decisions)
+		blocks := mergeReplacementBlocks(existing, prepared.Blocks, prepared.SuppliedRoles, decisions)
 		if !makePromptsPublic {
 			identities, err := stableItemNames(ctx, tx, job.Target.WorkID, prepared.Remainder)
 			if err != nil {
@@ -649,7 +648,7 @@ func (s *Service) writeUploadResultWithDecisions(
 		}
 		return job.Target.WorkID, nil
 	}
-	workID := prepared.WorkID
+	workID, blocks := prepared.WorkID, prepared.Blocks
 	a := work.Work{
 		ID: workID, Type: prepared.Type, Format: prepared.Format,
 		OriginalFormat: &prepared.Format,

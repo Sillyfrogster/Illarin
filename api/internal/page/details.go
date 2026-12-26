@@ -63,7 +63,7 @@ func (s *Service) SetDetails(ctx context.Context, in Details, candidate *work.Ca
 		return err
 	}
 	defer tx.Rollback(ctx)
-	if _, err := candidate.Lock(ctx, tx, in.OwnerID, in.WorkID); err != nil {
+	if _, err := candidate.LockDraft(ctx, tx, in.OwnerID, in.WorkID); err != nil {
 		return err
 	}
 

@@ -81,11 +81,11 @@ func uploadBlobIDs(job uploadJob, prepared preparedUpload) []uuid.UUID {
 }
 
 func (s *Service) replacementPreview(ctx context.Context, tx pgx.Tx, workID uuid.UUID, prepared preparedUpload) (Preview, error) {
-	working, err := block.ReadDraft(ctx, tx, workID)
+	working, err := block.ReadWorking(ctx, tx, workID)
 	if err != nil {
 		return Preview{}, err
 	}
-	if err := private.RestoreDraftPrompts(ctx, tx, workID, working); err != nil {
+	if err := private.RestoreWorkingPrompts(ctx, tx, workID, working); err != nil {
 		return Preview{}, err
 	}
 	public, err := block.ReadShown(ctx, tx, workID)
@@ -106,7 +106,7 @@ func (s *Service) replacementPreview(ctx context.Context, tx pgx.Tx, workID uuid
 	arriving := mergeReplacementBlocks(working, prepared.Blocks, prepared.SuppliedRoles, nil)
 	fillPrivatePrompts(arriving, carried, prepared.PrivatePrompts)
 
-	currentRemainder, err := readRemainder(ctx, tx, "draft_of", workID)
+	currentRemainder, err := readRemainder(ctx, tx, "working_of", workID)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -309,7 +309,7 @@ func replacementConflicts(
 }
 
 func replacementImages(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (current, public []uuid.UUID, err error) {
-	if current, err = extractedImages(ctx, tx, "draft_of", workID); err != nil {
+	if current, err = extractedImages(ctx, tx, "working_of", workID); err != nil {
 		return nil, nil, err
 	}
 	public, err = extractedImages(ctx, tx, "shown_of", workID)

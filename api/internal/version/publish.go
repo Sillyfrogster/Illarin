@@ -77,17 +77,21 @@ func (s *Service) PublishLocked(ctx context.Context, tx pgx.Tx, in PublishReques
 	}
 	var name, lifecycle string
 	var isNSFW *bool
+	var drafted bool
 	err = tx.QueryRow(ctx, `
-		select name, is_nsfw, lifecycle from drafted_works where id = $1
-	`, in.WorkID).Scan(&name, &isNSFW, &lifecycle)
+		select name, is_nsfw, lifecycle, draft_of(id) is not null from drafted_works where id = $1
+	`, in.WorkID).Scan(&name, &isNSFW, &lifecycle, &drafted)
 	if err != nil {
 		return Version{}, nil, fmt.Errorf("read the work to publish a version of: %w", err)
 	}
 	if work.Lifecycle(lifecycle) != work.LifecyclePublished {
 		return Version{}, nil, work.ErrWorkIsDraft
 	}
+	if !drafted {
+		return Version{}, nil, ErrNothingToPublish
+	}
 
-	blocks, err := block.ReadDraft(ctx, tx, in.WorkID)
+	blocks, err := block.ReadWorking(ctx, tx, in.WorkID)
 	if err != nil {
 		return Version{}, nil, err
 	}
@@ -102,15 +106,15 @@ func (s *Service) PublishLocked(ctx context.Context, tx pgx.Tx, in PublishReques
 		return Version{}, items, work.ErrPublishFloor
 	}
 
-	drafted, err := s.works.DraftedChanges(ctx, tx, in.WorkID)
+	changes, err := s.works.DraftedChanges(ctx, tx, in.WorkID)
 	if err != nil {
 		return Version{}, nil, err
 	}
-	if !drafted.Any {
+	if !changes.Any {
 		return Version{}, nil, ErrNothingToPublish
 	}
 
-	if !drafted.Content {
+	if !changes.Content {
 		shown, err := s.updatePage(ctx, tx, in.WorkID)
 		return shown, items, err
 	}

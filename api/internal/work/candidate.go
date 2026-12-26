@@ -42,6 +42,18 @@ func (c *Candidate) Lock(ctx context.Context, tx pgx.Tx, ownerID, workID uuid.UU
 	return workType, nil
 }
 
+// LockDraft locks the work and makes sure it has a draft to write to
+func (c *Candidate) LockDraft(ctx context.Context, tx pgx.Tx, ownerID, workID uuid.UUID) (string, error) {
+	workType, err := c.Lock(ctx, tx, ownerID, workID)
+	if err != nil {
+		return "", err
+	}
+	if _, err := tx.Exec(ctx, `select start_draft($1)`, workID); err != nil {
+		return "", fmt.Errorf("start a draft: %w", err)
+	}
+	return workType, nil
+}
+
 func (c *Candidate) Commit(ctx context.Context, tx pgx.Tx, workID uuid.UUID) error {
 	var version int64
 	if err := tx.QueryRow(ctx, `update works set drafted_changes_version = drafted_changes_version + 1 where id = $1 returning drafted_changes_version`, workID).Scan(&version); err != nil {

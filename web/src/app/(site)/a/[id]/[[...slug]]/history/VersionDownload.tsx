@@ -97,7 +97,7 @@ function VersionChoices({
   if (offered.hasPrivatePrompts) {
     return (
       <Refusal onRetry={null}>
-        This version has private prompts, so it does not download as a file.
+        This version has private prompts, so it can’t be downloaded.
       </Refusal>
     );
   }

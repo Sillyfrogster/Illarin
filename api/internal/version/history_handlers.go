@@ -211,6 +211,36 @@ func (h *Handlers) CompareDraftedChanges(c *gin.Context) {
 	}
 }
 
+func (h *Handlers) DiscardDraftedChanges(c *gin.Context) {
+	id, ok := api.PathID(c, "id")
+	if !ok {
+		return
+	}
+	stamp, ok := api.DraftedChangesVersion(c)
+	if !ok {
+		return
+	}
+	owner, ok := api.Verified(c, "discarding changes")
+	if !ok {
+		return
+	}
+	candidate := &work.Candidate{Version: stamp}
+	err := h.versions.DiscardChanges(c.Request.Context(), owner.ID, id, candidate)
+	if page.CandidateResult(c, candidate, err) {
+		return
+	}
+	switch {
+	case errors.Is(err, work.ErrWorkIsDraft):
+		api.Refuse(c, http.StatusConflict, "This work was never published, so delete the draft instead.")
+	case errors.Is(err, work.ErrNotFound):
+		api.Refuse(c, http.StatusNotFound, "No such work.")
+	case err != nil:
+		api.Fail(c, err, "Your changes weren't discarded. Try again.")
+	default:
+		c.Status(http.StatusNoContent)
+	}
+}
+
 func (h *Handlers) ListPrivatePromptMismatches(c *gin.Context) {
 	id, ok := api.PathID(c, "id")
 	if !ok {

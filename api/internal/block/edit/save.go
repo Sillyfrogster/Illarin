@@ -37,7 +37,7 @@ func (s *Service) SavePart(
 	}
 	defer tx.Rollback(ctx)
 
-	workType, err := candidate.Lock(ctx, tx, ownerID, workID)
+	workType, err := candidate.LockDraft(ctx, tx, ownerID, workID)
 	if err != nil {
 		return block.WorkPart{}, err
 	}
@@ -45,7 +45,7 @@ func (s *Service) SavePart(
 	if err != nil {
 		return block.WorkPart{}, err
 	}
-	if err := private.RestoreDraftPrompts(ctx, tx, workID, blocks); err != nil {
+	if err := private.RestoreWorkingPrompts(ctx, tx, workID, blocks); err != nil {
 		return block.WorkPart{}, err
 	}
 	parts, err := block.ServeParts(workType, blocks)
@@ -64,11 +64,11 @@ func (s *Service) writePart(
 	role block.Role,
 	update PartUpdate,
 ) ([]block.Block, error) {
-	before, err := block.ReadDraft(ctx, tx, workID)
+	before, err := block.ReadWorking(ctx, tx, workID)
 	if err != nil {
 		return nil, err
 	}
-	if err := private.RestoreDraftPrompts(ctx, tx, workID, before); err != nil {
+	if err := private.RestoreWorkingPrompts(ctx, tx, workID, before); err != nil {
 		return nil, err
 	}
 	blocks, err := block.SetPart(workType, before, role, update.Content)

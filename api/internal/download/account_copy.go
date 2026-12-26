@@ -80,7 +80,7 @@ const profilePictures = `
 
 const workPictures = `
 	select media.id, media.blob_id from work_media media join work_version_media kept on kept.media_id = media.id
-	 where kept.version_id = draft_of($1) and media.blob_id is not null order by media.created_at, media.id`
+	 where kept.version_id = working_of($1) and media.blob_id is not null order by media.created_at, media.id`
 
 func (s *Service) WriteAccountCopy(ctx context.Context, owner uuid.UUID, out io.Writer) error {
 	archive := zip.NewWriter(out)

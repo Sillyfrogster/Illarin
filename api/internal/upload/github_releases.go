@@ -364,7 +364,7 @@ func (s *GitHubReleases) ProcessNext(ctx context.Context) (bool, error) {
 		  from extension_release_imports item
 		  join extension_release_sources source on source.work_id = item.work_id
 		  join works work on work.id = item.work_id
-		  join work_versions draft on draft.work_id = work.id and draft.number is null
+		  join drafted_works draft on draft.id = work.id
 		 where item.status = 'queued' and work.deleted_at is null and work.taken_down_at is null
 		   and not exists (select from active_locks held where held.user_id = work.owner_id)
 		   and not exists (

@@ -119,7 +119,7 @@ func (s *Service) AddMedia(ctx context.Context, in AddMediaInput, candidate *Can
 	if err := s.EnsureAccountStorage(ctx, tx, in.OwnerID, []uuid.UUID{stored.ID}); err != nil {
 		return Media{}, err
 	}
-	if _, err := candidate.Lock(ctx, tx, in.OwnerID, in.WorkID); err != nil {
+	if _, err := candidate.LockDraft(ctx, tx, in.OwnerID, in.WorkID); err != nil {
 		return Media{}, err
 	}
 	id := uuid.New()
@@ -296,13 +296,13 @@ func insertWorkMedia(
 		_, err := tx.Exec(ctx, `
 			insert into work_media
 			  (id, work_id, role, width, height, blob_id, is_extracted)
-			values ($1, $2, $3, $4, $5, $6, $7)
+			values ($1, $2, $3, $4, $5, $6, $7) on conflict (id) do nothing
 		`, item.ID, workID, item.Role, item.Width, item.Height, item.BlobID, !item.Seeded)
 		if err != nil {
 			return fmt.Errorf("record a picture: %w", err)
 		}
 		if _, err := tx.Exec(ctx, `
-			insert into work_version_media (version_id, work_id, media_id) values (draft_of($1), $1, $2)
+			insert into work_version_media (version_id, work_id, media_id) values (draft_of($1), $1, $2) on conflict do nothing
 		`, workID, item.ID); err != nil {
 			return fmt.Errorf("add a picture to the draft: %w", err)
 		}

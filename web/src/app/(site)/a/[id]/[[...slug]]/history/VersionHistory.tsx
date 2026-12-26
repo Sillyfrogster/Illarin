@@ -177,8 +177,8 @@ export function VersionHistory({
                       download
                     ) : null
                   ) : published &&
-                    !work.hasPrivatePrompts &&
-                    (work.isOwner || !isWithdrawn(shown)) ? (
+                    (work.isOwner ||
+                      !(work.hasPrivatePrompts || isWithdrawn(shown))) ? (
                     <VersionDownload workId={work.id} version={shown} />
                   ) : null
                 }
@@ -191,15 +191,34 @@ export function VersionHistory({
               />
             ) : null}
             {shown && work.hasPrivatePrompts && published ? (
-              <p className="mt-4 max-w-[60ch] text-meta text-mute">
-                This {typeName} has private prompts, so it can’t be downloaded.
-              </p>
+              <PrivateNote
+                current={shown.number === listed[0]?.number}
+                isOwner={work.isOwner}
+                typeName={typeName}
+              />
             ) : null}
           </section>
         </div>
       </Panel>
     </Dialog>
   );
+}
+
+function PrivateNote({
+  current,
+  isOwner,
+  typeName,
+}: {
+  current: boolean;
+  isOwner: boolean;
+  typeName: string;
+}) {
+  const note = current
+    ? `This ${typeName} has private prompts, so it can’t be downloaded.`
+    : isOwner
+      ? `Visitors can’t download older versions while this ${typeName} has private prompts.`
+      : `Older versions can’t be downloaded while this ${typeName} has private prompts.`;
+  return <p className="mt-4 max-w-[60ch] text-meta text-mute">{note}</p>;
 }
 
 /** Panel is the history's open surface: a wide dialog on a desktop, a sheet from the bottom on a phone. */

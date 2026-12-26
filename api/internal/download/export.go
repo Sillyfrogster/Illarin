@@ -160,7 +160,7 @@ func (s *Service) OpenExportForSend(
 	}
 	read := work.ReadShown
 	if owned {
-		read = work.ReadDraft
+		read = work.ReadWorking
 	}
 	subject, err := s.exportSubject(ctx, tx, workID, &receiverID, read, false)
 	if err != nil {

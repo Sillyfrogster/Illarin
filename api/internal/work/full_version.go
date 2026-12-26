@@ -102,8 +102,9 @@ func ReadVersion(ctx context.Context, tx pgx.Tx, workID uuid.UUID, number int) (
 	return readVersion(ctx, tx, `version.number = $2`, workID, number)
 }
 
-func ReadDraft(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (FullVersion, error) {
-	return readVersion(ctx, tx, `version.number is null`, workID)
+// ReadWorking reads the version its owner edits: the draft, or else what is published
+func ReadWorking(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (FullVersion, error) {
+	return readVersion(ctx, tx, `version.id = working_of($1)`, workID)
 }
 
 // ReadShown reads the version readers have, or the draft until the work is published

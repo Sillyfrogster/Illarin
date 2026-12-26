@@ -99,8 +99,15 @@ type Drafted struct {
 }
 
 func (s *Service) DraftedChanges(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (Drafted, error) {
+	var edited bool
+	if err := tx.QueryRow(ctx, `select working_of($1) is distinct from shown_of($1)`, workID).Scan(&edited); err != nil {
+		return Drafted{}, fmt.Errorf("find the draft to compare: %w", err)
+	}
+	if !edited {
+		return Drafted{}, nil
+	}
 	digests := make([]versionDigest, 2)
-	for i, read := range []func(context.Context, pgx.Tx, uuid.UUID) (FullVersion, error){ReadShown, ReadDraft} {
+	for i, read := range []func(context.Context, pgx.Tx, uuid.UUID) (FullVersion, error){ReadShown, ReadWorking} {
 		version, err := read(ctx, tx, workID)
 		if err != nil {
 			return Drafted{}, err

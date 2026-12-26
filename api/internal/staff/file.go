@@ -77,7 +77,8 @@ func unseen(ctx context.Context, tx pgx.Tx, version uuid.UUID) ([]FileText, erro
 		  from work_kept_data kept join work_versions version on version.id = kept.version_id
 		 where kept.version_id = $1
 		   and not exists (select from work_private_prompts secret
-		                    where secret.version_id in ($1, draft_of(version.work_id)) and secret.prompt_id = kept.owner_id)
+		                    where secret.version_id in ($1, working_of(version.work_id), shown_of(version.work_id))
+		                      and secret.prompt_id = kept.owner_id)
 		 order by kept.owner_type, kept.namespace, kept.owner_id
 	`, version)
 	if err != nil {

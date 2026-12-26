@@ -35,7 +35,7 @@ func PrivatePromptCounts(t *testing.T, pool *pgxpool.Pool, workID string) (int, 
 	var payloads, policies int
 	err := pool.QueryRow(context.Background(), `
 		SELECT
-			(SELECT count(*) FROM work_private_prompts WHERE version_id = draft_of($1)),
+			(SELECT count(*) FROM work_private_prompts WHERE version_id = working_of($1)),
 			(SELECT count(*) FROM private_prompt_apps WHERE work_id = $1)
 	`, workID).Scan(&payloads, &policies)
 	if err != nil {

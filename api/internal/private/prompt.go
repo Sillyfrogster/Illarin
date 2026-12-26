@@ -147,7 +147,7 @@ func promptTextBySourceKey(
 ) (string, bool, error) {
 	rows, err := tx.Query(ctx, `
 		select text from work_private_prompts
-		 where version_id = draft_of($1) and source_key = $2
+		 where version_id = working_of($1) and source_key = $2
 		 for update
 	`, workID, sourceKey)
 	if err != nil {
@@ -203,6 +203,17 @@ func HasPromptFragments(blocks []block.Block) bool {
 		}
 	}
 	return false
+}
+
+// KeepsPrompts says whether a work has private prompts, published or not
+func KeepsPrompts(ctx context.Context, q db.DBTX, workID uuid.UUID) (bool, error) {
+	var keeps bool
+	if err := q.QueryRow(ctx, `
+		select exists (select from work_private_prompts where version_id in (working_of($1), shown_of($1)))
+	`, workID).Scan(&keeps); err != nil {
+		return false, fmt.Errorf("read whether a work has private prompts: %w", err)
+	}
+	return keeps, nil
 }
 
 func SyncPromptFragments(
@@ -335,8 +346,8 @@ func RestorePrompts(ctx context.Context, q db.DBTX, versionID uuid.UUID, blocks 
 	return restorePrompts(ctx, q, "$1", versionID, blocks)
 }
 
-func RestoreDraftPrompts(ctx context.Context, q db.DBTX, workID uuid.UUID, blocks []block.Block) error {
-	return restorePrompts(ctx, q, "draft_of($1)", workID, blocks)
+func RestoreWorkingPrompts(ctx context.Context, q db.DBTX, workID uuid.UUID, blocks []block.Block) error {
+	return restorePrompts(ctx, q, "working_of($1)", workID, blocks)
 }
 
 func restorePrompts(ctx context.Context, q db.DBTX, find string, of uuid.UUID, blocks []block.Block) error {
@@ -382,6 +393,20 @@ func Apps(ctx context.Context, q db.DBTX, workID uuid.UUID) ([]string, error) {
 		apps = append(apps, app)
 	}
 	return apps, rows.Err()
+}
+
+// MatchApps gives a work apps to open its private prompts, or none when it has no such prompts
+func MatchApps(ctx context.Context, tx pgx.Tx, workID uuid.UUID, eligible []string) error {
+	if _, err := tx.Exec(ctx, `
+		with held as (select exists (select from work_private_prompts where version_id = working_of($1)) as prompts),
+		removed as (delete from private_prompt_apps where work_id = $1 and not (select prompts from held))
+		insert into private_prompt_apps (work_id, app)
+		select $1, app from unnest($2::text[]) app
+		 where (select prompts from held) and not exists (select from private_prompt_apps where work_id = $1)
+	`, workID, eligible); err != nil {
+		return fmt.Errorf("match the allowed apps to the private prompts: %w", err)
+	}
+	return nil
 }
 
 func promptIDs(values map[uuid.UUID]promptValue) []uuid.UUID {

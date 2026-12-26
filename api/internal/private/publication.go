@@ -52,7 +52,7 @@ func markCurrentPrivacy(
 	blocks []block.Block,
 	published map[uuid.UUID]promptState,
 ) (bool, error) {
-	current, err := promptsIn(ctx, q, workID, block.ReadDraft)
+	current, err := promptsIn(ctx, q, workID, block.ReadWorking)
 	if err != nil {
 		return false, err
 	}
@@ -82,7 +82,7 @@ func markCurrentPrivacy(
 	return uncertain, nil
 }
 
-// PrepareRestoration applies today's private prompts to historical content without changing allowed apps.
+// PrepareRestoration keeps private every prompt that is private now or was when the version was made
 func PrepareRestoration(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -93,11 +93,16 @@ func PrepareRestoration(
 	if err := RestorePrompts(ctx, tx, versionID, blocks); err != nil {
 		return err
 	}
+	wasPrivate := map[uuid.UUID]bool{}
+	forEachFragment(blocks, func(fragment *block.PromptFragment) {
+		wasPrivate[fragment.ID] = fragment.Private
+	})
 	if _, err := markCurrentPrivacy(ctx, tx, workID, &versionID, blocks, nil); err != nil {
 		return err
 	}
 	privateValues := map[uuid.UUID]promptValue{}
 	forEachFragment(blocks, func(fragment *block.PromptFragment) {
+		fragment.Private = fragment.Private || wasPrivate[fragment.ID]
 		if fragment.Private {
 			privateValues[fragment.ID] = promptValue{text: fragment.Text}
 			fragment.Text = ""
@@ -159,7 +164,7 @@ func ReplacementMakesPublic(
 	identities map[uuid.UUID]string,
 	imports []format.PrivatePrompt,
 ) ([]string, error) {
-	current, err := promptsIn(ctx, q, workID, block.ReadDraft)
+	current, err := promptsIn(ctx, q, workID, block.ReadWorking)
 	if err != nil {
 		return nil, err
 	}
@@ -220,7 +225,7 @@ func ReplacementMakesPublic(
 }
 
 func PrivatePromptNames(ctx context.Context, q db.DBTX, workID uuid.UUID) (map[uuid.UUID]string, error) {
-	current, err := promptsIn(ctx, q, workID, block.ReadDraft)
+	current, err := promptsIn(ctx, q, workID, block.ReadWorking)
 	if err != nil {
 		return nil, err
 	}
