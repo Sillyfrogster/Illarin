@@ -495,19 +495,22 @@ func toAPIPostPicture(found *PostMedia, sign func(string) string) *PostMediaResp
 		return nil
 	}
 	address := PostMediaURL(found.ID, found.Purpose, media.ImageSizeVersion)
+	medium := PostMediaMediumURL(found.ID, found.Purpose, media.ImageSizeVersion)
 	thumb := PostMediaThumbURL(found.ID, media.ImageSizeVersion)
 	if sign != nil {
 		address = sign(address)
+		medium = sign(medium)
 		thumb = sign(thumb)
 	}
 	return &PostMediaResponse{
-		Id:       found.ID,
-		PostId:   found.PostID,
-		Purpose:  PostMediaPurpose(found.Purpose),
-		Url:      address,
-		ThumbUrl: thumb,
-		Width:    found.Width,
-		Height:   found.Height,
+		Id:        found.ID,
+		PostId:    found.PostID,
+		Purpose:   PostMediaPurpose(found.Purpose),
+		Url:       address,
+		MediumUrl: medium,
+		ThumbUrl:  thumb,
+		Width:     found.Width,
+		Height:    found.Height,
 	}
 }
 
@@ -646,13 +649,14 @@ type PostList struct {
 }
 
 type PostMediaResponse struct {
-	Height   int              `json:"height"`
-	Id       uuid.UUID        `json:"id"`
-	PostId   uuid.UUID        `json:"postId"`
-	Purpose  PostMediaPurpose `json:"purpose"`
-	ThumbUrl string           `json:"thumbUrl"`
-	Url      string           `json:"url"`
-	Width    int              `json:"width"`
+	Height    int              `json:"height"`
+	Id        uuid.UUID        `json:"id"`
+	MediumUrl string           `json:"mediumUrl"`
+	PostId    uuid.UUID        `json:"postId"`
+	Purpose   PostMediaPurpose `json:"purpose"`
+	ThumbUrl  string           `json:"thumbUrl"`
+	Url       string           `json:"url"`
+	Width     int              `json:"width"`
 }
 
 type PostMediaPurpose string

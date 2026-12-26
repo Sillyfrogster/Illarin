@@ -8,6 +8,7 @@ import (
 	"hash/crc32"
 	"image"
 	"image/color"
+	"image/jpeg"
 	"image/png"
 	"testing"
 )
@@ -46,7 +47,7 @@ func TestBlurredCounterpartDoesNotCarryClearPixels(t *testing.T) {
 	if bytes.Equal(clear.Bytes, blurred.Bytes) {
 		t.Fatal("blurred rendered is byte-identical to the clear rendered")
 	}
-	decoded, err := png.Decode(bytes.NewReader(blurred.Bytes))
+	decoded, err := jpeg.Decode(bytes.NewReader(blurred.Bytes))
 	if err != nil {
 		t.Fatalf("decode blurred rendered: %v", err)
 	}
@@ -137,7 +138,7 @@ func TestSocialPreviewOfFlaggedWorkIsBlurred(t *testing.T) {
 	if bytes.Equal(clear.Bytes, blurred.Bytes) {
 		t.Fatal("the blurred social preview is byte-identical to the clear one")
 	}
-	decoded, err := png.Decode(bytes.NewReader(blurred.Bytes))
+	decoded, err := jpeg.Decode(bytes.NewReader(blurred.Bytes))
 	if err != nil {
 		t.Fatalf("decode preview: %v", err)
 	}

@@ -642,6 +642,7 @@ const (
 
 const (
 	shownSize    = "detail"
+	phoneSize    = "medium"
 	gallerySize  = "grid"
 	linkCardSize = "og"
 )
@@ -663,7 +664,14 @@ type Header struct {
 }
 
 func PostMediaURL(mediaID uuid.UUID, purpose string, version uint32) string {
-	size := shownSize
+	return postPictureURL(mediaID, purpose, shownSize, version)
+}
+
+func PostMediaMediumURL(mediaID uuid.UUID, purpose string, version uint32) string {
+	return postPictureURL(mediaID, purpose, phoneSize, version)
+}
+
+func postPictureURL(mediaID uuid.UUID, purpose, size string, version uint32) string {
 	if purpose == PurposeLinkCard {
 		size = linkCardSize
 	}
@@ -728,7 +736,7 @@ func (s *Service) PostImageSize(
 ) (string, string, bool, error) {
 	_, ordinary := mediaproc.ImageSizeByName(size)
 	_, composed := mediaproc.LinkCardByName(size)
-	if (!ordinary && !composed) || version != mediaproc.ImageSizeVersion {
+	if (!ordinary && !composed) || !mediaproc.KnownVersion(version) {
 		return "", "", false, ErrPostMediaNotFound
 	}
 	var blobID uuid.UUID
@@ -763,11 +771,11 @@ func (s *Service) PostImageSize(
 	}
 	var digest [sha256.Size]byte
 	copy(digest[:], digestBytes)
-	redirect, err := s.media.Serve(ctx, blobID, digest, size, version)
+	redirect, mediaType, err := s.media.Serve(ctx, blobID, digest, size)
 	if err != nil {
 		return "", "", false, err
 	}
-	return redirect, s.media.ImageSizeMediaType(), !published, nil
+	return redirect, mediaType, !published, nil
 }
 
 type placed struct {

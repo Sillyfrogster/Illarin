@@ -56,6 +56,7 @@ type DetailImage struct {
 	Role      MediaRole
 	IsCover   bool
 	DetailURL string
+	MediumURL string
 	ThumbURL  string
 	Width     int
 	Height    int

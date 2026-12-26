@@ -109,7 +109,7 @@ func TestBlurredReaderIsNeverHandedAClearImageSize(t *testing.T) {
 	}
 
 	shown := apitest.FetchWorkPage(t, r, "/v1/works/"+workID+"?nsfw=shown")
-	if !strings.HasSuffix(shown.Media[0].DetailURL, "/detail/2") {
+	if !strings.HasSuffix(shown.Media[0].DetailURL, "/detail/3") {
 		t.Errorf("a shown reader got %q", shown.Media[0].DetailURL)
 	}
 	if shown.Preview == nil || !strings.Contains(*shown.Preview, "/og_blurred/") {

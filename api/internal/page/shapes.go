@@ -155,6 +155,7 @@ type WorkImage struct {
 	Height    int           `json:"height"`
 	Id        uuid.UUID     `json:"id"`
 	IsCover   bool          `json:"isCover"`
+	MediumUrl string        `json:"mediumUrl"`
 	Role      WorkImageRole `json:"role"`
 	ThumbUrl  string        `json:"thumbUrl"`
 	Width     int           `json:"width"`

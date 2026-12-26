@@ -8,7 +8,7 @@ import (
 	"image"
 	"image/color"
 	_ "image/gif"
-	_ "image/jpeg"
+	"image/jpeg"
 	"image/png"
 	"io"
 	"math"
@@ -23,10 +23,15 @@ var (
 	ErrUnknownImageSize = errors.New("unknown media size")
 )
 
-const (
-	ImageSizeVersion   uint32 = 2
-	ImageSizeMediaType        = "image/png"
-)
+// ImageSizeVersion goes up when the pictures themselves change, so browsers fetch them again
+const ImageSizeVersion uint32 = 3
+
+const jpegQuality = 85
+
+// KnownVersion accepts older versions too, because downloaded files hold those addresses
+func KnownVersion(version uint32) bool {
+	return version >= 1 && version <= ImageSizeVersion
+}
 
 type Limits struct {
 	MaxDimension int
@@ -47,6 +52,8 @@ type ImageSize struct {
 var imageSizes = []ImageSize{
 	{Name: "grid", MaxWidth: 640, MaxHeight: 640},
 	{Name: "grid_blurred", MaxWidth: 640, MaxHeight: 640, Blurred: true},
+	{Name: "medium", MaxWidth: 1200, MaxHeight: 1200},
+	{Name: "medium_blurred", MaxWidth: 1200, MaxHeight: 1200, Blurred: true},
 	{Name: "detail", MaxWidth: 1600, MaxHeight: 1600},
 	{Name: "detail_blurred", MaxWidth: 1600, MaxHeight: 1600, Blurred: true},
 	{Name: "thumb", MaxWidth: 160, MaxHeight: 160},
@@ -91,33 +98,11 @@ type Prepared struct {
 }
 
 type Processor struct {
-	limits  Limits
-	encoder Encoder
+	limits Limits
 }
 
 func NewProcessor(limits Limits) *Processor {
-	return NewProcessorWithEncoder(limits, PNGEncoder{})
-}
-
-type Encoder interface {
-	MediaType() string
-	Encode(io.Writer, image.Image) error
-}
-
-type PNGEncoder struct{}
-
-func (PNGEncoder) MediaType() string { return ImageSizeMediaType }
-
-func (PNGEncoder) Encode(w io.Writer, source image.Image) error {
-	return (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(w, source)
-}
-
-func NewProcessorWithEncoder(limits Limits, encoder Encoder) *Processor {
-	return &Processor{limits: limits, encoder: encoder}
-}
-
-func (p *Processor) ImageSizeMediaType() string {
-	return p.encoder.MediaType()
+	return &Processor{limits: limits}
 }
 
 func (p *Processor) Prepare(ctx context.Context, source io.Reader) (Prepared, error) {
@@ -188,7 +173,7 @@ func (p *Processor) ComposeLinkCard(
 		canvas, image.Rect(left, top, left+width, top+height),
 		decoded, decoded.Bounds(), draw.Over, nil,
 	)
-	return p.encode(canvas, preview.Name)
+	return encode(canvas, preview.Name)
 }
 
 func (p *Processor) decode(ctx context.Context, source io.Reader) (image.Image, int, int, error) {
@@ -236,17 +221,23 @@ func (p *Processor) render(source image.Image, size ImageSize) (Rendered, error)
 	width, height := boundedSize(sourceSize.X, sourceSize.Y, size.MaxWidth, size.MaxHeight)
 	resized := image.NewRGBA(image.Rect(0, 0, width, height))
 	draw.CatmullRom.Scale(resized, resized.Bounds(), source, source.Bounds(), draw.Over, nil)
-	output := image.Image(resized)
 	if size.Blurred {
-		output = obscure(resized)
+		resized = obscure(resized)
 	}
-	return p.encode(output, size.Name)
+	return encode(resized, size.Name)
 }
 
-func (p *Processor) encode(source image.Image, size string) (Rendered, error) {
+// encode writes a JPEG, or a PNG when part of the picture is see-through
+func encode(source *image.RGBA, size string) (Rendered, error) {
 	var encoded bytes.Buffer
-	if err := p.encoder.Encode(&encoded, source); err != nil {
-		return Rendered{}, fmt.Errorf("encode %s: %w", p.encoder.MediaType(), err)
+	var err error
+	if source.Opaque() {
+		err = jpeg.Encode(&encoded, source, &jpeg.Options{Quality: jpegQuality})
+	} else {
+		err = png.Encode(&encoded, source)
+	}
+	if err != nil {
+		return Rendered{}, fmt.Errorf("encode image: %w", err)
 	}
 	return Rendered{Size: size, Bytes: encoded.Bytes()}, nil
 }
@@ -260,13 +251,12 @@ func boundedSize(width, height, maxWidth, maxHeight int) (int, int) {
 		max(1, int(math.Round(float64(height)*scale)))
 }
 
-func obscure(source image.Image) image.Image {
+func obscure(source image.Image) *image.RGBA {
 	size := source.Bounds().Size()
-	if size.X == 0 || size.Y == 0 {
-		return source
-	}
-
 	current := image.NewRGBA(image.Rect(0, 0, size.X, size.Y))
+	if size.X == 0 || size.Y == 0 {
+		return current
+	}
 	draw.Draw(current, current.Bounds(), source, source.Bounds().Min, draw.Src)
 	minimum := min(size.X, size.Y)
 	sigma := math.Min(72, math.Max(4, float64(minimum)*0.045))

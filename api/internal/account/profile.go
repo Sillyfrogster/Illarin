@@ -318,7 +318,7 @@ func (s *Service) AvatarImageSize(
 	size string,
 	version uint32,
 ) (string, string, error) {
-	if _, known := mediaproc.ImageSizeByName(size); !known || version != mediaproc.ImageSizeVersion {
+	if _, known := mediaproc.ImageSizeByName(size); !known || !mediaproc.KnownVersion(version) {
 		return "", "", ErrProfileMediaNotFound
 	}
 	var blobID uuid.UUID
@@ -340,11 +340,7 @@ func (s *Service) AvatarImageSize(
 	}
 	var digest [sha256.Size]byte
 	copy(digest[:], digestBytes)
-	redirect, err := s.media.Serve(ctx, blobID, digest, size, version)
-	if err != nil {
-		return "", "", err
-	}
-	return redirect, s.media.ImageSizeMediaType(), nil
+	return s.media.Serve(ctx, blobID, digest, size)
 }
 
 func replacePicture(ctx context.Context, tx pgx.Tx, ownerID uuid.UUID, picture Picture, mediaID *uuid.UUID) error {

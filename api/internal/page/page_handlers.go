@@ -210,6 +210,7 @@ func ToImages(images []work.DetailImage) []WorkImage {
 			Role:      WorkImageRole(image.Role),
 			IsCover:   image.IsCover,
 			DetailUrl: image.DetailURL,
+			MediumUrl: image.MediumURL,
 			ThumbUrl:  image.ThumbURL,
 			Width:     image.Width,
 			Height:    image.Height,

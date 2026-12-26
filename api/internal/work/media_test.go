@@ -85,7 +85,7 @@ func TestAnImageSizeRegeneratesABoundedCacheMiss(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ImageSize cache miss: %v", err)
 	}
-	if download.InternalRedirect == "" || download.MediaType != mediaproc.ImageSizeMediaType {
+	if download.InternalRedirect == "" || download.MediaType != "image/jpeg" {
 		t.Fatalf("download = %+v", download)
 	}
 

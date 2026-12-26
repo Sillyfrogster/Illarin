@@ -78,7 +78,8 @@ func TestCreatorAddsMediaAndAnyoneFetchesAnImmutableImageSize(t *testing.T) {
 		t.Fatalf("media list = %+v, want %s", mediaList.Items, media.ID)
 	}
 
-	sizeURL := "/media/" + media.ID + "/grid/" + "2"
+	// files downloaded before the version went up still hold this address
+	sizeURL := "/media/" + media.ID + "/grid/2"
 	size := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, sizeURL, nil))
 	if size.Code != http.StatusOK {
 		t.Fatalf("media status = %d, want 200: %s", size.Code, size.Body.String())
@@ -86,8 +87,8 @@ func TestCreatorAddsMediaAndAnyoneFetchesAnImmutableImageSize(t *testing.T) {
 	if got := size.Header().Get("Cache-Control"); got != "public, max-age=31536000, immutable" {
 		t.Errorf("Cache-Control = %q", got)
 	}
-	if got := size.Header().Get("Content-Type"); got != "image/png" {
-		t.Errorf("Content-Type = %q, want image/png", got)
+	if got := size.Header().Get("Content-Type"); got != "image/jpeg" {
+		t.Errorf("Content-Type = %q, want image/jpeg", got)
 	}
 	if got := size.Header().Get("Content-Disposition"); got != "inline" {
 		t.Errorf("Content-Disposition = %q, want inline", got)

@@ -348,10 +348,9 @@ func MediaUploadFailure(err error) format.FailureReason {
 func (s *Service) ImageSize(ctx context.Context, in MediaRequest) (MediaDownload, error) {
 	_, ordinary := mediaproc.ImageSizeByName(in.Size)
 	_, composed := mediaproc.LinkCardByName(in.Size)
-	if (!ordinary && !composed) || in.Version != mediaproc.ImageSizeVersion {
+	if (!ordinary && !composed) || !mediaproc.KnownVersion(in.Version) {
 		return MediaDownload{}, ErrMediaNotFound
 	}
-	size, version := in.Size, in.Version
 	var blobID uuid.UUID
 	var digestBytes []byte
 	var private, owner, draft bool
@@ -378,7 +377,7 @@ func (s *Service) ImageSize(ctx context.Context, in MediaRequest) (MediaDownload
 		return MediaDownload{}, fmt.Errorf("find media: %w", err)
 	}
 	if private {
-		path := fmt.Sprintf("/media/%s/%s/%d", in.MediaID, size, version)
+		path := fmt.Sprintf("/media/%s/%s/%d", in.MediaID, in.Size, in.Version)
 		if (!draft && !owner) || !s.signer.Valid(path, in.Expires, in.Signature, s.now()) {
 			return MediaDownload{}, ErrMediaNotFound
 		}
@@ -388,13 +387,13 @@ func (s *Service) ImageSize(ctx context.Context, in MediaRequest) (MediaDownload
 	}
 	var digest [sha256.Size]byte
 	copy(digest[:], digestBytes)
-	redirect, err := s.media.Serve(ctx, blobID, digest, size, version)
+	redirect, mediaType, err := s.media.Serve(ctx, blobID, digest, in.Size)
 	if err != nil {
 		return MediaDownload{}, err
 	}
 	return MediaDownload{
 		InternalRedirect: redirect,
-		MediaType:        s.media.ImageSizeMediaType(),
+		MediaType:        mediaType,
 		Private:          private,
 	}, nil
 }

@@ -143,6 +143,7 @@ func (s *Service) recordedPictures(
 		picture.Width, picture.Height = int(*width), int(*height)
 		picture.IsCover = subject.cover != nil && *subject.cover == picture.ID
 		picture.DetailURL = s.works.ImageAddress(picture.ID, "detail", blurred, false)
+		picture.MediumURL = s.works.ImageAddress(picture.ID, "medium", blurred, false)
 		picture.ThumbURL = s.works.ImageAddress(picture.ID, "thumb", blurred, false)
 		pictures = append(pictures, picture)
 	}

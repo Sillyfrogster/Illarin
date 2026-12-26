@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/google/uuid"
@@ -16,7 +17,6 @@ type Renderer interface {
 	Prepare(context.Context, io.Reader) (Prepared, error)
 	Render(context.Context, io.Reader, string) (Rendered, error)
 	ComposeLinkCard(context.Context, io.Reader, string) (Rendered, error)
-	ImageSizeMediaType() string
 }
 
 type Library struct {
@@ -32,8 +32,6 @@ func NewLibrary(store storage.Store, renderer Renderer, workers int) *Library {
 	}
 	return &Library{store: store, renderer: renderer, slots: make(chan struct{}, workers)}
 }
-
-func (l *Library) ImageSizeMediaType() string { return l.renderer.ImageSizeMediaType() }
 
 func (l *Library) Accept(ctx context.Context, r io.Reader) (storage.StoredBlob, Prepared, error) {
 	stored, err := l.store.Put(ctx, r)
@@ -82,33 +80,47 @@ func (l *Library) Prepare(ctx context.Context, stored storage.StoredBlob) (Prepa
 	return prepared, nil
 }
 
+// Serve answers with where nginx finds a picture and what kind of file it is
 func (l *Library) Serve(
 	ctx context.Context,
 	blobID uuid.UUID,
 	digest [sha256.Size]byte,
 	size string,
-	version uint32,
-) (string, error) {
-	id := storage.ImageSizeID{SourceDigest: digest, Size: size, Version: version}
-	redirect, err := l.store.InternalImageSizeRedirect(ctx, id)
+) (redirect, mediaType string, err error) {
+	id := storage.ImageSizeID{SourceDigest: digest, Size: size, Version: ImageSizeVersion}
+	redirect, err = l.store.InternalImageSizeRedirect(ctx, id)
 	if errors.Is(err, storage.ErrImageSizeNotFound) {
-		job := l.flight.DoChan(fmt.Sprintf("%x/%s/%d", digest, size, version), func() (any, error) {
+		job := l.flight.DoChan(fmt.Sprintf("%x/%s", digest, size), func() (any, error) {
 			return nil, l.render(ctx, blobID, id)
 		})
 		select {
 		case <-ctx.Done():
-			return "", ctx.Err()
+			return "", "", ctx.Err()
 		case result := <-job:
 			if result.Err != nil {
-				return "", result.Err
+				return "", "", result.Err
 			}
 		}
 		redirect, err = l.store.InternalImageSizeRedirect(ctx, id)
 	}
 	if err != nil {
-		return "", fmt.Errorf("resolve media size: %w", err)
+		return "", "", fmt.Errorf("resolve media size: %w", err)
 	}
-	return redirect, nil
+	mediaType, err = l.mediaType(ctx, id)
+	return redirect, mediaType, err
+}
+
+func (l *Library) mediaType(ctx context.Context, id storage.ImageSizeID) (string, error) {
+	file, err := l.store.OpenImageSize(ctx, id)
+	if err != nil {
+		return "", fmt.Errorf("open media size: %w", err)
+	}
+	defer file.Close()
+	start := make([]byte, 16)
+	if _, err := io.ReadFull(file, start); err != nil {
+		return "", fmt.Errorf("read media size: %w", err)
+	}
+	return http.DetectContentType(start), nil
 }
 
 func (l *Library) render(ctx context.Context, blobID uuid.UUID, id storage.ImageSizeID) error {
