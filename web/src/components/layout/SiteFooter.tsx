@@ -60,6 +60,11 @@ export function SiteFooter() {
                 </li>
               ))}
               <li>
+                <Link className={QUIET} href="/takedown">
+                  Ask for a takedown
+                </Link>
+              </li>
+              <li>
                 <a
                   className={QUIET}
                   download

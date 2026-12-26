@@ -1,4 +1,4 @@
-You don’t need an account to ask. Use the takedown form or write to [team@illarin.com](mailto:team@illarin.com). A person reads every request, and we act on a complete one within 48 hours.
+You don’t need an account to ask. Use the [takedown form](/takedown) or write to [team@illarin.com](mailto:team@illarin.com). A person reads every request, and we act on a complete one within 48 hours.
 
 ## A sexual picture of you
 

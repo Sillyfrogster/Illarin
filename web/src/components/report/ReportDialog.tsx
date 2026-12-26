@@ -26,6 +26,7 @@ export function ReportDialog({
   reasons,
   returnTo,
   send,
+  takedown,
 }: {
   creator: string;
   name: string;
@@ -34,6 +35,7 @@ export function ReportDialog({
   reasons: readonly { value: ReportReason; label: string }[];
   returnTo: string;
   send: (report: ReportRequest) => Promise<Answer<void>>;
+  takedown?: string;
 }) {
   const { account } = useAuth();
   const [reason, setReason] = useState<ReportReason | null>(null);
@@ -114,6 +116,20 @@ export function ReportDialog({
               options={reasons}
               value={reason}
             />
+            {takedown && (reason === "stolen" || reason === "person") ? (
+              <p className="rounded-control bg-fill p-3 text-ui text-ink">
+                {reason === "stolen"
+                  ? "Is it your own work?"
+                  : "Is it a sexual picture of you?"}{" "}
+                <Link
+                  className="text-accent underline-offset-4 hover:underline"
+                  href={`${takedown}&about=${reason === "stolen" ? "copyright" : "picture"}`}
+                >
+                  Ask for a takedown
+                </Link>{" "}
+                instead, and we act within 48 hours.
+              </p>
+            ) : null}
             {reason === "stolen" ? (
               <Field
                 label="Link to the original, if you have one"

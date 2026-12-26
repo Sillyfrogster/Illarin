@@ -14,9 +14,18 @@ import {
 } from "lucide-react";
 import type { BrowseType } from "@/lib/api/query";
 import type { Outcome, ReportReason } from "@/lib/api/shapes";
-import { type Case, readCases } from "@/lib/api/staff";
+import { readCases } from "@/lib/api/staff";
+import { resultOf } from "@/lib/takedowns";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { ago, type Column, Face, Tag, Thumb, type Tone } from "./parts";
+import {
+  asRow,
+  inTurn,
+  lookOfRequest,
+  type Row,
+  timeLeft,
+  useRequests,
+} from "./requests";
 
 type Look = { icon: LucideIcon; label: string; tone: Tone };
 
@@ -48,10 +57,12 @@ export const LOOKS: Record<ReportReason, Look> = {
   stolen: { icon: Copy, label: "Someone else’s work", tone: "amber" },
 };
 
-const lookOf = (one: Case): Look =>
-  one.reason && !one.again
-    ? LOOKS[one.reason]
-    : { icon: RotateCcw, label: "Asked to look again", tone: "blue" };
+const lookOf = (one: Row): Look =>
+  one.request
+    ? lookOfRequest(one.request)
+    : one.reason && !one.again
+      ? LOOKS[one.reason]
+      : { icon: RotateCcw, label: "Asked to look again", tone: "blue" };
 
 export const OUTCOMES: Record<Outcome, string> = {
   cleared: "Nothing wrong",
@@ -64,21 +75,45 @@ export const OUTCOMES: Record<Outcome, string> = {
   taken_down: "Taken down",
 };
 
-export const useOpenCases = () =>
-  useQuery({
+export function useOpenCases() {
+  const requests = useRequests().open;
+  const query = useQuery({
     queryFn: ({ signal }) => readCases({ find: "", show: "open" }, 0, signal),
     queryKey: ["staff", "cases", "waiting"],
     refetchInterval: 60_000,
   });
+  if (!query.data) return query;
+  const { cases, counts } = query.data;
+  const rows = inTurn([...requests.map(asRow), ...cases]);
+  const data = {
+    cases: rows,
+    counts: {
+      ...counts,
+      open: counts.open + requests.length,
+      urgent:
+        counts.urgent +
+        requests.filter((one) => one.about === "picture").length,
+    },
+  };
+  return { ...query, data };
+}
 
-export const nameOf = (one: Case) =>
+const others = ({ request }: Row) => {
+  const more = (request?.places.length ?? 1) - 1;
+  return more > 0 ? ` and ${more} more` : "";
+};
+
+export const nameOf = (one: Row) =>
   one.work?.name ?? (one.displayName || one.handle);
 
-export const ABOUT: Column<Case> = {
+export const ABOUT: Column<Row> = {
   cell: (one) => (
     <span className="flex min-w-0 items-center gap-3">
       {one.work ? (
-        <Thumb cover={one.work.cover} type={one.work.type as BrowseType} />
+        <Thumb
+          cover={one.request?.about === "picture" ? undefined : one.work.cover}
+          type={one.work.type as BrowseType}
+        />
       ) : (
         <Face
           className="size-9"
@@ -87,8 +122,9 @@ export const ABOUT: Column<Case> = {
         />
       )}
       <span className="min-w-0">
-        <span className="block max-w-64 truncate leading-snug font-medium text-ink">
+        <span className="block max-w-[min(16rem,100cqw-10.5rem)] truncate leading-snug font-medium text-ink">
           {nameOf(one)}
+          {others(one)}
         </span>
         <span
           className="narrow text-meta leading-snug"
@@ -99,7 +135,9 @@ export const ABOUT: Column<Case> = {
         <span className="mid block truncate text-meta leading-snug text-mute">
           {one.work
             ? `${TYPE_LABELS[one.work.type as BrowseType]} by ${one.work.creator || "someone who left"}`
-            : `Profile of @${one.handle}`}
+            : one.handle
+              ? `Profile of @${one.handle}`
+              : "A page on Illarin"}
         </span>
       </span>
     </span>
@@ -107,7 +145,7 @@ export const ABOUT: Column<Case> = {
   key: "about",
   label: "About",
 };
-export const WHY: Column<Case> = {
+export const WHY: Column<Row> = {
   cell: (one) => {
     const { icon, label, tone } = lookOf(one);
     return (
@@ -120,19 +158,26 @@ export const WHY: Column<Case> = {
   key: "why",
   label: "Reason",
 };
-export const HOW_MANY: Column<Case> = {
+export const HOW_MANY: Column<Row> = {
   cell: (one) => one.reports || "",
   className: "num mid",
   key: "many",
   label: "Reports",
 };
-export const WAITED: Column<Case> = {
-  cell: (one) => <span className="text-mute">{ago(one.openedAt)}</span>,
+export const WAITED: Column<Row> = {
+  cell: (one) => {
+    const left = one.request && timeLeft(one.request);
+    return left ? (
+      <Tag tone={left.tone}>{left.label}</Tag>
+    ) : (
+      <span className="text-mute">{ago(one.openedAt)}</span>
+    );
+  },
   className: "num",
   key: "waited",
   label: "Waiting",
 };
-export const PASSED: Column<Case> = {
+export const PASSED: Column<Row> = {
   cell: (one) =>
     one.passedBy ? (
       <span className="text-mute">From {one.passedBy}</span>
@@ -141,13 +186,18 @@ export const PASSED: Column<Case> = {
   key: "passed",
   label: "Passed on",
 };
-export const RESULT: Column<Case> = {
-  cell: (one) => (one.outcome ? OUTCOMES[one.outcome] : ""),
+export const RESULT: Column<Row> = {
+  cell: (one) =>
+    one.request
+      ? resultOf(one.request)
+      : one.outcome
+        ? OUTCOMES[one.outcome]
+        : "",
   className: "mid",
   key: "result",
   label: "Result",
 };
-export const CLOSED: Column<Case> = {
+export const CLOSED: Column<Row> = {
   cell: (one) =>
     one.closedAt ? (
       <span className="text-mute">

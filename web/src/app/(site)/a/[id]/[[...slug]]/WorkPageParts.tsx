@@ -26,6 +26,7 @@ import { type Asked, startingTheme } from "@/lib/page-theme";
 import type { SetupsWith } from "@/lib/setups";
 import { supporter } from "@/lib/support";
 import { isFrozen } from "@/lib/takedown";
+import { readClaim } from "@/lib/takedown-store";
 import { canSendWork } from "@/lib/work-send";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { stageView } from "@/lib/work-view";
@@ -110,7 +111,10 @@ export async function WorkPageParts({
             {children({
               actions: work.takedown ? (
                 <>
-                  <TakedownNotice work={light} />
+                  <TakedownNotice
+                    claim={work.isOwner ? await readClaim(work.id) : undefined}
+                    work={light}
+                  />
                   {!work.isOwner ? null : isFrozen(work) ? (
                     <Get />
                   ) : (

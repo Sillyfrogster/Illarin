@@ -1,6 +1,7 @@
 "use client";
 
-import { Flag, Layers, Link2, MoreHorizontal } from "lucide-react";
+import { Flag, Layers, Link2, MoreHorizontal, ShieldAlert } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { ReportDialog } from "@/components/report/ReportDialog";
 import { AddToSetup } from "@/components/setup/AddToSetup";
@@ -68,6 +69,11 @@ export function WorkMenu({
             <Flag aria-hidden="true" /> Report this{" "}
             {TYPE_LABELS[work.type].toLowerCase()}
           </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href={`/takedown?work=${work.id}`}>
+              <ShieldAlert aria-hidden="true" /> Ask for a takedown
+            </Link>
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <AddToSetup onOpenChange={setAdding} open={adding} work={work} />
@@ -78,6 +84,7 @@ export function WorkMenu({
         open={reporting}
         reasons={REASONS.filter((one) => one.value !== "adult" || !work.isNsfw)}
         returnTo={href}
+        takedown={`/takedown?work=${work.id}`}
         send={(report) =>
           ask<void>("POST", `/works/${work.id}/reports`, { body: report })
         }

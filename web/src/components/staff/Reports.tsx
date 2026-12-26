@@ -52,6 +52,7 @@ import {
   Waiting,
 } from "./parts";
 import { Deed, Deeds } from "./Reason";
+import { Request } from "./Request";
 import {
   ABOUT,
   CLOSED,
@@ -64,27 +65,64 @@ import {
   WAITED,
   WHY,
 } from "./reports-table";
+import { asRow, inTurn, type Row, useRequests } from "./requests";
 import { useOpen } from "./use-open";
 
 export function Reports() {
   const { closing, isHeld } = useHeld();
   const { close, open, setOpen } = useOpen();
-  const [show, setShow] = useState<CaseShow>("open");
+  const [show, setShow] = useState<CaseShow | "takedowns">("open");
+  const requests = useRequests();
   const [typed, setTyped] = useState("");
   const find = useLate(typed);
   const query = useInfiniteQuery({
     initialPageParam: 0,
     placeholderData: keepPreviousData,
     queryFn: ({ pageParam, signal }) =>
-      readCases({ find, show }, pageParam, signal),
+      readCases(
+        { find, show: show === "takedowns" ? "open" : show },
+        pageParam,
+        signal,
+      ),
     queryKey: ["staff", "cases", show, find],
     getNextPageParam: (last, pages) =>
       last.more ? pages.flatMap((one) => one.cases).length : undefined,
   });
   const counts = query.data?.pages[0].counts;
-  const rows = (query.data?.pages ?? [])
-    .flatMap((page) => page.cases)
-    .filter((one) => one.outcome || !isHeld(one.id));
+  const asked = {
+    again: [],
+    done: requests.done,
+    open: requests.open,
+    profiles: [],
+    takedowns: [...requests.open, ...requests.asked],
+    urgent: requests.open.filter((one) => one.about === "picture"),
+  }[show].filter(({ id, places, sender }) => {
+    const words = [
+      id,
+      sender.name,
+      sender.email,
+      ...places.map(
+        ({ link, work }) => `${work?.name} ${work?.creator} ${link}`,
+      ),
+    ];
+    return (
+      !isHeld(id) &&
+      words.join(" ").toLowerCase().includes(find.trim().toLowerCase())
+    );
+  });
+  const cases: Row[] =
+    show === "takedowns"
+      ? []
+      : (query.data?.pages ?? [])
+          .flatMap((page) => page.cases)
+          .filter((one) => one.outcome || !isHeld(one.id));
+  const both = [...asked.map(asRow), ...cases];
+  const rows = show === "open" ? inTurn(both) : both;
+  if (show === "done")
+    rows.sort((one, other) =>
+      (other.closedAt ?? "").localeCompare(one.closedAt ?? ""),
+    );
+  const request = requests.all.find((one) => one.id === open);
 
   function next() {
     const at = rows.findIndex((one) => one.id === open);
@@ -94,7 +132,9 @@ export function Reports() {
   return (
     <Board
       inspector={
-        open ? (
+        request ? (
+          <Request key={open} onClose={close} onDone={next} one={request} />
+        ) : open && !open.startsWith("T-") ? (
           <Report id={open} key={open} onClose={close} onDone={next} />
         ) : null
       }
@@ -108,11 +148,26 @@ export function Reports() {
             }}
             options={[
               {
-                count: counts && Math.max(0, counts.open - closing),
+                count:
+                  counts &&
+                  Math.max(0, counts.open + requests.open.length - closing),
                 label: "Open",
                 value: "open",
               },
-              { count: counts?.urgent, label: "Urgent", value: "urgent" },
+              {
+                count: requests.open.length + requests.asked.length,
+                label: "Takedowns",
+                value: "takedowns",
+              },
+              {
+                count:
+                  counts &&
+                  counts.urgent +
+                    requests.open.filter((one) => one.about === "picture")
+                      .length,
+                label: "Urgent",
+                value: "urgent",
+              },
               { count: counts?.again, label: "Look again", value: "again" },
               { count: counts?.profiles, label: "Profiles", value: "profiles" },
               { label: "Finished", value: "done" },
@@ -147,7 +202,7 @@ export function Reports() {
       ) : (
         <Waiting error={query.error} retry={query.refetch} />
       )}
-      {query.hasNextPage ? (
+      {query.hasNextPage && show !== "takedowns" ? (
         <ShowMore
           busy={query.isFetchingNextPage}
           onMore={() => query.fetchNextPage()}

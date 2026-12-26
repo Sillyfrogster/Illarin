@@ -5,11 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { useMaybeOwner } from "@/components/owner/owner-context";
+import { ClaimWords } from "@/components/takedown/ClaimWords";
+import { When } from "@/components/takedown/when";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/input";
 import type { WorkDetail } from "@/lib/api/query";
 import { ask } from "@/lib/api/request";
+import { CLAIMS_ALLOWED, type Claim } from "@/lib/takedowns";
 import { TYPE_LABELS } from "@/lib/work-types";
 
 const DAY = new Intl.DateTimeFormat("en-US", {
@@ -19,8 +22,10 @@ const DAY = new Intl.DateTimeFormat("en-US", {
 });
 
 export function TakedownNotice({
+  claim,
   work,
 }: {
+  claim?: Claim;
   work: Pick<WorkDetail, "id" | "isOwner" | "takedown" | "type">;
 }) {
   const { takedown } = work;
@@ -37,11 +42,19 @@ export function TakedownNotice({
         id="takedown-heading"
       >
         <ShieldOff aria-hidden="true" className="size-4 shrink-0 text-stop" />
-        Illarin staff took this {kind} down
+        {claim
+          ? "Taken down for a copyright claim"
+          : `Illarin staff took this ${kind} down`}
       </h2>
-      <p className="mt-2 text-ui whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">
-        {takedown.reason}
-      </p>
+      {claim ? (
+        <div className="mt-2">
+          <ClaimWords claim={claim} type={work.type} />
+        </div>
+      ) : (
+        <p className="mt-2 text-ui whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">
+          {takedown.reason}
+        </p>
+      )}
       <p className="mt-2 text-meta text-ink/75">
         {DAY.format(new Date(takedown.at))}.{" "}
         {work.isOwner
@@ -52,6 +65,36 @@ export function TakedownNotice({
         <Button asChild className="mt-4" size="compact">
           <Link href={`/staff/removed?open=${work.id}`}>Open in staff</Link>
         </Button>
+      ) : claim && claim.state !== "down" ? (
+        <Contested claim={claim} kind={kind} />
+      ) : step === "open" && claim ? (
+        <>
+          <div className="mt-4 border-t border-ink/15 pt-4">
+            <h3 className="text-ui font-semibold text-ink">
+              If {claim.claimant} is wrong
+            </h3>
+            <p className="mt-1 text-ui text-ink">
+              Dispute the claim, and it comes back in 14 days unless they go to
+              court.
+            </p>
+            <Button asChild className="mt-3" size="compact">
+              <Link href={`/takedown/dispute/${work.id}`}>
+                Dispute the claim
+              </Link>
+            </Button>
+          </div>
+          <div className="mt-4 border-t border-ink/15 pt-4">
+            <h3 className="text-ui font-semibold text-ink">
+              If {claim.claimant} is right
+            </h3>
+            <AskAgain claimed id={work.id} kind={kind} />
+          </div>
+          <p className="mt-4 border-t border-ink/15 pt-4 text-ui text-ink">
+            {claim.count >= CLAIMS_ALLOWED
+              ? "This is your third upheld claim, so an admin will close your account. A claim you dispute doesn’t count once your work is back."
+              : `You have ${claim.count === 1 ? "one upheld claim" : "two upheld claims"}. An account with three is closed.`}
+          </p>
+        </>
       ) : step === "open" ? (
         <AskAgain id={work.id} kind={kind} />
       ) : (
@@ -65,7 +108,36 @@ export function TakedownNotice({
   );
 }
 
-function AskAgain({ id, kind }: { id: string; kind: string }) {
+function Contested({ claim, kind }: { claim: Claim; kind: string }) {
+  return (
+    <p className="mt-4 text-ui text-ink">
+      {claim.state === "disputed" && claim.until ? (
+        <>
+          You disputed the claim. This {kind} comes back on{" "}
+          <strong className="font-semibold">
+            <When at={claim.until} day />
+          </strong>{" "}
+          unless {claim.claimant} shows us before then that they’ve gone to
+          court.
+        </>
+      ) : claim.state === "court" ? (
+        `${claim.claimant} says they’ve gone to court. Staff are checking it, and we’ll write to you.`
+      ) : (
+        `${claim.claimant} has gone to court, so this ${kind} stays down until that’s decided.`
+      )}
+    </p>
+  );
+}
+
+function AskAgain({
+  claimed = false,
+  id,
+  kind,
+}: {
+  claimed?: boolean;
+  id: string;
+  kind: string;
+}) {
   const router = useRouter();
   const waiting = useMaybeOwner()?.waiting;
   const [writing, setWriting] = useState(false);
@@ -87,7 +159,7 @@ function AskAgain({ id, kind }: { id: string; kind: string }) {
 
   if (!writing)
     return (
-      <div className="mt-4">
+      <div className={claimed ? "mt-1" : "mt-4"}>
         <p className="text-ui text-ink">
           {waiting
             ? `${waiting === "page" ? "Update the page" : "Publish your changes"}, then ask staff to look again.`
