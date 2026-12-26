@@ -85,7 +85,7 @@ type LumiverseModule struct{}
 func (LumiverseModule) ID() string { return LumiverseID }
 
 func (LumiverseModule) Declaration() format.Declaration {
-	named := slotsByApp[Lumiverse]
+	named := lumiverseSlots
 	return format.Declaration{
 		ID: LumiverseID, Label: "Lumiverse preset", Type: Type,
 		Direction: format.Direction{Read: true, Write: true},
@@ -137,7 +137,7 @@ func (LumiverseModule) Declaration() format.Declaration {
 		Header: []format.HeaderField{
 			format.HeaderName, format.HeaderBlurb, format.HeaderWorkVersion,
 		},
-		Slots: declaredSlots(Lumiverse),
+		Slots: declaredSlots(lumiverseSlots),
 		Limits: format.ContentLimits{
 			PayloadBytes: part.MaxPayloadBytes, CollectionItems: part.MaxCollectionItems,
 			ItemBytes: part.MaxItemBytes,
@@ -202,7 +202,7 @@ func (m LumiverseModule) Parse(
 			Content: part.VariableSchema{Variables: read.variables},
 		})
 	}
-	named := slotsByApp[Lumiverse]
+	named := lumiverseSlots
 	for _, group := range []struct {
 		key   string
 		role  part.Role

@@ -18,7 +18,7 @@ func (SillyTavernModule) Write(
 	work format.ExportWork,
 ) (format.MainFile, error) {
 	held := preservedBy(work.Preserved)
-	named := slotsByApp[SillyTavern]
+	named := sillyTavernSlots
 	list := sillyTavernFragments(fragments(work))
 	identifiers := sillyTavernIdentifiers(list, held)
 
@@ -136,6 +136,9 @@ func writeSillyTavernOrder(
 ) []map[string]json.RawMessage {
 	sent := make([]map[string]json.RawMessage, 0, len(list.Fragments))
 	for _, fragment := range list.Fragments {
+		if !fragment.Enabled && held.item(sillyTavernUnlistedNamespace, fragment.ID) != nil {
+			continue
+		}
 		sent = append(sent, map[string]json.RawMessage{
 			stIdentifier: keys.Must(identifiers[fragment.ID]),
 			stEnabled:    keys.Must(fragment.Enabled),

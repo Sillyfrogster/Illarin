@@ -53,10 +53,11 @@ func readSillyTavernPrompts(
 	prompts []json.RawMessage,
 	live []sent,
 	ordered bool,
-) (part.PromptList, map[uuid.UUID]itemLeftover) {
+) (list part.PromptList, leftovers, unlisted map[uuid.UUID]itemLeftover) {
 	read := make([]part.PromptFragment, 0, len(prompts))
 	named := make(map[string]int, len(prompts))
-	leftovers := make(map[uuid.UUID]itemLeftover, len(prompts))
+	leftovers = make(map[uuid.UUID]itemLeftover, len(prompts))
+	unlisted = make(map[uuid.UUID]itemLeftover)
 
 	for _, raw := range prompts {
 		fields := keys.Object(raw)
@@ -103,7 +104,7 @@ func readSillyTavernPrompts(
 		}
 	}
 
-	list := part.PromptList{Fragments: make([]part.PromptFragment, 0, len(read))}
+	list = part.PromptList{Fragments: make([]part.PromptFragment, 0, len(read))}
 	placed := make([]bool, len(read))
 	for _, line := range live {
 		at, known := named[line.identifier]
@@ -115,11 +116,18 @@ func readSillyTavernPrompts(
 		list.Fragments = append(list.Fragments, read[at])
 	}
 	for at, fragment := range read {
-		if !placed[at] {
-			list.Fragments = append(list.Fragments, fragment)
+		if placed[at] {
+			continue
+		}
+		list.Fragments = append(list.Fragments, fragment)
+		if ordered {
+			unlisted[fragment.ID] = itemLeftover{
+				namespace: sillyTavernUnlistedNamespace,
+				fields:    map[string]json.RawMessage{"unlisted": keys.Must(true)},
+			}
 		}
 	}
-	return list, leftovers
+	return list, leftovers, unlisted
 }
 
 func readSillyTavernScripts(

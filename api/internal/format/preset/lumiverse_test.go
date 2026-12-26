@@ -563,3 +563,21 @@ func TestLumiverseRangeVariableComesBackWhole(t *testing.T) {
 		t.Errorf("variable = %v, want %v", got, want)
 	}
 }
+
+func TestBlockOutsideSectionStaysOutside(t *testing.T) {
+	t.Parallel()
+	parsed := parse(t, `{"schemaVersion": 1, "blocks": [
+		{"id": "style", "name": "Style", "marker": "category", "categoryMode": "radio", "group": null},
+		{"id": "voice", "name": "Voice", "content": "Softly.", "enabled": true, "group": "style"},
+		{"id": "end", "name": "End", "content": "One reply.", "enabled": true, "group": null}
+	]}`)
+	var body struct {
+		Blocks []map[string]json.RawMessage `json:"blocks"`
+	}
+	if err := json.Unmarshal(write(t, LumiverseModule{}, parsed).Body, &body); err != nil {
+		t.Fatal(err)
+	}
+	if group := string(body.Blocks[2]["group"]); group != "null" {
+		t.Errorf("group = %q, want null", group)
+	}
+}

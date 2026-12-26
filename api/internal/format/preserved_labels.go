@@ -2,21 +2,22 @@ package format
 
 // preservedLabels says what each namespace of preserved data holds, keyed by the name a file carried it under
 var preservedLabels = map[string]string{
-	"card":                       "Other card details, such as its own tags",
-	"character_book":             "Extra lorebook details",
-	"chub":                       "Chub metadata",
-	"tavern_helper":              "TavernHelper scripts",
-	"risuai":                     "RisuAI details",
-	"lumiverse_modules":          "Lumiverse modules",
-	"landing_perspective_layers": "Perspective layers",
-	"regex_scripts":              "Extra regex script details",
-	"lumiverse_regex_scripts":    "Extra regex script details",
-	"lumiverse_world_book":       "Lumiverse lorebook details",
-	"lorebook_entry":             "Extra entry details",
-	"lorebook_sillytavern_entry": "Extra entry details",
-	"lorebook_lumiverse_entry":   "Extra entry details",
-	"mes_example":                "Spacing in the example chats",
-	"alternate_fields":           "Other versions of the character's text",
+	"card":                        "Other card details, such as its own tags",
+	"character_book":              "Extra lorebook details",
+	"chub":                        "Chub metadata",
+	"tavern_helper":               "TavernHelper scripts",
+	"risuai":                      "RisuAI details",
+	"lumiverse_modules":           "Lumiverse modules",
+	"landing_perspective_layers":  "Perspective layers",
+	"regex_scripts":               "Extra regex script details",
+	"lumiverse_regex_scripts":     "Extra regex script details",
+	"lumiverse_world_book":        "Lumiverse lorebook details",
+	"lorebook_entry":              "Extra entry details",
+	"lorebook_sillytavern_entry":  "Extra entry details",
+	"lorebook_lumiverse_entry":    "Extra entry details",
+	"preset_sillytavern_unlisted": "Prompts left out of the order",
+	"mes_example":                 "Spacing in the example chats",
+	"alternate_fields":            "Other versions of the character's text",
 }
 
 // PreservedLabel names a namespace of preserved data in words a reader recognises

@@ -215,6 +215,9 @@ func assertPreservedComesBack(t *testing.T, rows []format.Remainder, written []b
 	t.Helper()
 	document := string(written)
 	for _, row := range rows {
+		if row.Namespace == sillyTavernUnlistedNamespace {
+			continue
+		}
 		var payload map[string]json.RawMessage
 		if json.Unmarshal(row.Payload, &payload) != nil {
 			continue

@@ -14,15 +14,17 @@ import (
 const SillyTavernID = "preset_sillytavern"
 
 const (
-	sillyTavernNamespace       = SillyTavernID
-	sillyTavernPromptNamespace = SillyTavernID + "_prompt"
-	sillyTavernScriptNamespace = SillyTavernID + "_script"
+	sillyTavernNamespace         = SillyTavernID
+	sillyTavernPromptNamespace   = SillyTavernID + "_prompt"
+	sillyTavernScriptNamespace   = SillyTavernID + "_script"
+	sillyTavernUnlistedNamespace = SillyTavernID + "_unlisted"
 )
 
 var sillyTavernPreservation = preservation{
 	body: sillyTavernNamespace, extensions: stExtensions,
 	reserved: []string{
 		sillyTavernNamespace, sillyTavernPromptNamespace, sillyTavernScriptNamespace,
+		sillyTavernUnlistedNamespace,
 	},
 }
 
@@ -58,7 +60,7 @@ type SillyTavernModule struct{}
 func (SillyTavernModule) ID() string { return SillyTavernID }
 
 func (SillyTavernModule) Declaration() format.Declaration {
-	named := slotsByApp[SillyTavern]
+	named := sillyTavernSlots
 	return format.Declaration{
 		ID: SillyTavernID, Label: "SillyTavern preset", Type: Type,
 		Direction: format.Direction{Read: true, Write: true},
@@ -109,7 +111,7 @@ func (SillyTavernModule) Declaration() format.Declaration {
 			},
 		},
 		Header: nil,
-		Slots:  declaredSlots(SillyTavern),
+		Slots:  declaredSlots(sillyTavernSlots),
 		Limits: format.ContentLimits{
 			PayloadBytes: part.MaxPayloadBytes, CollectionItems: part.MaxCollectionItems,
 			ItemBytes: part.MaxItemBytes,
@@ -179,13 +181,13 @@ func (m SillyTavernModule) Parse(
 	delete(source, stPrompts)
 
 	live, ordered := takeLiveOrder(source)
-	list, leftovers := readSillyTavernPrompts(prompts, live, ordered)
+	list, leftovers, unlisted := readSillyTavernPrompts(prompts, live, ordered)
 	parts := []part.Part{{
 		ID: uuid.New(), Type: part.TypePromptList, Role: part.RolePromptFragments,
 		Content: list,
 	}}
 
-	named := slotsByApp[SillyTavern]
+	named := sillyTavernSlots
 	for _, group := range []struct {
 		role  part.Role
 		slots []slot
@@ -214,7 +216,7 @@ func (m SillyTavernModule) Parse(
 		Type: Type, Format: SillyTavernID,
 		Parts: parts,
 		Remainder: sillyTavernPreservation.remainder(
-			source, leftovers,
+			source, leftovers, unlisted,
 			scriptLeftovers(scripts, sillyTavernScriptNamespace, scriptFields),
 		),
 	}, nil

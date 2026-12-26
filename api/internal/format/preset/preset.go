@@ -14,8 +14,7 @@ const Type = "preset"
 
 func Modules() []format.Reader { return []format.Reader{LumiverseModule{}, SillyTavernModule{}} }
 
-func declaredSlots(app App) []format.SlotDeclaration {
-	named := slotsByApp[app]
+func declaredSlots(named namedSlots) []format.SlotDeclaration {
 	declared := make([]format.SlotDeclaration, 0,
 		len(named.samplers)+len(named.completion)+len(named.advanced)+len(named.nudges))
 	for _, group := range [][]slot{named.samplers, named.completion, named.advanced} {

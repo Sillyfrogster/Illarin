@@ -18,7 +18,7 @@ func (LumiverseModule) Write(
 	work format.ExportWork,
 ) (format.MainFile, error) {
 	held := preservedBy(work.Preserved)
-	named := slotsByApp[Lumiverse]
+	named := lumiverseSlots
 
 	body := map[string]json.RawMessage{
 		lvName:   keys.Must(work.Header.Name),
@@ -133,6 +133,7 @@ func writeLumiverseHeading(
 	return written
 }
 
+// Lumiverse puts a block with no group key in the section above it
 func writeLumiverseFragment(
 	fragment part.PromptFragment,
 	names map[uuid.UUID]string,
@@ -160,6 +161,9 @@ func writeLumiverseFragment(
 		written[lvBlockVars] = keys.Must(defined)
 	}
 	keys.MergeAbsent(written, held.item(lumiverseBlockNamespace, fragment.ID))
+	if _, placed := written[lvBlockGroup]; !placed {
+		written[lvBlockGroup] = keys.Must(nil)
+	}
 	return written
 }
 

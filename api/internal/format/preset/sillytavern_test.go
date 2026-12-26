@@ -1,6 +1,7 @@
 package preset
 
 import (
+	"bytes"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -145,5 +146,42 @@ func TestSillyTavernPromptOrderIsRead(t *testing.T) {
 	}
 	if _, held := body["topP"]; !held {
 		t.Error("a name belonging to the other preset format was read rather than preserved")
+	}
+}
+
+func TestUnlistedPromptStaysOutOfOrder(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name string
+		on   bool
+		want []string
+	}{
+		{"left alone", false, []string{"note", "main", "chatHistory"}},
+		{"switched on", true, []string{"note", "main", "chatHistory", "unsent"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			parsed := parse(t, sillyTavernPreset)
+			promptList(t, parsed.Parts).Fragments[3].Enabled = test.on
+			written := write(t, SillyTavernModule{}, parsed)
+			var body struct {
+				Orders []struct {
+					Character int `json:"character_id"`
+					Order     []struct{ Identifier string }
+				} `json:"prompt_order"`
+			}
+			if err := json.Unmarshal(written.Body, &body); err != nil {
+				t.Fatal(err)
+			}
+			var listed []string
+			for _, line := range body.Orders[len(body.Orders)-1].Order {
+				listed = append(listed, line.Identifier)
+			}
+			if !slices.Equal(listed, test.want) {
+				t.Errorf("the order lists %v, want %v", listed, test.want)
+			}
+			if !bytes.Contains(written.Body, []byte("Left out.")) {
+				t.Error("the unlisted prompt was lost")
+			}
+		})
 	}
 }
