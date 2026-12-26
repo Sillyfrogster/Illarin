@@ -24,6 +24,7 @@ func (m *mover) compare(ctx context.Context, tx pgx.Tx, workID uuid.UUID, from o
 	if err != nil {
 		return err
 	}
+	before.RecordedAt = after.RecordedAt
 	if err := private.RestorePrompts(ctx, tx, after.ID, after.Parts); err != nil {
 		return errors.New("a private prompt has no text")
 	}
