@@ -47,14 +47,6 @@ func boolToNullable(b *bool) pgtype.Bool {
 	return pgtype.Bool{Bool: *b, Valid: true}
 }
 
-func boolFromPgtype(b pgtype.Bool) *bool {
-	if !b.Valid {
-		return nil
-	}
-	value := b.Bool
-	return &value
-}
-
 func timeToNullable(t *time.Time) pgtype.Timestamptz {
 	if t == nil {
 		return pgtype.Timestamptz{Valid: false}

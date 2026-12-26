@@ -109,10 +109,6 @@ func (a ConnectedApp) Grants(permission Permission) bool {
 	return slices.Contains(a.Permissions, permission)
 }
 
-func (a ConnectedApp) Declares(capability string) bool {
-	return slices.Contains(a.Declared, capability)
-}
-
 type Credentials struct {
 	ConnectedApp         ConnectedApp
 	AccessToken          string

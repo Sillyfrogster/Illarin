@@ -12,13 +12,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 )
 
-type publicationRefusal struct {
-	Error   string `json:"error"`
-	Code    string `json:"code"`
-	Field   string `json:"field"`
-	Version *int   `json:"version"`
-}
-
 func (s blogStack) sent(
 	t *testing.T,
 	who contributor,
@@ -46,15 +39,6 @@ func (s blogStack) postsOf(t *testing.T, who contributor) []blogPost {
 		t.Fatalf("decode posts: %v", err)
 	}
 	return listed.Posts
-}
-
-func refusalOf(t *testing.T, response *httptest.ResponseRecorder) publicationRefusal {
-	t.Helper()
-	var refused publicationRefusal
-	if err := json.Unmarshal(response.Body.Bytes(), &refused); err != nil {
-		t.Fatalf("decode refusal %q: %v", response.Body.String(), err)
-	}
-	return refused
 }
 
 func TestSavingDraftedChangesIsNeverAPublicTransition(t *testing.T) {

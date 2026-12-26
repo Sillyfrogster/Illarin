@@ -669,8 +669,6 @@ func (s *Apps) approvalProofHash(
 	return hash, true
 }
 
-func PollInterval() time.Duration { return pollInterval }
-
 func isUniqueViolation(err error) bool {
 	var databaseError *pgconn.PgError
 	return errors.As(err, &databaseError) && databaseError.Code == "23505"

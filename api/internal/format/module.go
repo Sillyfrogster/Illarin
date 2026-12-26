@@ -2,7 +2,6 @@ package format
 
 import (
 	"context"
-	"io"
 	"slices"
 )
 
@@ -15,11 +14,6 @@ type Reader interface {
 	Module
 	Match(Inspection) (Match, bool)
 	Parse(ctx context.Context, file Inspection, match Match) (Parsed, error)
-}
-
-type DatabaseReader interface {
-	Module
-	ReadDatabaseRow(ctx context.Context, row any) (Parsed, error)
 }
 
 type SpecOwner interface {
@@ -78,13 +72,4 @@ func (c Match) Payload(file Inspection) (Payload, bool) {
 		}
 	}
 	return Payload{}, false
-}
-
-type LabelledText struct {
-	Label string
-	Text  string
-}
-
-type TextExtractor interface {
-	ExtractText(ctx context.Context, src io.Reader) ([]LabelledText, error)
 }

@@ -34,15 +34,6 @@ func UnmarshalAliased(data []byte, destination any, aliases map[string]string) e
 	return decoder.Decode(destination)
 }
 
-// UnmarshalAliasedLoosely does the same without refusing fields it does not know
-func UnmarshalAliasedLoosely(data []byte, destination any, aliases map[string]string) error {
-	encoded, skip, err := underNewNames(data, aliases)
-	if err != nil || skip {
-		return err
-	}
-	return json.Unmarshal(encoded, destination)
-}
-
 func underNewNames(data []byte, aliases map[string]string) ([]byte, bool, error) {
 	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
 		return nil, true, nil

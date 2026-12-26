@@ -27,12 +27,3 @@ func Fields(file format.Inspection, match format.Match) (map[string]json.RawMess
 	}
 	return fields, true
 }
-
-func hasLegacyShape(root map[string]json.RawMessage) bool {
-	for _, field := range []string{"name", "description", "personality", "scenario", "first_mes"} {
-		if _, ok := root[field]; !ok {
-			return false
-		}
-	}
-	return true
-}

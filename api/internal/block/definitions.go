@@ -50,8 +50,6 @@ var groupTitles = map[Group]string{
 	GroupOther:  "Anything else",
 }
 
-func Groups() []Group { return []Group{GroupFile, GroupReader, GroupWork, GroupOther} }
-
 func (g Group) Title() string { return groupTitles[g] }
 
 type Definition struct {

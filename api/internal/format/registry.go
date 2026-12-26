@@ -52,14 +52,9 @@ func (r *Registry) ValidateDeclarations() error {
 		if err := ValidateDeclaration(declaration); err != nil {
 			return fmt.Errorf("module %q declaration: %w", id, err)
 		}
-		if declaration.Direction.Read && declaration.Input == InputFile {
+		if declaration.Direction.Read {
 			if _, ok := module.(Reader); !ok {
 				return fmt.Errorf("module %q declares read support without a reader: %w", id, ErrInvariant)
-			}
-		}
-		if declaration.Direction.Read && declaration.Input == InputDatabaseRow {
-			if _, ok := module.(DatabaseReader); !ok {
-				return fmt.Errorf("module %q declares row read support without a database reader: %w", id, ErrInvariant)
 			}
 		}
 		if declaration.Direction.Write {

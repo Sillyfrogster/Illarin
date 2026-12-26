@@ -110,18 +110,13 @@ func TestCleanupCommitsExpiredReferenceRemovalBeforeDeletingBytes(t *testing.T) 
 	}
 	now := time.Date(2026, 8, 14, 12, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
-	service := work.NewServiceWithClock(pool, apitest.RegistryWith(t, apitest.OpaqueModule{}), store, clock)
+	registry := apitest.RegistryWith(t, apitest.OpaqueModule{})
+	service := work.NewServiceWithClock(pool, registry, store, clock)
 	ownerID := uuid.New()
 	if _, err := pool.Exec(ctx, `insert into users (id, username) values ($1, 'cleanup.durable')`, ownerID); err != nil {
 		t.Fatalf("insert owner: %v", err)
 	}
-	created, err := apitest.Uploads(service).Create(ctx, upload.CreateInput{
-		OwnerID: ownerID, Type: "theme", Filename: "expired.lumitheme",
-		File: bytes.NewReader([]byte("expired but durable")), Name: "Expired",
-	})
-	if err != nil {
-		t.Fatalf("create work: %v", err)
-	}
+	created := apitest.UploadOne(t, work.NewService(pool, registry, store), ownerID, "expired.lumitheme", []byte("expired but durable"))
 	if err := apitest.Pages(service).Delete(ctx, ownerID, created.ID); err != nil {
 		t.Fatalf("delete work: %v", err)
 	}
@@ -156,19 +151,14 @@ func TestCleanupMarksThenDeletesOnlyBlobsWithoutLiveOrRecoverableReferences(t *t
 	}
 	now := time.Date(2026, 8, 14, 12, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
-	service := work.NewServiceWithClock(pool, apitest.RegistryWith(t, apitest.OpaqueModule{}), store, clock)
+	registry := apitest.RegistryWith(t, apitest.OpaqueModule{})
+	service := work.NewServiceWithClock(pool, registry, store, clock)
 	ownerID := uuid.New()
 	if _, err := pool.Exec(ctx, `insert into users (id, username) values ($1, 'cleanup.owner')`, ownerID); err != nil {
 		t.Fatalf("insert owner: %v", err)
 	}
 
-	recoverable, err := apitest.Uploads(service).Create(ctx, upload.CreateInput{
-		OwnerID: ownerID, Type: "theme", Filename: "recoverable.lumitheme",
-		File: bytes.NewReader([]byte("recoverable")), Name: "Recoverable",
-	})
-	if err != nil {
-		t.Fatalf("create recoverable work: %v", err)
-	}
+	recoverable := apitest.UploadOne(t, work.NewService(pool, registry, store), ownerID, "recoverable.lumitheme", []byte("recoverable"))
 	if err := apitest.Pages(service).Delete(ctx, ownerID, recoverable.ID); err != nil {
 		t.Fatalf("delete recoverable work: %v", err)
 	}
@@ -328,18 +318,13 @@ func TestCleanupCollectsAnWorkAfterItsRecoveryWindow(t *testing.T) {
 	}
 	now := time.Date(2026, 8, 14, 12, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
-	service := work.NewServiceWithClock(pool, apitest.RegistryWith(t, apitest.OpaqueModule{}), store, clock)
+	registry := apitest.RegistryWith(t, apitest.OpaqueModule{})
+	service := work.NewServiceWithClock(pool, registry, store, clock)
 	ownerID := uuid.New()
 	if _, err := pool.Exec(ctx, `insert into users (id, username) values ($1, 'expired.owner')`, ownerID); err != nil {
 		t.Fatalf("insert owner: %v", err)
 	}
-	created, err := apitest.Uploads(service).Create(ctx, upload.CreateInput{
-		OwnerID: ownerID, Type: "theme", Filename: "expired.lumitheme",
-		File: bytes.NewReader([]byte("expired source")), Name: "Expired",
-	})
-	if err != nil {
-		t.Fatalf("create work: %v", err)
-	}
+	created := apitest.UploadOne(t, work.NewService(pool, registry, store), ownerID, "expired.lumitheme", []byte("expired source"))
 	if err := apitest.Pages(service).Delete(ctx, ownerID, created.ID); err != nil {
 		t.Fatalf("delete work: %v", err)
 	}

@@ -1188,14 +1188,6 @@ update users
    set display_name = $2, avatar_url = $3, banner_url = $4, updated_at = now()
  where id = $1;
 
--- name: LiveConnectedApps :many
-select id, user_id, app_name, name, app_version,
-       protocol_version, capabilities, accepted_formats,
-       refresh_token_prefix, permissions, connected_at, last_seen_at
-  from connected_apps
- where user_id = sqlc.arg('user_id') and revoked_at is null
- order by coalesce(last_seen_at, connected_at) desc, connected_at desc;
-
 -- name: LiveConnectedApp :one
 select id, user_id, app_name, name, app_version,
        protocol_version, capabilities, accepted_formats,

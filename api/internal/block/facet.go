@@ -28,28 +28,12 @@ type Bucket struct {
 	Max   int
 }
 
-func (b Bucket) Holds(count int) bool {
-	if count < b.Min {
-		return false
-	}
-	return b.Max == NoCeiling || count <= b.Max
-}
-
 type Facet struct {
 	Key     FacetKey
 	Label   string
 	Role    Role
 	Measure func(Content) int
 	Buckets []Bucket
-}
-
-func (f Facet) Bucket(value string) (Bucket, bool) {
-	for _, bucket := range f.Buckets {
-		if bucket.Value == value {
-			return bucket, true
-		}
-	}
-	return Bucket{}, false
 }
 
 func presence() []Bucket {
@@ -167,15 +151,6 @@ var facets = map[string][]Facet{
 }
 
 func Facets(workType string) []Facet { return facets[workType] }
-
-func FacetByKey(workType string, key string) (Facet, bool) {
-	for _, facet := range Facets(workType) {
-		if string(facet.Key) == key {
-			return facet, true
-		}
-	}
-	return Facet{}, false
-}
 
 func MeasureFacets(workType string, elements []Element) map[FacetKey]int {
 	facets := Facets(workType)

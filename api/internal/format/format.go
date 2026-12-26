@@ -78,60 +78,6 @@ type Direction struct {
 	Write bool
 }
 
-type Input string
-
-const (
-	InputFile        Input = ""
-	InputDatabaseRow Input = "database_row"
-)
-
-type ColumnDispositionType string
-
-const (
-	ColumnMapped    ColumnDispositionType = "mapped"
-	ColumnPreserved ColumnDispositionType = "preserved"
-	ColumnDropped   ColumnDispositionType = "dropped"
-)
-
-type ColumnDisposition struct {
-	Table       string
-	Column      string
-	Disposition ColumnDispositionType
-	Destination string
-	Reason      string
-}
-
-func MappedColumn(table, column, destination string) ColumnDisposition {
-	return ColumnDisposition{
-		Table: table, Column: column, Disposition: ColumnMapped, Destination: destination,
-	}
-}
-
-func PreservedColumn(table, column, destination string) ColumnDisposition {
-	return ColumnDisposition{
-		Table: table, Column: column, Disposition: ColumnPreserved, Destination: destination,
-	}
-}
-
-func DroppedColumn(table, column, reason string) ColumnDisposition {
-	return ColumnDisposition{
-		Table: table, Column: column, Disposition: ColumnDropped, Reason: reason,
-	}
-}
-
-type AnomalyDisposition string
-
-const (
-	AnomalyTolerated AnomalyDisposition = "tolerated"
-	AnomalyFatal     AnomalyDisposition = "fatal"
-)
-
-type AnomalyDeclaration struct {
-	Type        string
-	Disposition AnomalyDisposition
-	Reason      string
-}
-
 type RecognitionType string
 
 const (
@@ -389,10 +335,6 @@ type Declaration struct {
 	ID                       string
 	Label                    string
 	Type                     string
-	Types                    []string
-	Input                    Input
-	Columns                  []ColumnDisposition
-	Anomalies                []AnomalyDeclaration
 	Direction                Direction
 	Recognition              []Recognition
 	Roles                    map[block.Role]DirectionalRoleSupport
@@ -414,8 +356,6 @@ type Declaration struct {
 func ValidateDeclaration(d Declaration) error {
 	checks := []func(Declaration) error{
 		validateDeclarationShape,
-		validateColumns,
-		validateAnomalies,
 		validateHeader,
 		validateRecognition,
 		validateRoleSupport,
@@ -434,23 +374,8 @@ func validateDeclarationShape(d Declaration) error {
 	if d.ID == "" {
 		return errors.New("identity is required")
 	}
-	if d.Input == InputDatabaseRow {
-		if d.Type != "" || len(d.Types) == 0 {
-			return errors.New("a database reader needs its supported types")
-		}
-		if !d.Direction.Read || d.Direction.Write || len(d.Recognition) > 0 {
-			return errors.New("a database reader reads rows and neither recognises nor writes files")
-		}
-		if len(d.Columns) == 0 {
-			return errors.New("a database reader needs a disposition for every source column")
-		}
-		if len(d.Anomalies) == 0 {
-			return errors.New("a database reader needs an ahead-of-run anomaly policy")
-		}
-	} else if d.Type == "" || len(d.Types) > 0 {
-		return errors.New("a file module needs exactly one type")
-	} else if len(d.Columns) > 0 || len(d.Anomalies) > 0 {
-		return errors.New("only a database reader declares source columns and anomalies")
+	if d.Type == "" {
+		return errors.New("a module needs a type")
 	}
 	if d.Direction.Write && d.Label == "" {
 		return errors.New("a writer needs a label for the download menu")
@@ -461,60 +386,8 @@ func validateDeclarationShape(d Declaration) error {
 	if d.KeepsUpload && (!d.Direction.Read || !d.Direction.Write || !slices.Equal(d.TestedOriginalFormats, []string{d.ID})) {
 		return errors.New("a module that keeps the upload reads and writes only its own files")
 	}
-	if d.Direction.Read && d.Input == InputFile && len(d.Recognition) == 0 {
+	if d.Direction.Read && len(d.Recognition) == 0 {
 		return errors.New("a reader needs declared recognition")
-	}
-	return nil
-}
-
-func validateColumns(d Declaration) error {
-	return ValidateColumns(d.Columns)
-}
-
-func ValidateColumns(columns []ColumnDisposition) error {
-	seenColumns := make(map[string]bool, len(columns))
-	for _, column := range columns {
-		key := column.Table + "." + column.Column
-		if column.Table == "" || column.Column == "" {
-			return errors.New("a source column needs its table and name")
-		}
-		if seenColumns[key] {
-			return fmt.Errorf("source column %s is declared twice", key)
-		}
-		seenColumns[key] = true
-		switch column.Disposition {
-		case ColumnMapped, ColumnPreserved:
-			if column.Destination == "" || column.Reason != "" {
-				return fmt.Errorf("%s %s column needs only a destination", key, column.Disposition)
-			}
-		case ColumnDropped:
-			if column.Reason == "" || column.Destination != "" {
-				return fmt.Errorf("dropped %s column needs only a reason", key)
-			}
-		default:
-			return fmt.Errorf("source column %s has disposition %q", key, column.Disposition)
-		}
-	}
-	return nil
-}
-
-func validateAnomalies(d Declaration) error {
-	return ValidateAnomalies(d.Anomalies)
-}
-
-func ValidateAnomalies(anomalies []AnomalyDeclaration) error {
-	seenAnomalies := make(map[string]bool, len(anomalies))
-	for _, anomaly := range anomalies {
-		if anomaly.Type == "" || anomaly.Reason == "" {
-			return errors.New("an anomaly needs a type and reason")
-		}
-		if seenAnomalies[anomaly.Type] {
-			return fmt.Errorf("anomaly %q is declared twice", anomaly.Type)
-		}
-		seenAnomalies[anomaly.Type] = true
-		if anomaly.Disposition != AnomalyTolerated && anomaly.Disposition != AnomalyFatal {
-			return fmt.Errorf("anomaly %q has disposition %q", anomaly.Type, anomaly.Disposition)
-		}
 	}
 	return nil
 }
@@ -611,7 +484,7 @@ func validateStorageContract(d Declaration) error {
 	if readsArchives && d.Limits.ArchiveFiles <= 0 {
 		return errors.New("a module that reads archives needs a limit on their files")
 	}
-	if d.Input == InputFile && len(d.ConsumedKeys) == 0 {
+	if len(d.ConsumedKeys) == 0 {
 		return errors.New("consumed keys are required")
 	}
 	if d.Preservation.Body == "" {

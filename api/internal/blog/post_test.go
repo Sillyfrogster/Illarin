@@ -468,11 +468,3 @@ func TestAPostKeepsItsMarkdownExactlyAsItWasWritten(t *testing.T) {
 		t.Errorf("wrote %q, saved %q, published %q", body, written.Body, public)
 	}
 }
-
-func (s blogStack) draftBy(t *testing.T, who contributor, title string) blogPost {
-	t.Helper()
-	announcement := s.categoryBySlug(t, "announcement")
-	return s.startedBy(t, who, fmt.Sprintf(
-		`{"categoryId":%q,"title":%q}`, announcement.ID, title,
-	))
-}

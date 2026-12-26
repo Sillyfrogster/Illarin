@@ -27,8 +27,3 @@ func (RecognizedModule) Declaration() format.Declaration {
 func (module RecognizedModule) Parse(context.Context, format.Inspection, format.Match) (format.Parsed, error) {
 	return module.Parsed, nil
 }
-
-type ReplacingModule struct {
-	MatchesFirstPayload
-	Parsed *format.Parsed
-}

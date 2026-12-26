@@ -3,7 +3,6 @@ package credential
 import (
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/base64"
 	"fmt"
 	"strings"
@@ -62,10 +61,6 @@ func Read(value string, secretType Type) (Secret, bool) {
 		return Secret{}, false
 	}
 	return Secret{Value: value, Prefix: parts[1], Hash: hashOf(value)}, true
-}
-
-func Matches(one, other []byte) bool {
-	return subtle.ConstantTimeCompare(one, other) == 1
 }
 
 func newPrefix() (string, error) {

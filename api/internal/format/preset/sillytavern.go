@@ -63,9 +63,8 @@ const (
 const stLiveOrder = 100001
 
 const (
-	stInOrder    = 0
-	stInHistory  = 1
-	stMarkerOnly = true
+	stInOrder   = 0
+	stInHistory = 1
 )
 
 var sillyTavernScriptTargets = map[float64]block.ScriptTarget{

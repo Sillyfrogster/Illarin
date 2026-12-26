@@ -10,26 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func (s *Apps) Live(ctx context.Context, userID uuid.UUID) ([]ConnectedApp, error) {
-	rows, err := db.New(s.pool).LiveConnectedApps(ctx, uuidValue(userID))
-	if err != nil {
-		return nil, fmt.Errorf("list live connected apps: %w", err)
-	}
-	apps := make([]ConnectedApp, 0, len(rows))
-	for _, row := range rows {
-		apps = append(apps, ConnectedApp{
-			ID: uuid.UUID(row.ID.Bytes), UserID: uuid.UUID(row.UserID.Bytes),
-			AppName: row.AppName, Name: row.Name,
-			Capabilities: capabilitiesFrom(
-				row.AppVersion, row.ProtocolVersion.Int32, row.Capabilities, row.AcceptedFormats,
-			),
-			Prefix: row.RefreshTokenPrefix, Permissions: permissionsFrom(row.Permissions),
-			ConnectedAt: row.ConnectedAt.Time, LastSeenAt: optionalTime(row.LastSeenAt),
-		})
-	}
-	return apps, nil
-}
-
 func (s *Apps) LiveByID(
 	ctx context.Context,
 	userID uuid.UUID,

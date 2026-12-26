@@ -69,14 +69,6 @@ func LinkCardByName(name string) (ImageSize, bool) {
 	return ImageSize{}, false
 }
 
-func ImageSizeNames() []string {
-	names := make([]string, 0, len(imageSizes))
-	for _, size := range imageSizes {
-		names = append(names, size.Name)
-	}
-	return names
-}
-
 func ImageSizeByName(name string) (ImageSize, bool) {
 	for _, size := range imageSizes {
 		if size.Name == name {

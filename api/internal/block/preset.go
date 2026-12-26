@@ -245,8 +245,6 @@ func (e ScriptEffect) Known() bool {
 	return e == EffectDisplay || e == EffectPrompt
 }
 
-func ScriptEffects() []ScriptEffect { return []ScriptEffect{EffectDisplay, EffectPrompt} }
-
 type Script struct {
 	ID          uuid.UUID      `json:"id"`
 	Name        string         `json:"name,omitempty"`

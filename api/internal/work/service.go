@@ -79,17 +79,6 @@ func NewService(pool *pgxpool.Pool, reg *format.Registry, store storage.Store) *
 	return NewServiceWithUploadSettings(pool, reg, store, DefaultUploadSettings())
 }
 
-func NewServiceWithProbeLimits(
-	pool *pgxpool.Pool,
-	reg *format.Registry,
-	store storage.Store,
-	limits format.Limits,
-) *Service {
-	settings := DefaultUploadSettings()
-	settings.ProbeLimits = limits
-	return NewServiceWithUploadSettings(pool, reg, store, settings)
-}
-
 func NewServiceForSite(
 	pool *pgxpool.Pool,
 	reg *format.Registry,

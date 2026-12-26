@@ -2,7 +2,6 @@ package apitest
 
 import (
 	"bytes"
-	"context"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -12,7 +11,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/upload"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 )
 
@@ -91,13 +89,7 @@ func CreateProfileWork(
 	visibility work.Visibility,
 ) uuid.UUID {
 	t.Helper()
-	created, err := Uploads(works).Create(context.Background(), upload.CreateInput{
-		OwnerID: ownerID, Type: "theme", Filename: name + ".lumitheme",
-		File: bytes.NewReader([]byte(name)), Name: name, IsNSFW: isNSFW,
-		Visibility: visibility,
-	})
-	if err != nil {
-		t.Fatalf("create profile asset %q: %v", name, err)
-	}
+	created := UploadOne(t, works, ownerID, name+".lumitheme", []byte(name))
+	PublishAs(t, works, ownerID, created.ID, name, isNSFW, &visibility)
 	return created.ID
 }

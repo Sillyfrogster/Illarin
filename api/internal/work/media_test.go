@@ -28,14 +28,8 @@ func privateMediaQuery(svc *work.Service, id uuid.UUID, key string) string {
 func TestAddingAReplacementMintsANewImmutableMediaRecord(t *testing.T) {
 	t.Parallel()
 	svc, _ := apitest.Works(t)
-	ownerID := uuid.New()
-	created, err := apitest.Uploads(svc).Create(context.Background(), upload.CreateInput{
-		OwnerID: ownerID, Type: "theme", Filename: "theme.bin",
-		File: bytes.NewReader([]byte("theme")), Name: "Theme",
-	})
-	if err != nil {
-		t.Fatalf("Create: %v", err)
-	}
+	ownerID := apitest.Owner(t, svc, "media.owner")
+	created := apitest.UploadOne(t, svc, ownerID, "theme.bin", []byte("theme"))
 	first, err := svc.AddMedia(context.Background(), work.AddMediaInput{
 		OwnerID: ownerID, WorkID: created.ID, Role: work.MediaAvatar,
 		File: bytes.NewReader(testPNG(t, 20, 10, color.Black)),
@@ -70,14 +64,8 @@ func TestAddingAReplacementMintsANewImmutableMediaRecord(t *testing.T) {
 func TestAnImageSizeRegeneratesABoundedCacheMiss(t *testing.T) {
 	t.Parallel()
 	svc, _ := apitest.Works(t)
-	ownerID := uuid.New()
-	created, err := apitest.Uploads(svc).Create(context.Background(), upload.CreateInput{
-		OwnerID: ownerID, Type: "theme", Filename: "theme.bin",
-		File: bytes.NewReader([]byte("theme")), Name: "Theme",
-	})
-	if err != nil {
-		t.Fatalf("Create: %v", err)
-	}
+	ownerID := apitest.Owner(t, svc, "media.owner")
+	created := apitest.UploadOne(t, svc, ownerID, "theme.bin", []byte("theme"))
 	added, err := svc.AddMedia(context.Background(), work.AddMediaInput{
 		OwnerID: ownerID, WorkID: created.ID, Role: work.MediaGallery,
 		File: bytes.NewReader(testPNG(t, 320, 180, color.White)),
@@ -121,14 +109,8 @@ func TestAnImageSizeRegeneratesABoundedCacheMiss(t *testing.T) {
 func TestCreatorCannotAddMediaToSomebodyElsesWork(t *testing.T) {
 	t.Parallel()
 	svc, _ := apitest.Works(t)
-	created, err := apitest.Uploads(svc).Create(context.Background(), upload.CreateInput{
-		OwnerID: uuid.New(), Type: "theme", Filename: "theme.bin",
-		File: bytes.NewReader([]byte("theme")), Name: "Theme",
-	})
-	if err != nil {
-		t.Fatalf("Create: %v", err)
-	}
-	_, err = svc.AddMedia(context.Background(), work.AddMediaInput{
+	created := apitest.UploadOne(t, svc, apitest.Owner(t, svc, "media.owner"), "theme.bin", []byte("theme"))
+	_, err := svc.AddMedia(context.Background(), work.AddMediaInput{
 		OwnerID: uuid.New(), WorkID: created.ID, Role: work.MediaGallery,
 		File: bytes.NewReader(testPNG(t, 20, 10, color.White)),
 	}, apitest.CurrentCandidate(t, svc, created.ID))

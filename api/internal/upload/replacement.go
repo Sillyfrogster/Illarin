@@ -395,25 +395,6 @@ func blocksWithSuppliedRoles(blocks []block.Block, supplied []block.Role) []bloc
 	return filtered
 }
 
-func itemDifferences(first, second []uuid.UUID) (removed, added []uuid.UUID, shared bool) {
-	known := make(map[uuid.UUID]struct{}, len(first))
-	for _, id := range first {
-		known[id] = struct{}{}
-	}
-	for _, id := range second {
-		if _, ok := known[id]; ok {
-			shared = true
-			delete(known, id)
-			continue
-		}
-		added = append(added, id)
-	}
-	for id := range known {
-		removed = append(removed, id)
-	}
-	return removed, added, shared
-}
-
 func mergeReplacementBlocks(existing, incoming []block.Block, supplied []block.Role, decisions map[string]string) []block.Block {
 	incoming = blocksWithSuppliedRoles(incoming, supplied)
 	byDefinition := make(map[block.DefinitionID]block.Block, len(incoming))

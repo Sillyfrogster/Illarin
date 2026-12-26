@@ -2082,63 +2082,6 @@ func (q *Queries) LiveConnectedApp(ctx context.Context, arg LiveConnectedAppPara
 	return i, err
 }
 
-const liveConnectedApps = `-- name: LiveConnectedApps :many
-select id, user_id, app_name, name, app_version,
-       protocol_version, capabilities, accepted_formats,
-       refresh_token_prefix, permissions, connected_at, last_seen_at
-  from connected_apps
- where user_id = $1 and revoked_at is null
- order by coalesce(last_seen_at, connected_at) desc, connected_at desc
-`
-
-type LiveConnectedAppsRow struct {
-	ID                 pgtype.UUID
-	UserID             pgtype.UUID
-	AppName            string
-	Name               string
-	AppVersion         pgtype.Text
-	ProtocolVersion    pgtype.Int4
-	Capabilities       []string
-	AcceptedFormats    []string
-	RefreshTokenPrefix string
-	Permissions        []string
-	ConnectedAt        pgtype.Timestamptz
-	LastSeenAt         pgtype.Timestamptz
-}
-
-func (q *Queries) LiveConnectedApps(ctx context.Context, userID pgtype.UUID) ([]LiveConnectedAppsRow, error) {
-	rows, err := q.db.Query(ctx, liveConnectedApps, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []LiveConnectedAppsRow
-	for rows.Next() {
-		var i LiveConnectedAppsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.AppName,
-			&i.Name,
-			&i.AppVersion,
-			&i.ProtocolVersion,
-			&i.Capabilities,
-			&i.AcceptedFormats,
-			&i.RefreshTokenPrefix,
-			&i.Permissions,
-			&i.ConnectedAt,
-			&i.LastSeenAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const liveSendForWork = `-- name: LiveSendForWork :one
 select id, connected_app_id, work_id, state, settled_reason, queued_at, settled_at,
        expires_at, updates_install

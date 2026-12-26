@@ -1,7 +1,6 @@
 package work_test
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"testing"
@@ -9,7 +8,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/testdb"
-	"github.com/Sillyfrogster/Illarin/api/internal/upload"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -50,13 +48,7 @@ func TestBlockingCommitsTheTombstoneAndBrokenReferencesBeforeDeletingBytes(t *te
 	`, ownerID, actorID); err != nil {
 		t.Fatalf("insert accounts: %v", err)
 	}
-	created, err := apitest.Uploads(service).Create(ctx, upload.CreateInput{
-		OwnerID: ownerID, Type: "theme", Filename: "durable.lumitheme",
-		File: bytes.NewReader([]byte("durably purged bytes")), Name: "Durable purge",
-	})
-	if err != nil {
-		t.Fatalf("create work: %v", err)
-	}
+	created := apitest.UploadOne(t, service, ownerID, "durable.lumitheme", []byte("durably purged bytes"))
 	var fileID uuid.UUID
 	var digest []byte
 	if err := pool.QueryRow(ctx, `
@@ -121,13 +113,7 @@ func TestPurgeDeletesSharedBytesBreaksReferencesAndRecordsATombstone(t *testing.
 	var blobID uuid.UUID
 	var digest []byte
 	for _, name := range []string{"First copy", "Second copy"} {
-		created, err := apitest.Uploads(service).Create(ctx, upload.CreateInput{
-			OwnerID: ownerID, Type: "theme", Filename: name + ".lumitheme",
-			File: bytes.NewReader([]byte("shared forbidden bytes")), Name: name,
-		})
-		if err != nil {
-			t.Fatalf("create %s: %v", name, err)
-		}
+		created := apitest.UploadOne(t, service, ownerID, name+".lumitheme", []byte("shared forbidden bytes"))
 		if err := pool.QueryRow(ctx, `
 			select blob.id, blob.sha256
 			  from work_original_files revision

@@ -24,12 +24,9 @@ var (
 type MediaRole = mediaproc.Role
 
 const (
-	MediaAvatar           = mediaproc.Avatar
-	MediaExpression       = mediaproc.Expression
-	MediaGallery          = mediaproc.Gallery
-	MediaAvatarAlt        = mediaproc.AvatarAlt
-	MediaPerspectiveLayer = mediaproc.PerspectiveLayer
-	MediaPackItem         = mediaproc.PackItem
+	MediaAvatar    = mediaproc.Avatar
+	MediaGallery   = mediaproc.Gallery
+	MediaAvatarAlt = mediaproc.AvatarAlt
 )
 
 type Media struct {

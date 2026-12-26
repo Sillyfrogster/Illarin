@@ -14,8 +14,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const ReleaseCategory = "release"
-
 const (
 	StatusDraft     = "draft"
 	StatusPublished = "published"

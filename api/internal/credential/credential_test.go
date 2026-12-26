@@ -71,21 +71,3 @@ func TestMalformedAndOversizedSecretsAreRefusedBeforeDecoding(t *testing.T) {
 		}
 	}
 }
-
-func TestMatchesComparesWholeDigests(t *testing.T) {
-	t.Parallel()
-	first, err := Mint(AppRefresh)
-	if err != nil {
-		t.Fatalf("mint: %v", err)
-	}
-	second, err := Mint(AppRefresh)
-	if err != nil {
-		t.Fatalf("mint: %v", err)
-	}
-	if !Matches(first.Hash, first.Hash) {
-		t.Fatal("a digest did not match itself")
-	}
-	if Matches(first.Hash, second.Hash) || Matches(first.Hash, nil) {
-		t.Fatal("two different digests matched")
-	}
-}

@@ -229,17 +229,29 @@ func PublishImported(t *testing.T, svc *work.Service, ownerID uuid.UUID, created
 	if name == "" {
 		name = "Test asset"
 	}
-	nsfw := false
-	pages := Pages(svc)
+	PublishAs(t, svc, ownerID, created.ID, name, false, nil)
+}
+
+// PublishAs names a draft and publishes it to whoever the visibility lets in
+func PublishAs(
+	t *testing.T,
+	works *work.Service,
+	ownerID, workID uuid.UUID,
+	name string,
+	isNSFW bool,
+	visibility *work.Visibility,
+) {
+	t.Helper()
+	pages := Pages(works)
 	if err := pages.SetDetails(context.Background(), page.Details{
-		OwnerID: ownerID, WorkID: created.ID, Name: name, Blurb: created.Blurb, IsNSFW: &nsfw,
-	}, CurrentCandidate(t, svc, created.ID)); err != nil {
-		t.Fatalf("SetDetails imported asset: %v", err)
+		OwnerID: ownerID, WorkID: workID, Name: name, IsNSFW: &isNSFW,
+	}, CurrentCandidate(t, works, workID)); err != nil {
+		t.Fatalf("name the draft: %v", err)
 	}
 	if _, err := pages.Publish(
-		context.Background(), ownerID, created.ID, CurrentCandidate(t, svc, created.ID), nil,
+		context.Background(), ownerID, workID, CurrentCandidate(t, works, workID), visibility,
 	); err != nil {
-		t.Fatalf("Publish imported asset: %v", err)
+		t.Fatalf("publish the draft: %v", err)
 	}
 }
 

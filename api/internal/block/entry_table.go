@@ -37,10 +37,6 @@ func (p EntryPosition) Known() bool {
 	return p == "" || p == BeforeCharacter || p == AfterCharacter
 }
 
-func EntryPositions() []EntryPosition {
-	return []EntryPosition{BeforeCharacter, AfterCharacter}
-}
-
 type EntryRecursion struct {
 	Exclude    bool `json:"exclude,omitempty"`
 	Prevent    bool `json:"prevent,omitempty"`

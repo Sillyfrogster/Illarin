@@ -3,7 +3,6 @@ package upload
 import (
 	"errors"
 	"io"
-	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/version"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -16,19 +15,6 @@ var (
 	ErrTypeNotBuildable = errors.New("that type cannot be built yet")
 	ErrAppNotAnswered   = errors.New("that type needs to know which app it is for")
 )
-
-type CreateInput struct {
-	OwnerID    uuid.UUID
-	Type       string
-	Filename   string
-	File       io.Reader
-	Name       string
-	Blurb      string
-	Tags       []string
-	IsNSFW     bool
-	Visibility work.Visibility
-	CreatedAt  *time.Time
-}
 
 type UploadInput struct {
 	OwnerID    uuid.UUID
