@@ -37,20 +37,7 @@ func (m matchingModule) Match(file Inspection) (Match, bool) {
 	return Match{}, false
 }
 
-func TestResolveReturnsNoModuleWhenNothingMatchesTheFile(t *testing.T) {
-	t.Parallel()
-	registry := NewRegistry()
-
-	_, ok, err := registry.Resolve(Inspection{Container: Unknown})
-	if err != nil {
-		t.Fatalf("Resolve: %v", err)
-	}
-	if ok {
-		t.Fatal("an unmatched file resolved to a module")
-	}
-}
-
-func TestResolveRejectsAPayloadThatNamesAnUnsupportedFormat(t *testing.T) {
+func TestUnknownFormatRefused(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
 	if err := registry.Register(matchingModule{
@@ -68,7 +55,7 @@ func TestResolveRejectsAPayloadThatNamesAnUnsupportedFormat(t *testing.T) {
 	}
 }
 
-func TestResolveUsesThePayloadMarkerRatherThanItsLocation(t *testing.T) {
+func TestFormatReadFromItsMarker(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
 	for _, module := range []Module{

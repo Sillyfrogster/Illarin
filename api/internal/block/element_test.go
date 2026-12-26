@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestContentFromANewerBuildIsRefusedRatherThanRead(t *testing.T) {
+func TestNewerContentRefused(t *testing.T) {
 	t.Parallel()
 	stored := `{"id":"` + uuid.New().String() + `","type":"prose","slot":"top",` +
 		`"version":99,"options":{},"content":{"text":"From the future."}}`
@@ -23,7 +23,7 @@ func TestContentFromANewerBuildIsRefusedRatherThanRead(t *testing.T) {
 	}
 }
 
-func TestAReaderUpgradesContentWrittenAtAnOlderVersion(t *testing.T) {
+func TestOldContentIsUpgraded(t *testing.T) {
 	t.Parallel()
 	versioned := schema{
 		upgrade: []func(json.RawMessage) (json.RawMessage, error){
@@ -60,7 +60,7 @@ func TestAReaderUpgradesContentWrittenAtAnOlderVersion(t *testing.T) {
 	}
 }
 
-func TestALinkListRefusesAnAddressThatIsNotAWebLink(t *testing.T) {
+func TestScriptLinksRefused(t *testing.T) {
 	t.Parallel()
 	_, err := DecodeContent(TypeLinkList, []byte(
 		`{"links":[{"label":"Tap me","url":"javascript:alert(1)"}]}`,

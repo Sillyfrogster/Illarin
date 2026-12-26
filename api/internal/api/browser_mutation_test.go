@@ -9,7 +9,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 )
 
-func TestCookieAuthenticatedMutationsRequireTheIllarinBrowserOrigin(t *testing.T) {
+func TestChangesMustComeFromIllarin(t *testing.T) {
 	t.Parallel()
 	router, session := harness.NewVerifiedRouter(t)
 
@@ -39,7 +39,7 @@ func TestCookieAuthenticatedMutationsRequireTheIllarinBrowserOrigin(t *testing.T
 	}
 }
 
-func TestAnotherSiteCannotSignAVisitorIn(t *testing.T) {
+func TestOtherSitesCannotSignIn(t *testing.T) {
 	t.Parallel()
 	router := harness.NewRouter(t)
 	apitest.SignUp(t, router, "stranger@example.com", "stranger")

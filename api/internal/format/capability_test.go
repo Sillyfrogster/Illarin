@@ -90,7 +90,7 @@ func formatNamed(offered []Offered, id string) (Offered, bool) {
 	return Offered{}, false
 }
 
-func TestAFormatThatDropsARequiredRoleIsNotOffered(t *testing.T) {
+func TestFormatMustKeepRequiredParts(t *testing.T) {
 	t.Parallel()
 	grades := fullCharacterGrades()
 	grades[block.RoleGreetings] = SupportNone
@@ -109,7 +109,7 @@ func TestAFormatThatDropsARequiredRoleIsNotOffered(t *testing.T) {
 	}
 }
 
-func TestAPartialGradeFiresOnlyWhereItsConditionHolds(t *testing.T) {
+func TestLossShownOnlyWhenReal(t *testing.T) {
 	t.Parallel()
 	grades := fullCharacterGrades()
 	declaration := writerDeclaration("chara_card_v2", grades)
@@ -160,7 +160,7 @@ func TestAPartialGradeFiresOnlyWhereItsConditionHolds(t *testing.T) {
 	}
 }
 
-func TestPreservedDataTravelsByOriginMatchAlone(t *testing.T) {
+func TestPreservedDataStaysInItsFamily(t *testing.T) {
 	t.Parallel()
 	card := writerDeclaration("chara_card_v3", fullCharacterGrades())
 	card.Preservation = PreservationDeclaration{Body: "card", Container: []string{"extensions"}}
@@ -179,7 +179,7 @@ func TestPreservedDataTravelsByOriginMatchAlone(t *testing.T) {
 	}
 }
 
-func TestPreservedDataFromARetiredOriginTravelsWhereTheFormatKeepsIt(t *testing.T) {
+func TestRetiredFormatKeepsItsData(t *testing.T) {
 	t.Parallel()
 	keeper := writerDeclaration("lorebook_lumiverse", fullCharacterGrades())
 	keeper.Preservation = PreservationDeclaration{Body: "lorebook"}

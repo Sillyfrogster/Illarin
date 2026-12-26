@@ -38,7 +38,7 @@ func refusal(t *testing.T, recorder *httptest.ResponseRecorder) string {
 	return body.Error
 }
 
-func TestVerifiedAndAdminRefuseWithTheActionNamed(t *testing.T) {
+func TestPermissionRefusalsSayWhy(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name    string

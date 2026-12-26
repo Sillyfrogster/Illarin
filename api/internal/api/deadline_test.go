@@ -20,7 +20,7 @@ func deadlines(json time.Duration) api.Deadlines {
 	}
 }
 
-func TestAnUploadIsNotHeldToTheListingDeadline(t *testing.T) {
+func TestUploadOutlastsPageDeadline(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouterWith(t, 1<<20, deadlines(alreadyPast))
 
@@ -33,7 +33,7 @@ func TestAnUploadIsNotHeldToTheListingDeadline(t *testing.T) {
 	}
 }
 
-func TestADownloadIsNotHeldToTheListingDeadline(t *testing.T) {
+func TestDownloadOutlastsPageDeadline(t *testing.T) {
 	t.Parallel()
 	setup, r, session, works := harness.NewVerifiedRoutersWithService(t, 1<<20, deadlines(alreadyPast))
 

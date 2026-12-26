@@ -7,7 +7,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestEveryItemInsideAnElementGetsAnIDWhenItIsSaved(t *testing.T) {
+func TestItemsGetIDs(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		elementType Type
@@ -42,7 +42,7 @@ func TestEveryItemInsideAnElementGetsAnIDWhenItIsSaved(t *testing.T) {
 	}
 }
 
-func TestASavedItemKeepsTheIDItArrivedWith(t *testing.T) {
+func TestSavedItemKeepsID(t *testing.T) {
 	t.Parallel()
 	kept := uuid.New()
 	content, err := DecodeContent(TypeTextSet, []byte(
@@ -60,7 +60,7 @@ func TestASavedItemKeepsTheIDItArrivedWith(t *testing.T) {
 	}
 }
 
-func TestItemsWrittenBeforeIDsExistedAreReadForward(t *testing.T) {
+func TestOldItemsGetIDs(t *testing.T) {
 	t.Parallel()
 	stored := `{"id":"` + uuid.New().String() + `","type":"entry_table","slot":"main",` +
 		`"version":1,"options":{},"content":{"entries":[` +

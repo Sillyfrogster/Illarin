@@ -20,7 +20,7 @@ func parse(t *testing.T, signed string) (string, string, string) {
 	return path, values.Get(ExpiresParam), values.Get(SignatureParam)
 }
 
-func TestASignedURLIsGoodUntilItRunsOut(t *testing.T) {
+func TestSignedURLExpires(t *testing.T) {
 	t.Parallel()
 	key := NewURLSigner()
 	now := time.Unix(1_700_000_000, 0)
@@ -38,7 +38,7 @@ func TestASignedURLIsGoodUntilItRunsOut(t *testing.T) {
 	}
 }
 
-func TestASignatureIsGoodForOnePathAndOneKey(t *testing.T) {
+func TestSignatureFitsOneAddress(t *testing.T) {
 	t.Parallel()
 	key := NewURLSigner()
 	other := NewURLSigner()

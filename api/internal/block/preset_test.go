@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestAStringListSettingKeepsItsItemsVerbatimAndInOrder(t *testing.T) {
+func TestStringListKeptExactly(t *testing.T) {
 	t.Parallel()
 	raw := json.RawMessage(`{"settings":[
 		{"name":"customStopStrings","type":"string_list",
@@ -49,7 +49,7 @@ func TestAStringListSettingKeepsItsItemsVerbatimAndInOrder(t *testing.T) {
 	}
 }
 
-func TestASettingNobodySuppliedSurvivesStorage(t *testing.T) {
+func TestEmptySettingSurvivesStorage(t *testing.T) {
 	t.Parallel()
 	group := SettingGroup{Settings: []Setting{
 		{ID: NewItemID(), Name: "temperature", Type: SettingNumber},

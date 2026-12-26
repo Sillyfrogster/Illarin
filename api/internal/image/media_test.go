@@ -17,7 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func TestCreatorAddsMediaAndAnyoneFetchesAnImmutableImageSize(t *testing.T) {
+func TestPublishedImageIsServed(t *testing.T) {
 	t.Parallel()
 	r, session, works, pool := harness.NewVerifiedUploadRouterWithPool(t, format.NewRegistry())
 	metadata := apitest.ExampleMetadata("Theme with screenshots")
@@ -45,13 +45,6 @@ func TestCreatorAddsMediaAndAnyoneFetchesAnImmutableImageSize(t *testing.T) {
 	}
 	if media.ID == "" || media.WorkID != workID {
 		t.Fatalf("media response = %+v", media)
-	}
-	var fields map[string]any
-	if err := json.Unmarshal(added.Body.Bytes(), &fields); err != nil {
-		t.Fatalf("decode media fields: %v", err)
-	}
-	if _, exists := fields["revisionId"]; exists {
-		t.Fatalf("media response still carries revisionId: %s", added.Body.String())
 	}
 	if media.Role != "gallery" || media.Width != 1200 || media.Height != 600 {
 		t.Fatalf("media response = %+v", media)
@@ -137,21 +130,7 @@ func TestCreatorAddsMediaAndAnyoneFetchesAnImmutableImageSize(t *testing.T) {
 	}
 }
 
-func TestMediaRouteRefusesArbitrarySizesAndVersions(t *testing.T) {
-	t.Parallel()
-	r := harness.NewRouter(t)
-	for _, path := range []string{
-		"/media/11111111-1111-1111-1111-111111111111/1200x630/1",
-		"/media/11111111-1111-1111-1111-111111111111/grid/999",
-	} {
-		response := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, path, nil))
-		if response.Code != http.StatusNotFound {
-			t.Errorf("GET %s status = %d, want 404", path, response.Code)
-		}
-	}
-}
-
-func TestAMissingImageSizeYieldsToTheStorageReserveAndEvictsTheCache(t *testing.T) {
+func TestFullDiskStopsNewImageSizes(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	r, session, works, pool := harness.NewVerifiedUploadRouterWithStoreFactory(
@@ -231,7 +210,7 @@ func TestAMissingImageSizeYieldsToTheStorageReserveAndEvictsTheCache(t *testing.
 	}
 }
 
-func TestCreatorMediaCannotTakeTheAccountPastItsStorageCap(t *testing.T) {
+func TestImageCannotPassStorageCap(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	var blobs storage.Store

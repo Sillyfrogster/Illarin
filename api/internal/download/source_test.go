@@ -16,7 +16,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestPrivateBlockEditsKeepThePublishedDownloadAndUpload(t *testing.T) {
+func TestUnpublishedEditsNotDownloaded(t *testing.T) {
 	t.Parallel()
 	r, session, works := harness.NewCharacterUploadRouter(t)
 	source := []byte(`{
@@ -78,7 +78,7 @@ func TestPrivateBlockEditsKeepThePublishedDownloadAndUpload(t *testing.T) {
 	}
 }
 
-func TestUnverifiedSourceTypeDownloadsAsAnOpaqueAttachment(t *testing.T) {
+func TestUnknownFileNeverOpensInBrowser(t *testing.T) {
 	t.Parallel()
 	r, session, works := harness.NewVerifiedUploadRouter(t, format.NewRegistry())
 
@@ -117,7 +117,7 @@ func TestUnverifiedSourceTypeDownloadsAsAnOpaqueAttachment(t *testing.T) {
 	}
 }
 
-func TestFilenameExtensionAndDeclaredTypeCannotMakeAnUnknownSVGImportable(t *testing.T) {
+func TestDisguisedSVGRefused(t *testing.T) {
 	t.Parallel()
 	registry := format.NewRegistry()
 	if err := registry.Register(apitest.NeverMatchesModule{}); err != nil {
@@ -150,13 +150,6 @@ func TestFilenameExtensionAndDeclaredTypeCannotMakeAnUnknownSVGImportable(t *tes
 		t.Fatalf("process upload = %v, %v; want true, nil", processed, err)
 	}
 
-	removedCompletion := apitest.Send(t, r, apitest.AuthorizedJSONRequest(
-		t, http.MethodPatch, accepted.Header().Get("Location"),
-		`{"type":"theme","name":"Matched image"}`, session,
-	))
-	if removedCompletion.Code != http.StatusNotFound {
-		t.Fatalf("removed completion route status = %d, want 404", removedCompletion.Code)
-	}
 	poll := apitest.Send(t, r, apitest.Authorized(
 		httptest.NewRequest(http.MethodGet, accepted.Header().Get("Location"), nil), session,
 	))

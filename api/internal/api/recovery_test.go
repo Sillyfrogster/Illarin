@@ -11,7 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func TestRecoveryLogsTheRouteWithoutASecretPathValue(t *testing.T) {
+func TestCrashLogHidesSecrets(t *testing.T) {
 	t.Parallel()
 	var output bytes.Buffer
 	router := gin.New()

@@ -19,13 +19,13 @@ type carriedImage struct {
 	data     []byte
 }
 
-func TestASavedGalleryImageTravelsInEveryFormatThatCarriesIt(t *testing.T) {
+func TestGalleryIsInDownloads(t *testing.T) {
 	t.Parallel()
 	r, session, works := harness.NewCharacterUploadRouter(t)
 	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.PlainCard)
 	first, second := apitest.PNG(t, 64, 64), apitest.PNG(t, 48, 48)
-	giveGallery(t, r, session, workID, map[string][]byte{
-		"At the door": first, "On the stair": second,
+	savedGallery(t, r, session, workID, []galleryItem{
+		{name: "At the door", file: first}, {name: "On the stair", file: second},
 	})
 	apitest.PublishCharacter(t, r, session, workID)
 
@@ -60,27 +60,6 @@ func describe(carried []carriedImage) []string {
 		lines = append(lines, image.workType+" "+image.name)
 	}
 	return lines
-}
-
-func giveGallery(
-	t *testing.T,
-	r http.Handler,
-	session *http.Cookie,
-	workID string,
-	named map[string][]byte,
-) {
-	t.Helper()
-	items := make([]string, 0, len(named))
-	for name, file := range named {
-		items = append(items, `{"mediaId":"`+
-			apitest.UploadedImageID(t, r, session, workID, "gallery", file)+`","name":"`+name+`"}`)
-	}
-	block := apitest.AddedBlock(t, apitest.AddBlock(t, r, session, workID, "gallery", "image_set"))
-	body := apitest.EditableBlock(block)
-	body.Elements[0].Content = json.RawMessage(`{"images":[` + strings.Join(items, ",") + `]}`)
-	if saved := apitest.SaveBlock(t, r, session, workID, block.ID, body); saved.Code != http.StatusOK {
-		t.Fatalf("save the gallery: %d %s", saved.Code, saved.Body.String())
-	}
 }
 
 func imagesInDownload(t *testing.T, r http.Handler, workID, formatID string) []carriedImage {
@@ -183,7 +162,7 @@ func archivedCardImages(t *testing.T, archive []byte) []carriedImage {
 	return carried
 }
 
-func TestTheCreatorChoosesWhichGalleryImagesTravelByDefault(t *testing.T) {
+func TestLeftOutImageNotDownloaded(t *testing.T) {
 	t.Parallel()
 	r, session, works := harness.NewCharacterUploadRouter(t)
 	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.PlainCard)

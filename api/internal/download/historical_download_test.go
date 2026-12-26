@@ -117,41 +117,7 @@ func publishTwoCoveredVersions(
 	return started, firstCover, secondCover
 }
 
-func TestAnOlderVersionDownloadsWhatItRecordedAndTheNewestWhatReadersHave(t *testing.T) {
-	t.Parallel()
-	r, session, _, _ := harness.NewCharacterUploadRouterWithPool(t)
-	started, firstCover, secondCover := publishTwoCoveredVersions(t, r, session)
-
-	older := downloadVersion(t, r, nil, started.ID, "charx", "?version=1")
-	if older.Code != http.StatusOK {
-		t.Fatalf("download version 1: %d %s", older.Code, older.Body.String())
-	}
-	if got := archivedDescription(t, older.Body.Bytes()); got != "She keeps the books that forget themselves." {
-		t.Errorf("version 1 description = %q, want the one it recorded", got)
-	}
-	if !bytes.Equal(archivedIcon(t, older.Body.Bytes()), firstCover) {
-		t.Error("version 1 does not carry the cover it recorded")
-	}
-	if got := older.Header().Get("Content-Disposition"); !strings.Contains(got, "version-1") {
-		t.Errorf("disposition = %q, want the update named in the filename", got)
-	}
-
-	newest := downloadVersion(t, r, nil, started.ID, "charx", "")
-	if newest.Code != http.StatusOK {
-		t.Fatalf("download the newest: %d %s", newest.Code, newest.Body.String())
-	}
-	if got := archivedDescription(t, newest.Body.Bytes()); got != "She has moved to the east shelf." {
-		t.Errorf("newest description = %q, want the published one", got)
-	}
-	if !bytes.Equal(archivedIcon(t, newest.Body.Bytes()), secondCover) {
-		t.Error("the newest version does not carry the current cover")
-	}
-	if got := newest.Header().Get("Content-Disposition"); strings.Contains(got, "version-") {
-		t.Errorf("disposition = %q, want no update named on the current file", got)
-	}
-}
-
-func TestAnOlderVersionsPicturesOutliveTheirReplacement(t *testing.T) {
+func TestOldVersionKeepsPictures(t *testing.T) {
 	t.Parallel()
 	r, session, works, pool := harness.NewCharacterUploadRouterWithPool(t)
 	started, firstCover, _ := publishTwoCoveredVersions(t, r, session)
@@ -175,7 +141,7 @@ func TestAnOlderVersionsPicturesOutliveTheirReplacement(t *testing.T) {
 	}
 }
 
-func TestAHistoricalDownloadNeverCarriesUnpublishedWork(t *testing.T) {
+func TestOldVersionStaysAsRecorded(t *testing.T) {
 	t.Parallel()
 	r, session, _, _ := harness.NewCharacterUploadRouterWithPool(t)
 	started, firstCover, secondCover := publishTwoCoveredVersions(t, r, session)
@@ -205,11 +171,15 @@ func TestAHistoricalDownloadNeverCarriesUnpublishedWork(t *testing.T) {
 			if !bytes.Equal(archivedIcon(t, download.Body.Bytes()), version.cover) {
 				t.Errorf("%s downloads %q with a cover that is not the recorded one", reader.name, version.query)
 			}
+			named := strings.Contains(download.Header().Get("Content-Disposition"), "version-")
+			if named != (version.query != "") {
+				t.Errorf("%s downloads %q as %q", reader.name, version.query, download.Header().Get("Content-Disposition"))
+			}
 		}
 	}
 }
 
-func TestAnOlderVersionKeepsThePreservedDataItRecorded(t *testing.T) {
+func TestOldVersionKeepsPreservedData(t *testing.T) {
 	t.Parallel()
 	r, session, works := harness.NewCharacterUploadRouter(t)
 	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.CardWithThirdPartyNamespaces)
@@ -240,7 +210,7 @@ func TestAnOlderVersionKeepsThePreservedDataItRecorded(t *testing.T) {
 	}
 }
 
-func TestAHistoricalDownloadHoldsTheCurrentPrivatePrompts(t *testing.T) {
+func TestOldVersionsKeepPromptsPrivate(t *testing.T) {
 	t.Parallel()
 	router, session := harness.NewVerifiedRouter(t)
 	publicID, privateID := uuid.New(), uuid.New()
@@ -306,7 +276,7 @@ func TestAHistoricalDownloadHoldsTheCurrentPrivatePrompts(t *testing.T) {
 	}
 }
 
-func TestAVersionThatRecordedAPrivatePromptStaysUnwritableAfterItsRemoval(t *testing.T) {
+func TestRemovedPromptStaysPrivate(t *testing.T) {
 	t.Parallel()
 	router, session := harness.NewVerifiedRouter(t)
 	publicID, privateID := uuid.New(), uuid.New()
@@ -338,7 +308,7 @@ func TestAVersionThatRecordedAPrivatePromptStaysUnwritableAfterItsRemoval(t *tes
 	}
 }
 
-func TestHistoryFollowsTheWorkThroughDeletionRecoveryAndPurge(t *testing.T) {
+func TestDeletedWorkHasNoDownloads(t *testing.T) {
 	t.Parallel()
 	r, session, works, pool := harness.NewCharacterUploadRouterWithPool(t)
 	started, firstCover, _ := publishTwoCoveredVersions(t, r, session)
@@ -437,7 +407,7 @@ func readVersionDownloads(
 	return apitest.Send(t, r, request)
 }
 
-func TestAVersionWithPrivatePromptsOffersNoFileAndSaysWhy(t *testing.T) {
+func TestPrivateVersionOffersNoFile(t *testing.T) {
 	t.Parallel()
 	setupRouter, router, session, _ := harness.NewVerifiedRoutersWithService(t, 1<<20, api.DefaultDeadlines())
 	publicID, privateID := uuid.New(), uuid.New()

@@ -25,7 +25,7 @@ func (s corpusStore) ReadRange(_ context.Context, _ uuid.UUID, offset, length in
 	return io.NopCloser(bytes.NewReader(s.data[offset : offset+length])), nil
 }
 
-func TestLocalCorpusRunsThroughEveryModule(t *testing.T) {
+func TestLocalCorpusIsRead(t *testing.T) {
 	t.Parallel()
 	registry := format.NewRegistry()
 	for _, module := range slices.Concat(character.Modules(), lorebook.Modules(), preset.Modules(), theme.Modules(), pack.Modules()) {

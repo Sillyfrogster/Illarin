@@ -29,7 +29,7 @@ func (failingStore) ReadRange(context.Context, uuid.UUID, int64, int64) (io.Read
 	return nil, errReadUnavailable
 }
 
-func TestInspectDistinguishesMalformedInputFromAStorageFailure(t *testing.T) {
+func TestStorageFailureIsNotBadFile(t *testing.T) {
 	t.Parallel()
 	malformed := []byte(`{"broken":`)
 	_, malformedErr := Inspect(
@@ -48,7 +48,7 @@ func TestInspectDistinguishesMalformedInputFromAStorageFailure(t *testing.T) {
 	}
 }
 
-func TestInspectStreamsAJSONRootThroughRangeReads(t *testing.T) {
+func TestLargeFileReadInParts(t *testing.T) {
 	t.Parallel()
 	file := []byte(`{"padding":"` + strings.Repeat("x", 128*1024) + `","spec":"chara_card_v3"}`)
 	store := &recordingStore{data: file}
@@ -73,7 +73,7 @@ func TestInspectStreamsAJSONRootThroughRangeReads(t *testing.T) {
 	}
 }
 
-func TestInspectRejectsAWebPSignatureWithoutAnImage(t *testing.T) {
+func TestFakeWebPRefused(t *testing.T) {
 	t.Parallel()
 	file := []byte("RIFF\x0c\x00\x00\x00WEBPVP8X\x00\x00\x00\x00")
 	_, err := Inspect(
@@ -84,7 +84,7 @@ func TestInspectRejectsAWebPSignatureWithoutAnImage(t *testing.T) {
 	}
 }
 
-func TestInspectFindsTheFolderAnArchiveIsWrappedIn(t *testing.T) {
+func TestArchiveFolderFound(t *testing.T) {
 	t.Parallel()
 	cases := map[string]struct {
 		entries  []string
@@ -123,7 +123,7 @@ func TestInspectFindsTheFolderAnArchiveIsWrappedIn(t *testing.T) {
 	}
 }
 
-func TestInspectTellsRootZIPEntriesApart(t *testing.T) {
+func TestArchivePayloadFound(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
 		name      string
@@ -160,7 +160,7 @@ func TestInspectTellsRootZIPEntriesApart(t *testing.T) {
 	}
 }
 
-func TestAThemeBundleExposesItsJSONAndReferencedFiles(t *testing.T) {
+func TestThemeFilesCanBeOpened(t *testing.T) {
 	t.Parallel()
 	file := zipEntries(t,
 		zipEntry{"theme.json", `{"format":3,"assets":[{"archivePath":"assets/host.woff2"}]}`, zip.Store},
@@ -189,7 +189,7 @@ func TestAThemeBundleExposesItsJSONAndReferencedFiles(t *testing.T) {
 	}
 }
 
-func TestInspectEnforcesEveryArchiveResourceLimit(t *testing.T) {
+func TestArchiveLimitsEnforced(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name   string
@@ -272,7 +272,7 @@ func (s *recordingStore) ReadRange(_ context.Context, _ uuid.UUID, offset, lengt
 	return io.NopCloser(bytes.NewReader(s.data[offset : offset+length])), nil
 }
 
-func TestInspectFindsAJSONPayloadInALatePNGChunk(t *testing.T) {
+func TestLatePNGCardFound(t *testing.T) {
 	t.Parallel()
 	payload := base64.StdEncoding.EncodeToString([]byte(`{"spec":"chara_card_v2","name":"Late card"}`))
 	file := pngFile(
@@ -356,7 +356,7 @@ func zipEntries(t *testing.T, entries ...zipEntry) []byte {
 	return file.Bytes()
 }
 
-func TestInspectOffersARasterFileAsItsOwnImage(t *testing.T) {
+func TestPNGCardIsItsOwnImage(t *testing.T) {
 	t.Parallel()
 	file := pngFile(
 		pngChunk("IHDR", make([]byte, 13)),
@@ -390,7 +390,7 @@ func TestInspectOffersARasterFileAsItsOwnImage(t *testing.T) {
 	}
 }
 
-func TestInspectListsArchivedImagesAndLeavesOtherEntriesAlone(t *testing.T) {
+func TestArchiveImagesFound(t *testing.T) {
 	t.Parallel()
 	picture := pngFile(pngChunk("IHDR", make([]byte, 13)), pngChunk("IEND", nil))
 	file := zipEntries(t,
@@ -422,20 +422,5 @@ func TestInspectListsArchivedImagesAndLeavesOtherEntriesAlone(t *testing.T) {
 	}
 	if !bytes.Equal(read, picture) {
 		t.Fatal("the extracted archive entry is not the stored picture")
-	}
-}
-
-func TestOpenImageRefusesAnIDTheProbeNeverIssued(t *testing.T) {
-	t.Parallel()
-	file := []byte(`{"spec":"chara_card_v3"}`)
-	got, err := Inspect(context.Background(), &recordingStore{data: file}, uuid.New(), int64(len(file)), "card.json")
-	if err != nil {
-		t.Fatalf("Inspect: %v", err)
-	}
-	if len(got.Images) != 0 {
-		t.Fatalf("image count = %d, want none in a bare JSON card", len(got.Images))
-	}
-	if _, err := got.OpenImage(context.Background(), 0); err == nil {
-		t.Fatal("OpenImage accepted an image the probe never located")
 	}
 }

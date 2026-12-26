@@ -14,7 +14,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestTheCopyOfYourDataHoldsYourWorksWithTheirPrivatePromptsAndNoOneElses(t *testing.T) {
+func TestAccountCopyHoldsOnlyOwnWorks(t *testing.T) {
 	t.Parallel()
 	_, router, session, _ := harness.NewVerifiedRoutersWithService(t, 1<<20, api.DefaultDeadlines())
 	const secret = "Only its owner reads this."

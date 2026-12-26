@@ -12,48 +12,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestAPrivatePromptKeepsItsTextForTheOwnerAndNotAReader(t *testing.T) {
-	t.Parallel()
-	r, session := harness.NewVerifiedRouter(t)
-	started := apitest.StartPreset(t, r, session, "lumiverse")
-	core := apitest.EditableBlock(apitest.BlockNamed(t, started.Blocks, "preset_core"))
-	const privateText = "The reader must never receive these words."
-	core.Elements[0].Content = json.RawMessage(`{"groups":[],"fragments":[{"name":"Private instructions","role":"system","text":"` + privateText + `","private":true,"enabled":true}]}`)
-	apps := []string{"lumiverse"}
-	core.AllowedApps = &apps
-
-	if got := apitest.SaveBlock(t, r, session, started.ID, started.Blocks[0].ID, core); got.Code != http.StatusOK {
-		t.Fatalf("save private prompt status = %d, want 200: %s", got.Code, got.Body.String())
-	}
-	owner := apitest.FetchStartedWork(t, r, session, started.ID)
-	if !strings.Contains(string(owner.Blocks[0].Elements[0].Content), privateText) {
-		t.Fatal("the owner did not receive the restored private prompt")
-	}
-	if got := apitest.SaveDetails(t, r, session, started.ID, `{"name":"Private prompt preset","blurb":"","isNsfw":false}`); got.Code != http.StatusNoContent {
-		t.Fatalf("save details status = %d, want 204: %s", got.Code, got.Body.String())
-	}
-	if got := apitest.PublishWork(t, r, session, started.ID); got.Code != http.StatusOK {
-		t.Fatalf("publish private prompt preset status = %d, want 200: %s", got.Code, got.Body.String())
-	}
-
-	reader := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, "/v1/works/"+started.ID, nil))
-	if reader.Code != http.StatusOK {
-		t.Fatalf("reader status = %d, want 200: %s", reader.Code, reader.Body.String())
-	}
-	if strings.Contains(reader.Body.String(), privateText) {
-		t.Fatal("a reader response contained the private prompt")
-	}
-
-	missingPolicy := apitest.EditableBlock(apitest.BlockNamed(t, started.Blocks, "preset_core"))
-	missingPolicy.Elements[0].Content = json.RawMessage(`{"groups":[],"fragments":[{"role":"system","text":"new private text","private":true,"enabled":true}]}`)
-	missingPolicy.AllowedApps = &[]string{}
-	refused := apitest.SaveBlock(t, r, session, started.ID, started.Blocks[0].ID, missingPolicy)
-	if refused.Code != http.StatusBadRequest {
-		t.Fatalf("make private without an allowed app status = %d, want 400: %s", refused.Code, refused.Body.String())
-	}
-}
-
-func TestSeveralPrivatePromptsCanReturnToPublicContent(t *testing.T) {
+func TestPrivatePromptsCanBecomePublic(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouter(t)
 	started := apitest.StartPreset(t, r, session, "lumiverse")
@@ -76,6 +35,11 @@ func TestSeveralPrivatePromptsCanReturnToPublicContent(t *testing.T) {
 		t.Fatalf("save several private prompts status = %d, want 200: %s", got.Code, got.Body.String())
 	}
 
+	withoutApps := core
+	withoutApps.AllowedApps = &[]string{}
+	if got := apitest.SaveBlock(t, r, session, started.ID, started.Blocks[0].ID, withoutApps); got.Code != http.StatusBadRequest {
+		t.Fatalf("private prompts with no allowed app status = %d, want 400: %s", got.Code, got.Body.String())
+	}
 	owner := apitest.FetchStartedWork(t, r, session, started.ID)
 	if !owner.HasPrivatePrompts || len(owner.AllowedApps) != 1 || owner.AllowedApps[0] != (apitest.AppName{ID: "lumiverse", Label: "Lumiverse"}) {
 		t.Fatalf("private prompt policy = has private prompts %t, allowed apps %v", owner.HasPrivatePrompts, owner.AllowedApps)
@@ -137,7 +101,7 @@ func TestSeveralPrivatePromptsCanReturnToPublicContent(t *testing.T) {
 	}
 }
 
-func TestACreatorSavesDescriptionAndGreetingContent(t *testing.T) {
+func TestSavedTextComesBack(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouter(t)
 	started := apitest.StartCharacter(t, r, session)
@@ -180,7 +144,7 @@ func TestACreatorSavesDescriptionAndGreetingContent(t *testing.T) {
 	}
 }
 
-func TestSavingMalformedElementContentNamesWhatMustChange(t *testing.T) {
+func TestBadContentSaysWhatToFix(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouter(t)
 	started := apitest.StartCharacter(t, r, session)
@@ -200,7 +164,7 @@ func TestSavingMalformedElementContentNamesWhatMustChange(t *testing.T) {
 	}
 }
 
-func TestRemovingPrivatePromptsDropsTheirPayloadsAndThenThePolicy(t *testing.T) {
+func TestRemovedPromptsLeaveNothing(t *testing.T) {
 	t.Parallel()
 	_, r, session, _, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())
 	started := apitest.StartPreset(t, r, session, "lumiverse")

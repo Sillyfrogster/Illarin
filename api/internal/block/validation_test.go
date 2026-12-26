@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestEverySavePathSharesTheCollectionLimit(t *testing.T) {
+func TestTooManyItemsRefused(t *testing.T) {
 	t.Parallel()
 	texts := make([]TextItem, MaxCollectionItems+1)
 	holder := Block{
@@ -25,7 +25,7 @@ func TestEverySavePathSharesTheCollectionLimit(t *testing.T) {
 	}
 }
 
-func TestEverySavePathSharesThePayloadLimit(t *testing.T) {
+func TestOversizedContentRefused(t *testing.T) {
 	t.Parallel()
 	text := strings.Repeat("x", MaxPayloadBytes)
 	element := Element{

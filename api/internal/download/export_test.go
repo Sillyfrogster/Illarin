@@ -32,7 +32,7 @@ func losses(choice apitest.DownloadFormat) []apitest.RoleVerdict {
 	return lost
 }
 
-func TestTheLossReportIsCheckedAgainstTheWorkAndNotTheFormat(t *testing.T) {
+func TestMenuSaysWhatWouldBeLost(t *testing.T) {
 	t.Parallel()
 	r, session, works := harness.NewCharacterUploadRouter(t)
 	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.PlainCard)
@@ -71,7 +71,7 @@ func roleVerdictNamed(t *testing.T, choice apitest.DownloadFormat, role string) 
 	return apitest.RoleVerdict{}
 }
 
-func TestADownloadGivesNotesPicturesAnAddressThatWorksAnywhere(t *testing.T) {
+func TestNotesPicturesWorkInDownload(t *testing.T) {
 	t.Parallel()
 	r, session, works := harness.NewCharacterUploadRouter(t)
 	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.PlainCard)
