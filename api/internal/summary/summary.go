@@ -67,7 +67,7 @@ func Formats(ctx context.Context, q db.DBTX, reg *format.Registry, versionID uui
 	}), nil
 }
 
-// readKept skips the bytes of archived files, which can be large and are only counted
+// archived files can be large
 func readKept(ctx context.Context, q db.DBTX, versionID uuid.UUID) ([]format.Remainder, error) {
 	rows, err := q.Query(ctx, `
 		select owner_type, owner_id, namespace,

@@ -8,7 +8,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
 )
 
-// a kept field named like the extensions holder is merged into it
 func restorePreserved(body map[string]json.RawMessage, rows []format.Remainder) {
 	extensions := keys.Object(body[extensionsKey])
 	for _, row := range rows {

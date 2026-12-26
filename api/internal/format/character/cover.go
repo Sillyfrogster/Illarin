@@ -11,16 +11,15 @@ import (
 	_ "golang.org/x/image/webp"
 )
 
+// SillyTavern rejects moving covers
 const (
-	coverEntry = "assets/icon/image/main.png"
-	// SillyTavern refuses moving pictures and takes the icon named main, Lumiverse takes coverEntry
+	coverEntry       = "assets/icon/image/main.png"
 	stillCoverEntry  = "assets/sillytavern/main.png"
 	movingCoverName  = "moving"
 	pngMediaType     = "image/png"
 	animationControl = "acTL"
 )
 
-// pngCover gives nothing where the picture can't be read
 func pngCover(cover *format.ExportMedia) []byte {
 	if cover == nil {
 		return nil
@@ -39,7 +38,6 @@ func pngCover(cover *format.ExportMedia) []byte {
 	return encoded.Bytes()
 }
 
-// stillPicture also says whether the picture moves
 func stillPicture(source []byte) ([]byte, bool) {
 	var still bytes.Buffer
 	still.Write(pngSignature)

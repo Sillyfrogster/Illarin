@@ -15,7 +15,6 @@ import (
 type Layout int
 
 const (
-	// Card is also used by lorebooks that name no app
 	Card Layout = iota
 	SillyTavern
 	Lumiverse
@@ -25,9 +24,7 @@ const (
 	extensionsKey = "extensions"
 )
 
-// an empty name is a field the layout has no place for, and extended layouts read extensions first
 type layout struct {
-	// title is the field the app shows, and otherTitle one another tool may have used
 	title, otherTitle                string
 	keys, secondary, order           string
 	enabled, disabled                string
@@ -59,13 +56,11 @@ var layouts = map[Layout]layout{
 	},
 }
 
-// Kept is what a file said about an entry beyond the fields Illarin edits
 type Kept struct {
 	Layout Layout
 	Fields map[string]json.RawMessage
 }
 
-// Read gives the entries in the order their app shows them
 func Read(as Layout, payloads []json.RawMessage) ([]part.Entry, map[uuid.UUID]json.RawMessage) {
 	named := layouts[as]
 	type read struct {
@@ -99,7 +94,7 @@ func Read(as Layout, payloads []json.RawMessage) ([]part.Entry, map[uuid.UUID]js
 	return entries, kept
 }
 
-// read leaves switches and places in fields, so an unedited one is written back as it came
+// switches stay in fields to come back exactly
 func (l layout) read(fields map[string]json.RawMessage, entry *part.Entry) {
 	l.readName(fields, entry)
 	keys.Take(fields, l.keys, &entry.Keys)
@@ -130,7 +125,6 @@ func (l layout) name(fields map[string]json.RawMessage) string {
 	return cmp.Or(text(fields[l.title]), text(fields[l.otherTitle]))
 }
 
-// readName leaves both name fields in place when the name alone could not write them back
 func (l layout) readName(fields map[string]json.RawMessage, entry *part.Entry) {
 	entry.Name = l.name(fields)
 	other := text(fields[l.otherTitle])
@@ -167,7 +161,7 @@ func (l layout) switches(entry *part.Entry) []toggle {
 	}
 }
 
-// switchedOn also reads a switch written as a level, where 0 is off
+// some switches are numbers, 0 is off
 func switchedOn(raw json.RawMessage) bool {
 	var value any
 	_ = json.Unmarshal(raw, &value)
@@ -265,7 +259,7 @@ func (l layout) write(fields map[string]json.RawMessage, entry part.Entry) {
 	l.place(fields, entry.Position)
 }
 
-// writeName fills blank name fields, and changes a filled one only when the name was edited
+// an unedited name is left as it came
 func (l layout) writeName(fields map[string]json.RawMessage, name string, edited bool) {
 	for _, field := range []string{l.title, l.otherTitle} {
 		_, held := fields[field]
@@ -279,7 +273,7 @@ func (l layout) writeName(fields map[string]json.RawMessage, name string, edited
 	}
 }
 
-// write leaves a switch that already agrees, so a level or an unset one stays as it came
+// an unchanged switch keeps its original form
 func (t toggle) write(fields map[string]json.RawMessage) {
 	t.set(fields, t.plain)
 	if !t.extended {
@@ -302,7 +296,7 @@ func (t toggle) set(fields map[string]json.RawMessage, add bool) bool {
 
 var positionWords = map[int]string{before: "before_char", after: "after_char"}
 
-// place leaves alone a deeper place stored without its word, which was read as after the character
+// older stored entries have no position word
 func (l layout) place(fields map[string]json.RawMessage, wanted part.EntryPosition) {
 	held := l.position(fields)
 	if positions[held] == wanted {
@@ -364,7 +358,7 @@ func (l layout) renumber(written []map[string]json.RawMessage) {
 	}
 }
 
-// renumberCards gives every entry its own id, because SillyTavern keeps one entry for each
+// SillyTavern drops entries that share an id
 func renumberCards(written []map[string]json.RawMessage) {
 	taken := make(map[string]bool, len(written))
 	for _, fields := range written {
@@ -386,7 +380,6 @@ func Entries(work format.ExportWork) []part.Entry {
 	return table.Entries
 }
 
-// writeKeys leaves keywords Illarin couldn't read as they came until someone adds some
 func writeKeys(fields map[string]json.RawMessage, name string, words []string) {
 	if raw, unread := fields[name]; len(words) == 0 && unread && !keys.IsNull(raw) {
 		return

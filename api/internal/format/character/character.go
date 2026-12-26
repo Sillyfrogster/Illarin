@@ -147,8 +147,7 @@ func declaration(id string) format.Declaration {
 }
 
 type card struct {
-	fields map[string]json.RawMessage
-	// bundled says the modules came beside the card in a CharX
+	fields  map[string]json.RawMessage
 	modules modules
 	bundled bool
 }

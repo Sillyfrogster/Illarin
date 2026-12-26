@@ -212,7 +212,6 @@ func cardRecords(preserved []format.Remainder) []json.RawMessage {
 	return records
 }
 
-// galleryTypes gives the card's own type for each gallery picture, such as a background
 func galleryTypes(preserved []format.Remainder) map[string]string {
 	types := make(map[string]string)
 	for _, raw := range cardRecords(preserved) {

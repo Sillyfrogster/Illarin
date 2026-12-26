@@ -68,7 +68,6 @@ const (
 	MemberNamespace = "archive:"
 )
 
-// archivedMembers keeps every archived file except the pictures already read into the work
 func archivedMembers(
 	ctx context.Context,
 	file format.Inspection,

@@ -351,8 +351,7 @@ type Declaration struct {
 	WritesCover bool
 	// KeepsPrivatePrompts says an app reading this format keeps a work's private prompts out of sight.
 	KeepsPrivatePrompts bool
-	// KeptLosses names what this format leaves out of the data kept from the file
-	KeptLosses func([]Remainder) []KeptLoss
+	KeptLosses          func([]Remainder) []KeptLoss
 }
 
 type KeptLoss struct {

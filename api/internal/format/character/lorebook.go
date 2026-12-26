@@ -21,8 +21,7 @@ type lorebook struct {
 	table            part.EntryTable
 	bookFields       json.RawMessage
 	entryRows        []format.Remainder
-	// books describes the lorebooks the entries came from, where Lumiverse keeps its own
-	books json.RawMessage
+	books            json.RawMessage
 }
 
 func (l lorebook) preserved(parts []part.Part) []format.Remainder {

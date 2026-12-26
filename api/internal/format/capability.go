@@ -253,7 +253,7 @@ func lossReport(declaration Declaration, subject CapabilitySubject) ([]RoleLoss,
 	return report, true
 }
 
-// keptInUse skips removed items, whose kept data stays until the work is published
+// removed items keep their data until publish
 func (s CapabilitySubject) keptInUse() []Remainder {
 	held := make(map[uuid.UUID]bool)
 	for _, element := range s.Parts {

@@ -242,7 +242,6 @@ type ScriptEffect string
 const (
 	EffectDisplay ScriptEffect = "display"
 	EffectPrompt  ScriptEffect = "prompt"
-	// EffectMessage changes the saved message, which the other two then show
 	EffectMessage ScriptEffect = "message"
 )
 

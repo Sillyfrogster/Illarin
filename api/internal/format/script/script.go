@@ -69,7 +69,6 @@ var (
 	macros = []string{"none", "raw", "escaped"}
 )
 
-// Kept is what a file said about a script beyond the fields Illarin edits
 type Kept struct {
 	Layout Layout
 	Fields map[string]json.RawMessage
@@ -124,7 +123,6 @@ func takeDepth(fields map[string]json.RawMessage, name string) *int {
 	return &depth
 }
 
-// takeNamed leaves the whole list in fields when it holds a name Illarin doesn't know
 func takeNamed[N comparable, T any](fields map[string]json.RawMessage, name string, known map[N]T) []T {
 	var listed []N
 	if raw, held := fields[name]; !held || json.Unmarshal(raw, &listed) != nil {
@@ -142,7 +140,7 @@ func takeNamed[N comparable, T any](fields map[string]json.RawMessage, name stri
 	return found
 }
 
-// takeTavernEffects reads two switches that change the saved message when both are off
+// both switches off means the saved message changes
 func takeTavernEffects(fields map[string]json.RawMessage) []part.ScriptEffect {
 	var display, prompt bool
 	shown := keys.Take(fields, displayOnly, &display)
@@ -217,7 +215,7 @@ func writeTavern(fields map[string]json.RawMessage, script part.Script) {
 
 var literal = regexp.MustCompile(`(?s)^/(.+)/([dgimsuvy]*)$`)
 
-// writeLumiverse names every script, because Lumiverse skips one with no name
+// Lumiverse skips unnamed scripts
 func writeLumiverse(fields map[string]json.RawMessage, script part.Script, index int) {
 	named := layouts[Lumiverse]
 	find, flags := script.Find, script.Flags
@@ -253,7 +251,7 @@ func namesFor[N comparable, T comparable](values []T, known map[N]T) []N {
 	return names
 }
 
-// in converts only how a script treats macros, the one kept field both apps have
+// the apps share only the macro setting
 func (k Kept) in(as Layout) map[string]json.RawMessage {
 	if k.Layout == as {
 		return maps.Clone(k.Fields)
@@ -292,7 +290,6 @@ func keepSorted(written []map[string]json.RawMessage) {
 	}
 }
 
-// Same says whether two readings of a file's scripts would run alike in SillyTavern
 func Same(one, other []part.Script) bool {
 	return slices.Equal(inTavern(one), inTavern(other))
 }

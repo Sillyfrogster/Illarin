@@ -71,7 +71,6 @@ type lumiverseBook struct {
 	entries []json.RawMessage
 }
 
-// books gives the character's lorebooks as Lumiverse keeps them, or none where one can't be read
 func (m modules) books() []lumiverseBook {
 	listed := m.list(booksKey)
 	books := make([]lumiverseBook, 0, len(listed))
@@ -113,8 +112,7 @@ const (
 
 type lumiverseNames struct {
 	expressions map[string]string
-	// untouched holds the pictures only Lumiverse reads, by archive path
-	untouched map[string]bool
+	untouched   map[string]bool
 }
 
 func (m modules) names() lumiverseNames {
@@ -143,7 +141,7 @@ func (m modules) names() lumiverseNames {
 	return named
 }
 
-// readScripts takes Lumiverse's list from its own CharX, where the card's can be an older copy
+// card.json can hold an older copy of the scripts
 func (c card) readScripts() ([]part.Script, []format.Remainder) {
 	scripts, kept := script.Read(script.Lumiverse, c.modules.list(scriptsKey))
 	namespace := lumiverseScriptsKey
@@ -200,13 +198,12 @@ func writtenScripts(work format.ExportWork, as script.Layout) []map[string]json.
 	return script.Write(as, list.Scripts, keptScripts(work.Preserved))
 }
 
-// Book is the entry's place in the character's list of lorebooks
 type lumiverseEntry struct {
 	Book  int             `json:"book"`
 	Entry json.RawMessage `json:"entry,omitempty"`
 }
 
-// lumiverseLorebook joins the lorebooks Lumiverse uses with the card entries they don't hold
+// Lumiverse ignores the card's lorebook when it has its own
 func (m modules) lumiverseLorebook(card lorebook) lorebook {
 	books := m.books()
 	if len(books) == 0 {
@@ -259,7 +256,7 @@ func keptEntries(rows []format.Remainder) map[uuid.UUID]book.Kept {
 	return kept
 }
 
-// writtenBooks puts a new entry in the lorebook of the one before it
+// a new entry joins the lorebook of the entry above
 func writtenBooks(work format.ExportWork) ([]map[string]json.RawMessage, bool) {
 	var books []map[string]json.RawMessage
 	places := make(map[uuid.UUID]int)
@@ -354,7 +351,7 @@ func (m modules) putExpressions(records []cardFileRecord) bool {
 	return true
 }
 
-// writtenExtensions repeats the scripts for Lumiverse in a card, which has no modules file
+// Lumiverse reads its scripts from a card's extensions
 func writtenExtensions(work format.ExportWork, formatID string) map[string]json.RawMessage {
 	extensions := make(map[string]json.RawMessage)
 	scripts := writtenScripts(work, script.SillyTavern)
@@ -380,7 +377,6 @@ func writtenExtensions(work format.ExportWork, formatID string) map[string]json.
 	return extensions
 }
 
-// carriedModules are the ones a card holds too, or that are counted as pictures
 var carriedModules = []string{
 	"version", alternateFieldsKey, "expressions", "expression_groups", "has_nsfw_expressions",
 	otherCoversKey, layersKey,

@@ -14,14 +14,12 @@ const (
 	dialogueStart = "<START>"
 )
 
-// spacing is what a card has around one line, kept so the chats come back exactly
 type spacing struct {
 	Before  *string `json:"before,omitempty"`
 	Between *string `json:"between,omitempty"`
 	After   string  `json:"after,omitempty"`
 }
 
-// readDialogue makes a turn of every written line, the <START> above each chat included
 func readDialogue(sample string) ([]part.DialogueTurn, []format.Remainder) {
 	turns := make([]part.DialogueTurn, 0)
 	spaces := make([]spacing, 0)

@@ -34,7 +34,6 @@ const (
 	lumiverseMark = "lumiverse_world_book"
 )
 
-// entryNamespaces says which layout an entry's kept data is in
 var entryNamespaces = map[string]book.Layout{
 	"lorebook_entry":             book.Card,
 	"lorebook_sillytavern_entry": book.SillyTavern,
@@ -168,7 +167,6 @@ func (m Module) Parse(
 	}, nil
 }
 
-// listed also reads SillyTavern's object of numbered entries
 func (m Module) listed(raw json.RawMessage) ([]json.RawMessage, bool) {
 	var entries []json.RawMessage
 	if m.layout != book.SillyTavern {

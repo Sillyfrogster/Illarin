@@ -8,7 +8,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
 )
 
-// tavernNames maps SillyTavern's names inside a card to the ones in its own lorebook file
 var tavernNames = map[string]string{
 	"position":                     "position",
 	"exclude_recursion":            "excludeRecursion",
@@ -65,7 +64,7 @@ func (k Kept) in(as Layout) map[string]json.RawMessage {
 	return fields
 }
 
-// cardFromLumiverse leaves out the folder and tags, as Lumiverse does in a card
+// Lumiverse leaves folders and tags out of cards
 func cardFromLumiverse(fields map[string]json.RawMessage) map[string]json.RawMessage {
 	card := make(map[string]json.RawMessage)
 	extensions := keys.Object(fields[extensionsKey])
@@ -90,7 +89,7 @@ func cardFromLumiverse(fields map[string]json.RawMessage) map[string]json.RawMes
 	return card
 }
 
-// fillExtensions copies what only Lumiverse reads into the names SillyTavern reads
+// SillyTavern reads these only from extensions
 func fillExtensions(fields map[string]json.RawMessage) {
 	extensions := keys.Object(fields[extensionsKey])
 	found := len(extensions)
@@ -149,7 +148,6 @@ func tavernFromCard(fields map[string]json.RawMessage) map[string]json.RawMessag
 	return tavern
 }
 
-// Filed says whether Lumiverse keeps this entry in a folder or gives it tags
 func Filed(payload []byte) bool {
 	var entry struct {
 		Folder string   `json:"folder"`

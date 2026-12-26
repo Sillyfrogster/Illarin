@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// SillyTavern finds an entry by its uid, so the uid has to be the key it sits under
+// SillyTavern finds entries by uid
 func (m Module) Write(_ context.Context, work format.ExportWork) (format.MainFile, error) {
 	written := book.Write(m.layout, book.Entries(work), keptEntries(work.Preserved))
 	body := make(map[string]json.RawMessage)
@@ -49,7 +49,7 @@ func keptEntries(rows []format.Remainder) map[uuid.UUID]book.Kept {
 	return kept
 }
 
-// restoreBook leaves Lumiverse's own marker out of other files
+// Lumiverse's marker stays out of other files
 func (m Module) restoreBook(body map[string]json.RawMessage, rows []format.Remainder) {
 	extensions := make(map[string]json.RawMessage)
 	for _, row := range rows {
