@@ -7,7 +7,7 @@ export const UNPUBLISHED_MESSAGE = "This post isn’t on the blog anymore.";
 
 export const UNPUBLISHED_HEADER = "x-unpublished-post";
 
-export const BLOG_TREE = "/blog";
+const BLOG_TREE = "/blog";
 
 export const UNPUBLISHED_ROUTE = `${BLOG_TREE}/unpublished`;
 

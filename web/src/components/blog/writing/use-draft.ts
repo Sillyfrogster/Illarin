@@ -7,7 +7,7 @@ import { type Draft, draftFromPost, mergedMedia } from "@/lib/post-writing";
 
 const PAUSE = 1000;
 
-export type Saving = "saved" | "waiting" | "saving" | "refused" | "conflict";
+type Saving = "saved" | "waiting" | "saving" | "refused" | "conflict";
 
 type Held = {
   busy?: Promise<boolean>;

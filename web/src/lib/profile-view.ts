@@ -37,10 +37,7 @@ export function chosen(profile: Profile, works: BrowseWork[]): BrowseWork[] {
   return [...kept, ...same].slice(0, SHOWN);
 }
 
-export async function dressed(
-  work: BrowseWork,
-  cookie: string,
-): Promise<ShownWork> {
+async function dressed(work: BrowseWork, cookie: string): Promise<ShownWork> {
   const [cover, detail] = await Promise.all([
     work.cover ? readCover(work.cover.url) : null,
     fetchWork(work.id, cookie).catch((): WorkDetail | null => null),

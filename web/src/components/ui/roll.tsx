@@ -5,23 +5,16 @@ import { cn } from "@/lib/cn";
 // the widest label sets the width, so nothing beside it moves when the word changes
 export function Roll({
   children,
-  className,
   id,
   widest,
 }: {
   children: ReactNode;
-  className?: string;
   id: string;
   widest?: ReactNode;
 }) {
   const cell = "col-start-1 row-start-1 inline-flex items-center gap-2";
   return (
-    <span
-      className={cn(
-        "inline-grid justify-items-center overflow-clip [clip-path:inset(-2px)]",
-        className,
-      )}
-    >
+    <span className="inline-grid justify-items-center overflow-clip [clip-path:inset(-2px)]">
       {widest ? (
         <span aria-hidden="true" className={cn(cell, "invisible")}>
           {widest}

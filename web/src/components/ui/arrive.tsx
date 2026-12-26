@@ -1,17 +1,8 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
-import {
-  type CSSProperties,
-  type ReactNode,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useReducedMotion } from "framer-motion";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { timing } from "@/lib/timing";
-
-const STAGGER_MS = 70;
 
 /** Anything already on screen has nothing to arrive from. */
 const BELOW_THE_FOLD = 0.92;
@@ -20,17 +11,9 @@ const BELOW_THE_FOLD = 0.92;
 export function Arrive({
   children,
   className,
-  layout = false,
-  place = 0,
-  quiet = false,
-  style,
 }: {
   children: ReactNode;
   className?: string;
-  layout?: boolean;
-  place?: number;
-  quiet?: boolean;
-  style?: CSSProperties;
 }) {
   const node = useRef<HTMLDivElement>(null);
   const [waiting, setWaiting] = useState(false);
@@ -38,7 +21,7 @@ export function Arrive({
 
   useLayoutEffect(() => {
     const here = node.current;
-    if (!here || still || quiet) return;
+    if (!here || still) return;
     if (
       here.getBoundingClientRect().top <
       window.innerHeight * BELOW_THE_FOLD
@@ -58,22 +41,19 @@ export function Arrive({
     );
     follow.observe(here);
     return () => follow.disconnect();
-  }, [still, quiet]);
+  }, [still]);
 
   return (
-    <motion.div
+    <div
       className={cn(
         "motion-safe:transition-[opacity,translate] motion-safe:duration-240 motion-safe:ease-[var(--ease-wipe)]",
-        waiting && !quiet && "translate-y-[18px] opacity-0",
+        waiting && "translate-y-[18px] opacity-0",
         className,
       )}
       data-waiting={waiting || undefined}
-      layout={layout && !still ? "position" : false}
       ref={node}
-      style={{ transitionDelay: `${place * STAGGER_MS}ms`, ...style }}
-      transition={timing.settle}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }

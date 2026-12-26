@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { still } from "@/lib/still";
 import type { Grows, Told } from "./stage";
 
-export type Growing = "waiting" | "growing" | "grown" | "there";
+type Growing = "waiting" | "growing" | "grown" | "there";
 
 const COVER_MS = 420;
 

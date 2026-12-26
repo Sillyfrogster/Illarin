@@ -65,7 +65,7 @@ export function useWait(trouble: Trouble | undefined) {
   return left;
 }
 
-export const clock = (seconds: number) =>
+const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 export function Said({

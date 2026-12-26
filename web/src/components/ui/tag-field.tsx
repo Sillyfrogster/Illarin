@@ -11,8 +11,6 @@ export function TagField({
   tags,
   onAdd,
   onRemove,
-  id,
-  className,
   placeholder = "Add a tag",
   "aria-describedby": describedBy,
   "aria-label": label,
@@ -21,15 +19,12 @@ export function TagField({
   tags: readonly string[];
   onAdd: (tag: string) => boolean;
   onRemove: (index: number) => void;
-  id?: string;
-  className?: string;
   placeholder?: string;
   "aria-describedby"?: string;
   "aria-label"?: string;
   "aria-invalid"?: boolean;
 }) {
   const field = useFieldControl({
-    id,
     "aria-describedby": describedBy,
     "aria-invalid": invalid,
   });
@@ -57,7 +52,6 @@ export function TagField({
       className={cn(
         fieldSurface,
         "flex min-h-control w-full min-w-0 flex-wrap items-center gap-1 p-1 has-[input:focus-visible]:border-accent has-[[aria-invalid=true]]:border-stop",
-        className,
       )}
     >
       {tags.map((tag, index) => (

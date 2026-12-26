@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, Link2, MoreHorizontal, PencilLine, Trash2 } from "lucide-react";
+import { Link2, MoreHorizontal, PencilLine, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "./button";
 import {
@@ -26,7 +26,6 @@ export function OwnerMenu({
   frozen = false,
   onEdit,
   onDelete,
-  visibility,
   visibilityItems,
 }: {
   children?: ReactNode;
@@ -36,12 +35,9 @@ export function OwnerMenu({
   frozen?: boolean;
   onEdit?: () => void;
   onDelete: () => Promise<void>;
-  visibility?: ReactNode;
   visibilityItems?: ReactNode;
 }) {
-  const [dialog, setDialog] = useState<"delete" | "visibility" | "copy" | null>(
-    null,
-  );
+  const [dialog, setDialog] = useState<"delete" | "copy" | null>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -79,18 +75,6 @@ export function OwnerMenu({
             </DropdownMenuItem>
           ) : null}
           {children}
-          {visibility ? (
-            <DropdownMenuItem
-              disabled={frozen}
-              onSelect={() => {
-                setMessage("");
-                setDialog("visibility");
-              }}
-            >
-              <Eye aria-hidden="true" />
-              Visibility
-            </DropdownMenuItem>
-          ) : null}
           <DropdownMenuItem
             disabled={!href}
             onSelect={async () => {
@@ -137,11 +121,7 @@ export function OwnerMenu({
       >
         <DialogContent className="max-w-[32rem] overflow-y-auto p-6 sm:p-8">
           <DialogTitle className="pr-10 text-section font-medium">
-            {dialog === "delete"
-              ? `Delete this ${noun}?`
-              : dialog === "copy"
-                ? message
-                : "Visibility"}
+            {dialog === "delete" ? `Delete this ${noun}?` : message}
           </DialogTitle>
           <DialogDescription className="mt-2 text-ui text-mute wrap-anywhere">
             {dialog === "delete"
@@ -164,8 +144,6 @@ export function OwnerMenu({
                 </Button>
               </div>
             </>
-          ) : dialog === "visibility" ? (
-            <div className="mt-6">{visibility}</div>
           ) : dialog === "copy" && href ? (
             <Input
               aria-label="Link"

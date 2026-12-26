@@ -22,7 +22,6 @@ import {
 
 export function BrowseSearch({
   autoFocus = false,
-  hint,
   id,
   label,
   onSearch,
@@ -31,7 +30,6 @@ export function BrowseSearch({
   value,
 }: {
   autoFocus?: boolean;
-  hint?: string;
   id: string;
   label: string;
   onSearch: (query: string | undefined) => void;
@@ -82,7 +80,6 @@ export function BrowseSearch({
           </InputGroupAddon>
           <InputGroupInput
             {...(suggest ? suggestions.inputProps : {})}
-            aria-describedby={hint ? `${id}-hint` : undefined}
             autoComplete="off"
             className="[&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
             enterKeyHint="search"
@@ -116,11 +113,6 @@ export function BrowseSearch({
         </InputGroup>
       </form>
       {suggest ? <SearchSuggestionList state={suggestions.list} /> : null}
-      {hint ? (
-        <p className="mt-1.5 font-ui text-meta text-mute" id={`${id}-hint`}>
-          {hint}
-        </p>
-      ) : null}
     </search>
   );
 }

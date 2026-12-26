@@ -16,16 +16,6 @@ export function readableMoment(value: string): string {
   });
 }
 
-export function shortMoment(value: string): string {
-  return new Date(value).toLocaleString("en-US", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 const CLOCK = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",

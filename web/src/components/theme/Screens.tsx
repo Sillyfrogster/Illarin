@@ -13,7 +13,7 @@ import { useTheme } from "./theme-context";
 const SCREENS: Record<string, string> = { chat: "Chat", home: "Home page" };
 const MODES = { dark: "Dark", light: "Light" };
 
-export const shotPart = (shot: AppPicture) => `shot-${shot.id}`;
+const shotPart = (shot: AppPicture) => `shot-${shot.id}`;
 
 const nameOf = (shot: AppPicture, both: boolean) =>
   `${SCREENS[shot.screen]} on a ${shot.device}${both ? `, ${shot.mode}` : ""}`;

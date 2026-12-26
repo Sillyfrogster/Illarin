@@ -1,14 +1,10 @@
 import type {
   AppFormat,
-  AppName,
   DownloadFormat,
   QueuedSend,
   WorkConnectedApp,
   WorkDetail,
 } from "@/lib/api/query";
-import type { SignedInAccount } from "@/lib/auth";
-
-const platformList = new Intl.ListFormat("en-US", { type: "disjunction" });
 
 // a draft goes only to its owner's app
 export function canSendWork(
@@ -43,7 +39,7 @@ export function orderedFormats(
   ];
 }
 
-export type MainAction =
+type MainAction =
   | { kind: "send"; app: WorkConnectedApp }
   | { kind: "download"; format: DownloadFormat; label: string | null };
 
@@ -70,11 +66,6 @@ export function mainAction({
   return format
     ? { kind: "download", format, label: forApp?.label ?? null }
     : null;
-}
-
-/** installsInApp says whether an app installs this type rather than reading it as content. */
-export function installsInApp(type: string): boolean {
-  return type === "extension";
 }
 
 // two linked copies of one app go by the names their owner gave them
@@ -117,46 +108,10 @@ export function sendFailureLine(
   return `${name} didn't reach ${called}.`;
 }
 
-export type SendSetupState =
-  | { kind: "loading" }
-  | { kind: "sign-in"; platform: string | null }
-  | { kind: "verify-email"; platform: string | null }
-  | {
-      kind: "enable-receive";
-      apps: WorkConnectedApp[];
-      platform: string | null;
-    }
-  | {
-      kind: "link-app";
-      platform: string | null;
-      incompatible: WorkConnectedApp[];
-    };
-
-/** sendSetupState returns the next setup step for a send-only card. */
-export function sendSetupState({
-  account,
-  allowedApps,
-  connectedApps,
-}: {
-  account: SignedInAccount | null | undefined;
-  allowedApps: AppName[];
-  connectedApps: WorkConnectedApp[];
-}): SendSetupState {
-  const platform =
-    allowedApps.length > 0
-      ? platformList.format(allowedApps.map((app) => app.label))
-      : null;
-  if (account === undefined) return { kind: "loading" };
-  if (!account) return { kind: "sign-in", platform };
-  if (!account.emailVerified) return { kind: "verify-email", platform };
-  const needsPermission = connectedApps.filter(
-    (app) =>
-      !app.receivePermission && app.formatSupported && app.installSupported,
-  );
-  if (needsPermission.length > 0) {
-    return { kind: "enable-receive", apps: needsPermission, platform };
-  }
-  return { kind: "link-app", platform, incompatible: connectedApps };
+export function leftOut(format: DownloadFormat): string {
+  const missing = format.roles.filter((role) => role.verdict !== "carried");
+  if (missing.length === 0) return "";
+  return `Leaves out ${missing.map((role) => role.label.toLowerCase()).join(", ")}`;
 }
 
 /** downloadAddress names the version where one is chosen. */

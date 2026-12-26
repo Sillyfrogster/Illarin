@@ -187,7 +187,7 @@ export function tidy(name: string | undefined): string {
     .trim();
 }
 
-export type Item = {
+type Item = {
   id: string;
   name: string;
   text: string;
@@ -195,7 +195,7 @@ export type Item = {
   keys: string[];
   always: boolean;
 };
-export type Group = { name: string; items: Item[] };
+type Group = { name: string; items: Item[] };
 
 // unnamed entries often say their name first, as "Location: Harbor" or "name(Harbor)"
 function labelled(text: string): string {

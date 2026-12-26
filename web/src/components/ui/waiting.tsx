@@ -3,7 +3,7 @@ import { shellClasses } from "@/components/layout/Shell";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/cn";
 
-export function Waiting({
+function Waiting({
   children,
   className,
 }: {

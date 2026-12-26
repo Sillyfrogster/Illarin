@@ -1,6 +1,6 @@
-export type SlotRank = "lead" | "supporting" | "unrecognised";
+type SlotRank = "lead" | "supporting" | "unrecognised";
 
-export type NamedSlot = {
+type NamedSlot = {
   key: string;
   name: string;
   note?: string;

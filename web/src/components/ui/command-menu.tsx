@@ -18,8 +18,6 @@ type CommandItem = {
   description?: ReactNode;
   icon?: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   group?: string;
-  trailing?: ReactNode;
-  disabled?: boolean;
 };
 
 /** CommandMenu is type to narrow, arrows and Enter to choose, with the chosen row lit grey under the keys and the pointer. The caller filters the items. */
@@ -32,7 +30,6 @@ export function CommandMenu({
   placeholder,
   empty,
   autoFocus,
-  className,
   listClassName,
 }: {
   items: readonly CommandItem[];
@@ -43,25 +40,20 @@ export function CommandMenu({
   placeholder: string;
   empty: ReactNode;
   autoFocus?: boolean;
-  className?: string;
   listClassName?: string;
 }) {
   const listId = useId();
-  const firstEnabled = items.findIndex((item) => !item.disabled);
-  const [active, setActive] = useState(firstEnabled);
+  const [active, setActive] = useState(0);
   const count = items.length;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new query is what moves the highlight back to the top
   useEffect(() => {
-    setActive(firstEnabled);
-  }, [query, firstEnabled]);
+    setActive(0);
+  }, [query]);
 
   function move(step: 1 | -1) {
-    if (firstEnabled < 0) return;
-    let next = active;
-    do {
-      next = (next + step + count) % count;
-    } while (items[next].disabled && next !== active);
+    if (!count) return;
+    const next = (active + step + count) % count;
     setActive(next);
     document
       .getElementById(`${listId}-${next}`)
@@ -72,11 +64,7 @@ export function CommandMenu({
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       move(event.key === "ArrowDown" ? 1 : -1);
-    } else if (
-      event.key === "Enter" &&
-      items[active] &&
-      !items[active].disabled
-    ) {
+    } else if (event.key === "Enter" && items[active]) {
       event.preventDefault();
       onSelect(items[active]);
     }
@@ -85,7 +73,7 @@ export function CommandMenu({
   let group: string | undefined;
 
   return (
-    <div className={cn("flex min-h-0 flex-col font-ui", className)}>
+    <div className="flex min-h-0 flex-col">
       <div className="group/command flex h-12 shrink-0 items-center gap-2.5 border-b border-rule px-4">
         <Search
           aria-hidden="true"
@@ -93,7 +81,7 @@ export function CommandMenu({
         />
         <input
           aria-activedescendant={
-            active >= 0 ? `${listId}-${active}` : undefined
+            items[active] ? `${listId}-${active}` : undefined
           }
           aria-autocomplete="list"
           aria-controls={listId}
@@ -143,20 +131,16 @@ export function CommandMenu({
                 ) : null}
                 {/* biome-ignore lint/a11y/useKeyWithClickEvents: the field above owns the keys, as a combobox does */}
                 <div
-                  aria-disabled={item.disabled || undefined}
                   aria-selected={index === active}
                   className={cn(
                     popupRow,
                     "shrink-0 gap-2.5 px-3 py-1.5 aria-selected:bg-fill-hover",
-                    item.disabled && "cursor-default opacity-50",
                   )}
                   id={`${listId}-${index}`}
-                  onClick={() => {
-                    if (!item.disabled) onSelect(item);
-                  }}
+                  onClick={() => onSelect(item)}
                   onMouseDown={(event) => event.preventDefault()}
                   onMouseMove={() => {
-                    if (!item.disabled && index !== active) setActive(index);
+                    if (index !== active) setActive(index);
                   }}
                   role="option"
                   tabIndex={-1}
@@ -172,11 +156,6 @@ export function CommandMenu({
                       </span>
                     ) : null}
                   </span>
-                  {item.trailing ? (
-                    <span className="shrink-0 text-label text-mute">
-                      {item.trailing}
-                    </span>
-                  ) : null}
                 </div>
               </div>
             );
@@ -203,5 +182,3 @@ export function CommandMenu({
     </div>
   );
 }
-
-export type { CommandItem };

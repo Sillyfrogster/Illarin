@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import type { BrowseType } from "@/lib/api/query";
 
-export const TYPE_MARKS = {
+const TYPE_MARKS = {
   character: UserRound,
   lorebook: BookOpen,
   preset: SlidersHorizontal,

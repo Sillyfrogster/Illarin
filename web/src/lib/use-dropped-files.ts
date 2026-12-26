@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 // the kinds of file held over the window, as the browser names them
-export type Over = string[] | null;
+type Over = string[] | null;
 
 const holdsFile = (event: DragEvent) =>
   event.dataTransfer?.types.includes("Files") ?? false;

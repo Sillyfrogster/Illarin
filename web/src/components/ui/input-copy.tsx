@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Copy, X } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { cn, focusRing } from "@/lib/cn";
 
 const SETTLE_MS = 2000;
@@ -12,15 +12,12 @@ const ICONS = { idle: Copy, copied: Check, failed: X } as const;
 /** InputCopy is a filled field whose whole row copies the value it shows, the action word saying what happened. */
 export function InputCopy({
   value,
-  label,
   className,
 }: {
   value: string;
-  label?: string;
   className?: string;
 }) {
   const [status, setStatus] = useState<keyof typeof WORDS>("idle");
-  const labelId = useId();
 
   useEffect(() => {
     if (status === "idle") return;
@@ -40,13 +37,7 @@ export function InputCopy({
   const Icon = ICONS[status];
   return (
     <div className={cn("flex min-w-0 flex-col gap-1", className)}>
-      {label ? (
-        <span className="font-ui text-meta text-mute" id={labelId}>
-          {label}
-        </span>
-      ) : null}
       <button
-        aria-describedby={label ? labelId : undefined}
         className={cn(
           "group flex min-h-control w-full min-w-0 cursor-pointer items-center gap-3 rounded-control bg-fill px-3 text-left transition-colors duration-80 hover:bg-fill-hover",
           focusRing,

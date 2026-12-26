@@ -59,7 +59,7 @@ export type RichBlock =
       rows: RichInline[][][];
     };
 
-export type RichText = {
+type RichText = {
   blocks: RichBlock[];
   formattingRemoved: boolean;
 };

@@ -8,7 +8,7 @@ import {
 } from "@/lib/api/notifications";
 import { useAuth } from "@/lib/auth";
 
-export type WorkFollowing = {
+type WorkFollowing = {
   change: (start: boolean) => Promise<string | undefined>;
   follow: WorkFollow;
   typeName: string;

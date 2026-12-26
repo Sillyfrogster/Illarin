@@ -14,7 +14,7 @@ export type Draft = {
   linkCardMediaId: string | null;
 };
 
-export type Missing = { field: string; words: string };
+type Missing = { field: string; words: string };
 
 function followsTitle(post: Post): boolean {
   if (post.publishedAt) return false;

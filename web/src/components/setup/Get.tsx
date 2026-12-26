@@ -34,7 +34,7 @@ import { TYPE_PLURALS } from "@/lib/work-types";
 import { useSetup } from "./setup-context";
 import type { Standing } from "./use-setup-sending";
 
-export const TURN_ON = "turn-on";
+const TURN_ON = "turn-on";
 
 const APART_MS = 170;
 

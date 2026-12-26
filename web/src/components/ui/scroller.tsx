@@ -13,11 +13,9 @@ const edge =
 export function Scroller({
   buttonClassName = "top-1/2 -translate-y-1/2",
   children,
-  className,
 }: {
   buttonClassName?: string;
   children: ReactNode;
-  className?: string;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const [hidden, setHidden] = useState({ left: false, right: false });
@@ -58,10 +56,7 @@ export function Scroller({
   return (
     <div className="relative">
       <div
-        className={cn(
-          "relative overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-          className,
-        )}
+        className="relative overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         ref={row}
         style={{ maskImage: mask, WebkitMaskImage: mask }}
       >

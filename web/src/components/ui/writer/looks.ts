@@ -35,7 +35,7 @@ import {
   Works,
 } from "./widgets";
 
-export const setFocus = StateEffect.define<boolean>();
+const setFocus = StateEffect.define<boolean>();
 export const setCopies = StateEffect.define<Copies>();
 
 const focused = StateField.define<boolean>({

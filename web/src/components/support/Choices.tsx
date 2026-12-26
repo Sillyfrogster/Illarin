@@ -27,7 +27,7 @@ export const COLORS = [
   color("Rose", "#be185d", "#c92368", "#ff9ec4", "#3b1a2a"),
   color("Orchid", "#a21caf", "#ab25b8", "#eb9cf5", "#371a3b"),
 ];
-export type SiteColor = (typeof COLORS)[number];
+type SiteColor = (typeof COLORS)[number];
 
 export function useSiteColor(chosen: SiteColor) {
   useEffect(() => {

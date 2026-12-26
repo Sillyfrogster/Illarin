@@ -5,7 +5,7 @@ import { usePage } from "@/components/work-page/page-context";
 import { type LorebookView, lead } from "@/lib/lorebook-view";
 import type { LoreChapter } from "@/lib/page-view";
 
-export type Book = LorebookView & {
+type Book = LorebookView & {
   chapters: LoreChapter[];
   picked?: string;
   pick: (chapter: string) => void;

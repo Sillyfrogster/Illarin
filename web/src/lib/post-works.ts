@@ -11,7 +11,7 @@ const ADDRESS =
   /^\/a\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\/[^/]*)?$/;
 const ASKED = 24;
 
-export function workAt(address: string, site: string) {
+function workAt(address: string, site: string) {
   if (!URL.canParse(address)) return;
   const { origin, pathname } = new URL(address);
   if (origin === new URL(site).origin) return ADDRESS.exec(pathname)?.[1];

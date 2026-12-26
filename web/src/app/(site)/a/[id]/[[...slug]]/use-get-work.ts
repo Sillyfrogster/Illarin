@@ -13,7 +13,6 @@ import {
   mainAction,
   orderedFormats,
   readerAppFormat,
-  sendSetupState,
 } from "@/lib/work-send";
 
 // an open app takes a work within seconds, so look often at first and ease off
@@ -171,17 +170,7 @@ export function useGetWork({
     readerApp: work.readerApp,
   });
 
-  const setup =
-    !main && sendable
-      ? sendSetupState({
-          account,
-          allowedApps: work.allowedApps,
-          connectedApps,
-        })
-      : null;
-
   return {
-    account,
     busy,
     connectedApps,
     dismiss,
@@ -193,8 +182,6 @@ export function useGetWork({
     read,
     receiving,
     send,
-    setup,
     turnedOn,
-    waiting,
   };
 }

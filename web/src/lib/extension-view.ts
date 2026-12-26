@@ -16,7 +16,7 @@ import {
 import type { Spot } from "./text-spot";
 import { element, shortName } from "./work-view";
 
-export type Feature = { name: string; text: string };
+type Feature = { name: string; text: string };
 export type Told = { features: Feature[]; before: string; after: string };
 export type Place = { kind: PlaceKind; names: string[] };
 export type ExtensionView = PageView & {
@@ -103,7 +103,7 @@ function addsOf(work: WorkDetail, tavern: boolean) {
 const GITHUB = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+?(?=\.git$|\/|#|$)/i;
 
 // links inside a README point at files beside it, so they are followed back to its repository
-export function followed(text: string, repository?: string): string {
+function followed(text: string, repository?: string): string {
   const home = repository?.match(GITHUB)?.[0];
   return text
     .replace(/<p[^>]*>\s*\(?<a href="#[^"]*">back to top<\/a>\)?\s*<\/p>/gi, "")
@@ -129,7 +129,7 @@ function labelled(text: string): Feature {
     : { name: "", text };
 }
 
-export function featuresOf(text: string): Told {
+function featuresOf(text: string): Told {
   const whole = { features: [], before: text, after: "" };
   const [before, ...parts] = text.split(/^#{2,4}\s+/m);
   const listed = before.split("\n").some((line) => BULLET.test(line));

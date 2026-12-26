@@ -202,7 +202,7 @@ export function BrowseCard({
 }
 
 function Inside({ work }: { work: BrowseWork }) {
-  const { work: detail } = usePeek(work.id, true);
+  const detail = usePeek(work.id);
   if (!detail) return null;
   const line = spokenLines(detail)[0];
   if (line)

@@ -1,4 +1,4 @@
-export const PORTRAIT_GROUNDS: string[] = [
+const PORTRAIT_GROUNDS: string[] = [
   "bg-accent-wash text-accent",
   "bg-deep text-ink",
   "bg-action text-on-accent",

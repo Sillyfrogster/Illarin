@@ -4,7 +4,7 @@ import {
   type PostSummary,
 } from "@/lib/api/query";
 
-export type BlogRecord = {
+type BlogRecord = {
   posts: PostSummary[];
   pages: number;
   category: BlogCategory | null;

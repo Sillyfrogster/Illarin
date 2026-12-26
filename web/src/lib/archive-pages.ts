@@ -1,6 +1,6 @@
 const REACH = 1;
 
-export type ArchiveStep = number | "gap";
+type ArchiveStep = number | "gap";
 
 export function archiveSteps(page: number, pages: number): ArchiveStep[] {
   if (pages < 2) return [];

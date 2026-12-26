@@ -5,14 +5,12 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { RecordedVersion, WorkDetail } from "@/lib/api/query";
 import { cn, focusRing } from "@/lib/cn";
-import { versionDate, versionSummary } from "@/lib/work-versions";
-import { VersionHistory } from "../history/VersionHistory";
-import { listedVersions, useCardStage } from "./stage";
-import { versionName } from "./WorkCard";
+import { versionDate, versionName, versionSummary } from "@/lib/work-versions";
+import { VersionHistory } from "./VersionHistory";
+import { useVersions } from "./versions";
 
 const RAIL_LENGTH = 12;
 
-/** VersionTimeline is the index of the card deck: one point per version, pointing pulls that card up, choosing it brings it to the front. */
 export function VersionTimeline({
   work,
   download,
@@ -24,12 +22,12 @@ export function VersionTimeline({
   typeName: string;
   typeLabel: string;
 }) {
-  const stage = useCardStage();
+  const { versions: read, viewing, view } = useVersions();
   const latest = work.latestVersion;
   if (!latest) return null;
-  const versions = listedVersions(stage.versions);
+  const versions = read.state === "read" ? read.versions : [];
   const newest = versions[0] ?? latest;
-  const shown = stage.viewing ?? newest;
+  const shown = viewing ?? newest;
   const count = versions.length || latest.number;
   const history = (
     <VersionHistory
@@ -89,7 +87,9 @@ export function VersionTimeline({
                 <Point
                   here={version.number === shown.number}
                   key={version.number}
-                  latest={version.number === newest.number}
+                  onChoose={() =>
+                    view(version.number === newest.number ? null : version)
+                  }
                   version={version}
                 />
               ))
@@ -124,10 +124,10 @@ export function VersionTimeline({
             {shown.notes}
           </p>
         ) : null}
-        {stage.viewing ? (
+        {viewing ? (
           <Button
             className="mt-2 self-start"
-            onClick={() => stage.view(null)}
+            onClick={() => view(null)}
             size="compact"
           >
             Back to latest
@@ -140,17 +140,14 @@ export function VersionTimeline({
 
 function Point({
   here,
-  latest,
+  onChoose,
   version,
 }: {
   here: boolean;
-  latest: boolean;
+  onChoose: () => void;
   version: RecordedVersion;
 }) {
-  const stage = useCardStage();
   const withdrawn = Boolean(version.withdrawnAt);
-  const point = (show: boolean) =>
-    stage.setPeek(show && !here ? version : null);
   return (
     <li className="relative min-w-0">
       <button
@@ -160,11 +157,7 @@ function Point({
           "group/point grid h-8 w-8 max-w-full cursor-pointer place-items-center rounded-full",
           focusRing,
         )}
-        onBlur={() => point(false)}
-        onClick={() => stage.view(latest ? null : version)}
-        onFocus={() => point(true)}
-        onPointerEnter={(event) => event.pointerType === "mouse" && point(true)}
-        onPointerLeave={() => point(false)}
+        onClick={onChoose}
         type="button"
       >
         <span

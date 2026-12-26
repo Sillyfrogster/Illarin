@@ -11,7 +11,7 @@ import {
 
 export type Candidate = { workId: string; version: number };
 
-export const DRAFTED_CHANGES_SAVED = "illarin:drafted-changes-saved";
+const DRAFTED_CHANGES_SAVED = "illarin:drafted-changes-saved";
 
 export const DRAFTED_CHANGES_STALE = "illarin:drafted-changes-stale";
 
@@ -55,7 +55,7 @@ export function useDraftedChanges() {
 }
 
 /** Whether a page read carries drafted changes older than ones this tab has already saved. */
-export function isOlderThanSaved(workId: string, version: number): boolean {
+function isOlderThanSaved(workId: string, version: number): boolean {
   return version < (savedVersions.get(workId) ?? 0);
 }
 

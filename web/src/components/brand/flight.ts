@@ -8,7 +8,7 @@ const LEAST_MS = 4;
 export const within = (value: number, least: number, most: number) =>
   Math.min(Math.max(value, least), Math.max(least, most));
 
-export type Flying = {
+type Flying = {
   x: number;
   y: number;
   vx: number;

@@ -1,4 +1,4 @@
-export type DiffPiece = {
+type DiffPiece = {
   kind: "same" | "removed" | "added";
   text: string;
 };

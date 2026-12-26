@@ -7,7 +7,7 @@ export type Standing =
   | "unpublished"
   | "deleted";
 
-export function standingOf(post: Post): Standing {
+function standingOf(post: Post): Standing {
   if (post.deletion) return "deleted";
   if (waitingSchedule(post) && post.status === "draft") return "scheduled";
   return post.status;

@@ -28,7 +28,7 @@ export function mightDraw(prompts: string[], scripts: Script[]): boolean {
   );
 }
 
-export const draws = (one: Script) => one.enabled && DRAWS.test(one.replace);
+const draws = (one: Script) => one.enabled && DRAWS.test(one.replace);
 
 function patternOf({ find, flags }: Script): RegExp | undefined {
   const [, body, own] = find.match(/^\/([\s\S]+)\/([a-z]*)$/) ?? [];

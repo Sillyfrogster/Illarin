@@ -2,13 +2,7 @@
 
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import type { ComponentProps } from "react";
-import {
-  Dialog,
-  DialogClose,
-  DialogDescription,
-  DialogTitle,
-  SCRIM,
-} from "@/components/ui/dialog";
+import { SCRIM } from "@/components/ui/dialog";
 import { cn } from "@/lib/cn";
 
 /** SheetContent is a dialog for a phone that slides up from the bottom edge. */
@@ -30,10 +24,4 @@ function SheetContent({
   );
 }
 
-export {
-  Dialog as Sheet,
-  DialogClose as SheetClose,
-  SheetContent,
-  DialogDescription as SheetDescription,
-  DialogTitle as SheetTitle,
-};
+export { SheetContent };

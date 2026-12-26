@@ -1,6 +1,6 @@
 export const BLOG_HOME = "/blog";
 
-export type ArchiveScope = "category";
+type ArchiveScope = "category";
 
 export function postPath(slug: string): string {
   return `${BLOG_HOME}/${encodeURI(slug)}`;
@@ -20,8 +20,6 @@ export function feedAddresses(address: string): { rss: string; json: string } {
     json: `${address}/feed.json`,
   };
 }
-
-export const BLOG_FEEDS = feedAddresses(BLOG_HOME);
 
 export function archivePage(paging: string[] | undefined): number | null {
   if (!paging || paging.length === 0) return 1;

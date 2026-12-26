@@ -23,7 +23,7 @@ const SAVE_MS = 600;
 
 type Written = Pick<ShownSetup, "items" | "name" | "note">;
 
-export type SetupOnPage = {
+type SetupOnPage = {
   setup: ShownSetup;
   editing: boolean;
   edit: (on: boolean) => void;

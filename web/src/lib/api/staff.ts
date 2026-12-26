@@ -15,7 +15,6 @@ import type {
   RecordEntry,
   Report,
   ReportDay,
-  ReportWork,
   RestrictedProfile,
   SharedFile,
   Record as StaffRecord,
@@ -30,22 +29,16 @@ export type {
   Case,
   CaseDetails,
   CaseReport,
-  Cases,
   Failure,
   LimitHit,
   Takedown,
-  Takedowns,
   TeamMember,
   WorkFile,
-  People,
   Person,
-  PersonDetails,
   RecordEntry,
   Report,
   ReportDay,
-  ReportWork,
   SharedFile,
-  StaffRecord,
 };
 
 export type PeopleSearch = {
@@ -53,7 +46,7 @@ export type PeopleSearch = {
   order: string;
   show: "" | "restricted" | "suspended" | "closed" | "closing" | "limited";
 };
-export type RecordSearch = { by?: string; find?: string; work?: string };
+type RecordSearch = { by?: string; find?: string; work?: string };
 export type CaseShow = "open" | "urgent" | "again" | "profiles" | "done";
 export type ErrorShow = "open" | "fixed";
 export type TakedownShow = "all" | "asked" | "final";

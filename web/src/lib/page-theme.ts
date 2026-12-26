@@ -126,7 +126,7 @@ export type PageTheme = {
   twin?: string;
 };
 
-export const PLAIN: Style = {
+const PLAIN: Style = {
   font: "plain",
   reading: "plain",
   shade: "dark",

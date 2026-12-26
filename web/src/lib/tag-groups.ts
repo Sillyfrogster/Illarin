@@ -32,7 +32,7 @@ const GENRES = new Set([
 
 const GENDERS = ["female", "male", "non-binary", "nonbinary", "trans"];
 
-export type TagGroup = { name: string; tags: string[] };
+type TagGroup = { name: string; tags: string[] };
 
 export function tagGroups(
   tags: string[],

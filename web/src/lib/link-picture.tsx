@@ -253,7 +253,7 @@ async function face(portrait: Seen | undefined, size: number) {
 }
 
 // Onest has no emoji or symbols, so they would print as empty boxes
-export const lettered = (text: string) =>
+const lettered = (text: string) =>
   text
     .normalize("NFKC")
     .replace(/[^\p{L}\p{M}\p{N}\p{P}\p{Sc}\s+=<>|~^`]/gu, "")

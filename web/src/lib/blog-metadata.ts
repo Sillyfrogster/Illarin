@@ -14,8 +14,6 @@ import { structuredData } from "@/lib/structured-data";
 
 export const BLOG_TITLE = "Illarin Blog";
 
-export const BLOG_HEADING = "Illarin Blog";
-
 export const BLOG_DESCRIPTION =
   "Official announcements, releases and articles from Illarin and the projects it publishes for.";
 
@@ -95,7 +93,7 @@ export function postStructuredData(post: PublicPost): string {
   });
 }
 
-export function linkCard(post: PublicPost): {
+function linkCard(post: PublicPost): {
   url: string;
   width: number;
   height: number;

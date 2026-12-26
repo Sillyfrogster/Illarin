@@ -6,6 +6,7 @@ import {
   OwnerInBar,
   OwnerTools,
 } from "@/components/owner/OwnerActions";
+import { CreatorLine } from "@/components/profile/CreatorLine";
 import { UsedIn } from "@/components/setup/UsedIn";
 import { WrittenPictures } from "@/components/ui/written-picture";
 import { WorkMenu } from "@/components/work/WorkMenu";
@@ -31,12 +32,11 @@ import { canSendWork } from "@/lib/work-send";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { stageView } from "@/lib/work-view";
 import { AgeQuestion } from "./AgeQuestion";
-import { CreatorLine } from "./card/CreatorLine";
-import { CardStage } from "./card/stage";
-import { VersionTimeline } from "./card/VersionTimeline";
 import { FollowControl } from "./follow/FollowControl";
 import { WorkFollowProvider } from "./follow/state";
 import { Get, GetInBar, GetProvider } from "./Get";
+import { VersionTimeline } from "./history/VersionTimeline";
+import { VersionsProvider } from "./history/versions";
 import { TakedownNotice } from "./TakedownNotice";
 
 const DAY = new Intl.DateTimeFormat("en-US", {
@@ -96,7 +96,7 @@ export async function WorkPageParts({
       typeName={typeName}
       workId={work.id}
     >
-      <CardStage recorded={Boolean(work.latestVersion)} workId={work.id}>
+      <VersionsProvider recorded={Boolean(work.latestVersion)} workId={work.id}>
         <GetProvider
           connectedApps={connectedApps}
           sendable={sendable}
@@ -231,7 +231,7 @@ export async function WorkPageParts({
             })}
           </WrittenPictures>
         </GetProvider>
-      </CardStage>
+      </VersionsProvider>
     </WorkFollowProvider>
   );
 }

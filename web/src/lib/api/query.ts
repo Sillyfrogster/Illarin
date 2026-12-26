@@ -25,25 +25,20 @@ import type {
   EntryTableContent,
   ExtensionDependency,
   FieldListContent,
-  FormatComparison,
   ImageSetContent,
   LinkListContent,
   ListWorksParams,
   NsfwPreferenceRequest,
-  OriginalUpload,
   Post,
   PostAction,
   PostArchive,
   PostByline,
-  PostDeletion,
   PostHeader,
   PostMedia,
   PostMediaPurpose,
   PostRevision,
   PostRevisionContents,
-  PostSchedule,
   PostSummary,
-  PostUnpublishing,
   PreservedData,
   Profile,
   ProfileLink,
@@ -53,7 +48,6 @@ import type {
   QueuedSend,
   ReaderPreferences,
   ReadinessItem,
-  RecentVersion,
   RecordedVersion,
   RecordedVersionDownloads,
   RecordedVersionList,
@@ -80,9 +74,7 @@ import type {
   WorkDetail,
   WorkDetailsRequest,
   WorkElement,
-  WorkImage,
   WorkList,
-  WorkTag,
   WorkVersion,
   WorkVersionNotesRequest,
   WorkVersionRequest,
@@ -91,19 +83,11 @@ import type {
 } from "./shapes";
 export type {
   AppName,
-  ReaderPreferences,
   AppFormat,
-  WorkBlock,
   WorkDetail,
   WorkElement,
-  WorkDetailsRequest,
-  WorkImage,
   WorkConnectedApp,
   WorkConnectedAppList,
-  WorkTag,
-  WorkVersion,
-  WorkVersionRequest,
-  WorkVersionNotesRequest,
   BrowseWork,
   BrowseCursor,
   ColorSetContent,
@@ -117,26 +101,20 @@ export type {
   LinkListContent,
   TextSetContent,
   ExtensionDependency,
-  FormatComparison,
   UploadOperation,
-  OriginalUpload,
   Post,
   PostAction,
   PostArchive,
   PostByline,
-  PostDeletion,
   PostHeader,
   PostMedia,
   PostMediaPurpose,
   PostRevision,
   PostRevisionContents,
-  PostSchedule,
   PostSummary,
-  PostUnpublishing,
   PreservedData,
   Profile,
   ProfileLink,
-  RecentVersion,
   RestrictedProfile,
   PromptListContent,
   PublicPost,
@@ -150,9 +128,7 @@ export type {
   RecordedVersion,
   RecordedVersionDownloads,
   ReplacementPreview,
-  SaveWorkBlockRequest,
   ScriptListContent,
-  SearchSuggestions,
   SettingGroupContent,
   StylesheetSetContent,
   SuggestedCreator,
@@ -165,7 +141,6 @@ export type {
 
 export type LorebookEntry = EntryTableContent["entries"][number];
 export type LumiaRecord = RecordListContent["records"][number];
-export type PromptGroup = PromptListContent["groups"][number];
 export type PromptFragment = PromptListContent["fragments"][number];
 export type PresetSetting = SettingGroupContent["settings"][number];
 export type ThemeColorMode = ColorSetContent["modes"][number];
@@ -480,13 +455,6 @@ export async function addWorkImage(
   return added.id;
 }
 
-/** Where a piece goes. A section takes a position or an element, and a picture takes an uploaded copy or nothing. */
-export type ShelfPlacement = {
-  mediaId?: string;
-  position?: number;
-  elementId?: string;
-};
-
 export async function saveWorkDetails(
   candidate: Candidate,
   id: string,
@@ -708,13 +676,6 @@ export async function withdrawWorkVersion(
     { body: { explanation } },
   );
   if (error) throw writeRefusal(error, "That version could not be withdrawn.");
-}
-
-/** fetchFormatTable reads the comparison of every format Illarin writes, field by field. */
-export async function fetchFormatTable(): Promise<FormatComparison> {
-  const { data, error } = await api<FormatComparison>("GET", "/v1/formats");
-  if (error || !data) throw new Error("Could not load the format comparison");
-  return data;
 }
 
 /** Loads the formats and media available for a historical download. */

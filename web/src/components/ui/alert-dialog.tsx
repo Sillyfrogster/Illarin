@@ -8,7 +8,6 @@ import { cn } from "@/lib/cn";
 /** AlertDialog confirms what cannot be undone; focus starts on the safe choice and Escape cancels. */
 const AlertDialog = AlertDialogPrimitive.Root;
 const AlertDialogCancel = AlertDialogPrimitive.Cancel;
-const AlertDialogAction = AlertDialogPrimitive.Action;
 
 function AlertDialogContent({
   className,
@@ -64,7 +63,6 @@ function AlertDialogFooter({ className, ...props }: ComponentProps<"div">) {
 
 export {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,

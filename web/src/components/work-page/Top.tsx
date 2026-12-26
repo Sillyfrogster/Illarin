@@ -136,7 +136,7 @@ export function EditName() {
 }
 
 // sized so the longest word fits the space the layout gives it, whatever the font
-export function Name() {
+function Name() {
   const { theme, view } = usePage();
   const name = workDisplayName(view.name);
   const longest = Math.max(...name.split(/\s+/).map((word) => word.length));

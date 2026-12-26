@@ -8,15 +8,3 @@ export function toggleFeatured(featured: string[], workId: string): string[] {
   if (featured.length >= FEATURED_LIMIT) return featured;
   return [...featured, workId];
 }
-
-export function countWords(
-  works: number,
-  followers: number,
-  noun = "work",
-): string {
-  return `${plural(works, noun)} · ${plural(followers, "follower")}`;
-}
-
-function plural(count: number, noun: string): string {
-  return `${count.toLocaleString("en-US")} ${noun}${count === 1 ? "" : "s"}`;
-}

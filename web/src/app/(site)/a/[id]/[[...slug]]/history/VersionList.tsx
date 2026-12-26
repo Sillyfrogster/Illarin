@@ -1,7 +1,6 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
-import { Item, ItemGroup } from "@/components/ui/item";
 import type { RecordedVersion } from "@/lib/api/query";
 import { cn, focusRing } from "@/lib/cn";
 import { versionTag } from "@/lib/version-label";
@@ -18,14 +17,14 @@ export function VersionList({
   versions: RecordedVersion[];
 }) {
   return (
-    <ItemGroup as="ol" className="-mx-3 bg-transparent" label="Versions">
+    <ol aria-label="Versions" className="-mx-3 list-none">
       {versions.map((version, index) => {
         const withdrawn = Boolean(
           version.withdrawnAt || version.withdrawalExplanation,
         );
         const here = version.number === chosen;
         return (
-          <Item className="p-0 not-first:border-t-0" key={version.id}>
+          <li key={version.id}>
             <button
               aria-current={here ? "true" : undefined}
               className={cn(
@@ -63,9 +62,9 @@ export function VersionList({
                   : null}
               </span>
             </button>
-          </Item>
+          </li>
         );
       })}
-    </ItemGroup>
+    </ol>
   );
 }

@@ -23,23 +23,3 @@ export function writeLink(
 export function removeLink(links: ProfileLink[], index: number): ProfileLink[] {
   return links.filter((_, position) => position !== index);
 }
-
-type PublicFields = {
-  avatar: boolean;
-  biography: string;
-  contactEmail: string;
-  displayName: string;
-  links: ProfileLink[];
-};
-
-export function whatIsPublic(fields: PublicFields): string[] {
-  const shown = fields.links.filter((link) => link.label || link.address);
-  return [
-    fields.displayName && "display name",
-    fields.avatar && "avatar",
-    fields.biography && "biography",
-    fields.contactEmail && "contact",
-    shown.length > 0 &&
-      `${shown.length} ${shown.length === 1 ? "link" : "links"}`,
-  ].filter((one): one is string => typeof one === "string" && one !== "");
-}

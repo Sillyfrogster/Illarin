@@ -17,7 +17,5 @@
 !web/postcss.config.mjs
 !web/src/**
 !web/public/**
-!web/content/**
-!web/assets/**
 
 **/.env*

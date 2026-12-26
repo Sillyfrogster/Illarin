@@ -5,31 +5,25 @@ import type { CSSProperties, ReactElement, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 export function PreviewCard({
-  align = "start",
   children,
   className,
   content,
-  delay = 260,
   style,
-  side = "bottom",
 }: {
-  align?: "start" | "center" | "end";
   children: ReactElement;
   className?: string;
   content: ReactNode;
-  delay?: number;
   style?: CSSProperties;
-  side?: "top" | "bottom";
 }) {
   return (
     <Base.Root>
-      <Base.Trigger closeDelay={160} delay={delay} render={children} />
+      <Base.Trigger closeDelay={160} delay={260} render={children} />
       <Base.Portal>
         <Base.Positioner
-          align={align}
+          align="start"
           className="z-95"
           collisionPadding={16}
-          side={side}
+          side="bottom"
           sideOffset={10}
         >
           <Base.Popup

@@ -18,7 +18,6 @@ import ReactCrop, {
   type PercentCrop,
   type PixelCrop,
 } from "react-image-crop";
-import { cn } from "@/lib/cn";
 import "react-image-crop/dist/ReactCrop.css";
 
 const CROP_VARIABLES = {
@@ -169,14 +168,14 @@ function pixels(crop: PercentCrop, image: HTMLImageElement): PixelCrop {
 }
 
 /** ImageCropContent draws the picture with the crop frame over it. */
-export function ImageCropContent({ className }: { className?: string }) {
+export function ImageCropContent() {
   const { aspect, crop, image, onChange, onComplete, onLoad, src } =
     useImageCrop();
 
   return (
     <ReactCrop
       aspect={aspect}
-      className={cn("max-h-[60dvh] max-w-full rounded-control", className)}
+      className="max-h-[60dvh] max-w-full rounded-control"
       crop={crop}
       keepSelection
       onChange={(_, percent) => onChange(percent)}

@@ -1,4 +1,4 @@
-export type LocalParts = { date: string; time: string };
+type LocalParts = { date: string; time: string };
 
 export function toInstant(date: string, time: string): string {
   if (!date || !time) return "";

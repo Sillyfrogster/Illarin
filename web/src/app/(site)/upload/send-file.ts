@@ -6,7 +6,7 @@ const UNREACHABLE =
   "Illarin could not be reached. Check your connection and try again.";
 
 export type Made = NonNullable<UploadOperation["work"]>;
-export type Sent = { work: Made } | { error: string };
+type Sent = { work: Made } | { error: string };
 
 // fetch cannot say how much of a file has gone up, so this uses the older request
 function send(

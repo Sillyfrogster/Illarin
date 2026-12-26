@@ -24,7 +24,7 @@ import {
 import { cn, focusRing } from "@/lib/cn";
 import { usePage } from "./page-context";
 
-export const KINDS = [
+const KINDS = [
   { kind: "quote", label: "Quote", Icon: Quote },
   { kind: "picture", label: "Picture", Icon: ImageIcon },
   { kind: "text", label: "Text", Icon: Type },

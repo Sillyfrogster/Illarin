@@ -1,6 +1,6 @@
 import type { PostAction, PostRevision } from "@/lib/api/query";
 
-export type HistoryEntry =
+type HistoryEntry =
   | { kind: "edition"; at: string; revision: PostRevision }
   | { kind: "note"; at: string; action: PostAction };
 

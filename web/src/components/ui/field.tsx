@@ -7,7 +7,6 @@ import {
   useContext,
   useId,
 } from "react";
-import { cn } from "@/lib/cn";
 
 type FieldIds = { id: string; describedBy?: string; invalid: boolean };
 
@@ -31,7 +30,6 @@ export function useFieldControl(props: {
 /** Field is a label, the control, an error and a hint, with the hint and error wired to the control for screen readers. */
 export function Field({
   children,
-  className,
   hint,
   htmlFor,
   label,
@@ -39,7 +37,6 @@ export function Field({
   trouble,
 }: {
   children: ReactNode;
-  className?: string;
   hint?: ReactNode;
   htmlFor?: string;
   label: ReactNode;
@@ -55,7 +52,7 @@ export function Field({
   return (
     <FieldContext.Provider value={{ id, describedBy, invalid: !!trouble }}>
       <div
-        className={cn("grid min-w-0 content-start gap-2", className)}
+        className="grid min-w-0 content-start gap-2"
         data-invalid={trouble ? "" : undefined}
       >
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

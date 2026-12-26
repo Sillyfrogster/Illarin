@@ -8,7 +8,7 @@ import type {
 } from "@/lib/api/query";
 import { ask } from "./request";
 
-export type DraftedChanges = {
+type DraftedChanges = {
   version: number;
   categoryId: string;
   title: string;

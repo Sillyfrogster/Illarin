@@ -19,10 +19,10 @@ import type { WorkDetail } from "@/lib/api/query";
 import { isFrozen } from "@/lib/takedown";
 import { PHONE_WIDTH, useMediaQuery } from "@/lib/use-media-query";
 import { workHref } from "@/lib/work-url";
-import { useCardStage, type Versions } from "../card/stage";
 import { type HistoryOwner, VersionDetail } from "./VersionDetail";
 import { VersionDownload } from "./VersionDownload";
 import { VersionList } from "./VersionList";
+import { useVersions, type Versions } from "./versions";
 
 const HISTORY_QUERY = "history";
 
@@ -49,7 +49,7 @@ export function VersionHistory({
 }) {
   const router = useRouter();
   const phone = useMediaQuery(PHONE_WIDTH);
-  const { versions, readVersions: read } = useCardStage();
+  const { versions, readVersions: read } = useVersions();
   const latest = work.latestVersion;
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<number | null>(null);

@@ -26,7 +26,6 @@ type Props = {
   // names the button shown while there is no text to click on
   add?: string;
   children?: ReactNode;
-  code?: boolean;
   className?: string;
   label: string;
   onEdit?: () => void;
@@ -48,7 +47,6 @@ function Live({
   add,
   children,
   className,
-  code = false,
   label,
   onEdit,
   onRemove,
@@ -118,7 +116,7 @@ function Live({
   if (raw)
     return (
       <As className={cn("edits relative block", className)} data-open="">
-        {code || single ? (
+        {single ? (
           <>
             <Field
               from={raw.from}
@@ -161,11 +159,7 @@ function Live({
       }
     >
       <As className="edits-text block">
-        {kept === undefined ? (
-          children
-        ) : (
-          <Kept plain={code || single} text={kept} />
-        )}
+        {kept === undefined ? children : <Kept plain={single} text={kept} />}
       </As>
       <span className="edits-tools">
         <span>

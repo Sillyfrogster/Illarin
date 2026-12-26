@@ -625,7 +625,7 @@ function Styles() {
   );
 }
 
-export function Choices<Key extends string>({
+function Choices<Key extends string>({
   all,
   onPick,
   picked,

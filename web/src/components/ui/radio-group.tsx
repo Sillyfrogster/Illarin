@@ -78,4 +78,4 @@ function RadioGroup<T extends string>({
 }
 
 export { RadioGroup };
-export type { Choice, ChoiceGroupProps };
+export type { ChoiceGroupProps };

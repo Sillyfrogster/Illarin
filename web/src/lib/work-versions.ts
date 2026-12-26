@@ -1,9 +1,17 @@
 import type { RecordedVersion } from "@/lib/api/query";
+import { versionTag } from "@/lib/version-label";
 
 export function versionTitle(version: RecordedVersion): string {
   if (version.initial) return "First recorded";
   if (version.number === 1) return "First published";
   return `Version ${version.number}`;
+}
+
+// the creator's own label when there is one, else its place in the history
+export function versionName(version: RecordedVersion): string {
+  return version.versionLabel
+    ? versionTag(version.versionLabel)
+    : versionTitle(version);
 }
 
 export function versionSummary(

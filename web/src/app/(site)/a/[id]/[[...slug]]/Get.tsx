@@ -39,15 +39,15 @@ import {
   downloadAddress,
   hasLatest,
   isWaiting,
+  leftOut,
   sendActionLabel,
   sendFailureLine,
 } from "@/lib/work-send";
 import { workHref } from "@/lib/work-url";
-import { leftOut } from "./card/FileContents";
-import { useCardStage } from "./card/stage";
-import { versionName } from "./card/WorkCard";
+import { versionName } from "@/lib/work-versions";
 import { useWorkFollowing } from "./follow/state";
-import { OlderButton, useOlderDownload } from "./GetWork";
+import { OlderButton, useOlderDownload } from "./history/older-download";
+import { useVersions } from "./history/versions";
 import { useGetWork, type Work } from "./use-get-work";
 
 const DONE_MS = 2800;
@@ -471,7 +471,7 @@ function useSwitchedOff() {
   );
 }
 
-export function useSendLine(app: WorkConnectedApp): string {
+function useSendLine(app: WorkConnectedApp): string {
   const { arrived, connectedApps, late, target, turnedOn, work } = useGet();
   const called = appCalled(app, connectedApps);
   if (isWaiting(app.send))
@@ -769,7 +769,7 @@ export function SendLine({
 export function Get({ aside }: { aside?: ReactNode }) {
   const get = useGet();
   const { failure, link, linkable, main, taken, target, typeLabel, work } = get;
-  const { viewing } = useCardStage();
+  const { viewing } = useVersions();
   const older = useOlderDownload(work.id, viewing?.number ?? null);
   const button = useRef<HTMLElement>(null);
   const off = useSwitchedOff();

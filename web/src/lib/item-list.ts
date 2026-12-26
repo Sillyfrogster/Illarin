@@ -44,7 +44,7 @@ export type Node = {
   group?: { id?: string; name: string };
 };
 
-export const isEntries = (content: object): content is EntryTableContent =>
+const isEntries = (content: object): content is EntryTableContent =>
   "entries" in content;
 const isPrompts = (content: object): content is PromptListContent =>
   "fragments" in content;

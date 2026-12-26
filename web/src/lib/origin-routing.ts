@@ -1,7 +1,7 @@
 import { postPermalink } from "@/lib/blog-address";
 import { postAddressIn, type UnpublishedPost } from "@/lib/post-unpublishing";
 
-export type Route =
+type Route =
   | { kind: "pass" }
   | { kind: "redirect"; to: string }
   | { kind: "unpublished"; slug: string };

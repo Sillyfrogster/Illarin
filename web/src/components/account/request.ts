@@ -3,7 +3,7 @@ import { type ApiMethod, api } from "@/lib/api/client";
 
 export type Trouble = Refusal & { wait?: number };
 
-export type Answer<T> = { data: T; trouble?: undefined } | { trouble: Trouble };
+type Answer<T> = { data: T; trouble?: undefined } | { trouble: Trouble };
 
 // ask answers with what came back or what went wrong, and never throws
 export async function ask<T = void>(

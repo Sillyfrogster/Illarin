@@ -54,9 +54,9 @@ export function codeLanguage(name = ""): CodeLanguage {
   return SHORT[known] ?? "plain";
 }
 
-export type CodeRole = "comment" | "keyword" | "literal" | "name";
+type CodeRole = "comment" | "keyword" | "literal" | "name";
 
-export type CodeRun = { text: string; role?: CodeRole };
+type CodeRun = { text: string; role?: CodeRole };
 
 const ROLES: Record<string, CodeRole> = {
   comment: "comment",

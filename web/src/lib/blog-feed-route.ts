@@ -11,7 +11,7 @@ import { archiveDescription } from "@/lib/blog-metadata";
 import { archivePath } from "@/lib/blog-paths";
 import { readBlog } from "@/lib/blog-record";
 
-export type FeedForm = "rss" | "json";
+type FeedForm = "rss" | "json";
 
 const CONTENT_TYPE = {
   rss: "application/rss+xml; charset=utf-8",

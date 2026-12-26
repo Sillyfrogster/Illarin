@@ -21,7 +21,7 @@ import { useNewLink } from "./use-new-link";
 
 const CODE_LENGTH = 8;
 
-export type Framed = {
+type Framed = {
   children?: ReactNode;
   line?: ReactNode;
   title: string;

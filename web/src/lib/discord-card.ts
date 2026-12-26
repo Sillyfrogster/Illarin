@@ -8,7 +8,7 @@ type Buttons = {
   components: { type: 2; style: 5; label: string; url: string }[];
 };
 
-export type DiscordCard = {
+type DiscordCard = {
   component: {
     type: 17;
     accent_color: number;
@@ -34,7 +34,7 @@ const LONGEST = 3000;
 const BUTTON = 80;
 
 // a creator's own marks must show as written, not turn into Discord formatting
-export const asWritten = (text: string) =>
+const asWritten = (text: string) =>
   text
     .replace(/\s+/g, " ")
     .trim()
