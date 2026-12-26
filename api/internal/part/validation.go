@@ -16,7 +16,7 @@ const (
 
 func ValidateContentLimits(parts []Part) error {
 	for _, element := range parts {
-		items := elementItems(element.Content)
+		items := contentItems(element.Content)
 		if len(items) > MaxCollectionItems {
 			return fmt.Errorf(
 				"%s has %d items; the limit is %d",
@@ -85,7 +85,7 @@ func validateItemIDs(element Part, name string) error {
 	return nil
 }
 
-func elementItems(content Content) []any {
+func contentItems(content Content) []any {
 	var items []any
 	switch value := content.(type) {
 	case TextSet:

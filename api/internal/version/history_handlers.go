@@ -6,6 +6,7 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
+	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/gin-gonic/gin"
 )
@@ -58,7 +59,7 @@ func (h *Handlers) RestoreWorkVersion(c *gin.Context) {
 		return
 	}
 	switch {
-	case errors.Is(err, work.ErrInvalidBlock):
+	case errors.Is(err, part.ErrInvalid):
 		c.JSON(http.StatusConflict, gin.H{
 			"error": "This version no longer forms a valid drafted changes.",
 			"code":  "invalid_recorded_version",

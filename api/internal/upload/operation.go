@@ -332,9 +332,7 @@ func (s *Service) ProcessNextUpload(ctx context.Context) (bool, error) {
 func suppliedRoles(parts []part.Part) []part.Role {
 	roles := make([]part.Role, 0, len(parts))
 	for _, element := range parts {
-		if element.Role != "" {
-			roles = append(roles, element.Role)
-		}
+		roles = append(roles, element.Role)
 	}
 	return roles
 }

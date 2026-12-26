@@ -342,7 +342,7 @@ type roleValue struct {
 func roleContent(parts []part.Part) map[part.Role]roleValue {
 	found := make(map[part.Role]roleValue)
 	for _, element := range parts {
-		if element.Role == "" || element.Content == nil || element.Content.Empty() {
+		if element.Content == nil || element.Content.Empty() {
 			continue
 		}
 		content, err := json.Marshal(element.Content)

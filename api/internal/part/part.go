@@ -230,11 +230,11 @@ func (t Type) Known() bool {
 	return ok
 }
 
-func DecodeContent(elementType Type, raw json.RawMessage) (Content, error) {
-	if !elementType.Known() {
-		return nil, fmt.Errorf("no part type %q", elementType)
+func DecodeContent(partType Type, raw json.RawMessage) (Content, error) {
+	if !partType.Known() {
+		return nil, fmt.Errorf("no part type %q", partType)
 	}
-	switch elementType {
+	switch partType {
 	case TypeProse:
 		var incoming struct {
 			Text *string `json:"text"`
@@ -365,7 +365,7 @@ func DecodeContent(elementType Type, raw json.RawMessage) (Content, error) {
 		}
 		return ImageSet{Images: images}, nil
 	default:
-		return nil, fmt.Errorf("no part type %q", elementType)
+		return nil, fmt.Errorf("no part type %q", partType)
 	}
 }
 

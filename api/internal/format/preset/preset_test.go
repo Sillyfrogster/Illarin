@@ -331,7 +331,7 @@ func write(t *testing.T, module format.Reader, parsed format.Parsed) format.Main
 	return written
 }
 
-func elementFor(t *testing.T, parts []part.Part, role part.Role) part.Content {
+func contentFor(t *testing.T, parts []part.Part, role part.Role) part.Content {
 	t.Helper()
 	for _, element := range parts {
 		if element.Role == role {
@@ -344,27 +344,27 @@ func elementFor(t *testing.T, parts []part.Part, role part.Role) part.Content {
 
 func promptList(t *testing.T, parts []part.Part) part.PromptList {
 	t.Helper()
-	return elementFor(t, parts, part.RolePromptFragments).(part.PromptList)
+	return contentFor(t, parts, part.RolePromptFragments).(part.PromptList)
 }
 
 func variableSchema(t *testing.T, parts []part.Part) part.VariableSchema {
 	t.Helper()
-	return elementFor(t, parts, part.RolePromptVariables).(part.VariableSchema)
+	return contentFor(t, parts, part.RolePromptVariables).(part.VariableSchema)
 }
 
 func settingGroup(t *testing.T, parts []part.Part, role part.Role) part.SettingGroup {
 	t.Helper()
-	return elementFor(t, parts, role).(part.SettingGroup)
+	return contentFor(t, parts, role).(part.SettingGroup)
 }
 
 func textSet(t *testing.T, parts []part.Part) part.TextSet {
 	t.Helper()
-	return elementFor(t, parts, part.RolePromptNudges).(part.TextSet)
+	return contentFor(t, parts, part.RolePromptNudges).(part.TextSet)
 }
 
 func scriptList(t *testing.T, parts []part.Part) part.ScriptList {
 	t.Helper()
-	return elementFor(t, parts, part.RoleRegexScripts).(part.ScriptList)
+	return contentFor(t, parts, part.RoleRegexScripts).(part.ScriptList)
 }
 
 func preserved(
@@ -446,7 +446,7 @@ func TestEmptyScriptListIsKept(t *testing.T) {
 			parsed := parse(t, test.body)
 			for _, element := range parsed.Parts {
 				if element.Role == part.RoleRegexScripts {
-					t.Fatal("an empty script list became a block on the page")
+					t.Fatal("an empty script list became a part of the work")
 				}
 			}
 			var body map[string]json.RawMessage

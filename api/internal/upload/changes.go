@@ -52,11 +52,6 @@ func textChange(name, before, after string) (Change, bool) {
 	}
 }
 
-type subjectItems struct {
-	label string
-	items []versionItem
-}
-
 type versionItem struct {
 	key   string
 	name  string
@@ -75,126 +70,89 @@ func (i versionItem) mediaRef() *uuid.UUID {
 
 // compareContent matches items whose ids changed by the stable names given
 func compareContent(earlier, later []part.Part, names map[uuid.UUID]string) []ChangeGroup {
-	before := contentSubjects(earlier, names)
-	after := contentSubjects(later, names)
+	before := subjectsByRole(earlier, names)
+	after := subjectsByRole(later, names)
 	groups := make([]ChangeGroup, 0, len(before)+len(after))
-	for _, subject := range subjectOrder(before, after) {
-		label := after[subject].label
-		if label == "" {
-			label = before[subject].label
-		}
-		groups = addGroup(groups, subject, label, compareItems(before[subject].items, after[subject].items))
+	for _, role := range part.Roles() {
+		groups = addGroup(groups, string(role), role.Label(), compareItems(before[role], after[role]))
 	}
 	return groups
 }
 
-func contentSubjects(parts []part.Part, names map[uuid.UUID]string) map[string]subjectItems {
-	subjects := make(map[string]subjectItems)
-	for _, element := range parts {
-		if element.Content == nil {
-			continue
-		}
-		subject := string(element.Type)
-		if element.Role != "" {
-			subject = string(element.Role)
-		}
-		held := subjects[subject]
-		held.label = element.Label()
-		held.items = append(held.items, elementItems(element, names)...)
-		subjects[subject] = held
+func subjectsByRole(parts []part.Part, names map[uuid.UUID]string) map[part.Role][]versionItem {
+	subjects := make(map[part.Role][]versionItem, len(parts))
+	for _, one := range parts {
+		subjects[one.Role] = itemsIn(one, names)
 	}
 	return subjects
 }
 
-func subjectOrder(before, after map[string]subjectItems) []string {
-	present := make(map[string]bool, len(before)+len(after))
-	for subject := range before {
-		present[subject] = true
-	}
-	for subject := range after {
-		present[subject] = true
-	}
-	ordered := make([]string, 0, len(present))
-	for _, role := range part.Roles() {
-		if present[string(role)] {
-			ordered = append(ordered, string(role))
-			delete(present, string(role))
-		}
-	}
-	rest := make([]string, 0, len(present))
-	for subject := range present {
-		rest = append(rest, subject)
-	}
-	sort.Strings(rest)
-	return append(ordered, rest...)
-}
-
-func elementItems(element part.Part, names map[uuid.UUID]string) []versionItem {
+func itemsIn(held part.Part, names map[uuid.UUID]string) []versionItem {
 	itemKey := func(id uuid.UUID) string {
 		if stable, named := names[id]; named {
 			return stable
 		}
 		return id.String()
 	}
-	switch held := element.Content.(type) {
+	switch content := held.Content.(type) {
 	case part.Prose:
-		return []versionItem{{key: proseKey(element), text: held.Text, body: held.Text}}
+		return []versionItem{{key: string(held.Role), text: content.Text, body: content.Text}}
 	case part.TextSet:
-		return listItems(names, held.Texts, func(text part.TextItem) versionItem {
+		return listItems(names, content.Texts, func(text part.TextItem) versionItem {
 			return versionItem{key: itemKey(text.ID), name: text.Name, text: text.Text}
 		})
 	case part.DialogueSample:
-		return listItems(names, held.Turns, func(turn part.DialogueTurn) versionItem {
+		return listItems(names, content.Turns, func(turn part.DialogueTurn) versionItem {
 			return versionItem{key: itemKey(turn.ID), name: turn.Speaker, text: turn.Text}
 		})
 	case part.ImageSet:
-		return listItems(names, held.Images, func(image part.ImageItem) versionItem {
+		return listItems(names, content.Images, func(image part.ImageItem) versionItem {
 			return versionItem{key: itemKey(image.ID), name: image.Name, media: image.MediaID}
 		})
 	case part.FieldList:
-		return listItems(names, held.Fields, func(field part.FieldItem) versionItem {
+		return listItems(names, content.Fields, func(field part.FieldItem) versionItem {
 			return versionItem{key: itemKey(field.ID), name: field.Name, text: field.Value}
 		})
 	case part.LinkList:
-		return listItems(names, held.Links, func(link part.LinkItem) versionItem {
+		return listItems(names, content.Links, func(link part.LinkItem) versionItem {
 			return versionItem{key: itemKey(link.ID), name: link.Label, text: link.URL}
 		})
 	case part.EntryTable:
-		return listItems(names, held.Entries, func(entry part.Entry) versionItem {
+		return listItems(names, content.Entries, func(entry part.Entry) versionItem {
 			return versionItem{key: itemKey(entry.ID), name: entry.Name, text: entry.Text}
 		})
 	case part.PromptList:
 		return append(
-			listItems(names, held.Groups, func(group part.PromptGroup) versionItem {
+			listItems(names, content.Groups, func(group part.PromptGroup) versionItem {
 				return versionItem{key: itemKey(group.ID), name: group.Name}
 			}),
-			listItems(names, held.Fragments, func(fragment part.PromptFragment) versionItem {
+			listItems(names, content.Fragments, func(fragment part.PromptFragment) versionItem {
 				return versionItem{
 					key: itemKey(fragment.ID), name: fragment.Name,
 					note: privacyNote(fragment), text: fragment.Text,
 				}
 			})...)
 	case part.VariableSchema:
-		return listItems(names, held.Variables, func(variable part.Variable) versionItem {
+		return listItems(names, content.Variables, func(variable part.Variable) versionItem {
 			return versionItem{
 				key: itemKey(variable.ID), name: preferredName(variable.Label, variable.Name),
 				text: settingValue(variable.Value),
 			}
 		})
 	case part.SettingGroup:
-		return listItems(names, held.Settings, func(setting part.Setting) versionItem {
+		return listItems(names, content.Settings, func(setting part.Setting) versionItem {
 			return versionItem{
 				key: itemKey(setting.ID), name: preferredName(setting.Label, setting.Name),
 				text: settingValue(setting.Value),
 			}
 		})
 	case part.ScriptList:
-		return listItems(names, held.Scripts, func(script part.Script) versionItem {
+		return listItems(names, content.Scripts, func(script part.Script) versionItem {
 			return versionItem{key: itemKey(script.ID), name: script.Name, text: script.Find}
 		})
 	case part.ColorSet:
-		items := make([]versionItem, 0, len(held.Modes))
-		for _, mode := range held.Modes {
+		items := make([]versionItem, 0, len(content.Modes))
+		for _, mode := range content.Modes {
 			items = append(items, listItems(names, mode.Colors, func(color part.Color) versionItem {
 				return versionItem{
 					key: itemKey(color.ID), name: preferredName(mode.Name+" "+color.Name, color.Name),
@@ -204,21 +162,21 @@ func elementItems(element part.Part, names map[uuid.UUID]string) []versionItem {
 		}
 		return items
 	case part.StylesheetSet:
-		items := listItems(names, held.Stylesheets, func(sheet part.Stylesheet) versionItem {
+		items := listItems(names, content.Stylesheets, func(sheet part.Stylesheet) versionItem {
 			return versionItem{key: itemKey(sheet.ID), name: sheet.Name, text: sheet.CSS}
 		})
-		items = append(items, listItems(names, held.Files, func(file part.StylesheetFile) versionItem {
+		items = append(items, listItems(names, content.Files, func(file part.StylesheetFile) versionItem {
 			return versionItem{key: itemKey(file.ID), name: file.Path}
 		})...)
-		if held.Global != "" {
+		if content.Global != "" {
 			items = append(items, versionItem{
-				key:  element.ID.String() + " global",
-				name: "Global stylesheet", text: held.Global, body: held.Global,
+				key:  held.ID.String() + " global",
+				name: "Global stylesheet", text: content.Global, body: content.Global,
 			})
 		}
 		return items
 	case part.RecordList:
-		return listItems(names, held.Records, func(record part.LumiaRecord) versionItem {
+		return listItems(names, content.Records, func(record part.LumiaRecord) versionItem {
 			return versionItem{
 				key: itemKey(record.ID), name: record.LumiaName, text: record.LumiaDefinition,
 			}
@@ -228,19 +186,11 @@ func elementItems(element part.Part, names map[uuid.UUID]string) []versionItem {
 	}
 }
 
-// privacyNote says when a prompt's wording is kept for allowed apps.
 func privacyNote(fragment part.PromptFragment) string {
 	if fragment.Private {
 		return "private, for allowed apps"
 	}
 	return ""
-}
-
-func proseKey(element part.Part) string {
-	if element.Role != "" {
-		return string(element.Role)
-	}
-	return element.ID.String()
 }
 
 func listItems[T any](names map[uuid.UUID]string, list []T, describe func(T) versionItem) []versionItem {

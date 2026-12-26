@@ -10,8 +10,8 @@ import (
 func TestItemsGetIDs(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		elementType Type
-		body        string
+		partType Type
+		body     string
 	}{
 		{TypeTextSet, `{"texts":[{"text":"Hello again."},{"text":"And again."}]}`},
 		{TypeDialogueSample, `{"turns":[{"speaker":"Mira","text":"Sit down."}]}`},
@@ -21,21 +21,21 @@ func TestItemsGetIDs(t *testing.T) {
 		{TypeEntryTable, `{"entries":[{"keys":["ledger"],"enabled":true,"text":"A debt."}]}`},
 	}
 	for _, item := range cases {
-		content, err := DecodeContent(item.elementType, []byte(item.body))
+		content, err := DecodeContent(item.partType, []byte(item.body))
 		if err != nil {
-			t.Fatalf("read %s: %v", item.elementType, err)
+			t.Fatalf("read %s: %v", item.partType, err)
 		}
 		ids := ItemIDs(content)
 		if len(ids) == 0 {
-			t.Fatalf("%s reported no items", item.elementType)
+			t.Fatalf("%s reported no items", item.partType)
 		}
 		seen := make(map[uuid.UUID]bool, len(ids))
 		for _, id := range ids {
 			if id == uuid.Nil {
-				t.Errorf("%s saved an item with no id", item.elementType)
+				t.Errorf("%s saved an item with no id", item.partType)
 			}
 			if seen[id] {
-				t.Errorf("%s gave two items the same id", item.elementType)
+				t.Errorf("%s gave two items the same id", item.partType)
 			}
 			seen[id] = true
 		}

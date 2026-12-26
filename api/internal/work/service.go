@@ -12,7 +12,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
-	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/summary"
 	"github.com/google/uuid"
@@ -24,7 +23,6 @@ var (
 	ErrNotFound          = errors.New("work not found")
 	ErrInvalidVisibility = errors.New("invalid visibility state")
 	ErrWorkFrozen        = errors.New("work is frozen")
-	ErrInvalidBlock      = part.ErrInvalid
 	ErrStorageCap        = errors.New("account storage cap exceeded")
 	ErrWorkIsDraft       = errors.New("the work is still a draft")
 )

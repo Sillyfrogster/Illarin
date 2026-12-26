@@ -104,15 +104,15 @@ func TestSillyTavernThemeRoundTrip(t *testing.T) {
 	if parsed.Header.Name != "Midnight violet" {
 		t.Errorf("name = %q, want the theme name", parsed.Header.Name)
 	}
-	palette := elementFor(t, parsed.Parts, part.RoleThemeTokens).(part.ColorSet)
+	palette := contentFor(t, parsed.Parts, part.RoleThemeTokens).(part.ColorSet)
 	if len(palette.Modes) != 1 || len(palette.Modes[0].Colors) != 10 {
 		t.Fatalf("palette = %+v, want the ten flat colours", palette)
 	}
-	controls := elementFor(t, parsed.Parts, part.RoleThemeControls).(part.SettingGroup)
+	controls := contentFor(t, parsed.Parts, part.RoleThemeControls).(part.SettingGroup)
 	if len(sillyTavernControls) != 24 || controls.Supplied() != len(sillyTavernControls) {
 		t.Errorf("supplied controls = %d of %d, want all 24", controls.Supplied(), len(sillyTavernControls))
 	}
-	styles := elementFor(t, parsed.Parts, part.RoleStylesheets).(part.StylesheetSet)
+	styles := contentFor(t, parsed.Parts, part.RoleStylesheets).(part.StylesheetSet)
 	if styles.Global != "body { letter-spacing: .01em; }" || len(styles.Stylesheets) != 0 {
 		t.Errorf("stylesheets = %+v, want the one custom CSS string", styles)
 	}
@@ -139,11 +139,11 @@ func TestLumiverseThemeRoundTrip(t *testing.T) {
 		parsed.Header.CreditedAuthor != "A creator" {
 		t.Errorf("header = %+v, want name, blurb and credited author", parsed.Header)
 	}
-	palette := elementFor(t, parsed.Parts, part.RoleThemeTokens).(part.ColorSet)
+	palette := contentFor(t, parsed.Parts, part.RoleThemeTokens).(part.ColorSet)
 	if len(palette.Modes) != 1 || palette.Modes[0].Name != "dark" || len(palette.Modes[0].Colors) != 9 {
 		t.Fatalf("palette = %+v, want the nine dark-mode colours", palette)
 	}
-	styles := elementFor(t, parsed.Parts, part.RoleStylesheets).(part.StylesheetSet)
+	styles := contentFor(t, parsed.Parts, part.RoleStylesheets).(part.StylesheetSet)
 	if len(styles.Stylesheets) != 2 || len(styles.Files) != 1 ||
 		!bytes.Equal(styles.Files[0].Data, []byte("font fixture")) {
 		t.Fatalf("stylesheets = %+v, want two components and the font", styles)
@@ -271,7 +271,7 @@ func roleLoss(target format.Offered, role part.Role) (format.RoleLoss, bool) {
 	return format.RoleLoss{}, false
 }
 
-func elementFor(t *testing.T, parts []part.Part, role part.Role) part.Content {
+func contentFor(t *testing.T, parts []part.Part, role part.Role) part.Content {
 	t.Helper()
 	for _, element := range parts {
 		if element.Role == role {

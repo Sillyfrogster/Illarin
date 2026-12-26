@@ -29,7 +29,7 @@ func TestUnpublishedEditsStayPrivate(t *testing.T) {
 	core := apitest.PartSave{Content: owner.Parts["description"].Content}
 	core.Content = json.RawMessage(`{"text":"Unpublished description"}`)
 	if got := apitest.SavePartWith(t, router, session, id, "description", core); got.Code != http.StatusOK {
-		t.Fatalf("save private block: %d %s", got.Code, got.Body.String())
+		t.Fatalf("save a private prompt: %d %s", got.Code, got.Body.String())
 	}
 	public := apitest.Send(t, router, httptest.NewRequest(http.MethodGet, "/v1/works/"+id, nil))
 	if public.Code != http.StatusOK || strings.Contains(public.Body.String(), "Unpublished") {
