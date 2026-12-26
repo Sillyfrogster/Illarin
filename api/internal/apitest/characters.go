@@ -45,17 +45,13 @@ func GivePictures(
 	t *testing.T,
 	r http.Handler,
 	session *http.Cookie,
-	workID, mediaRole, definition string,
+	workID, mediaRole, role string,
 ) {
 	t.Helper()
 	mediaID := UploadedImageID(t, r, session, workID, mediaRole, PNG(t, 64, 64))
-	block := AddedBlock(t, AddBlock(t, r, session, workID, definition, "image_set"))
-	body := EditableBlock(block)
-	body.Elements[0].Content = json.RawMessage(
-		`{"images":[{"mediaId":"` + mediaID + `","name":"happy"}]}`,
-	)
-	if saved := SaveBlock(t, r, session, workID, block.ID, body); saved.Code != http.StatusOK {
-		t.Fatalf("save the %s block: %d %s", definition, saved.Code, saved.Body.String())
+	if saved := SavePart(t, r, session, workID, role,
+		`{"images":[{"mediaId":"`+mediaID+`","name":"happy"}]}`); saved.Code != http.StatusOK {
+		t.Fatalf("save %s: %d %s", role, saved.Code, saved.Body.String())
 	}
 }
 

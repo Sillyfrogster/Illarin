@@ -84,8 +84,7 @@ func (s *Service) ReportWork(ctx context.Context, reporter, id uuid.UUID, sent R
 		return err
 	}
 	return s.keepReport(ctx, reporter, &id, sent, `
-		select owner_id from works
-		 where id = $1 and lifecycle = 'published' and deleted_at is null and taken_down_at is null for update
+		select owner_id from works where id = $1 and id in (select id from linked_works) for update
 	`, id)
 }
 

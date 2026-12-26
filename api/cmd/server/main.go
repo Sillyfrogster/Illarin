@@ -91,14 +91,7 @@ func run() error {
 		return fmt.Errorf("export summaries: %w", err)
 	}
 	if recomputed > 0 {
-		log.Printf("recomputed the export summary for %d works", recomputed)
-	}
-	remeasured, err := summary.RecomputeStaleFilters(runtimeContext, pool, registry)
-	if err != nil {
-		return fmt.Errorf("facet summaries: %w", err)
-	}
-	if remeasured > 0 {
-		log.Printf("recomputed the facet summary for %d works", remeasured)
+		log.Printf("recomputed the formats of %d versions", recomputed)
 	}
 	var background sync.WaitGroup
 	background.Add(2)

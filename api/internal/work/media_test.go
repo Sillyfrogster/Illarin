@@ -52,7 +52,7 @@ func TestNewCoverGetsNewID(t *testing.T) {
 	}
 	var coverID uuid.UUID
 	if err := svc.Pool().QueryRow(context.Background(),
-		`select cover_media_id from works where id = $1`, created.ID,
+		`select cover_media_id from drafted_works where id = $1`, created.ID,
 	).Scan(&coverID); err != nil {
 		t.Fatalf("read cover: %v", err)
 	}

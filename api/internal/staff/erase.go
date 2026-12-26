@@ -20,6 +20,7 @@ var ErrWrongName = errors.New("the typed name is not the work's name")
 const filesOf = `
 	select blob_id from work_media where work_id = $1 and blob_id is not null
 	union select blob_id from work_original_files where work_id = $1 and blob_id is not null
+	union select blob_id from work_files where work_id = $1 and blob_id is not null
 	union select blob_id from upload_operations where (work_id = $1 or target_work_id = $1) and blob_id is not null`
 
 // Erase deletes a taken-down work for good, and bars its files here and everywhere else they are used
@@ -39,7 +40,7 @@ func (s *Service) Erase(ctx context.Context, admin api.Account, id uuid.UUID, ty
 	var owner *uuid.UUID
 	var name string
 	err = tx.QueryRow(ctx, `
-		select owner_id, name from work_public.works where id = $1 and taken_down_at is not null
+		select owner_id, name from shown_works where id = $1 and taken_down_at is not null
 	`, id).Scan(&owner, &name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrWorkNotFound
@@ -91,9 +92,10 @@ func (s *Service) SharedFiles(ctx context.Context, id uuid.UUID) ([]SharedFile, 
 		with file as (`+filesOf+`), other as (
 			select work_id from work_media where blob_id in (select blob_id from file)
 			union select work_id from work_original_files where blob_id in (select blob_id from file)
+			union select work_id from work_files where blob_id in (select blob_id from file)
 		)
 		select 'work', work.id::text, work.name, coalesce(creator.username, '')
-		  from work_public.works work left join users creator on creator.id = work.owner_id
+		  from shown_works work left join users creator on creator.id = work.owner_id
 		 where work.id in (select work_id from other) and work.id <> $1
 		union all
 		select distinct 'profile', person.username, person.username, person.username

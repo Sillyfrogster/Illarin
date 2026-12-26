@@ -15,11 +15,8 @@ const preset = (fragments: object[]) =>
     name: "Harbor",
     blurb: "",
     media: [],
-    blocks: [
-      {
-        elements: [{ role: "prompt_fragments", content: { fragments } }],
-      },
-    ],
+    look: {},
+    parts: { prompt_fragments: { content: { fragments } } },
   } as unknown as WorkDetail);
 
 test("a private prompt shows only its name", () => {

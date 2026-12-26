@@ -81,7 +81,7 @@ func (s *Sends) Sync(
 	latest := make([]LibraryVersion, 0, len(rows))
 	for _, row := range rows {
 		latest = append(latest, LibraryVersion{
-			WorkID: uuid.UUID(row.WorkID.Bytes), VersionNumber: int(row.Number), Notes: row.Notes,
+			WorkID: uuid.UUID(row.WorkID.Bytes), VersionNumber: int(row.Number.Int32), Notes: row.Notes,
 		})
 	}
 	takedowns, err := takeTakedownNotices(ctx, queries, app.ID)

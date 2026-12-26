@@ -46,11 +46,7 @@ func TestUploadReplacesPresetScripts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scriptBlock := apitest.BlockFor(t, working.Blocks, block.PresetScripts)
-	if len(scriptBlock.Elements) != 1 {
-		t.Fatalf("script block elements = %d, want 1", len(scriptBlock.Elements))
-	}
-	scripts := scriptBlock.Elements[0].Content.(block.ScriptList).Scripts
+	scripts := apitest.PartOf(t, working.Blocks, block.RoleRegexScripts).Content.(block.ScriptList).Scripts
 	if len(scripts) != 1 || scripts[0].Find != "/updated/g" {
 		t.Fatalf("working scripts = %+v", scripts)
 	}
@@ -69,7 +65,7 @@ func recordedVersions(t *testing.T, pool *pgxpool.Pool, workID uuid.UUID) int {
 	t.Helper()
 	var count int
 	if err := pool.QueryRow(context.Background(),
-		`select count(*) from work_versions where work_id = $1`, workID).Scan(&count); err != nil {
+		`select count(*) from work_versions where work_id = $1 and number is not null`, workID).Scan(&count); err != nil {
 		t.Fatalf("count the recorded versions: %v", err)
 	}
 	return count
@@ -106,8 +102,8 @@ func TestPublishRecordsNewVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	core := apitest.BlockFor(t, page.Blocks, "character_core")
-	if core.Elements[0].Content.(block.Prose).Text != "Second description" {
+	description := apitest.PartOf(t, page.Blocks, block.RoleDescription)
+	if description.Content.(block.Prose).Text != "Second description" {
 		t.Fatal("readers still have the earlier description")
 	}
 	exported, err := apitest.Downloads(svc).OpenExport(ctx, id, nil, "test_opaque", nil)
@@ -162,8 +158,8 @@ func TestWaitingUploadBlocksPublish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	core := apitest.BlockFor(t, page.Blocks, "character_core")
-	if core.Elements[0].Content.(block.Prose).Text != "Published description" {
+	description := apitest.PartOf(t, page.Blocks, block.RoleDescription)
+	if description.Content.(block.Prose).Text != "Published description" {
 		t.Fatal("the refused publication reached readers")
 	}
 }

@@ -1,12 +1,8 @@
 package download
 
 import (
-	"cmp"
 	"context"
-	"errors"
 	"fmt"
-	"slices"
-	"strings"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
@@ -84,7 +80,7 @@ func (s *Service) RecordedDownloads(
 		return RecordedDownloads{}, err
 	}
 	offered := RecordedDownloads{
-		Version: subject.recorded.Version, Type: subject.workType, HasPrivatePrompts: hasPrivatePrompts,
+		Version: subject.version.Version, Type: subject.workType, HasPrivatePrompts: hasPrivatePrompts,
 		Downloads: []format.Offered{}, AppFormats: []format.AppFormat{}, Blocks: []block.Block{},
 	}
 	if !hasPrivatePrompts {
@@ -107,15 +103,15 @@ func (s *Service) recordedPictures(
 ) ([]work.DetailImage, error) {
 	var flagged *bool
 	if err := tx.QueryRow(ctx,
-		`select is_nsfw or adult_by_staff from public.works where id = $1`, subject.workID).Scan(&flagged); err != nil {
+		`select is_nsfw from shown_works where id = $1`, subject.workID).Scan(&flagged); err != nil {
 		return nil, fmt.Errorf("read the work to address its pictures: %w", err)
 	}
 	blurred := flagged != nil && *flagged && preference != work.NSFWShown
 	rows, err := tx.Query(ctx, `
 		select media.id, media.role, media.width, media.height, blob.byte_size
-		  from public.work_version_media kept
-		  join public.work_media media on media.id = kept.media_id
-		  join public.blobs blob on blob.id = media.blob_id
+		  from work_version_media kept
+		  join work_media media on media.id = kept.media_id
+		  join blobs blob on blob.id = media.blob_id
 		 where kept.version_id = $1
 		   and media.width is not null and media.height is not null
 		 order by (media.id = $2) desc,
@@ -128,7 +124,7 @@ func (s *Service) recordedPictures(
 		            else 6
 		          end,
 		          media.created_at desc, media.id desc
-	`, subject.recorded.ID, subject.cover)
+	`, subject.version.ID, subject.cover)
 	if err != nil {
 		return nil, fmt.Errorf("list the pictures a version recorded: %w", err)
 	}
@@ -158,69 +154,28 @@ func (s *Service) recordedExportSubject(
 	viewerID *uuid.UUID,
 	number int,
 ) (exportSubject, bool, error) {
-	var subject exportSubject
-	var ownerID *uuid.UUID
-	err := tx.QueryRow(ctx, `
-		select work.owner_id, work.lifecycle
-		  from public.works work
-		 where work.id = $1 and work.deleted_at is null
-		   and (work.lifecycle = 'published' or work.owner_id = $2)
-		   and (work.taken_down_at is null or work.owner_id = $2)
-	`, workID, viewerID).Scan(&ownerID, &subject.lifecycle)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return exportSubject{}, false, work.ErrNotFound
+	read := func(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (work.FullVersion, error) {
+		return work.ReadVersion(ctx, tx, workID, number)
 	}
-	if err != nil {
-		return exportSubject{}, false, fmt.Errorf("read the work to export: %w", err)
-	}
-	recorded, err := work.ReadVersion(ctx, tx, workID, number)
+	subject, err := s.exportSubject(ctx, tx, workID, viewerID, read, false)
 	if err != nil {
 		return exportSubject{}, false, err
 	}
-	if recorded.WithdrawnAt != nil && (viewerID == nil || ownerID == nil || *viewerID != *ownerID) {
+	version := &subject.version
+	if version.WithdrawnAt != nil && (viewerID == nil || subject.ownerID == nil || *viewerID != *subject.ownerID) {
 		return exportSubject{}, false, work.ErrNotFound
 	}
-	if err := private.RestoreRecordedPrompts(recorded.PrivatePrompts, recorded.Blocks); err != nil {
+	if err := private.RestorePrompts(ctx, tx, version.ID, subject.blocks); err != nil {
 		return exportSubject{}, false, err
 	}
-	if _, err := private.ApplyRecordedPolicy(ctx, tx, workID, &recorded.ID, recorded.Blocks); err != nil {
+	if _, err := private.ApplyRecordedPolicy(ctx, tx, workID, &version.ID, subject.blocks); err != nil {
 		return exportSubject{}, false, err
 	}
 	apps, err := private.Apps(ctx, tx, workID)
 	if err != nil {
 		return exportSubject{}, false, err
 	}
-	hasPrivatePrompts := len(apps) > 0 || private.HasPromptFragments(recorded.Blocks)
-	subject.workID = workID
-	subject.workType = recorded.Type
-	subject.name = recorded.Metadata.Name
-	subject.originalFormat = recorded.OriginalFormat
-	subject.header = format.Header{
-		Name:           recorded.Metadata.Name,
-		Blurb:          recorded.Metadata.Blurb,
-		WorkVersion:    recorded.Metadata.WorkVersion,
-		CreditedAuthor: recorded.Metadata.CreditedAuthor,
-		Nickname:       recorded.Metadata.Nickname,
-	}
-	subject.blocks = recorded.Blocks
-	subject.cover = recorded.Metadata.Cover
-	subject.ownerID = ownerID
-	subject.originalFileID = recorded.OriginalFileID
-	subject.versionNumber = &recorded.Number
-	subject.recorded = &recorded
-	return subject, hasPrivatePrompts, nil
-}
-
-func recordedRemainder(v work.FullVersion) []format.Remainder {
-	preserved := make([]format.Remainder, 0, len(v.Preserved))
-	for _, row := range v.Preserved {
-		preserved = append(preserved, format.Remainder{
-			Owner: format.Owner(row.Owner), OwnerID: row.OwnerID,
-			Namespace: row.Namespace, Payload: []byte(row.Payload),
-		})
-	}
-	slices.SortFunc(preserved, func(a, b format.Remainder) int {
-		return cmp.Or(strings.Compare(a.Namespace, b.Namespace), strings.Compare(a.OwnerID.String(), b.OwnerID.String()))
-	})
-	return preserved
+	subject.versionNumber = &version.Number
+	subject.older = true
+	return subject, len(apps) > 0 || private.HasPromptFragments(subject.blocks), nil
 }

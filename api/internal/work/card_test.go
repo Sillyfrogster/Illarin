@@ -65,7 +65,7 @@ func TestCardKeepsExactBytes(t *testing.T) {
 	var coverWork uuid.UUID
 	err = pool.QueryRow(context.Background(), `
 		select media.role, media.work_id
-		  from works work
+		  from drafted_works work
 		  join work_media media on media.id = work.cover_media_id
 		 where work.id = $1
 	`, created.ID).Scan(&coverRole, &coverWork)

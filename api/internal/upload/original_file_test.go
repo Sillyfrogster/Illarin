@@ -173,8 +173,8 @@ func TestBadNewFileChangesNothing(t *testing.T) {
 	var revisions int
 	err := pool.QueryRow(context.Background(), `
 		select type, original_file_id,
-		       (select count(*) from work_original_files where work_id = works.id)
-		  from works where id = $1
+		       (select count(*) from work_original_files where work_id = drafted_works.id)
+		  from drafted_works where id = $1
 	`, created.ID).Scan(&workType, &currentOriginalFileID, &revisions)
 	if err != nil {
 		t.Fatalf("read work: %v", err)
@@ -207,7 +207,7 @@ func TestNewFileSetsFormat(t *testing.T) {
 	}
 	var origin, version string
 	if err := pool.QueryRow(context.Background(), `
-		select original_format, work_version from works where id = $1
+		select original_format, work_version from drafted_works where id = $1
 	`, created.ID).Scan(&origin, &version); err != nil {
 		t.Fatalf("read origin: %v", err)
 	}

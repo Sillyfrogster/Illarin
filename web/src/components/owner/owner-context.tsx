@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import {
   createContext,
   type ReactNode,
+  type RefObject,
   useCallback,
   useContext,
   useEffect,
@@ -13,12 +14,12 @@ import {
 } from "react";
 import { toast } from "@/components/ui/toast";
 import {
-  addWorkBlock,
   addWorkImage,
   fetchWork,
   publishWorkVersion,
   restoreWorkVersion,
   saveWorkDetails,
+  saveWorkPart,
   type WorkDetail,
 } from "@/lib/api/query";
 import {
@@ -90,8 +91,15 @@ export type Owner = {
   write: (part: Partial<Words>) => void;
   // reveals says the creator agreed to make a private prompt public
   writePart: (role: string, content: PartContent, reveals?: boolean) => void;
+  // set by the page, which keeps the creator's own writing in its look rather than the file
+  guide: RefObject<Guided | null>;
   // false when the file can't hold the text, such as letters where a number goes
   writeText: (spot: Spot, text: string) => boolean;
+};
+
+type Guided = {
+  read: (id: string) => string | undefined;
+  write: (id: string, text: string) => void;
 };
 
 type Queue = {
@@ -157,6 +165,7 @@ export function OwnerProvider({
   const later = useRef<ReturnType<typeof setTimeout>>(undefined);
   const typing = useRef(false);
   const behind = useRef(false);
+  const guide: Owner["guide"] = useRef(null);
   const parts = useRef<Record<string, PartContent>>({});
 
   const words = useMemo(
@@ -205,7 +214,7 @@ export function OwnerProvider({
             });
           }
           for (const [role, content] of Object.entries(now.parts))
-            await savePart(candidate, work.id, role, content, now.reveals);
+            await savePart(candidate, work, role, content, now.reveals);
         } catch (error) {
           const { details, look = now.look, parts, reveals } = queue.current;
           queue.current = {
@@ -228,7 +237,7 @@ export function OwnerProvider({
       running.current = null;
     });
     return running.current;
-  }, [candidate, refresh, work.id]);
+  }, [candidate, refresh, work]);
 
   const soon = useCallback(
     ({ parts, ...rested }: Partial<Queue>, kind: "page" | "work" = "page") => {
@@ -302,19 +311,26 @@ export function OwnerProvider({
     }
   }
 
+  const heldPart = useCallback((part: string): PartContent | undefined => {
+    const text = guide.current?.read(part);
+    return text === undefined ? parts.current[part] : { text };
+  }, []);
+
   const readPart = useCallback(
     async (role: string) => {
-      const kept = parts.current[role];
+      const kept = heldPart(role);
       if (kept) return kept;
       const now = await fetchWork(work.id, undefined, true);
       const content = now && partIn(now, role);
       if (content) parts.current[role] = content;
       return content;
     },
-    [work.id],
+    [heldPart, work.id],
   );
 
   const writePart: Owner["writePart"] = (role, content, reveals) => {
+    if ("text" in content && guide.current?.read(role) !== undefined)
+      return guide.current.write(role, content.text);
     parts.current[role] = content;
     if (role === NOTES)
       setWritten((now) => ({ ...now, notes: textAt(content, ["text"]) }));
@@ -348,8 +364,9 @@ export function OwnerProvider({
 
   const addMissing: Owner["addMissing"] = ({ add, ...tool }) =>
     void act("add", async () => {
-      if (add) {
-        await addWorkBlock(candidate, work.id, add.definition, add.type);
+      if (add.length) {
+        for (const role of add)
+          await saveWorkPart(candidate, work.id, role, {});
         setTouched("work");
         behind.current = true;
         const loose = loosePictures(work);
@@ -406,7 +423,7 @@ export function OwnerProvider({
       const now = await fetchWork(work.id, undefined, true);
       if (!now) throw new Error("Illarin could not read this work.");
       const found = partsIn(now, tool).map((one) => {
-        const content = parts.current[one.id] ?? one.content;
+        const content = heldPart(one.id) ?? one.content;
         parts.current[one.id] = content;
         return { ...one, content };
       });
@@ -447,9 +464,10 @@ export function OwnerProvider({
         action: { label: "Undo", onClick: () => writePart(part, before) },
       });
     },
+    guide,
     writePart,
     writeText: ({ part, path }, text) => {
-      const now = parts.current[part];
+      const now = heldPart(part);
       const next = now && withText(now, path, text);
       if (!next || next === now) return false;
       writePart(part, next);

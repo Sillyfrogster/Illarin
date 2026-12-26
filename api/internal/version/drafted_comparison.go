@@ -2,9 +2,7 @@ package version
 
 import (
 	"context"
-	"encoding/json"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
@@ -20,14 +18,11 @@ func (s *Service) CompareDraftedChanges(ctx context.Context, ownerID, workID uui
 	if _, err := candidate.Lock(ctx, tx, ownerID, workID); err != nil {
 		return nil, err
 	}
-	later, err := readComparisonVersion(ctx, tx, workID)
+	later, err := readForOwner(ctx, tx, workID, work.ReadDraft)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `set local search_path = work_public, public`); err != nil {
-		return nil, err
-	}
-	earlier, err := readComparisonVersion(ctx, tx, workID)
+	earlier, err := readForOwner(ctx, tx, workID, work.ReadShown)
 	if err != nil {
 		return nil, err
 	}
@@ -49,26 +44,15 @@ func (s *Service) CompareDraftedChanges(ctx context.Context, ownerID, workID uui
 	return groups, nil
 }
 
-func readComparisonVersion(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (work.FullVersion, error) {
-	var version work.FullVersion
-	var metadata, preserved []byte
-	err := tx.QueryRow(ctx, `select type, coalesce(original_format, ''), original_file_id, to_jsonb(w),
-		coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'owner_type', p.owner_type,
-		'owner_id', p.owner_id, 'namespace', p.namespace, 'payload', p.payload::text))
-		from work_preserved_data p where p.work_id = w.id), '[]'::jsonb)
-		from works w where id = $1`, workID).Scan(&version.Type, &version.OriginalFormat, &version.OriginalFileID, &metadata, &preserved)
+func readForOwner(
+	ctx context.Context,
+	tx pgx.Tx,
+	workID uuid.UUID,
+	read func(context.Context, pgx.Tx, uuid.UUID) (work.FullVersion, error),
+) (work.FullVersion, error) {
+	version, err := read(ctx, tx, workID)
 	if err != nil {
 		return version, err
 	}
-	if err := json.Unmarshal(metadata, &version.Metadata); err != nil {
-		return version, err
-	}
-	if err := json.Unmarshal(preserved, &version.Preserved); err != nil {
-		return version, err
-	}
-	version.Blocks, err = block.Read(ctx, tx, workID)
-	if err != nil {
-		return version, err
-	}
-	return version, private.RestorePromptFragments(ctx, tx, workID, version.Blocks)
+	return version, private.RestorePrompts(ctx, tx, version.ID, version.Blocks)
 }

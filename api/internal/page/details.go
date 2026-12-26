@@ -15,7 +15,8 @@ import (
 
 const (
 	MaxNameRunes = 200
-	MaxLookBytes = 64 << 10
+	// an extension's whole README is kept in its look
+	MaxLookBytes = 2 << 20
 )
 
 var (
@@ -75,10 +76,13 @@ func (s *Service) SetDetails(ctx context.Context, in Details, candidate *work.Ca
 		return ErrRatingUnanswerable
 	}
 	if _, err := tx.Exec(ctx, `
-		update works set name = $2, blurb = $3,
-		       is_nsfw = case when adult_by_staff then is_nsfw else $4 end,
-		       tags = coalesce($5::text[], tags), look = coalesce($6::jsonb, look), updated_at = now()
-		 where id = $1
+		with touched as (
+			update works set updated_at = now() where id = $1 returning id, adult_by_staff
+		)
+		update work_versions draft set name = $2, blurb = $3,
+		       is_nsfw = case when touched.adult_by_staff then draft.is_nsfw else $4 end,
+		       tags = coalesce($5::text[], draft.tags), look = coalesce($6::jsonb, draft.look)
+		  from touched where draft.work_id = touched.id and draft.number is null
 	`, in.WorkID, name, in.Blurb, in.IsNSFW, tags, in.Look); err != nil {
 		return fmt.Errorf("save work header: %w", err)
 	}

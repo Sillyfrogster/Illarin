@@ -65,12 +65,12 @@ func PublishPrivatePromptPreset(
 ) string {
 	t.Helper()
 	started := StartPreset(t, router, session, "lumiverse")
-	core := EditableBlock(BlockNamed(t, started.Blocks, "preset_core"))
-	core.Elements[0].Content = json.RawMessage(
-		`{"groups":[],"fragments":[{"name":"Private instructions","role":"system","text":"` +
-			privateText + `","private":true,"enabled":true}]}`)
-	core.AllowedApps = &[]string{"lumiverse"}
-	if got := SaveBlock(t, router, session, started.ID, started.Blocks[0].ID, core); got.Code != http.StatusOK {
+	if got := SavePartWith(t, router, session, started.ID, "prompt_fragments", PartSave{
+		Content: json.RawMessage(
+			`{"groups":[],"fragments":[{"name":"Private instructions","role":"system","text":"` +
+				privateText + `","private":true,"enabled":true}]}`),
+		AllowedApps: &[]string{"lumiverse"},
+	}); got.Code != http.StatusOK {
 		t.Fatalf("save private prompt status = %d, want 200: %s", got.Code, got.Body.String())
 	}
 	if got := SaveDetails(
@@ -103,10 +103,10 @@ func PublishTwoPromptPreset(
 ) StartedWork {
 	t.Helper()
 	started := StartPreset(t, router, session, "lumiverse")
-	core := EditableBlock(BlockNamed(t, started.Blocks, "preset_core"))
-	core.Elements[0].Content = PrivatePresetPrompts(publicID, privateID, publicText, privateText)
-	core.AllowedApps = &[]string{"lumiverse"}
-	if got := SaveBlock(t, router, session, started.ID, started.Blocks[0].ID, core); got.Code != http.StatusOK {
+	if got := SavePartWith(t, router, session, started.ID, "prompt_fragments", PartSave{
+		Content:     PrivatePresetPrompts(publicID, privateID, publicText, privateText),
+		AllowedApps: &[]string{"lumiverse"},
+	}); got.Code != http.StatusOK {
 		t.Fatalf("save the private prompts: %d %s", got.Code, got.Body.String())
 	}
 	if got := SaveDetails(t, router, session, started.ID,
@@ -158,14 +158,13 @@ func AcceptReplacementPreview(t *testing.T, r *gin.Engine, session *http.Cookie,
 	}
 }
 
-// MakeEveryFragmentPrivate marks every prompt in a prompt list private to the given apps
-func MakeEveryFragmentPrivate(t *testing.T, body SaveBlockBody, apps []string) SaveBlockBody {
+func MakeEveryFragmentPrivate(t *testing.T, content json.RawMessage, apps []string) PartSave {
 	t.Helper()
 	var list struct {
 		Groups    []json.RawMessage            `json:"groups"`
 		Fragments []map[string]json.RawMessage `json:"fragments"`
 	}
-	if err := json.Unmarshal(body.Elements[0].Content, &list); err != nil {
+	if err := json.Unmarshal(content, &list); err != nil {
 		t.Fatalf("read the prompt list to make private: %v", err)
 	}
 	for index := range list.Fragments {
@@ -175,9 +174,7 @@ func MakeEveryFragmentPrivate(t *testing.T, body SaveBlockBody, apps []string) S
 	if err != nil {
 		t.Fatalf("write the private prompt list: %v", err)
 	}
-	body.Elements[0].Content = encoded
-	body.AllowedApps = &apps
-	return body
+	return PartSave{Content: encoded, AllowedApps: &apps}
 }
 
 // NeverMatchesModule is a format that recognises no file

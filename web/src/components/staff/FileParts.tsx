@@ -5,8 +5,8 @@ import { ChevronRight, Lock } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { readFile, type WorkFile } from "@/lib/api/staff";
-
 import { cn, focusRing } from "@/lib/cn";
+import { readKept } from "@/lib/page-theme";
 import { Find, Waiting } from "./parts";
 
 type Piece = { name: string; text: string; locked?: boolean };
@@ -30,6 +30,18 @@ const CALLED: Record<string, string> = {
   sampler_settings: "Settings",
   theme_tokens: "Colors",
 };
+
+// what a person would read first; the rest follow
+const FIRST = [
+  "description",
+  "personality",
+  "scenario",
+  "greetings",
+  "example_dialogue",
+  "lorebook_entries",
+  "prompt_fragments",
+];
+const placeOf = (role: string) => (FIRST.indexOf(role) + 1 || 99) - 1;
 
 const words = (value: unknown): string => {
   if (typeof value === "string") return value;
@@ -63,26 +75,34 @@ function pieceOf(value: unknown, at: number): Piece {
   };
 }
 
+const piecesOf = (content: object): Piece[] =>
+  Object.entries(content).flatMap(([key, value]) => {
+    if (SKIP.has(key)) return [];
+    if (Array.isArray(value)) return value.map(pieceOf);
+    const text = words(value);
+    return text ? [{ name: "", text }] : [];
+  });
+
 function partsOf(work: WorkFile): Part[] {
-  return work.blocks.flatMap((block) =>
-    block.elements
-      .filter((one) => !one.isEmpty)
-      .map((one) => {
-        const content = one.content as unknown as Record<string, unknown>;
-        const pieces = Object.entries(content).flatMap(([key, value]) => {
-          if (SKIP.has(key)) return [];
-          if (Array.isArray(value)) return value.map(pieceOf);
-          const text = words(value);
-          return text ? [{ name: "", text }] : [];
-        });
-        return {
-          name: CALLED[one.role ?? ""] || one.label || block.title || "Text",
-          pieces,
-          unseen: block.hidden,
-        };
-      })
-      .filter((part) => part.pieces.length),
-  );
+  const parts = Object.entries(work.parts)
+    .filter(([, one]) => !one.isEmpty)
+    .sort(([a], [b]) => placeOf(a) - placeOf(b))
+    .map(([role, one]) => ({
+      name: CALLED[role] || one.label || "Text",
+      pieces: piecesOf(one.content),
+      unseen: one.hidden,
+    }));
+  const { added, hidden } = readKept(work.look);
+  const written = added.map((one) => {
+    const said =
+      one.kind === "quote" ? one.line : one.kind === "text" ? one.text : "";
+    return {
+      name: ("title" in one && one.title) || "Added to the page",
+      pieces: said ? [{ name: "", text: said }] : [],
+      unseen: hidden.includes(one.id),
+    };
+  });
+  return [...parts, ...written].filter((part) => part.pieces.length);
 }
 
 export function FileParts({ id }: { id: string }) {

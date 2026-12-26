@@ -108,9 +108,7 @@ func (s *Service) PublicProfile(ctx context.Context, handle string) (PublicProfi
 		       coalesce(profile.contact_email, ''), coalesce(profile.status, ''), profile.banner_tint,
 		       avatar.id, avatar.width, avatar.height,
 		       banner.id, banner.width, banner.height,
-		       (select count(*) from works
-		         where owner_id = account.id and lifecycle = 'published' and visibility = 'listed'
-		           and deleted_at is null and taken_down_at is null),
+		       (select count(*) from listed_works where owner_id = account.id),
 		       array(select work_id from profile_featured_works
 		              where user_id = account.id order by position),
 		       (select coalesce(jsonb_object_agg(work_id, review), '{}') from profile_recommendations

@@ -2,21 +2,15 @@ package private
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-)
-
-const (
-	promptOwnerType = "prompt_fragment"
-	promptPayload   = "prompt_fragment_text"
 )
 
 var ErrPolicyRequired = errors.New("choose at least one allowed app before making a prompt private")
@@ -152,30 +146,15 @@ func promptTextBySourceKey(
 	sourceKey string,
 ) (string, bool, error) {
 	rows, err := tx.Query(ctx, `
-		select payload
-		  from private_prompts
-		 where work_id = $1 and owner_type = $2 and payload_type = $3 and source_key = $4
+		select text from work_private_prompts
+		 where version_id = draft_of($1) and source_key = $2
 		 for update
-	`, workID, promptOwnerType, promptPayload, sourceKey)
+	`, workID, sourceKey)
 	if err != nil {
 		return "", false, fmt.Errorf("read existing private prompt: %w", err)
 	}
-	defer rows.Close()
-	var texts []string
-	for rows.Next() {
-		var payload []byte
-		if err := rows.Scan(&payload); err != nil {
-			return "", false, fmt.Errorf("read existing private prompt: %w", err)
-		}
-		var item struct {
-			Text string `json:"text"`
-		}
-		if err := json.Unmarshal(payload, &item); err != nil {
-			return "", false, fmt.Errorf("decode existing private prompt: %w", err)
-		}
-		texts = append(texts, item.Text)
-	}
-	if err := rows.Err(); err != nil {
+	texts, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
 		return "", false, fmt.Errorf("read existing private prompt: %w", err)
 	}
 	if len(texts) > 1 {
@@ -257,7 +236,7 @@ func SyncPromptFragments(
 	}
 
 	if len(privateValues) == 0 {
-		if _, err := tx.Exec(ctx, `delete from private_prompts where work_id = $1`, workID); err != nil {
+		if _, err := tx.Exec(ctx, `delete from work_private_prompts where version_id = draft_of($1)`, workID); err != nil {
 			return fmt.Errorf("remove private prompts: %w", err)
 		}
 		if _, err := tx.Exec(ctx, `delete from private_prompt_apps where work_id = $1`, workID); err != nil {
@@ -300,33 +279,23 @@ func replacePromptPayloads(
 	values map[uuid.UUID]promptValue,
 ) error {
 	for id, value := range values {
-		payload, err := json.Marshal(map[string]string{"text": value.text})
-		if err != nil {
-			return fmt.Errorf("encode private prompt: %w", err)
-		}
-		digest := sha256.Sum256([]byte(value.text))
-		var sourceKey any
+		var sourceKey *string
 		if value.sourceKey != "" {
-			sourceKey = value.sourceKey
+			sourceKey = &value.sourceKey
 		}
 		if _, err := tx.Exec(ctx, `
-			insert into private_prompts (
-				work_id, owner_type, owner_id, payload_type, payload, source_key, digest
-			) values ($1, $2, $3, $4, $5, $6, $7)
-			on conflict (work_id, owner_type, owner_id) do update
-			set payload = excluded.payload,
-				payload_type = excluded.payload_type,
-				source_key = case when $8 then excluded.source_key else private_prompts.source_key end,
-				digest = excluded.digest
-		`, workID, promptOwnerType, id, promptPayload, payload, sourceKey, digest[:],
-			value.replaceSourceKey); err != nil {
+			insert into work_private_prompts (version_id, prompt_id, text, source_key)
+			values (draft_of($1), $2, $3, $4)
+			on conflict (version_id, prompt_id) do update
+			set text = excluded.text,
+				source_key = case when $5 then excluded.source_key else work_private_prompts.source_key end
+		`, workID, id, value.text, sourceKey, value.replaceSourceKey); err != nil {
 			return fmt.Errorf("save private prompt: %w", err)
 		}
 	}
 	if _, err := tx.Exec(ctx, `
-		delete from private_prompts
-		 where work_id = $1 and owner_type = $2 and not (owner_id = any($3::uuid[]))
-	`, workID, promptOwnerType, promptIDs(values)); err != nil {
+		delete from work_private_prompts where version_id = draft_of($1) and prompt_id <> all($2::uuid[])
+	`, workID, promptIDs(values)); err != nil {
 		return fmt.Errorf("remove prompts made public: %w", err)
 	}
 	return nil
@@ -361,68 +330,44 @@ func policy(ctx context.Context, tx pgx.Tx, workID uuid.UUID, supplied *[]string
 	return apps, rows.Err()
 }
 
-func RestorePromptFragments(ctx context.Context, q interface {
-	Query(context.Context, string, ...any) (pgx.Rows, error)
-}, workID uuid.UUID, blocks []block.Block) error {
-	return restorePromptFragments(ctx, q, workID, blocks, "private_prompts")
+// RestorePrompts puts the text of a version's private prompts back into its blocks
+func RestorePrompts(ctx context.Context, q db.DBTX, versionID uuid.UUID, blocks []block.Block) error {
+	return restorePrompts(ctx, q, "$1", versionID, blocks)
 }
 
-func restorePromptFragments(ctx context.Context, q interface {
-	Query(context.Context, string, ...any) (pgx.Rows, error)
-}, workID uuid.UUID, blocks []block.Block, table string) error {
-	rows, err := q.Query(ctx, `
-		select owner_id, payload from `+table+`
-		 where work_id = $1 and owner_type = $2 and payload_type = $3
-	`, workID, promptOwnerType, promptPayload)
+func RestoreDraftPrompts(ctx context.Context, q db.DBTX, workID uuid.UUID, blocks []block.Block) error {
+	return restorePrompts(ctx, q, "draft_of($1)", workID, blocks)
+}
+
+func restorePrompts(ctx context.Context, q db.DBTX, find string, of uuid.UUID, blocks []block.Block) error {
+	rows, err := q.Query(ctx, `select prompt_id, text from work_private_prompts where version_id = `+find, of)
 	if err != nil {
 		return fmt.Errorf("read private prompts: %w", err)
 	}
-	defer rows.Close()
 	texts := map[uuid.UUID]string{}
-	for rows.Next() {
-		var id uuid.UUID
-		var payload []byte
-		if err := rows.Scan(&id, &payload); err != nil {
-			return fmt.Errorf("read private prompt: %w", err)
-		}
-		var item struct {
-			Text string `json:"text"`
-		}
-		if err := json.Unmarshal(payload, &item); err != nil {
-			return fmt.Errorf("decode private prompt: %w", err)
-		}
-		texts[id] = item.Text
-	}
-	if err := rows.Err(); err != nil {
+	var id uuid.UUID
+	var text string
+	if _, err := pgx.ForEachRow(rows, []any{&id, &text}, func() error {
+		texts[id] = text
+		return nil
+	}); err != nil {
 		return fmt.Errorf("read private prompts: %w", err)
 	}
-	for blockIndex := range blocks {
-		for elementIndex := range blocks[blockIndex].Elements {
-			element := &blocks[blockIndex].Elements[elementIndex]
-			list, ok := element.Content.(block.PromptList)
-			if !ok {
-				continue
-			}
-			for itemIndex := range list.Fragments {
-				fragment := &list.Fragments[itemIndex]
-				if !fragment.Private {
-					continue
-				}
-				text, found := texts[fragment.ID]
-				if !found {
-					return fmt.Errorf("private prompt %s has no payload", fragment.ID)
-				}
-				fragment.Text = text
-			}
-			element.Content = list
+	var missing error
+	forEachFragment(blocks, func(fragment *block.PromptFragment) {
+		if !fragment.Private {
+			return
 		}
-	}
-	return nil
+		held, found := texts[fragment.ID]
+		if !found {
+			missing = fmt.Errorf("private prompt %s has no text", fragment.ID)
+		}
+		fragment.Text = held
+	})
+	return missing
 }
 
-func Apps(ctx context.Context, q interface {
-	Query(context.Context, string, ...any) (pgx.Rows, error)
-}, workID uuid.UUID) ([]string, error) {
+func Apps(ctx context.Context, q db.DBTX, workID uuid.UUID) ([]string, error) {
 	rows, err := q.Query(ctx, `select app from private_prompt_apps where work_id = $1 order by app`, workID)
 	if err != nil {
 		return nil, fmt.Errorf("read allowed apps: %w", err)

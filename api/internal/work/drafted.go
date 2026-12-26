@@ -12,9 +12,9 @@ import (
 	"strings"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type versionDigest struct {
@@ -22,38 +22,18 @@ type versionDigest struct {
 	whole   string
 }
 
-func (s *Service) publishedDigest(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (versionDigest, error) {
-	if _, err := tx.Exec(ctx, `set local search_path = work_public, public`); err != nil {
-		return versionDigest{}, err
-	}
-	measured, err := s.workDigest(ctx, tx, workID)
-	if _, reset := tx.Exec(ctx, `set local search_path = public`); reset != nil {
-		return versionDigest{}, reset
-	}
-	return measured, err
-}
-
-func (s *Service) workDigest(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (versionDigest, error) {
-	content, err := s.contentFingerprint(ctx, tx, workID)
+func (s *Service) workDigest(ctx context.Context, tx pgx.Tx, version FullVersion) (versionDigest, error) {
+	content, err := s.contentFingerprint(ctx, tx, version)
 	if err != nil {
 		return versionDigest{}, err
 	}
 	whole := sha256.New()
 	fmt.Fprintf(whole, "content\x00%s\n", content)
-	if err := digestDetails(ctx, tx, workID, whole); err != nil {
+	if err := digestDetails(ctx, tx, version, whole); err != nil {
 		return versionDigest{}, err
 	}
-	blocks, err := block.Read(ctx, tx, workID)
-	if err != nil {
-		return versionDigest{}, err
-	}
-	for _, holder := range blocks {
-		var title string
-		if holder.Title != nil {
-			title = *holder.Title
-		}
-		fmt.Fprintf(whole, "page\x00%s\x00%s\x00%t\x00%s\x00%s\n",
-			holder.Definition, title, holder.Hidden, holder.Layout, holder.Width)
+	for _, holder := range version.Blocks {
+		fmt.Fprintf(whole, "page\x00%s\x00%t\n", holder.Definition, holder.Hidden)
 		for _, element := range holder.Elements {
 			if element.Content == nil || element.Content.Empty() {
 				continue
@@ -74,32 +54,35 @@ func (s *Service) workDigest(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (
 				}
 				fmt.Fprintf(whole, "notes\x00%s\n", notes)
 			}
-			fmt.Fprintf(whole, "display\x00%s\x00%s\x00%s\x00%s\n", element.Type, element.Role, element.Slot, options)
+			fmt.Fprintf(whole, "display\x00%s\x00%s\x00%s\n", element.Type, element.Role, options)
 		}
 	}
 	return versionDigest{content: content, whole: hex.EncodeToString(whole.Sum(nil))}, nil
 }
 
-func digestDetails(ctx context.Context, tx pgx.Tx, workID uuid.UUID, into hash.Hash) error {
-	var name, blurb string
-	var tags []string
-	var isNSFW *bool
-	var cover pgtype.UUID
+func digestDetails(ctx context.Context, tx pgx.Tx, version FullVersion, into hash.Hash) error {
+	about := version.Metadata
+	var cover *uuid.UUID
 	var look string
+	var adultByStaff bool
 	err := tx.QueryRow(ctx, `
-		select name, blurb, tags, is_nsfw or adult_by_staff, look::text,
-		       (select blob_id from work_media where id = works.cover_media_id)
-		  from works where id = $1
-	`, workID).Scan(&name, &blurb, &tags, &isNSFW, &look, &cover)
+		select version.look::text, work.adult_by_staff,
+		       (select blob_id from work_media where id = version.cover_media_id)
+		  from work_versions version join works work on work.id = version.work_id
+		 where version.id = $1
+	`, version.ID).Scan(&look, &adultByStaff, &cover)
 	if err != nil {
 		return fmt.Errorf("read the details to compare: %w", err)
 	}
 	nsfw := "unanswered"
-	if isNSFW != nil {
-		nsfw = strconv.FormatBool(*isNSFW)
+	if adultByStaff || about.IsNSFW != nil {
+		nsfw = strconv.FormatBool(adultByStaff || *about.IsNSFW)
+	}
+	if cover == nil {
+		cover = &uuid.Nil
 	}
 	fmt.Fprintf(into, "catalog\x00%s\x00%s\x00%s\x00%s\x00%s\x00%s\n",
-		name, blurb, strings.Join(tags, "\x00"), nsfw, uuidFromPgtype(cover), look)
+		about.Name, about.Blurb, strings.Join(about.Tags, "\x00"), nsfw, cover, look)
 	return nil
 }
 
@@ -116,14 +99,20 @@ type Drafted struct {
 }
 
 func (s *Service) DraftedChanges(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (Drafted, error) {
-	published, err := s.publishedDigest(ctx, tx, workID)
-	if err != nil {
-		return Drafted{}, err
+	digests := make([]versionDigest, 2)
+	for i, read := range []func(context.Context, pgx.Tx, uuid.UUID) (FullVersion, error){ReadShown, ReadDraft} {
+		version, err := read(ctx, tx, workID)
+		if err != nil {
+			return Drafted{}, err
+		}
+		if err := private.RestorePrompts(ctx, tx, version.ID, version.Blocks); err != nil {
+			return Drafted{}, err
+		}
+		if digests[i], err = s.workDigest(ctx, tx, version); err != nil {
+			return Drafted{}, err
+		}
 	}
-	reviewed, err := s.workDigest(ctx, tx, workID)
-	if err != nil {
-		return Drafted{}, err
-	}
+	published, reviewed := digests[0], digests[1]
 	return Drafted{
 		Any:     reviewed.whole != published.whole,
 		Content: reviewed.content != published.content,

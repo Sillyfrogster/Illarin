@@ -26,9 +26,9 @@ func TestUnpublishedEditsStayPrivate(t *testing.T) {
 		t.Fatalf("save private header: %d %s", got.Code, got.Body.String())
 	}
 	owner := apitest.FetchStartedWork(t, router, session, id)
-	core := apitest.EditableBlock(apitest.BlockNamed(t, owner.Blocks, "character_core"))
-	core.Elements[0].Content = json.RawMessage(`{"text":"Unpublished description"}`)
-	if got := apitest.SaveBlock(t, router, session, id, apitest.BlockNamed(t, owner.Blocks, "character_core").ID, core); got.Code != http.StatusOK {
+	core := apitest.PartSave{Content: owner.Parts["description"].Content}
+	core.Content = json.RawMessage(`{"text":"Unpublished description"}`)
+	if got := apitest.SavePartWith(t, router, session, id, "description", core); got.Code != http.StatusOK {
 		t.Fatalf("save private block: %d %s", got.Code, got.Body.String())
 	}
 	public := apitest.Send(t, router, httptest.NewRequest(http.MethodGet, "/v1/works/"+id, nil))
@@ -97,9 +97,9 @@ func TestSendUsesPublishedPrompts(t *testing.T) {
 	router, session, works, pool := harness.NewVerifiedUploadRouterWithPool(t, apitest.Registry(t))
 	id := apitest.PublishPrivatePromptPreset(t, router, session, "Recorded preset", "Recorded secret")
 	owner := apitest.FetchStartedWork(t, router, session, id)
-	core := apitest.EditableBlock(apitest.BlockNamed(t, owner.Blocks, "preset_core"))
-	core.Elements[0].Content = json.RawMessage(strings.ReplaceAll(string(core.Elements[0].Content), "Recorded secret", "Unpublished secret"))
-	if got := apitest.SaveBlock(t, router, session, id, apitest.BlockNamed(t, owner.Blocks, "preset_core").ID, core); got.Code != http.StatusOK {
+	core := apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
+	core.Content = json.RawMessage(strings.ReplaceAll(string(core.Content), "Recorded secret", "Unpublished secret"))
+	if got := apitest.SavePartWith(t, router, session, id, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("save private private text: %d %s", got.Code, got.Body.String())
 	}
 	exported, err := download.NewService(pool, works).OpenExportForSend(t.Context(), uuid.MustParse(id), uuid.New(), "preset_lumiverse")
@@ -109,8 +109,8 @@ func TestSendUsesPublishedPrompts(t *testing.T) {
 	if strings.Contains(string(exported.Body), "Unpublished secret") || !strings.Contains(string(exported.Body), "Recorded secret") {
 		t.Fatal("linked send did not use the recorded private prompt")
 	}
-	core.Elements[0].Content = json.RawMessage(`{"groups":[],"fragments":[{"name":"Replacement","role":"system","text":"New private prompt","enabled":true}]}`)
-	if got := apitest.SaveBlock(t, router, session, id, apitest.BlockNamed(t, owner.Blocks, "preset_core").ID, core); got.Code != http.StatusOK {
+	core.Content = json.RawMessage(`{"groups":[],"fragments":[{"name":"Replacement","role":"system","text":"New private prompt","enabled":true}]}`)
+	if got := apitest.SavePartWith(t, router, session, id, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("replace the private drafted-changes prompt: %d %s", got.Code, got.Body.String())
 	}
 	for _, target := range []string{"preset_lumiverse", "preset_sillytavern"} {

@@ -1,4 +1,4 @@
-import type { ImageSetContent, WorkDetail, WorkElement } from "@/lib/api/query";
+import type { ImageSetContent, WorkDetail, WorkPart } from "@/lib/api/query";
 import type { Focus } from "./cover-focus";
 import type { Tone } from "./dress";
 import type { Dyes } from "./dyes";
@@ -31,18 +31,9 @@ export type Script = {
   affects?: string[];
 };
 
-export function element(
-  work: WorkDetail,
-  role: string,
-): WorkElement | undefined {
-  for (const block of work.blocks) {
-    if (block.hidden) continue;
-    const found = block.elements.find(
-      (one) => one.role === role && !one.isEmpty,
-    );
-    if (found) return found;
-  }
-  return undefined;
+export function element(work: WorkDetail, role: string): WorkPart | undefined {
+  const part = work.parts[role];
+  return part && !part.hidden && !part.isEmpty ? part : undefined;
 }
 
 export function prose(work: WorkDetail, role: string): string {
@@ -319,8 +310,8 @@ const sameness = (one: WorkDetail["media"][number]) =>
 
 // an older work can have pictures and no gallery, and shows them all
 function inGallery(work: WorkDetail): WorkDetail["media"] {
-  const sets = work.blocks.flatMap((block) =>
-    block.elements.filter((one) => one.type === "image_set"),
+  const sets = Object.values(work.parts).filter(
+    (one) => one.type === "image_set",
   );
   const media = work.media.filter((one) => one.role !== "notes");
   if (!sets.length) return media;

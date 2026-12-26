@@ -20,30 +20,6 @@ func (e WorkVisibilityRequestVisibility) Valid() bool {
 	}
 }
 
-type AddableBlock struct {
-	Choices    []AddableBlockChoice `json:"choices"`
-	Definition string               `json:"definition"`
-	Group      AddableBlockGroup    `json:"group"`
-	GroupTitle string               `json:"groupTitle"`
-	Repeatable bool                 `json:"repeatable"`
-	Summary    string               `json:"summary"`
-	Title      string               `json:"title"`
-}
-
-type AddableBlockGroup string
-
-const (
-	AddableBlockGroupFile   AddableBlockGroup = "file"
-	AddableBlockGroupOther  AddableBlockGroup = "other"
-	AddableBlockGroupReader AddableBlockGroup = "reader"
-	AddableBlockGroupWork   AddableBlockGroup = "work"
-)
-
-type AddableBlockChoice struct {
-	Label string            `json:"label"`
-	Type  block.ElementType `json:"type"`
-}
-
 type AppName struct {
 	Id    string `json:"id"`
 	Label string `json:"label"`
@@ -56,31 +32,32 @@ type AppFormat struct {
 }
 
 type WorkDetail struct {
-	AddableBlocks         *[]AddableBlock          `json:"addableBlocks,omitempty"`
-	AllowedApps           []AppName                `json:"allowedApps"`
-	AppFormats            []AppFormat              `json:"appFormats"`
-	Blocks                []block.WorkBlock        `json:"blocks"`
-	Blurb                 string                   `json:"blurb"`
-	CreatedAt             time.Time                `json:"createdAt"`
-	Creator               string                   `json:"creator"`
-	Visibility            WorkDetailVisibility     `json:"visibility"`
-	Downloads             []DownloadFormat         `json:"downloads"`
-	EligibleApps          []AppName                `json:"eligibleApps"`
-	Look                  json.RawMessage          `json:"look" tstype:"{ [key: string]: unknown }"`
-	ExtensionDependencies []ExtensionDependency    `json:"extensionDependencies"`
-	Id                    uuid.UUID                `json:"id"`
-	Identifier            *string                  `json:"identifier,omitempty"`
-	InstalledAppVersions  []string                 `json:"installedAppVersions"`
-	IsNsfw                *bool                    `json:"isNsfw" tstype:"boolean | null,required"`
-	AdultByStaff          bool                     `json:"adultByStaff,omitempty"`
-	IsOwner               bool                     `json:"isOwner"`
-	Type                  WorkDetailType           `json:"type"`
-	LatestVersion         *RecordedVersion         `json:"latestVersion,omitempty"`
-	Lifecycle             WorkDetailLifecycle      `json:"lifecycle"`
-	HasPrivatePrompts     bool                     `json:"hasPrivatePrompts"`
-	Media                 []WorkImage              `json:"media"`
-	Name                  string                   `json:"name"`
-	Original              *OriginalUpload          `json:"original" tstype:"OriginalUpload | null,required"`
+	AllowedApps           []AppName                 `json:"allowedApps"`
+	AppFormats            []AppFormat               `json:"appFormats"`
+	Blurb                 string                    `json:"blurb"`
+	CreatedAt             time.Time                 `json:"createdAt"`
+	Creator               string                    `json:"creator"`
+	Visibility            WorkDetailVisibility      `json:"visibility"`
+	Downloads             []DownloadFormat          `json:"downloads"`
+	EligibleApps          []AppName                 `json:"eligibleApps"`
+	Look                  json.RawMessage           `json:"look" tstype:"{ [key: string]: unknown }"`
+	ExtensionDependencies []ExtensionDependency     `json:"extensionDependencies"`
+	Id                    uuid.UUID                 `json:"id"`
+	Identifier            *string                   `json:"identifier,omitempty"`
+	InstalledAppVersions  []string                  `json:"installedAppVersions"`
+	IsNsfw                *bool                     `json:"isNsfw" tstype:"boolean | null,required"`
+	AdultByStaff          bool                      `json:"adultByStaff,omitempty"`
+	IsOwner               bool                      `json:"isOwner"`
+	Type                  WorkDetailType            `json:"type"`
+	LatestVersion         *RecordedVersion          `json:"latestVersion,omitempty"`
+	Lifecycle             WorkDetailLifecycle       `json:"lifecycle"`
+	HasPrivatePrompts     bool                      `json:"hasPrivatePrompts"`
+	Media                 []WorkImage               `json:"media"`
+	Name                  string                    `json:"name"`
+	Original              *OriginalUpload           `json:"original" tstype:"OriginalUpload | null,required"`
+	Parts                 map[string]block.WorkPart `json:"parts"`
+	// MissingParts is what the owner can still add
+	MissingParts          *[]string                `json:"missingParts,omitempty"`
 	Preview               *string                  `json:"preview" tstype:"string | null,required"`
 	Readiness             *[]ReadinessItem         `json:"readiness,omitempty"`
 	ReaderApp             *string                  `json:"readerApp" tstype:"string | null,required"`

@@ -19,11 +19,6 @@ func registerAliases(routes api.Routes, h *Handlers) {
 	routes.Handle(http.MethodPost, "/v1/works/:id/revisions", d.Upload, h.AddWorkOriginalFile)
 	routes.Handle(http.MethodPost, "/v1/works/:id/revisions/:operationId/accept", d.JSON, h.AcceptWorkOriginalFile)
 	routes.Handle(http.MethodDelete, "/v1/works/:id/revisions/:operationId", d.JSON, h.CancelWorkOriginalFile)
-	for _, was := range []string{"/v1/assets/:id/vault", "/v1/works/:id/vault", "/v1/works/:id/found-images"} {
-		routes.Handle(http.MethodGet, was, d.JSON, h.ListShelf)
-		routes.Handle(http.MethodDelete, was+"/:pieceId", d.JSON, h.LetGoOfShelfPiece)
-		routes.Handle(http.MethodPost, was+"/:pieceId/place", d.JSON, h.PlaceShelfPiece)
-	}
 	routes.Handle(http.MethodGet, "/v1/ingests/:id", d.JSON, h.GetUpload)
 }
 

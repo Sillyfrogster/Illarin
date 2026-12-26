@@ -28,7 +28,7 @@ const (
 	  left join profile_media avatar on avatar.id = profile.avatar_media_id and avatar.blob_id is not null
 	  left join users passer on passer.id = one.passed_by
 	  left join users closer on closer.id = one.closed_by
-	  left join work_public.works work on work.id = one.work_id
+	  left join shown_works work on work.id = one.work_id
 	  left join users creator on creator.id = work.owner_id
 	  cross join lateral (
 	  	select count(*)::int as many, coalesce(bool_or(harm), false) as urgent,
@@ -136,7 +136,7 @@ func (s *Service) Case(ctx context.Context, reader api.Account, id uuid.UUID) (C
 		select coalesce(sender.username, ''), report.created_at, report.reason, report.note, report.original, `+workColumns+`
 		  from reports report
 		  left join users sender on sender.id = report.reporter_id
-		  left join work_public.works work on work.id::text = substring(report.original from '/a/([0-9a-f-]{36})')
+		  left join shown_works work on work.id::text = substring(report.original from '/a/([0-9a-f-]{36})')
 		       and work.lifecycle = 'published'
 		  left join users creator on creator.id = work.owner_id
 		 where report.case_id = $1 order by report.created_at desc
@@ -253,7 +253,7 @@ func (s *Service) settleCase(
 	var name string
 	err = tx.QueryRow(ctx, `
 		select one.account_id, one.work_id, coalesce(work.name, '') from cases one
-		  left join work_public.works work on work.id = one.work_id
+		  left join shown_works work on work.id = one.work_id
 		 where one.id = $1 and one.closed_at is null and ($2 = 'pass_on' or one.again_note is null) for update of one
 	`, id, action).Scan(&subject, &work, &name)
 	if errors.Is(err, pgx.ErrNoRows) {

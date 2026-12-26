@@ -20,16 +20,7 @@ type ExtensionPage struct {
 			Creator string `json:"creator"`
 		} `json:"assets"`
 	} `json:"extensionDependencies"`
-	Blocks []struct {
-		ID         string `json:"id"`
-		Definition string `json:"definition"`
-		Elements   []struct {
-			Role     string          `json:"role"`
-			Pinned   bool            `json:"pinned"`
-			FromFile bool            `json:"fromFile"`
-			Content  json.RawMessage `json:"content"`
-		} `json:"elements"`
-	} `json:"blocks"`
+	Parts map[string]StartedPart `json:"parts"`
 }
 
 func ReadExtensionPage(t *testing.T, r http.Handler, session *http.Cookie, workID string) ExtensionPage {

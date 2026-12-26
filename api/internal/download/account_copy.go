@@ -16,6 +16,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
+	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
@@ -26,14 +27,9 @@ type heldWork struct {
 }
 
 type copiedPage struct {
-	Work   json.RawMessage `json:"work"`
-	Blocks []copiedBlock   `json:"blocks"`
-}
-
-type copiedBlock struct {
-	Title    *string         `json:"title,omitempty"`
-	Hidden   bool            `json:"hidden,omitempty"`
-	Elements []block.Element `json:"elements"`
+	Work  json.RawMessage           `json:"work"`
+	Look  json.RawMessage           `json:"look"`
+	Parts map[string]block.WorkPart `json:"parts"`
 }
 
 // accountDetails leaves out password hashes, tokens and the two-step key
@@ -54,11 +50,11 @@ const accountDetails = `
 		'profileLinks', (select jsonb_agg(jsonb_build_object('label', label, 'url', url) order by position)
 			from public_profile_links where user_id = person.id),
 		'recommendations', (select jsonb_agg(jsonb_build_object('work', made.name, 'review', review, 'at', given.created_at) order by given.created_at)
-			from profile_recommendations given join works made on made.id = given.work_id where given.user_id = person.id),
+			from profile_recommendations given join shown_works made on made.id = given.work_id where given.user_id = person.id),
 		'followedCreators', (select jsonb_agg(jsonb_build_object('handle', creator.username, 'since', followed.created_at) order by followed.created_at)
 			from creator_follows followed join users creator on creator.id = followed.creator_id where followed.account_id = person.id),
 		'followedWorks', (select jsonb_agg(jsonb_build_object('name', made.name, 'state', followed.state, 'since', followed.set_at) order by followed.set_at)
-			from work_follows followed join works made on made.id = followed.work_id where followed.account_id = person.id),
+			from work_follows followed join shown_works made on made.id = followed.work_id where followed.account_id = person.id),
 		'reportsSent', (select jsonb_agg(jsonb_build_object('reason', reason, 'note', note, 'at', created_at) order by created_at)
 			from reports where reporter_id = person.id),
 		'notifications', (select jsonb_agg(jsonb_build_object('type', type, 'details', words, 'at', created_at, 'readAt', read_at) order by created_at)
@@ -74,7 +70,7 @@ const accountWorks = `
 	select id, jsonb_build_object('name', name, 'type', type, 'blurb', blurb, 'tags', tags, 'adult', is_nsfw,
 		'state', lifecycle, 'visibility', visibility, 'version', work_version, 'creditedAuthor', credited_author,
 		'nickname', nickname, 'createdAt', created_at, 'updatedAt', updated_at)
-	  from works where owner_id = $1
+	  from drafted_works where owner_id = $1
 	   and (deleted_at is null or deleted_at = (select closing_since from users where id = $1)) order by created_at, id`
 
 const profilePictures = `
@@ -83,7 +79,8 @@ const profilePictures = `
 	 where shown.user_id = $1 and picture.blob_id is not null`
 
 const workPictures = `
-	select id, blob_id from work_media where work_id = $1 and is_current and blob_id is not null order by created_at, id`
+	select media.id, media.blob_id from work_media media join work_version_media kept on kept.media_id = media.id
+	 where kept.version_id = draft_of($1) and media.blob_id is not null order by media.created_at, media.id`
 
 func (s *Service) WriteAccountCopy(ctx context.Context, owner uuid.UUID, out io.Writer) error {
 	archive := zip.NewWriter(out)
@@ -148,19 +145,20 @@ func (s *Service) putWork(ctx context.Context, archive *zip.Writer, owner uuid.U
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
-	subject, err := s.exportSubject(ctx, tx, held.id, &owner, true)
+	subject, err := s.exportSubject(ctx, tx, held.id, &owner, work.ReadShown, true)
 	if err != nil {
 		return nil, err
 	}
 	folder := "works/" + strings.TrimSuffix(format.Filename(subject.name, held.id.String()[:8], "", "."), ".") + "/"
 	missing := []string{}
-	if err := private.RestorePromptFragments(ctx, tx, held.id, subject.blocks); err != nil {
+	if err := private.RestorePrompts(ctx, tx, subject.version.ID, subject.blocks); err != nil {
 		missing = append(missing, folder+"the text of some private prompts")
 	}
-	page := copiedPage{Work: held.details, Blocks: make([]copiedBlock, len(subject.blocks))}
-	for i, one := range subject.blocks {
-		page.Blocks[i] = copiedBlock{Title: one.Title, Hidden: one.Hidden, Elements: one.Elements}
+	parts, err := block.ServeParts(subject.workType, subject.blocks)
+	if err != nil {
+		return nil, err
 	}
+	page := copiedPage{Work: held.details, Look: subject.version.Metadata.Look, Parts: parts}
 	if err := putJSON(archive, folder+"work.json", page); err != nil {
 		return nil, err
 	}

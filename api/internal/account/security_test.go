@@ -290,15 +290,20 @@ func seedOwnedWork(t *testing.T, pool *pgxpool.Pool, deleted bool) uuid.UUID {
 	t.Helper()
 	id := uuid.New()
 	if _, err := pool.Exec(context.Background(), `
-		insert into works (id, type, owner_id, name, lifecycle, visibility, deleted_at, recoverable_until)
-		select $1, 'character', id, 'A work', 'published', 'listed',
+		insert into works (id, type, owner_id, lifecycle, visibility, deleted_at, recoverable_until)
+		select $1, 'character', id, 'published', 'listed',
 		       case when $2 then now() - interval '1 day' end, case when $2 then now() + interval '29 days' end
 		  from users limit 1
 	`, id, deleted); err != nil {
 		t.Fatalf("seed work: %v", err)
 	}
-	if _, err := pool.Exec(context.Background(), `select record_work_version($1, true, '', '', null)`, id); err != nil {
-		t.Fatalf("record version: %v", err)
+	for _, sql := range []string{
+		`insert into work_versions (work_id, name) values ($1, 'A work')`,
+		`select publish_draft($1, null, null, null)`,
+	} {
+		if _, err := pool.Exec(context.Background(), sql, id); err != nil {
+			t.Fatalf("record version: %v", err)
+		}
 	}
 	return id
 }

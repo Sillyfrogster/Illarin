@@ -7,19 +7,14 @@ import (
 )
 
 type Handlers struct {
-	blocks *Service
+	parts *Service
 }
 
-func NewHandlers(blocks *Service) *Handlers {
-	return &Handlers{blocks: blocks}
+func NewHandlers(parts *Service) *Handlers {
+	return &Handlers{parts: parts}
 }
 
 func Register(routes api.Routes, h *Handlers) {
 	d := routes.Deadlines
-	routes.Handle(http.MethodPost, "/v1/works/:id/blocks", d.JSON, h.AddWorkBlock)
-	routes.Handle(http.MethodPut, "/v1/works/:id/blocks", d.JSON, h.ArrangeWorkBlocks)
-	routes.Handle(http.MethodDelete, "/v1/works/:id/blocks/:blockId", d.JSON, h.RemoveWorkBlock)
-	routes.Handle(http.MethodPut, "/v1/works/:id/blocks/:blockId", d.JSON, h.SaveWorkBlock)
-	routes.Handle(http.MethodPost, "/v1/works/:id/blocks/:blockId/move-and-remove", d.JSON, h.MoveWorkBlockContent)
-	registerAliases(routes, h)
+	routes.Handle(http.MethodPut, "/v1/works/:id/parts/:role", d.JSON, h.SavePart)
 }

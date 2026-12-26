@@ -76,6 +76,8 @@ export type Added =
       title: string;
       text: string;
       picture?: string;
+      // writing that came with the work, such as an extension's README
+      guide?: boolean;
     }
   | {
       id: string;
@@ -164,14 +166,34 @@ export const FIRST: PageTheme = {
   faces: {},
 };
 
+export type Guide = Extract<Added, { kind: "text" }>;
+export const isGuide = (one: Added): one is Guide =>
+  one.kind === "text" && Boolean(one.guide);
+
+// a character or lorebook has no guide of its own, so there each of these is a section like any other
+export const drawsGuide = (type: string) =>
+  type !== "character" && type !== "lorebook";
+
+// a page put back to a usual look keeps the writing that came with the work
+export function withGuide(look: PageTheme, from: PageTheme): PageTheme {
+  const added = from.added.filter(isGuide);
+  const ids = added.map((one) => one.id);
+  return {
+    ...look,
+    added: [...added, ...look.added.filter((one) => !ids.includes(one.id))],
+    hidden: [...look.hidden, ...from.hidden.filter((id) => ids.includes(id))],
+  };
+}
+
 // the creator's own order, with anything they have not placed where it usually goes
 export function sectionsOf(
   theme: PageTheme,
   built: { id: string; last?: boolean }[],
+  guided = false,
 ): string[] {
   const there = [
     ...built.filter((one) => !one.last),
-    ...theme.added,
+    ...theme.added.filter((one) => !guided || !isGuide(one)),
     ...built.filter((one) => one.last),
   ].map((one) => one.id);
   const placed = theme.order.filter((id) => there.includes(id));
@@ -270,7 +292,10 @@ export function startingTheme(asked: Asked, kept?: unknown): PageTheme {
     (one) =>
       LAYOUTS[one as Layout].toLowerCase().replace(/ /g, "-") === asked.layout,
   );
-  const look = wanted ? { ...FIRST, layout: wanted as Layout } : readKept(kept);
+  const own = readKept(kept);
+  const look = wanted
+    ? withGuide({ ...FIRST, layout: wanted as Layout }, own)
+    : own;
   return Object.hasOwn(WORN, String(asked.theme))
     ? { ...look, worn: asked.theme as Worn }
     : look;

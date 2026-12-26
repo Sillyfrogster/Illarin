@@ -21,12 +21,8 @@ type promptListResponse struct {
 
 func promptListFromPage(t *testing.T, page apitest.StartedWork) promptListResponse {
 	t.Helper()
-	core := apitest.BlockNamed(t, page.Blocks, "preset_core")
-	if len(core.Elements) != 1 {
-		t.Fatalf("preset core elements = %d, want one prompt list", len(core.Elements))
-	}
 	var list promptListResponse
-	if err := json.Unmarshal(core.Elements[0].Content, &list); err != nil {
+	if err := json.Unmarshal(page.Parts["prompt_fragments"].Content, &list); err != nil {
 		t.Fatalf("decode prompt list: %v", err)
 	}
 	return list
@@ -128,9 +124,8 @@ func TestPublicPromptsNeedConfirmation(t *testing.T) {
 			workID := apitest.WorkIDFromUpload(t, created)
 			if madePrivateAfterPublication {
 				page := apitest.FetchStartedWork(t, router, session, workID)
-				core := apitest.BlockNamed(t, page.Blocks, "preset_core")
-				body := apitest.MakeEveryFragmentPrivate(t, apitest.EditableBlock(core), []string{"lumiverse"})
-				if response := apitest.SaveBlock(t, router, session, workID, core.ID, body); response.Code != http.StatusOK {
+				body := apitest.MakeEveryFragmentPrivate(t, page.Parts["prompt_fragments"].Content, []string{"lumiverse"})
+				if response := apitest.SavePartWith(t, router, session, workID, "prompt_fragments", body); response.Code != http.StatusOK {
 					t.Fatalf("make published text private: %d %s", response.Code, response.Body.String())
 				}
 			}
@@ -152,7 +147,7 @@ func TestPublicPromptsNeedConfirmation(t *testing.T) {
 				t.Fatalf("unconfirmed replacement: %d %s", refused.Code, refused.Body.String())
 			}
 			after := apitest.FetchStartedWork(t, router, session, workID)
-			if !after.HasPrivatePrompts || !reflect.DeepEqual(after.Blocks, before.Blocks) {
+			if !after.HasPrivatePrompts || !reflect.DeepEqual(after.Parts, before.Parts) {
 				t.Fatal("refused replacement changed the drafted changes or its private prompts")
 			}
 			reader := apitest.Send(t, router, httptest.NewRequest(http.MethodGet, "/v1/works/"+workID, nil))

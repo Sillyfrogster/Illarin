@@ -297,15 +297,11 @@ func (s *Sends) worksInstalledBehind(
 		select distinct entry.work_id
 		  from app_library_entries entry
 		  join connected_apps app on app.id = entry.connected_app_id
-		  join works subject on subject.id = entry.work_id
-		  join work_versions published on published.id = subject.published_version_id
+		  join linked_works subject on subject.id = entry.work_id
 		 where app.user_id = $1
 		   and app.revoked_at is null
 		   and entry.work_id = any($2::uuid[])
-		   and entry.version_number < published.number
-		   and subject.deleted_at is null
-		   and subject.taken_down_at is null
-		   and subject.lifecycle = 'published'
+		   and entry.version_number < subject.version_number
 	`, userID, workIDs)
 	if err != nil {
 		return nil, fmt.Errorf("find the works a connected app holds an older copy of: %w", err)

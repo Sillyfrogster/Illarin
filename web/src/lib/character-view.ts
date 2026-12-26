@@ -102,16 +102,13 @@ function split(text: string): { title: string; text: string }[] {
 
 function chapters(work: WorkDetail, name: string): Chapter[] {
   return PARTS.flatMap(([role, label]): Chapter[] => {
-    const block = work.blocks.find((one) =>
-      one.elements.some((e) => e.role === role && !e.isEmpty),
-    );
-    const one = block?.elements.find((e) => e.role === role);
-    if (!block || !one) return [];
+    const one = work.parts[role];
+    if (!one || one.isEmpty) return [];
     const text = readable(
-      fill((one.content as { text?: string })?.text ?? "", name),
+      fill((one.content as { text?: string }).text ?? "", name),
     );
     if (!text) return [];
-    if (block.hidden)
+    if (one.hidden)
       return [
         {
           id: role,
@@ -171,10 +168,7 @@ export function characterView(work: WorkDetail): CharacterView {
     notes: notesOf(work, name),
     chapters: chapters(work, name),
     blank: PARTS.flatMap(([role, label]) =>
-      work.blocks.some(
-        ({ elements, hidden }) =>
-          !hidden && elements.some((e) => e.role === role && e.isEmpty),
-      )
+      work.parts[role]?.isEmpty && !work.parts[role].hidden
         ? [{ role, label }]
         : [],
     ),

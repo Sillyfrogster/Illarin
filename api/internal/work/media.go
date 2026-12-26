@@ -8,6 +8,7 @@ import (
 	"io"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
 	"github.com/google/uuid"
@@ -122,12 +123,10 @@ func (s *Service) AddMedia(ctx context.Context, in AddMediaInput, candidate *Can
 		return Media{}, err
 	}
 	id := uuid.New()
-	_, err = tx.Exec(ctx, `
-		insert into work_media (id, work_id, role, width, height, blob_id)
-		values ($1, $2, $3, $4, $5, $6)
-	`, id, in.WorkID, in.Role, prepared.Width, prepared.Height, stored.ID)
-	if err != nil {
-		return Media{}, fmt.Errorf("record media: %w", err)
+	if err := insertWorkMedia(ctx, tx, in.WorkID, []PreparedMedia{{
+		ID: id, BlobID: stored.ID, Role: in.Role, Width: prepared.Width, Height: prepared.Height, Seeded: true,
+	}}); err != nil {
+		return Media{}, err
 	}
 	switch in.Role {
 	case MediaAvatar:
@@ -153,14 +152,9 @@ func (s *Service) AddMedia(ctx context.Context, in AddMediaInput, candidate *Can
 }
 
 func (s *Service) ListMedia(ctx context.Context, workID uuid.UUID, viewerID *uuid.UUID) ([]Media, error) {
-	var foundWorkID uuid.UUID
-	err := s.pool.QueryRow(ctx,
-		`select id
-		   from works
-		  where id = $1 and deleted_at is null
-		    and (lifecycle = 'published' or owner_id = $2)
-		    and (taken_down_at is null or owner_id = $2 or reads_taken_down($2))`, workID, viewerID,
-	).Scan(&foundWorkID)
+	versionID, err := db.New(s.pool).OpenWork(ctx, db.OpenWorkParams{
+		ID: uuidToPgtype(workID), ViewerID: uuidToNullable(viewerID),
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -168,11 +162,12 @@ func (s *Service) ListMedia(ctx context.Context, workID uuid.UUID, viewerID *uui
 		return nil, fmt.Errorf("find work media: %w", err)
 	}
 	rows, err := s.pool.Query(ctx, `
-		select id, work_id, role, width, height
-		  from work_public.work_media
-		 where work_id = $1 and is_current
-		 order by created_at, id
-	`, foundWorkID)
+		select media.id, media.work_id, media.role, media.width, media.height
+		  from work_media media
+		  join work_version_media kept on kept.media_id = media.id
+		 where kept.version_id = $1
+		 order by media.created_at, media.id
+	`, versionID)
 	if err != nil {
 		return nil, fmt.Errorf("list work media: %w", err)
 	}
@@ -304,7 +299,12 @@ func insertWorkMedia(
 			values ($1, $2, $3, $4, $5, $6, $7)
 		`, item.ID, workID, item.Role, item.Width, item.Height, item.BlobID, !item.Seeded)
 		if err != nil {
-			return fmt.Errorf("record extracted media: %w", err)
+			return fmt.Errorf("record a picture: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `
+			insert into work_version_media (version_id, work_id, media_id) values (draft_of($1), $1, $2)
+		`, workID, item.ID); err != nil {
+			return fmt.Errorf("add a picture to the draft: %w", err)
 		}
 	}
 	return nil
@@ -313,10 +313,9 @@ func insertWorkMedia(
 // supersedeCoverMedia retires the picture a new display picture replaces.
 func supersedeCoverMedia(ctx context.Context, tx pgx.Tx, workID, keep uuid.UUID) error {
 	if _, err := tx.Exec(ctx, `
-		update work_media
-		   set is_current = false
-		 where work_id = $1 and id <> $2 and is_current
-		   and role in ('avatar', 'avatar_alt')
+		delete from work_version_media kept using work_media media
+		 where kept.version_id = draft_of($1) and media.id = kept.media_id
+		   and media.id <> $2 and media.role in ('avatar', 'avatar_alt')
 	`, workID, keep); err != nil {
 		return fmt.Errorf("supersede cover media: %w", err)
 	}
@@ -325,9 +324,8 @@ func supersedeCoverMedia(ctx context.Context, tx pgx.Tx, workID, keep uuid.UUID)
 
 func supersedeExtractedMedia(ctx context.Context, tx pgx.Tx, workID uuid.UUID) error {
 	if _, err := tx.Exec(ctx, `
-		update work_media
-		   set is_current = false
-		 where work_id = $1 and is_extracted and is_current
+		delete from work_version_media kept using work_media media
+		 where kept.version_id = draft_of($1) and media.id = kept.media_id and media.is_extracted
 	`, workID); err != nil {
 		return fmt.Errorf("supersede extracted media: %w", err)
 	}
@@ -360,9 +358,7 @@ func (s *Service) ImageSize(ctx context.Context, in MediaRequest) (MediaDownload
 		           select 1 from work_version_media recorded
 		           join work_versions version on version.id = recorded.version_id
 		           where recorded.work_id = work.id and recorded.media_id = media.id
-		             and version.withdrawn_at is null
-		       ) and not exists (
-		           select 1 from work_public.work_media shown where shown.id = media.id
+		             and version.number is not null and version.withdrawn_at is null
 		       ), coalesce(work.owner_id = $2, false), work.lifecycle = 'draft',
 		       work.taken_down_at is not null or work.deleted_at is not null
 		  from work_media media

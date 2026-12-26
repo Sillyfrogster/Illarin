@@ -121,7 +121,7 @@ func (s *Service) Report(ctx context.Context, now time.Time, length int) (Report
 
 func (s *Service) topWorks(ctx context.Context, start, from, through string) ([]ReportWork, error) {
 	rows, err := s.pool.Query(ctx, `
-		select total.work_id, work.name, work.type, coalesce(owner.username, ''), work.cover_media_id, work.is_nsfw or work.adult_by_staff,
+		select total.work_id, work.name, work.type, coalesce(owner.username, ''), work.cover_media_id, work.is_nsfw,
 		       coalesce(sum(total.count) filter (where total.day >= $2::date), 0)::int as downloads,
 		       coalesce(sum(total.count) filter (where total.day < $2::date), 0)::int
 		  from (
@@ -131,9 +131,9 @@ func (s *Service) topWorks(ctx context.Context, start, from, through string) ([]
 			select day, work_id, count(*)::int from events
 			 where kind = 'download' and day = $3::date group by day, work_id
 		  ) total
-		  join works work on work.id = total.work_id
+		  join shown_works work on work.id = total.work_id
 		  left join users owner on owner.id = work.owner_id
-		 group by work.id, total.work_id, owner.username
+		 group by total.work_id, work.name, work.type, work.cover_media_id, work.is_nsfw, owner.username
 		having sum(total.count) filter (where total.day >= $2::date) > 0
 		 order by downloads desc, work.name limit $4
 	`, start, from, through, topWorks)

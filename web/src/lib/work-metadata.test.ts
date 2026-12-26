@@ -26,7 +26,7 @@ function work(over: Partial<WorkDetail> = {}): WorkDetail {
     appFormats: [],
     original: null,
     createdAt: "2026-08-13T00:00:00Z",
-    blocks: [],
+    parts: {},
     media: [],
     look: {},
     preview: "/media/aaaa/og/1",
@@ -64,48 +64,28 @@ test("private prompts stay out of metadata", () => {
       type: "preset",
       hasPrivatePrompts: true,
       allowedApps: [{ id: "lumiverse", label: "Lumiverse" }],
-      blocks: [
-        {
-          id: ID,
-          definition: "preset_core",
-          title: "Prompt",
-          titleIsDefault: true,
-          position: 0,
+      parts: {
+        prompt_fragments: {
+          type: "prompt_list",
+          label: "Prompt fragments",
+          fromFile: false,
           hidden: false,
-          layout: "single",
-          width: "full",
-          allowedLayouts: ["single"],
-          required: true,
-          hideable: false,
           isEmpty: false,
-          elements: [
-            {
-              id: ID,
-              type: "prompt_list",
-              role: "prompt_fragments",
-              slot: "main",
-              label: "Prompt fragments",
-              pinned: true,
-              fromFile: false,
-              isEmpty: false,
-              facts: ["1 fragment"],
-              content: {
-                groups: [],
-                fragments: [
-                  {
-                    id: ID,
-                    name: "Private instructions",
-                    role: "system",
-                    text: privateText,
-                    private: true,
-                    enabled: true,
-                  },
-                ],
+          content: {
+            groups: [],
+            fragments: [
+              {
+                id: ID,
+                name: "Private instructions",
+                role: "system",
+                text: privateText,
+                private: true,
+                enabled: true,
               },
-            },
-          ],
+            ],
+          },
         },
-      ],
+      },
     }),
   );
 

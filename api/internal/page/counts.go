@@ -21,9 +21,8 @@ func (s *Service) RecordView(ctx context.Context, id uuid.UUID, viewerID *uuid.U
 	}
 	if _, err := s.pool.Exec(ctx, `
 		with work as (
-			select work.id from works work
-			 where work.id = $1 and work.lifecycle = 'published'
-			   and work.deleted_at is null and work.taken_down_at is null
+			select work.id from linked_works work
+			 where work.id = $1
 			   and work.owner_id is distinct from $2
 		), seen as (
 			insert into reader_keys (day, kind, key) select $3, 'view', $4 from work
@@ -42,8 +41,8 @@ func lifetimeCounts(ctx context.Context, tx pgx.Tx, id uuid.UUID) (views, downlo
 		select coalesce(sum(count) filter (where kind = 'view'), 0),
 		       coalesce(sum(count) filter (where kind in ('download', 'send')), 0),
 		       coalesce(sum(count) filter (where kind = 'send'), 0),
-		       (select count(*) from public.work_follows where work_id = $1 and state = 'following')
-		  from public.work_day_counts where work_id = $1
+		       (select count(*) from work_follows where work_id = $1 and state = 'following')
+		  from work_day_counts where work_id = $1
 	`, id).Scan(&views, &downloads, &sends, &followers)
 	if err != nil {
 		return 0, 0, 0, 0, fmt.Errorf("read the work's counts: %w", err)

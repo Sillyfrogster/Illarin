@@ -29,9 +29,9 @@ func TestUnpublishedEditsNotDownloaded(t *testing.T) {
 	workID := apitest.WorkIDFromUpload(t, apitest.UploadAndFinish(t, r, session, works, metadata, source))
 
 	page := apitest.FetchStartedWork(t, r, session, workID)
-	core := apitest.EditableBlock(apitest.BlockNamed(t, page.Blocks, "character_core"))
-	core.Elements[0].Content = json.RawMessage(`{"text":"After"}`)
-	saved := apitest.SaveBlock(t, r, session, workID, apitest.BlockNamed(t, page.Blocks, "character_core").ID, core)
+	core := apitest.PartSave{Content: page.Parts["description"].Content}
+	core.Content = json.RawMessage(`{"text":"After"}`)
+	saved := apitest.SavePartWith(t, r, session, workID, "description", core)
 	if saved.Code != http.StatusOK {
 		t.Fatalf("save the description: %d %s", saved.Code, saved.Body.String())
 	}

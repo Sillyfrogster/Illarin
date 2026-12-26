@@ -254,19 +254,18 @@ func TestFinalTakedownLocksPrompts(t *testing.T) {
 	t.Parallel()
 	_, router, session, _, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())
 	started := apitest.StartPreset(t, router, session, "lumiverse")
-	coreBlock := apitest.BlockNamed(t, started.Blocks, "preset_core")
-	core := apitest.EditableBlock(coreBlock)
+	core := apitest.PartSave{Content: started.Parts["prompt_fragments"].Content}
 	const privateText = "This prompt stays frozen."
-	core.Elements[0].Content = json.RawMessage(`{"groups":[],"fragments":[
+	core.Content = json.RawMessage(`{"groups":[],"fragments":[
 		{"name":"Frozen","role":"system","text":"` + privateText + `","private":true,"enabled":true}
 	]}`)
 	apps := []string{"lumiverse"}
 	core.AllowedApps = &apps
-	if response := apitest.SaveBlock(t, router, session, started.ID, coreBlock.ID, core); response.Code != http.StatusOK {
+	if response := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); response.Code != http.StatusOK {
 		t.Fatalf("save private prompt: %d %s", response.Code, response.Body.String())
 	}
 	owner := apitest.FetchStartedWork(t, router, session, started.ID)
-	core = apitest.EditableBlock(apitest.BlockNamed(t, owner.Blocks, "preset_core"))
+	core = apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
 	if _, err := pool.Exec(t.Context(), `
 		update works work
 		   set taken_down_at = now(), taken_down_by = owner.id, taken_down_reason = 'Review', takedown_final = true
@@ -276,18 +275,18 @@ func TestFinalTakedownLocksPrompts(t *testing.T) {
 		t.Fatalf("take down work: %v", err)
 	}
 
-	textChange := apitest.EditableBlock(apitest.BlockNamed(t, owner.Blocks, "preset_core"))
-	textChange.Elements[0].Content = json.RawMessage(strings.Replace(
-		string(core.Elements[0].Content), privateText, "This prompt tried to change.", 1,
+	textChange := apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
+	textChange.Content = json.RawMessage(strings.Replace(
+		string(core.Content), privateText, "This prompt tried to change.", 1,
 	))
-	stateChange := apitest.EditableBlock(apitest.BlockNamed(t, owner.Blocks, "preset_core"))
-	stateChange.Elements[0].Content = json.RawMessage(strings.Replace(
-		string(core.Elements[0].Content), `,"private":true`, "", 1,
+	stateChange := apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
+	stateChange.Content = json.RawMessage(strings.Replace(
+		string(core.Content), `,"private":true`, "", 1,
 	))
 	stateChange.AllowedApps = &[]string{}
-	policyChange := apitest.EditableBlock(apitest.BlockNamed(t, owner.Blocks, "preset_core"))
+	policyChange := apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
 	policyChange.AllowedApps = &[]string{}
-	mutations := map[string]apitest.SaveBlockBody{
+	mutations := map[string]apitest.PartSave{
 		"private text": textChange,
 		"privacy":      stateChange,
 		"allowed apps": policyChange,
@@ -295,7 +294,7 @@ func TestFinalTakedownLocksPrompts(t *testing.T) {
 
 	for name, mutation := range mutations {
 		t.Run(name, func(t *testing.T) {
-			response := apitest.SaveBlock(t, router, session, started.ID, coreBlock.ID, mutation)
+			response := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", mutation)
 			if response.Code != http.StatusConflict {
 				t.Fatalf("status = %d, want 409: %s", response.Code, response.Body.String())
 			}
@@ -304,7 +303,7 @@ func TestFinalTakedownLocksPrompts(t *testing.T) {
 
 	var storedText string
 	if err := pool.QueryRow(t.Context(), `
-		select payload ->> 'text' from private_prompts where work_id = $1
+		select text from work_private_prompts where version_id = draft_of($1)
 	`, started.ID).Scan(&storedText); err != nil {
 		t.Fatalf("read private prompt after refused saves: %v", err)
 	}

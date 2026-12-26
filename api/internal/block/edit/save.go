@@ -10,119 +10,111 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
+	"github.com/Sillyfrogster/Illarin/api/internal/summary"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-type BlockUpdate struct {
-	Title             *string
-	Layout            block.Layout
-	Width             block.Width
-	Elements          []block.Element
+type PartUpdate struct {
+	Content           json.RawMessage
 	AllowedApps       *[]string
 	MakePromptsPublic bool
 }
 
-func (s *Service) SaveBlock(
+// SavePart replaces what one part of a draft holds, or adds the part
+func (s *Service) SavePart(
 	ctx context.Context,
 	ownerID uuid.UUID,
 	workID uuid.UUID,
-	blockID uuid.UUID,
-	update BlockUpdate,
+	role block.Role,
+	update PartUpdate,
 	candidate *work.Candidate,
-) (SavedBlock, error) {
+) (block.WorkPart, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return SavedBlock{}, err
+		return block.WorkPart{}, err
 	}
 	defer tx.Rollback(ctx)
 
 	workType, err := candidate.Lock(ctx, tx, ownerID, workID)
 	if err != nil {
-		return SavedBlock{}, err
+		return block.WorkPart{}, err
 	}
-	blocks, index, err := s.writeBlock(ctx, tx, workType, workID, blockID, update)
+	blocks, err := s.writePart(ctx, tx, ownerID, workType, workID, role, update)
 	if err != nil {
-		return SavedBlock{}, err
+		return block.WorkPart{}, err
 	}
-	if err := private.RestorePromptFragments(ctx, tx, workID, blocks); err != nil {
-		return SavedBlock{}, err
+	if err := private.RestoreDraftPrompts(ctx, tx, workID, blocks); err != nil {
+		return block.WorkPart{}, err
 	}
-	if err := candidate.Commit(ctx, tx, workID); err != nil {
-		return SavedBlock{}, err
+	parts, err := block.ServeParts(workType, blocks)
+	if err != nil {
+		return block.WorkPart{}, err
 	}
-	return SavedBlock{Type: workType, Block: blocks[index]}, nil
+	return parts[string(role)], candidate.Commit(ctx, tx, workID)
 }
 
-func (s *Service) writeBlock(
+func (s *Service) writePart(
 	ctx context.Context,
 	tx pgx.Tx,
+	ownerID uuid.UUID,
 	workType string,
 	workID uuid.UUID,
-	blockID uuid.UUID,
-	update BlockUpdate,
-) ([]block.Block, int, error) {
-	blocks, err := block.Read(ctx, tx, workID)
+	role block.Role,
+	update PartUpdate,
+) ([]block.Block, error) {
+	before, err := block.ReadDraft(ctx, tx, workID)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	if err := private.RestorePromptFragments(ctx, tx, workID, blocks); err != nil {
-		return nil, 0, err
+	if err := private.RestoreDraftPrompts(ctx, tx, workID, before); err != nil {
+		return nil, err
 	}
-	before := append([]block.Block(nil), blocks...)
-	index := slices.IndexFunc(blocks, func(holder block.Block) bool { return holder.ID == blockID })
-	if index < 0 {
-		return nil, 0, work.ErrNotFound
-	}
-	blocks[index].Title = update.Title
-	blocks[index].Layout = update.Layout
-	blocks[index].Width = update.Width
-	blocks[index].Elements = update.Elements
-	if err := block.ValidateStructure(blocks[index]); err != nil {
-		return nil, 0, invalid(err)
-	}
-	if err := block.ValidateBuilderConstraints(workType, before, blocks); err != nil {
-		return nil, 0, invalid(err)
+	blocks, err := block.SetPart(workType, before, role, update.Content)
+	if err != nil {
+		return nil, err
 	}
 	if err := s.validatePrivatePromptApps(ctx, tx, workID, workType, blocks, update.AllowedApps); err != nil {
-		return nil, 0, invalid(err)
+		return nil, invalid(err)
 	}
 	if !update.MakePromptsPublic {
 		exposed, err := private.PromptsMadePublic(ctx, tx, workID, blocks)
 		if err != nil {
-			return nil, 0, err
+			return nil, err
 		}
 		if len(exposed) > 0 {
-			return nil, 0, private.ExposureRefusal{Prompts: exposed}
+			return nil, private.ExposureRefusal{Prompts: exposed}
 		}
 	}
 	if err := private.SyncPromptFragments(ctx, tx, workID, blocks, update.AllowedApps); err != nil {
-		return nil, 0, invalid(err)
+		return nil, invalid(err)
 	}
-	saved := blocks[index]
-	elements, err := json.Marshal(saved.Elements)
+	files, err := s.works.TakeFiles(ctx, workID, blocks)
 	if err != nil {
-		return nil, 0, fmt.Errorf("write %s elements: %w", saved.Definition, err)
+		return nil, err
 	}
-	result, err := tx.Exec(ctx, `
-		update work_blocks
-		   set title = $3, layout = $4, width = $5, elements = $6
-		 where id = $1 and work_id = $2
-	`, blockID, workID, saved.Title, saved.Layout, saved.Width, elements)
-	if err != nil {
-		return nil, 0, fmt.Errorf("save block: %w", err)
+	stored := make([]uuid.UUID, len(files))
+	for i, file := range files {
+		stored[i] = file.BlobID
 	}
-	if result.RowsAffected() != 1 {
-		return nil, 0, work.ErrNotFound
+	if err := s.works.EnsureAccountStorage(ctx, tx, ownerID, stored); err != nil {
+		return nil, err
 	}
-	if err := validatePublishedWidths(ctx, tx, workID); err != nil {
-		return nil, 0, err
+	if err := s.works.KeepFiles(ctx, tx, workID, files); err != nil {
+		return nil, err
+	}
+	if err := block.SaveDraft(ctx, tx, workID, blocks); err != nil {
+		return nil, err
 	}
 	if err := work.DropRemovedElementData(ctx, tx, workID, blocks); err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	return blocks, index, s.writeSummary(ctx, tx, workID)
+	if err := summary.Write(ctx, tx, s.reg, workID); err != nil {
+		return nil, err
+	}
+	_, err = tx.Exec(ctx, `update works set updated_at = now() where id = $1`, workID)
+	return blocks, err
 }
 
 func (s *Service) validatePrivatePromptApps(
@@ -137,15 +129,11 @@ func (s *Service) validatePrivatePromptApps(
 		return nil
 	}
 	var originalFormat string
-	if err := q.QueryRow(ctx, `select coalesce(original_format, '') from works where id = $1`, workID).Scan(&originalFormat); err != nil {
+	if err := q.QueryRow(ctx, `select coalesce(original_format, '') from drafted_works where id = $1`, workID).Scan(&originalFormat); err != nil {
 		return fmt.Errorf("read the work original format for private prompts: %w", err)
 	}
-	elements := make([]block.Element, 0)
-	for _, holder := range blocks {
-		elements = append(elements, holder.Elements...)
-	}
 	offered := s.reg.OfferedFormats(format.CapabilitySubject{
-		Type: workType, OriginalFormat: originalFormat, Elements: elements,
+		Type: workType, OriginalFormat: originalFormat, Elements: block.Elements(blocks),
 	})
 	eligible := private.EligibleApps(s.reg, format.OfferedIDs(offered))
 	for _, app := range *allowedApps {

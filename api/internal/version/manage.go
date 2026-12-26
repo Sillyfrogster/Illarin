@@ -40,18 +40,18 @@ func (s *Service) RestoreVersion(ctx context.Context, ownerID, workID uuid.UUID,
 	if recorded.Type != workType {
 		return work.ErrNotFound
 	}
-	if err := private.PrepareRestoration(ctx, tx, workID, recorded.ID, recorded.PrivatePrompts, recorded.Blocks); err != nil {
+	if err := private.PrepareRestoration(ctx, tx, workID, recorded.ID, recorded.Blocks); err != nil {
 		return err
 	}
 
 	metadata := recorded.Metadata
 	_, err = tx.Exec(ctx, `
-		update works set name = $2, blurb = $3, tags = $4, is_nsfw = $5,
+		update work_versions draft set name = $2, blurb = $3, tags = $4, is_nsfw = $5,
 		       credited_author = $6, nickname = $7, work_version = $8,
-		       original_format = $9, original_file_id = $10, cover_media_id = $11,
-		       look = case when published_version_id = $12 then $13 else look end,
-		       updated_at = now()
-		 where id = $1
+		       original_format = nullif($9, ''), original_file_id = $10, cover_media_id = $11,
+		       look = case when work.published_version_id = $12 then $13 else draft.look end
+		  from works work
+		 where work.id = draft.work_id and draft.work_id = $1 and draft.number is null
 	`, workID, metadata.Name, metadata.Blurb, metadata.Tags, metadata.IsNSFW,
 		metadata.CreditedAuthor, metadata.Nickname, metadata.WorkVersion,
 		recorded.OriginalFormat, recorded.OriginalFileID, metadata.Cover,
@@ -59,30 +59,27 @@ func (s *Service) RestoreVersion(ctx context.Context, ownerID, workID uuid.UUID,
 	if err != nil {
 		return fmt.Errorf("restore the recorded header: %w", err)
 	}
-	if _, err := tx.Exec(ctx, `
-		update work_media media set is_current = exists (
-			select 1 from work_version_media kept
-			 where kept.version_id = $2 and kept.media_id = media.id)
-		 where media.work_id = $1
-	`, workID, recorded.ID); err != nil {
-		return fmt.Errorf("restore the recorded pictures: %w", err)
+	if err := block.SaveDraft(ctx, tx, workID, recorded.Blocks); err != nil {
+		return fmt.Errorf("restore the recorded parts: %w", err)
 	}
-	if _, err := tx.Exec(ctx, `delete from work_blocks where work_id = $1`, workID); err != nil {
-		return fmt.Errorf("replace the drafted-changes blocks: %w", err)
-	}
-	if err := block.Insert(ctx, tx, workID, recorded.Blocks); err != nil {
-		return fmt.Errorf("restore the recorded blocks: %w", err)
-	}
-	if _, err := tx.Exec(ctx, `delete from work_preserved_data where work_id = $1`, workID); err != nil {
-		return fmt.Errorf("replace the preserved data: %w", err)
-	}
-	for _, kept := range recorded.Preserved {
-		if _, err := tx.Exec(ctx, `
-			insert into work_preserved_data (id, work_id, owner_type, owner_id, namespace, payload)
-			values ($1, $2, $3, $4, $5, $6::jsonb)
-		`, kept.ID, workID, kept.Owner, kept.OwnerID, kept.Namespace, kept.Payload); err != nil {
-			return fmt.Errorf("restore preserved data: %w", err)
+	for _, statement := range []string{
+		`delete from work_version_media where version_id = draft_of($1)`,
+		`insert into work_version_media (version_id, work_id, media_id)
+		 select draft_of($1), $1, media_id from work_version_media where version_id = $2`,
+		`delete from work_kept_data where version_id = draft_of($1)`,
+		`insert into work_kept_data (version_id, owner_type, owner_id, namespace, payload)
+		 select draft_of($1), owner_type, owner_id, namespace, payload from work_kept_data where version_id = $2`,
+	} {
+		args := []any{workID}
+		if strings.Contains(statement, "$2") {
+			args = append(args, recorded.ID)
 		}
+		if _, err := tx.Exec(ctx, statement, args...); err != nil {
+			return fmt.Errorf("restore the recorded pictures and data: %w", err)
+		}
+	}
+	if _, err := tx.Exec(ctx, `update works set updated_at = now() where id = $1`, workID); err != nil {
+		return fmt.Errorf("mark the work as changed: %w", err)
 	}
 	if err := s.writeSummary(ctx, tx, workID); err != nil {
 		return err

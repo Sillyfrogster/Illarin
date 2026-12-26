@@ -46,7 +46,7 @@ func (s *Service) OpenPreservedPrompts(
 	rows, err := s.pool.Query(ctx, `
 		select owned.name, record.payload
 		  from migration_preserved_records record
-		  join works owned on owned.id = record.work_id
+		  join drafted_works owned on owned.id = record.work_id
 		 where record.work_id = $1
 		   and record.source_table = $2
 		   and owned.owner_id = $3
@@ -101,7 +101,7 @@ func PreservedPromptCount(
 	err := q.QueryRow(ctx, `
 		select count(*)
 		  from migration_preserved_records record
-		  join works owned on owned.id = record.work_id
+		  join drafted_works owned on owned.id = record.work_id
 		 where record.work_id = $1
 		   and record.source_table = $2
 		   and owned.owner_id = $3

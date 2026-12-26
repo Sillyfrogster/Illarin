@@ -72,9 +72,8 @@ func (s *Service) record(ctx context.Context, record Record, reader readerkey.Re
 			select work.id, $2, $3, $4, work.visibility, $5
 			  from works work
 			 where work.id = $1
-			   and work.lifecycle = 'published'
-			   and work.deleted_at is null
-			   and (work.taken_down_at is null or $4 = 'owner')
+			   and (work.id in (select id from linked_works)
+			        or $4 = 'owner' and work.lifecycle = 'published' and work.deleted_at is null)
 			returning access
 		), seen as (
 			insert into reader_keys (day, kind, key)

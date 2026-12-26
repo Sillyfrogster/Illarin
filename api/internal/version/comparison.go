@@ -115,7 +115,7 @@ func AddressPictures(
 ) error {
 	var flagged *bool
 	if err := tx.QueryRow(ctx,
-		`select is_nsfw or adult_by_staff from works where id = $1`, in.WorkID).Scan(&flagged); err != nil {
+		`select is_nsfw from shown_works where id = $1`, in.WorkID).Scan(&flagged); err != nil {
 		return fmt.Errorf("read the work to address its pictures: %w", err)
 	}
 	blurred := flagged != nil && *flagged && in.NSFWPreference != work.NSFWShown
@@ -606,9 +606,6 @@ func ComparePresentation(workType string, earlier, later []block.Block) []Change
 			changes = append(changes, Change{Type: ChangeRemoved, Name: blockName(workType, holder)})
 		}
 	}
-	if !slices.Equal(sharedOrder(earlier, after), sharedOrder(later, before)) {
-		changes = append(changes, Change{Type: ChangeEdited, Name: "Page order"})
-	}
 	return changes
 }
 
@@ -620,28 +617,11 @@ func blocksByID(blocks []block.Block) map[uuid.UUID]block.Block {
 	return held
 }
 
-func sharedOrder(blocks []block.Block, other map[uuid.UUID]block.Block) []uuid.UUID {
-	shared := make([]uuid.UUID, 0, len(blocks))
-	for _, holder := range blocks {
-		if _, kept := other[holder.ID]; kept {
-			shared = append(shared, holder.ID)
-		}
-	}
-	return shared
-}
-
 func blockChanges(workType string, was, now block.Block) []Change {
 	name := blockName(workType, now)
-	changes := make([]Change, 0, 5)
-	for _, facet := range []struct{ label, before, after string }{
-		{"title", blockTitle(was), blockTitle(now)},
-		{"layout", string(was.Layout), string(now.Layout)},
-		{"width", string(was.Width), string(now.Width)},
-		{"visibility", shownWord(was.Hidden), shownWord(now.Hidden)},
-	} {
-		if change, changed := textChange(name+" "+facet.label, facet.before, facet.after); changed {
-			changes = append(changes, change)
-		}
+	changes := make([]Change, 0, 2)
+	if change, changed := textChange(name+" visibility", shownWord(was.Hidden), shownWord(now.Hidden)); changed {
+		changes = append(changes, change)
 	}
 	priorElements := make(map[uuid.UUID]block.Element, len(was.Elements))
 	for _, element := range was.Elements {
@@ -660,17 +640,7 @@ func blockChanges(workType string, was, now block.Block) []Change {
 	return changes
 }
 
-func blockTitle(holder block.Block) string {
-	if holder.Title == nil {
-		return ""
-	}
-	return *holder.Title
-}
-
 func blockName(workType string, holder block.Block) string {
-	if title := blockTitle(holder); title != "" {
-		return title
-	}
 	definitions, known := block.Definitions(workType)
 	if !known {
 		return string(holder.Definition)

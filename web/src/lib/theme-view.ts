@@ -56,11 +56,27 @@ export const CHATS = ["Flat", "Bubbles", "Document"];
 
 const EMBEDDED = /data:([\w/+.-]+)([;,][^)"'\s]*(?:'[^)"']*'[^)"'\s]*)*)/g;
 
+// the server keeps a font or picture beside the stylesheet, and its address says how long the text was
+const KEPT =
+  /\/media\/files\/[0-9a-f-]{36}#(\d+)-data:([\w/+.-]+)[^,\s"')]*;base64,/g;
+
+const lengthOf = (css: string) =>
+  [...css.matchAll(KEPT)].reduce(
+    (sum, [address, length]) => sum + Number(length) - address.length,
+    css.length,
+  );
+
 // a stylesheet can carry whole fonts and pictures as text, which nobody can read
 function shortened(css: string): string {
-  return css.replace(EMBEDDED, (whole, kind: string) =>
-    whole.length < 200 ? whole : `data:${kind} (${fileWeight(whole.length)})`,
-  );
+  return css
+    .replace(EMBEDDED, (whole, kind: string) =>
+      whole.length < 200 ? whole : `data:${kind} (${fileWeight(whole.length)})`,
+    )
+    .replace(
+      KEPT,
+      (_, length: string, kind: string) =>
+        `data:${kind} (${fileWeight(Number(length))})`,
+    );
 }
 
 function hex(value: string): string {
@@ -159,7 +175,7 @@ function sheetsOf(content?: StylesheetSetContent): LoreEntry[] {
         on: enabled,
         always: false,
         tokens: 0,
-        gist: fileWeight(css.length),
+        gist: fileWeight(lengthOf(css)),
         note: text === css ? undefined : "shortened",
       },
     ];

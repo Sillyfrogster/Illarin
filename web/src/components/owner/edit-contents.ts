@@ -1,4 +1,6 @@
-import type { ElementType, WorkDetail } from "@/lib/api/query";
+import type { WorkDetail } from "@/lib/api/query";
+import { drawsGuide } from "@/lib/page-theme";
+import { guideOf } from "@/lib/page-view";
 import type { Owner } from "./owner-context";
 
 export const OWN = "own";
@@ -76,10 +78,10 @@ export function toolOf(
   return ENTRIES;
 }
 
-export const heldBy = (work: WorkDetail): string[] =>
-  work.blocks.flatMap((block) =>
-    block.elements.filter((one) => !one.fromFile).map((one) => one.role || OWN),
-  );
+export const heldBy = (work: WorkDetail): string[] => [
+  ...Object.keys(work.parts).filter((role) => !work.parts[role].fromFile),
+  ...(drawsGuide(work.type) && guideOf(work).length ? [OWN] : []),
+];
 
 // options made of prompts to switch on and off are edited as prompts
 export function editorOf(owner: Owner | null, tool?: Tool) {
@@ -96,48 +98,33 @@ export function editorOf(owner: Owner | null, tool?: Tool) {
   return absent && { title, start: () => addMissing(absent) };
 }
 
-type Offer = Tool & { add: string; type: ElementType };
 export type Missing = Tool & {
-  // set when the work has no place for it yet
-  add?: { definition: string; type: ElementType };
+  // the parts the work has no place for yet
+  add: string[];
 };
 
-const OFFERS: Offer[] = [
-  { ...ENTRIES, title: "lorebook", add: "lorebook", type: "entry_table" },
-  { ...PICTURES, parts: ["gallery"], add: "gallery", type: "image_set" },
-  {
-    title: "expressions",
-    parts: ["expressions"],
-    add: "expressions",
-    type: "image_set",
-  },
+const OFFERS: Tool[] = [
+  { ...ENTRIES, title: "lorebook" },
+  { ...PICTURES, parts: ["gallery"] },
+  { title: "expressions", parts: ["expressions"] },
   {
     title: "system prompt",
     parts: ["system_prompt", "post_history_instructions"],
-    add: "model_instructions",
-    type: "prose",
   },
-  {
-    title: "options",
-    parts: ["prompt_variables"],
-    add: "variables",
-    type: "variable_schema",
-  },
-  { ...SCRIPTS, add: "scripts", type: "script_list" },
-  { ...SETTINGS, add: "settings", type: "setting_group" },
-  { ...NOTES, add: "author_notes", type: "prose" },
+  { title: "options", parts: ["prompt_variables"] },
+  SCRIPTS,
+  SETTINGS,
+  NOTES,
 ];
 
 // an extension's page is its README, which has no notes beside it
 export function missingFrom(work: WorkDetail): Missing[] {
-  const held = work.blocks.flatMap((one) => one.elements);
-  const offered = new Set(work.addableBlocks?.map((one) => one.definition));
-  return OFFERS.flatMap(({ add, type, ...tool }) => {
-    if (work.type === "extension" && add === "author_notes") return [];
-    const own = held.filter((one) => one.role && tool.parts.includes(one.role));
-    if (own.length) return own.every((one) => one.isEmpty) ? [tool] : [];
-    return offered.has(add)
-      ? [{ ...tool, add: { definition: add, type } }]
-      : [];
+  return OFFERS.flatMap((tool) => {
+    if (work.type === "extension" && tool === NOTES) return [];
+    const own = tool.parts.flatMap((role) => work.parts[role] ?? []);
+    if (own.length)
+      return own.every((one) => one.isEmpty) ? [{ ...tool, add: [] }] : [];
+    const add = tool.parts.filter((role) => work.missingParts?.includes(role));
+    return add.length ? [{ ...tool, add }] : [];
   });
 }

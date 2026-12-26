@@ -88,17 +88,13 @@ const appLibraryCounts = `-- name: AppLibraryCounts :many
 select entry.connected_app_id,
        count(*)::bigint as installed,
        count(*) filter (
-           where version.number > entry.version_number
+           where work.version_number > entry.version_number
        )::bigint as updates_available
   from app_library_entries as entry
-  join works as work on work.id = entry.work_id
-  join work_versions as version on version.id = work.published_version_id
+  join linked_works as work on work.id = entry.work_id
   join connected_apps as app on app.id = entry.connected_app_id
  where app.user_id = $1
    and app.revoked_at is null
-   and work.deleted_at is null
-   and work.taken_down_at is null
-   and work.lifecycle = 'published'
  group by entry.connected_app_id
 `
 
@@ -255,23 +251,14 @@ with matched as (
             or $3::text <> 'hidden' or a.is_nsfw is false) as shown,
            coalesce(a.is_nsfw, false) as adult,
            array(select offered.format ->> 'format'
-                   from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format))::text[] as formats
-      from works a
-      left join work_summaries summary on summary.work_id = a.id
+                   from jsonb_array_elements(a.formats) as offered(format))::text[] as formats
+      from shown_works a
       left join users owner on owner.id = a.owner_id
       left join public_profiles profile on profile.user_id = a.owner_id
-     where (a.lifecycle = 'published'
-            or ($2::boolean
+     where ($4::uuid is null or a.owner_id = $4::uuid)
+       and (exists (select from listed_works listed where listed.id = a.id)
+            or ($2::boolean and a.deleted_at is null
                 and a.owner_id = $4::uuid))
-       and a.deleted_at is null
-       and (
-           ($4::uuid is null
-            and a.visibility = 'listed' and a.taken_down_at is null)
-           or
-           (a.owner_id = $4::uuid
-            and ($2::boolean
-                 or (a.visibility = 'listed' and a.taken_down_at is null)))
-       )
        and not exists (
             select 1 from unnest($5::text[]) wanted(word)
              where position(wanted.word in lower(concat_ws(' ', a.name, a.blurb, array_to_string(a.tags, ' '),
@@ -371,18 +358,16 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        cover.id as cover_id, cover.width as cover_width, cover.height as cover_height,
        a.visibility, a.taken_down_at, a.taken_down_reason,
        array(select offered.format ->> 'format'
-               from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format))::text[] as formats,
+               from jsonb_array_elements(a.formats) as offered(format))::text[] as formats,
        (select coalesce(sum(counted.count), 0) from work_day_counts counted
          where counted.work_id = a.id and counted.kind in ('download', 'send'))::int as download_count
-  from works a
+  from shown_works a
  cross join ranking
   left join work_rankings ranked_work on ranked_work.day = ranking.day and ranked_work.work_id = a.id
-  left join work_summaries summary on summary.work_id = a.id
   left join users owner on owner.id = a.owner_id
   left join public_profiles profile on profile.user_id = a.owner_id
   left join work_media cover
     on cover.id = a.cover_media_id and cover.work_id = a.id
-   and cover.is_current
    and cover.width is not null and cover.height is not null
    and cover.blob_id is not null
   left join work_versions first on first.work_id = a.id and first.number = 1
@@ -401,24 +386,16 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
                         else 1 end
                    else 0 end)::int as activity
  ) ranked
- where (a.lifecycle = 'published'
-        or ($3::boolean
-            and a.owner_id = $4::uuid))
-   and a.deleted_at is null
-   and (
-       ($4::uuid is null
-        and a.visibility = 'listed' and a.taken_down_at is null)
-       or
-       (a.owner_id = $4::uuid
-        and ($3::boolean
-             or (a.visibility = 'listed' and a.taken_down_at is null)))
-   )
+ where ($3::uuid is null or a.owner_id = $3::uuid)
+   and (exists (select from listed_works listed where listed.id = a.id)
+        or ($4::boolean and a.deleted_at is null
+            and a.owner_id = $3::uuid))
    and ($5::text = '' or a.type = $5::text)
-   and ($3::boolean
+   and ($4::boolean
         or $6::text <> 'hidden' or not a.is_nsfw)
    and ($7::text = '' or exists (
         select 1
-          from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format)
+          from jsonb_array_elements(a.formats) as offered(format)
          where offered.format ->> 'format' = any($8::text[])
    ))
    and not exists (
@@ -447,8 +424,8 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
 type BrowseWorksParams struct {
 	Sort           string
 	SearchText     string
-	OwnProfile     bool
 	CreatorID      pgtype.UUID
+	OwnProfile     bool
 	Type           string
 	NsfwPreference string
 	App            string
@@ -490,8 +467,8 @@ func (q *Queries) BrowseWorks(ctx context.Context, arg BrowseWorksParams) ([]Bro
 	rows, err := q.db.Query(ctx, browseWorks,
 		arg.Sort,
 		arg.SearchText,
-		arg.OwnProfile,
 		arg.CreatorID,
+		arg.OwnProfile,
 		arg.Type,
 		arg.NsfwPreference,
 		arg.App,
@@ -1092,22 +1069,18 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        cover.id as cover_id, cover.width as cover_width, cover.height as cover_height,
        a.visibility, a.taken_down_at, a.taken_down_reason,
        array(select offered.format ->> 'format'
-               from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format))::text[] as formats,
+               from jsonb_array_elements(a.formats) as offered(format))::text[] as formats,
        (select coalesce(sum(counted.count), 0) from work_day_counts counted
          where counted.work_id = a.id and counted.kind in ('download', 'send'))::int as download_count
   from profile_featured_works featured
-  join works a on a.id = featured.work_id
-  left join work_summaries summary on summary.work_id = a.id
+  join listed_works a on a.id = featured.work_id
   left join users owner on owner.id = a.owner_id
   left join work_media cover
     on cover.id = a.cover_media_id and cover.work_id = a.id
-   and cover.is_current
    and cover.width is not null and cover.height is not null
    and cover.blob_id is not null
  where featured.user_id = $1::uuid
    and a.owner_id = featured.user_id
-   and a.lifecycle = 'published' and a.visibility = 'listed'
-   and a.deleted_at is null and a.taken_down_at is null
    and ($2::text <> 'hidden' or not a.is_nsfw)
  order by featured.position
 `
@@ -1472,6 +1445,39 @@ func (q *Queries) InsertDiscordUser(ctx context.Context, arg InsertDiscordUserPa
 	return i, err
 }
 
+const insertDraft = `-- name: InsertDraft :exec
+insert into work_versions
+  (work_id, name, blurb, tags, is_nsfw, work_version, credited_author, nickname, original_format)
+values ($1, $2, $3, $4, $8::boolean, $5, $6, $7, $9::text)
+`
+
+type InsertDraftParams struct {
+	WorkID         pgtype.UUID
+	Name           string
+	Blurb          string
+	Tags           []string
+	WorkVersion    string
+	CreditedAuthor string
+	Nickname       string
+	IsNsfw         pgtype.Bool
+	OriginalFormat pgtype.Text
+}
+
+func (q *Queries) InsertDraft(ctx context.Context, arg InsertDraftParams) error {
+	_, err := q.db.Exec(ctx, insertDraft,
+		arg.WorkID,
+		arg.Name,
+		arg.Blurb,
+		arg.Tags,
+		arg.WorkVersion,
+		arg.CreditedAuthor,
+		arg.Nickname,
+		arg.IsNsfw,
+		arg.OriginalFormat,
+	)
+	return err
+}
+
 const insertEmailVerificationToken = `-- name: InsertEmailVerificationToken :exec
 insert into email_verification_tokens (token_hash, user_id, email, expires_at)
 values ($1, $2, $3, $4)
@@ -1671,30 +1677,18 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (InsertU
 }
 
 const insertWork = `-- name: InsertWork :one
-insert into works
-  (id, type, owner_id, name, blurb, tags, is_nsfw, visibility, lifecycle,
-   work_version, credited_author, nickname, original_format, created_at)
-values ($1, $2, $3, $4, $5, $6, $12::boolean, $7, $8,
-        $9, $10, $11, $13::text,
-        coalesce($14::timestamptz, now()))
+insert into works (id, type, owner_id, visibility, lifecycle, created_at)
+values ($1, $2, $3, $4, $5, coalesce($6::timestamptz, now()))
 returning created_at
 `
 
 type InsertWorkParams struct {
-	ID             pgtype.UUID
-	Type           string
-	OwnerID        pgtype.UUID
-	Name           string
-	Blurb          string
-	Tags           []string
-	Visibility     string
-	Lifecycle      string
-	WorkVersion    string
-	CreditedAuthor string
-	Nickname       string
-	IsNsfw         pgtype.Bool
-	OriginalFormat pgtype.Text
-	CreatedAt      pgtype.Timestamptz
+	ID         pgtype.UUID
+	Type       string
+	OwnerID    pgtype.UUID
+	Visibility string
+	Lifecycle  string
+	CreatedAt  pgtype.Timestamptz
 }
 
 func (q *Queries) InsertWork(ctx context.Context, arg InsertWorkParams) (pgtype.Timestamptz, error) {
@@ -1702,54 +1696,13 @@ func (q *Queries) InsertWork(ctx context.Context, arg InsertWorkParams) (pgtype.
 		arg.ID,
 		arg.Type,
 		arg.OwnerID,
-		arg.Name,
-		arg.Blurb,
-		arg.Tags,
 		arg.Visibility,
 		arg.Lifecycle,
-		arg.WorkVersion,
-		arg.CreditedAuthor,
-		arg.Nickname,
-		arg.IsNsfw,
-		arg.OriginalFormat,
 		arg.CreatedAt,
 	)
 	var created_at pgtype.Timestamptz
 	err := row.Scan(&created_at)
 	return created_at, err
-}
-
-const insertWorkBlock = `-- name: InsertWorkBlock :exec
-insert into work_blocks
-  (id, work_id, definition, title, position, hidden, layout, width, elements)
-values ($1, $2, $3, $9::text, $4, $5, $6, $7, $8)
-`
-
-type InsertWorkBlockParams struct {
-	ID         pgtype.UUID
-	WorkID     pgtype.UUID
-	Definition string
-	Position   int32
-	Hidden     bool
-	Layout     string
-	Width      string
-	Elements   []byte
-	Title      pgtype.Text
-}
-
-func (q *Queries) InsertWorkBlock(ctx context.Context, arg InsertWorkBlockParams) error {
-	_, err := q.db.Exec(ctx, insertWorkBlock,
-		arg.ID,
-		arg.WorkID,
-		arg.Definition,
-		arg.Position,
-		arg.Hidden,
-		arg.Layout,
-		arg.Width,
-		arg.Elements,
-		arg.Title,
-	)
-	return err
 }
 
 const installedAppVersions = `-- name: InstalledAppVersions :many
@@ -1810,18 +1763,15 @@ func (q *Queries) KeepAccount(ctx context.Context, id pgtype.UUID) (pgtype.Times
 const libraryWorkVersions = `-- name: LibraryWorkVersions :many
 select entry.work_id, version.number, version.notes
   from app_library_entries as entry
-  join works as work on work.id = entry.work_id
-  join work_versions as version on version.id = work.published_version_id
+  join linked_works as work on work.id = entry.work_id
+  join work_versions as version on version.id = work.version_id
  where entry.connected_app_id = $1
-   and work.deleted_at is null
-   and work.taken_down_at is null
-   and work.lifecycle = 'published'
  order by entry.work_id
 `
 
 type LibraryWorkVersionsRow struct {
 	WorkID pgtype.UUID
-	Number int32
+	Number pgtype.Int4
 	Notes  string
 }
 
@@ -1852,11 +1802,11 @@ with cleared as (
            takedown_asked_at = null, takedown_final = false,
            updated_at = now()
      where work.id = $1 and work.taken_down_at is not null
-    returning work.id, work.owner_id, work.name, work.published_version_id
+    returning work.id, work.owner_id
 )
-select cleared.owner_id, coalesce(version.payload ->> 'name', cleared.name)::text as public_name
+select cleared.owner_id, shown.name as public_name
   from cleared
-  left join work_versions version on version.id = cleared.published_version_id
+  join shown_works shown on shown.id = cleared.id
 `
 
 type LiftTakedownRow struct {
@@ -1973,7 +1923,7 @@ func (q *Queries) ListConnectedApps(ctx context.Context, userID pgtype.UUID) ([]
 
 const listDeletedWorks = `-- name: ListDeletedWorks :many
 select work.id, work.name, work.type, work.deleted_at, work.recoverable_until
-  from works work
+  from drafted_works work
   join users owner on owner.id = work.owner_id
  where work.owner_id = $1 and owner.username = $2
    and work.deleted_at is not null and work.recoverable_until > $3
@@ -2364,18 +2314,53 @@ func (q *Queries) NSFWPreferenceBySessionHash(ctx context.Context, tokenHash []b
 	return nsfw_preference, err
 }
 
+const openDraft = `-- name: OpenDraft :one
+select version_id from drafted_works
+ where id = $1 and owner_id = $2 and deleted_at is null
+`
+
+type OpenDraftParams struct {
+	ID      pgtype.UUID
+	OwnerID pgtype.UUID
+}
+
+func (q *Queries) OpenDraft(ctx context.Context, arg OpenDraftParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, openDraft, arg.ID, arg.OwnerID)
+	var version_id pgtype.UUID
+	err := row.Scan(&version_id)
+	return version_id, err
+}
+
+const openWork = `-- name: OpenWork :one
+select version_id from shown_works a
+ where a.id = $1
+   and a.deleted_at is null
+   and (exists (select from linked_works linked where linked.id = a.id)
+        or a.owner_id = $2::uuid
+        or (a.lifecycle = 'published' and reads_taken_down($2::uuid)))
+`
+
+type OpenWorkParams struct {
+	ID       pgtype.UUID
+	ViewerID pgtype.UUID
+}
+
+func (q *Queries) OpenWork(ctx context.Context, arg OpenWorkParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, openWork, arg.ID, arg.ViewerID)
+	var version_id pgtype.UUID
+	err := row.Scan(&version_id)
+	return version_id, err
+}
+
 const originalFileLocation = `-- name: OriginalFileLocation :one
 select a.id as work_id, r.id as original_file_id, r.blob_id, r.media_type, r.filename, r.format, a.owner_id,
-       version.number as version_number
-  from works a
-  left join public.work_versions version on version.id = a.published_version_id
-  join work_original_files r on r.id = case when version.id is null
-      then a.original_file_id else version.original_file_id end
+       a.version_number
+  from shown_works a
+  join work_original_files r on r.id = a.original_file_id
  where a.id = $1
    and r.blob_id is not null
-   and a.lifecycle = 'published'
-   and a.deleted_at is null
-   and (a.taken_down_at is null or a.owner_id = $2::uuid)
+   and (exists (select from linked_works linked where linked.id = a.id)
+        or (a.lifecycle = 'published' and a.deleted_at is null and a.owner_id = $2::uuid))
 `
 
 type OriginalFileLocationParams struct {
@@ -2553,22 +2538,18 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        cover.id as cover_id, cover.width as cover_width, cover.height as cover_height,
        a.visibility, a.taken_down_at, a.taken_down_reason,
        array(select offered.format ->> 'format'
-               from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format))::text[] as formats,
+               from jsonb_array_elements(a.formats) as offered(format))::text[] as formats,
        (select coalesce(sum(counted.count), 0) from work_day_counts counted
          where counted.work_id = a.id and counted.kind in ('download', 'send'))::int as download_count
   from profile_recommendations recommendation
-  join works a on a.id = recommendation.work_id
-  left join work_summaries summary on summary.work_id = a.id
+  join listed_works a on a.id = recommendation.work_id
   left join users owner on owner.id = a.owner_id
   left join work_media cover
     on cover.id = a.cover_media_id and cover.work_id = a.id
-   and cover.is_current
    and cover.width is not null and cover.height is not null
    and cover.blob_id is not null
  where recommendation.user_id = $1::uuid
    and a.owner_id <> recommendation.user_id
-   and a.lifecycle = 'published' and a.visibility = 'listed'
-   and a.deleted_at is null and a.taken_down_at is null
  order by recommendation.created_at, a.id
 `
 
@@ -3204,7 +3185,10 @@ func (q *Queries) SetNSFWPreferenceBySessionHash(ctx context.Context, arg SetNSF
 }
 
 const setOriginalFile = `-- name: SetOriginalFile :exec
-update works set original_file_id = $2, updated_at = now() where id = $1
+with drafted as (
+    update work_versions set original_file_id = $2 where work_id = $1 and number is null
+)
+update works set updated_at = now() where works.id = $1
 `
 
 type SetOriginalFileParams struct {
@@ -3319,13 +3303,11 @@ const suggestCreators = `-- name: SuggestCreators :many
 select owner.username, coalesce(profile.display_name, '')::text as display_name,
        avatar.id as avatar_id, avatar.width as avatar_width, avatar.height as avatar_height,
        count(*)::int as works
-  from works a
+  from listed_works a
   join users owner on owner.id = a.owner_id
   left join public_profiles profile on profile.user_id = owner.id
   left join profile_media avatar on avatar.id = profile.avatar_media_id and avatar.blob_id is not null
- where a.lifecycle = 'published' and a.visibility = 'listed'
-   and a.deleted_at is null and a.taken_down_at is null
-   and ($1::text <> 'hidden' or not a.is_nsfw)
+ where ($1::text <> 'hidden' or not a.is_nsfw)
    and not exists (select 1 from restricted_profiles restricted where restricted.user_id = owner.id)
    and (position($2::text in lower(owner.username)) > 0
         or position($2::text in lower(coalesce(profile.display_name, ''))) > 0)
@@ -3380,11 +3362,9 @@ func (q *Queries) SuggestCreators(ctx context.Context, arg SuggestCreatorsParams
 
 const suggestTags = `-- name: SuggestTags :many
 select lower(btrim(stored.tag))::text as tag, count(*)::int as works
-  from works a
+  from listed_works a
  cross join lateral unnest(a.tags) stored(tag)
- where a.lifecycle = 'published' and a.visibility = 'listed'
-   and a.deleted_at is null and a.taken_down_at is null
-   and ($1::text <> 'hidden' or not a.is_nsfw)
+ where ($1::text <> 'hidden' or not a.is_nsfw)
    and position($2::text in lower(btrim(stored.tag))) > 0
  group by 1
  order by position($2::text in lower(btrim(stored.tag))) = 1 desc, count(*) desc, 1
@@ -3429,16 +3409,16 @@ with taken_down as (
            updated_at = now()
      where work.id = $1 and work.lifecycle = 'published'
        and work.taken_down_at is null
-    returning work.id, work.owner_id, work.name, work.published_version_id
+    returning work.id, work.owner_id
 ), stopped as (
     update sends as send
        set state = 'failed', settled_at = now(), settled_reason = 'withdrawn'
      where send.work_id in (select taken_down.id from taken_down)
        and send.state = 'queued'
 )
-select taken_down.owner_id, coalesce(version.payload ->> 'name', taken_down.name)::text as public_name
+select taken_down.owner_id, shown.name as public_name
   from taken_down
-  left join work_versions version on version.id = taken_down.published_version_id
+  join shown_works shown on shown.id = taken_down.id
 `
 
 type TakeDownWorkParams struct {
@@ -3494,7 +3474,7 @@ func (q *Queries) TakePasswordReset(ctx context.Context, tokenHash []byte) (pgty
 const takeTakedownNotices = `-- name: TakeTakedownNotices :many
 update app_library_entries as entry
    set notified_taken_down_at = work.taken_down_at
-  from work_public.works as work
+  from shown_works as work
  where entry.connected_app_id = $1
    and work.id = entry.work_id
    and work.type = any($2::text[])
@@ -4240,42 +4220,53 @@ func (q *Queries) VerifyUserEmail(ctx context.Context, arg VerifyUserEmailParams
 	return i, err
 }
 
-const workBlocks = `-- name: WorkBlocks :many
-select id, definition, title, position, hidden, layout, width, elements
-  from work_blocks
- where work_id = $1
- order by position
+const versionMedia = `-- name: VersionMedia :many
+select media.id, media.role, media.width, media.height, blob.byte_size,
+       coalesce(media.id = version.cover_media_id, false)::boolean as is_cover
+  from work_versions version
+  join work_version_media kept on kept.version_id = version.id
+  join work_media media on media.id = kept.media_id
+  join blobs blob on blob.id = media.blob_id
+ where version.id = $1
+   and media.width is not null
+   and media.height is not null
+ order by (media.id = version.cover_media_id) desc,
+          case media.role
+            when 'avatar' then 1
+            when 'avatar_alt' then 2
+            when 'gallery' then 3
+            when 'expression' then 4
+            when 'pack_item' then 5
+            else 6
+          end,
+          media.created_at desc, media.id desc
 `
 
-type WorkBlocksRow struct {
-	ID         pgtype.UUID
-	Definition string
-	Title      pgtype.Text
-	Position   int32
-	Hidden     bool
-	Layout     string
-	Width      string
-	Elements   []byte
+type VersionMediaRow struct {
+	ID       pgtype.UUID
+	Role     string
+	Width    pgtype.Int4
+	Height   pgtype.Int4
+	ByteSize int64
+	IsCover  bool
 }
 
-func (q *Queries) WorkBlocks(ctx context.Context, workID pgtype.UUID) ([]WorkBlocksRow, error) {
-	rows, err := q.db.Query(ctx, workBlocks, workID)
+func (q *Queries) VersionMedia(ctx context.Context, id pgtype.UUID) ([]VersionMediaRow, error) {
+	rows, err := q.db.Query(ctx, versionMedia, id)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []WorkBlocksRow
+	var items []VersionMediaRow
 	for rows.Next() {
-		var i WorkBlocksRow
+		var i VersionMediaRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.Definition,
-			&i.Title,
-			&i.Position,
-			&i.Hidden,
-			&i.Layout,
+			&i.Role,
 			&i.Width,
-			&i.Elements,
+			&i.Height,
+			&i.ByteSize,
+			&i.IsCover,
 		); err != nil {
 			return nil, err
 		}
@@ -4293,7 +4284,7 @@ select a.id, a.type, original.format, a.original_format,
        a.name, a.blurb, a.tags,
        coalesce(a.is_nsfw, true)::boolean as is_nsfw, a.visibility,
        a.original_file_id, a.created_at
-  from works a
+  from drafted_works a
   join work_original_files original on original.id = a.original_file_id
  where a.id = $1
 `
@@ -4451,21 +4442,20 @@ func (q *Queries) WorkDeletionState(ctx context.Context, arg WorkDeletionStatePa
 }
 
 const workPage = `-- name: WorkPage :one
-select a.id, a.type, a.name, a.blurb, a.tags, (a.is_nsfw or a.adult_by_staff) as is_nsfw, a.adult_by_staff, a.visibility,
-       a.lifecycle, a.created_at, a.look,
+select a.id, a.type, version.name, version.blurb, version.tags,
+       (version.is_nsfw or a.adult_by_staff) as is_nsfw, a.adult_by_staff, a.visibility,
+       a.lifecycle, a.created_at, version.look, version.formats,
        original.format as original_format, original.media_type as original_media_type,
        original.created_at as original_arrived_at,
        coalesce(original.identifier, '')::text as identifier,
        coalesce(owner.username, 'unknown') as creator,
        coalesce(a.owner_id = $2::uuid, false)::boolean as is_owner,
        a.taken_down_reason, a.taken_down_at, a.takedown_asked_at, a.takedown_final
-  from works a
+  from work_versions version
+  join works a on a.id = version.work_id
   left join users owner on owner.id = a.owner_id
-  left join work_original_files original on original.id = a.original_file_id
- where a.id = $1
-   and a.deleted_at is null
-   and (a.lifecycle = 'published' or a.owner_id = $2::uuid)
-   and (a.taken_down_at is null or a.owner_id = $2::uuid or reads_taken_down($2::uuid))
+  left join work_original_files original on original.id = version.original_file_id
+ where version.id = $1
 `
 
 type WorkPageParams struct {
@@ -4485,6 +4475,7 @@ type WorkPageRow struct {
 	Lifecycle         string
 	CreatedAt         pgtype.Timestamptz
 	Look              []byte
+	Formats           []byte
 	OriginalFormat    pgtype.Text
 	OriginalMediaType pgtype.Text
 	OriginalArrivedAt pgtype.Timestamptz
@@ -4512,6 +4503,7 @@ func (q *Queries) WorkPage(ctx context.Context, arg WorkPageParams) (WorkPageRow
 		&i.Lifecycle,
 		&i.CreatedAt,
 		&i.Look,
+		&i.Formats,
 		&i.OriginalFormat,
 		&i.OriginalMediaType,
 		&i.OriginalArrivedAt,
@@ -4524,65 +4516,6 @@ func (q *Queries) WorkPage(ctx context.Context, arg WorkPageParams) (WorkPageRow
 		&i.TakedownFinal,
 	)
 	return i, err
-}
-
-const workPageMedia = `-- name: WorkPageMedia :many
-select media.id, media.role, media.width, media.height, blob.byte_size,
-       coalesce(media.id = a.cover_media_id, false)::boolean as is_cover
-  from works a
-  join work_media media on media.work_id = a.id
-  join blobs blob on blob.id = media.blob_id
- where a.id = $1
-   and media.is_current
-   and media.width is not null
-   and media.height is not null
-   and media.blob_id is not null
- order by (media.id = a.cover_media_id) desc,
-		  case media.role
-		    when 'avatar' then 1
-		    when 'avatar_alt' then 2
-		    when 'gallery' then 3
-		    when 'expression' then 4
-		    when 'pack_item' then 5
-		    else 6
-		  end,
-          media.created_at desc, media.id desc
-`
-
-type WorkPageMediaRow struct {
-	ID       pgtype.UUID
-	Role     string
-	Width    pgtype.Int4
-	Height   pgtype.Int4
-	ByteSize int64
-	IsCover  bool
-}
-
-func (q *Queries) WorkPageMedia(ctx context.Context, id pgtype.UUID) ([]WorkPageMediaRow, error) {
-	rows, err := q.db.Query(ctx, workPageMedia, id)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []WorkPageMediaRow
-	for rows.Next() {
-		var i WorkPageMediaRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Role,
-			&i.Width,
-			&i.Height,
-			&i.ByteSize,
-			&i.IsCover,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const workStateForOwner = `-- name: WorkStateForOwner :one

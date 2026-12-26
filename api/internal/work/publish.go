@@ -79,15 +79,18 @@ func (s *Service) CandidateReadiness(
 	blocks []block.Block,
 ) ([]ReadinessItem, error) {
 	items := Readiness(workType, name, isNSFW, blocks)
-	formats, err := summary.Formats(ctx, tx, s.reg, workID)
-	if err != nil {
-		return nil, missingWork(err)
+	if err := missingWork(summary.Write(ctx, tx, s.reg, workID)); err != nil {
+		return nil, err
+	}
+	var downloads int
+	if err := tx.QueryRow(ctx, `select jsonb_array_length(formats) from drafted_works where id = $1`, workID).Scan(&downloads); err != nil {
+		return nil, fmt.Errorf("read the formats to publish: %w", err)
 	}
 	items = append(items, ReadinessItem{
 		ID:     exportRequirement,
 		Label:  "A file to download",
 		Detail: fmt.Sprintf("No format Illarin writes can hold this %s as it stands.", workType),
-		Met:    len(formats) > 0 || !s.reg.WritesType(workType),
+		Met:    downloads > 0 || !s.reg.WritesType(workType),
 	})
 	pictures, err := picturesReady(ctx, tx, workID)
 	if err != nil {
@@ -115,20 +118,11 @@ func (s *Service) CandidateReadiness(
 func picturesReady(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (bool, error) {
 	var ready bool
 	err := tx.QueryRow(ctx, `
-		with referenced as (
-			select cover_media_id as media_id from works
-			 where id = $1 and cover_media_id is not null
-			union
-			select (value #>> '{}')::uuid from work_blocks,
-			    lateral jsonb_path_query(elements,
-			        '$[*] ? (@.type == "image_set").content.images[*].mediaId') value
-			 where work_id = $1
-		)
 		select not exists (
-			select 1 from referenced
+			select from unnest(version_pictures(draft_of($1))) wanted (id)
 			 where not exists (
-				select 1 from work_media
-				 where id = referenced.media_id and work_id = $1 and blob_id is not null))
+				select from work_media media
+				 where media.id = wanted.id and media.work_id = $1 and media.blob_id is not null))
 	`, workID).Scan(&ready)
 	if err != nil {
 		return false, fmt.Errorf("read the pictures to publish: %w", err)

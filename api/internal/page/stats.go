@@ -53,9 +53,9 @@ func (s *Service) CreatorStats(ctx context.Context, owner uuid.UUID, since time.
 	rows, err = s.pool.Query(ctx, `
 		select (version.recorded_at at time zone 'utc')::date, work.id, work.name, version.number, version.initial_recorded
 		  from work_versions version
-		  join works work on work.id = version.work_id
+		  join shown_works work on work.id = version.work_id
 		 where work.owner_id = $1 and work.lifecycle = 'published' and work.deleted_at is null
-		   and version.withdrawn_at is null and version.recorded_at >= $2
+		   and version.number is not null and version.withdrawn_at is null and version.recorded_at >= $2
 		 order by version.recorded_at, version.number
 	`, owner, since)
 	if err != nil {

@@ -104,7 +104,7 @@ func TestNewWorkFollowsReleases(t *testing.T) {
 	}
 	workID := started.ID
 	var lifecycle, workType, workVersion string
-	if err := pool.QueryRow(t.Context(), `select lifecycle, type, work_version from works where id = $1 and owner_id = $2`, workID, owner).
+	if err := pool.QueryRow(t.Context(), `select lifecycle, type, work_version from drafted_works where id = $1 and owner_id = $2`, workID, owner).
 		Scan(&lifecycle, &workType, &workVersion); err != nil {
 		t.Fatal(err)
 	}

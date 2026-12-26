@@ -255,6 +255,39 @@ type DownloadRecord struct {
 	VersionNumber  pgtype.Int4
 }
 
+type DraftedWork struct {
+	ID                 pgtype.UUID
+	Type               string
+	OwnerID            pgtype.UUID
+	VersionID          pgtype.UUID
+	Name               string
+	Blurb              string
+	Tags               []string
+	CoverMediaID       pgtype.UUID
+	IsNsfw             pgtype.Bool
+	CreatorNotes       string
+	Look               []byte
+	WorkVersion        string
+	CreditedAuthor     string
+	Nickname           string
+	OriginalFormat     pgtype.Text
+	OriginalFileID     pgtype.UUID
+	Formats            []byte
+	Visibility         string
+	Lifecycle          string
+	PublishedVersionID pgtype.UUID
+	AdultByStaff       bool
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+	TakenDownAt        pgtype.Timestamptz
+	TakenDownBy        pgtype.UUID
+	TakenDownReason    pgtype.Text
+	TakedownAskedAt    pgtype.Timestamptz
+	TakedownFinal      bool
+	DeletedAt          pgtype.Timestamptz
+	RecoverableUntil   pgtype.Timestamptz
+}
+
 type EmailVerificationToken struct {
 	TokenHash []byte
 	UserID    pgtype.UUID
@@ -342,6 +375,74 @@ type LimitWait struct {
 	Action string
 	Hits   int32
 	Until  pgtype.Timestamptz
+}
+
+type LinkedWork struct {
+	ID                 pgtype.UUID
+	Type               string
+	OwnerID            pgtype.UUID
+	VersionID          pgtype.UUID
+	Name               string
+	Blurb              string
+	Tags               []string
+	CoverMediaID       pgtype.UUID
+	IsNsfw             pgtype.Bool
+	CreatorNotes       string
+	Look               []byte
+	WorkVersion        string
+	CreditedAuthor     string
+	Nickname           string
+	OriginalFormat     pgtype.Text
+	OriginalFileID     pgtype.UUID
+	Formats            []byte
+	Visibility         string
+	Lifecycle          string
+	PublishedVersionID pgtype.UUID
+	AdultByStaff       bool
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+	TakenDownAt        pgtype.Timestamptz
+	TakenDownBy        pgtype.UUID
+	TakenDownReason    pgtype.Text
+	TakedownAskedAt    pgtype.Timestamptz
+	TakedownFinal      bool
+	DeletedAt          pgtype.Timestamptz
+	RecoverableUntil   pgtype.Timestamptz
+	VersionNumber      pgtype.Int4
+}
+
+type ListedWork struct {
+	ID                 pgtype.UUID
+	Type               string
+	OwnerID            pgtype.UUID
+	VersionID          pgtype.UUID
+	Name               string
+	Blurb              string
+	Tags               []string
+	CoverMediaID       pgtype.UUID
+	IsNsfw             pgtype.Bool
+	CreatorNotes       string
+	Look               []byte
+	WorkVersion        string
+	CreditedAuthor     string
+	Nickname           string
+	OriginalFormat     pgtype.Text
+	OriginalFileID     pgtype.UUID
+	Formats            []byte
+	Visibility         string
+	Lifecycle          string
+	PublishedVersionID pgtype.UUID
+	AdultByStaff       bool
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+	TakenDownAt        pgtype.Timestamptz
+	TakenDownBy        pgtype.UUID
+	TakenDownReason    pgtype.Text
+	TakedownAskedAt    pgtype.Timestamptz
+	TakedownFinal      bool
+	DeletedAt          pgtype.Timestamptz
+	RecoverableUntil   pgtype.Timestamptz
+	VersionNumber      pgtype.Int4
 }
 
 type MigrationException struct {
@@ -655,6 +756,40 @@ type Session struct {
 	LastUsedAt pgtype.Timestamptz
 }
 
+type ShownWork struct {
+	ID                 pgtype.UUID
+	Type               string
+	OwnerID            pgtype.UUID
+	VersionID          pgtype.UUID
+	Name               string
+	Blurb              string
+	Tags               []string
+	CoverMediaID       pgtype.UUID
+	IsNsfw             pgtype.Bool
+	CreatorNotes       string
+	Look               []byte
+	WorkVersion        string
+	CreditedAuthor     string
+	Nickname           string
+	OriginalFormat     pgtype.Text
+	OriginalFileID     pgtype.UUID
+	Formats            []byte
+	Visibility         string
+	Lifecycle          string
+	PublishedVersionID pgtype.UUID
+	AdultByStaff       bool
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+	TakenDownAt        pgtype.Timestamptz
+	TakenDownBy        pgtype.UUID
+	TakenDownReason    pgtype.Text
+	TakedownAskedAt    pgtype.Timestamptz
+	TakedownFinal      bool
+	DeletedAt          pgtype.Timestamptz
+	RecoverableUntil   pgtype.Timestamptz
+	VersionNumber      pgtype.Int4
+}
+
 type SignInFailure struct {
 	KeyHash  []byte
 	Failures int32
@@ -782,11 +917,28 @@ type WorkDayCount struct {
 	Count  int32
 }
 
+type WorkFile struct {
+	ID        pgtype.UUID
+	WorkID    pgtype.UUID
+	BlobID    pgtype.UUID
+	MediaType string
+	ByteSize  int64
+	CreatedAt pgtype.Timestamptz
+}
+
 type WorkFollow struct {
 	AccountID pgtype.UUID
 	WorkID    pgtype.UUID
 	State     string
 	SetAt     pgtype.Timestamptz
+}
+
+type WorkKeptDatum struct {
+	VersionID pgtype.UUID
+	OwnerType string
+	OwnerID   pgtype.UUID
+	Namespace string
+	Payload   []byte
 }
 
 type WorkLegacyPath struct {
@@ -819,6 +971,18 @@ type WorkOriginalFile struct {
 	Filename   pgtype.Text
 }
 
+type WorkPart struct {
+	VersionID pgtype.UUID
+	Role      string
+	ID        pgtype.UUID
+	Type      string
+	Shape     int32
+	Hidden    bool
+	Options   []byte
+	Content   []byte
+	Files     []pgtype.UUID
+}
+
 type WorkPreservedDatum struct {
 	ID        pgtype.UUID
 	WorkID    pgtype.UUID
@@ -828,89 +992,11 @@ type WorkPreservedDatum struct {
 	Payload   []byte
 }
 
-type WorkPublicPrivatePrompt struct {
-	WorkID      pgtype.UUID
-	OwnerType   string
-	OwnerID     pgtype.UUID
-	PayloadType string
-	Payload     []byte
-	SourceKey   pgtype.Text
-	Digest      []byte
-}
-
-type WorkPublicWork struct {
-	ID                 pgtype.UUID
-	Type               string
-	OriginalFileID     interface{}
-	OwnerID            pgtype.UUID
-	Name               interface{}
-	Blurb              interface{}
-	Tags               interface{}
-	CoverMediaID       interface{}
-	IsNsfw             interface{}
-	Visibility         string
-	CreatedAt          pgtype.Timestamptz
-	UpdatedAt          pgtype.Timestamptz
-	IndexedAt          pgtype.Timestamptz
-	TakenDownAt        pgtype.Timestamptz
-	TakenDownBy        pgtype.UUID
-	TakenDownReason    pgtype.Text
-	DeletedAt          pgtype.Timestamptz
-	RecoverableUntil   pgtype.Timestamptz
-	Lifecycle          string
-	WorkVersion        interface{}
-	CreditedAuthor     interface{}
-	Nickname           interface{}
-	OriginalFormat     interface{}
-	VersionNumber      pgtype.Int4
-	PublishedVersionID pgtype.UUID
-	Look               interface{}
-	AdultByStaff       bool
-	TakedownAskedAt    pgtype.Timestamptz
-	TakedownFinal      bool
-}
-
-type WorkPublicWorkBlock struct {
-	ID         pgtype.UUID
-	WorkID     pgtype.UUID
-	Definition string
-	Title      pgtype.Text
-	Position   int32
-	Hidden     bool
-	Layout     string
-	Width      string
-	Elements   []byte
-}
-
-type WorkPublicWorkMedium struct {
-	ID          pgtype.UUID
-	WorkID      pgtype.UUID
-	Role        string
-	Width       pgtype.Int4
-	Height      pgtype.Int4
-	CreatedAt   pgtype.Timestamptz
-	BlobID      pgtype.UUID
-	IsExtracted bool
-	IsCurrent   bool
-}
-
-type WorkPublicWorkPreservedDatum struct {
-	ID        pgtype.UUID
-	WorkID    pgtype.UUID
-	OwnerType string
-	OwnerID   pgtype.UUID
-	Namespace string
-	Payload   []byte
-}
-
-type WorkPublicWorkSummary struct {
-	WorkID           pgtype.UUID
-	Export           []byte
-	ExportStamp      string
-	ExportComputedAt pgtype.Timestamptz
-	Facets           []byte
-	FacetStamp       string
-	FacetComputedAt  pgtype.Timestamptz
+type WorkPrivatePrompt struct {
+	VersionID pgtype.UUID
+	PromptID  pgtype.UUID
+	Text      string
+	SourceKey pgtype.Text
 }
 
 type WorkRanking struct {
@@ -960,7 +1046,7 @@ type WorkSummary struct {
 type WorkVersion struct {
 	ID                    pgtype.UUID
 	WorkID                pgtype.UUID
-	Number                int32
+	Number                pgtype.Int4
 	RecordedAt            pgtype.Timestamptz
 	InitialRecorded       bool
 	VersionLabel          string
@@ -972,12 +1058,19 @@ type WorkVersion struct {
 	NotesEditedAt         pgtype.Timestamptz
 	WithdrawnAt           pgtype.Timestamptz
 	WithdrawalExplanation pgtype.Text
-	Name                  pgtype.Text
-	Blurb                 pgtype.Text
+	Name                  string
+	Blurb                 string
 	CoverMediaID          pgtype.UUID
 	IsNsfw                pgtype.Bool
 	Tags                  []string
 	Look                  []byte
+	CreatorNotes          string
+	WorkVersion           string
+	CreditedAuthor        string
+	Nickname              string
+	OriginalFormat        pgtype.Text
+	Formats               []byte
+	FormatsStamp          string
 }
 
 type WorkVersionMedium struct {

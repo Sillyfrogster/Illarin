@@ -75,7 +75,7 @@ func TestHiddenWorkLeavesRecommendations(t *testing.T) {
 			t.Fatalf("recommend = %d", got.Code)
 		}
 	}
-	if _, err := s.pool.Exec(t.Context(), `update works set is_nsfw = true where id = $1`, ids[0]); err != nil {
+	if _, err := s.pool.Exec(t.Context(), `update works set adult_by_staff = true where id = $1`, ids[0]); err != nil {
 		t.Fatal(err)
 	}
 	preference := apitest.Send(t, s.router, apitest.AuthorizedJSONRequest(t, http.MethodPut, "/v1/account/nsfw-preference", `{"preference":"hidden"}`, s.creator))

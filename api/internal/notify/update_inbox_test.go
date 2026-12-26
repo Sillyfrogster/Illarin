@@ -69,12 +69,6 @@ func TestQuietUpdateTellsNobody(t *testing.T) {
 		t.Fatalf("a quiet update reached the follower: %+v", page.Items)
 	}
 
-	s.resizeMessages(t)
-	s.fanOut(t, time.Now())
-	if page := s.inbox(t, follower, ""); len(page.Items) != 0 {
-		t.Fatalf("resizing a block reached the follower: %+v", page.Items)
-	}
-
 	s.describe(t, "A change everyone should hear about.")
 	s.publishUpdate(t, `{"summary":"Told unless asked not to"}`)
 	s.fanOut(t, time.Now())
@@ -191,27 +185,10 @@ func (s updateInboxStack) restoreWork(t *testing.T) {
 func (s updateInboxStack) describe(t *testing.T, text string) {
 	t.Helper()
 	started := apitest.FetchStartedWork(t, s.router, s.creator, s.workID)
-	coreBlock := apitest.BlockNamed(t, started.Blocks, "character_core")
-	core := apitest.EditableBlock(coreBlock)
-	core.Elements[0].Content = json.RawMessage(fmt.Sprintf(`{"text":%q}`, text))
-	if got := apitest.SaveBlock(t, s.router, s.creator, s.workID, coreBlock.ID, core); got.Code != http.StatusOK {
+	core := apitest.PartSave{Content: started.Parts["description"].Content}
+	core.Content = json.RawMessage(fmt.Sprintf(`{"text":%q}`, text))
+	if got := apitest.SavePartWith(t, s.router, s.creator, s.workID, "description", core); got.Code != http.StatusOK {
 		t.Fatalf("save the description = %d, want 200: %s", got.Code, got.Body.String())
-	}
-}
-
-func (s updateInboxStack) resizeMessages(t *testing.T) {
-	t.Helper()
-	started := apitest.FetchStartedWork(t, s.router, s.creator, s.workID)
-	arranged := make([]apitest.ArrangedBlock, 0, len(started.Blocks))
-	for _, block := range started.Blocks {
-		width := block.Width
-		if block.Definition == "messages" {
-			width = map[string]string{"full": "half", "half": "full"}[width]
-		}
-		arranged = append(arranged, apitest.ArrangedBlock{ID: block.ID, Hidden: block.Hidden, Width: width})
-	}
-	if got := apitest.ArrangeBlocks(t, s.router, s.creator, s.workID, arranged); got.Code != http.StatusOK {
-		t.Fatalf("resize the messages block = %d, want 200: %s", got.Code, got.Body.String())
 	}
 }
 

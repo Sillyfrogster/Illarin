@@ -89,6 +89,7 @@ type originalFileTarget struct {
 }
 
 type preparedUpload struct {
+	WorkID         uuid.UUID
 	Type           string
 	Format         string
 	Name           string
@@ -102,18 +103,21 @@ type preparedUpload struct {
 	Remainder      []format.Remainder
 	PrivatePrompts []format.PrivatePrompt
 	Media          []work.PreparedMedia
-	Shelf          []WaitingPiece
+	Files          []work.KeptFile
+	Sections       []work.AddedText
+	HiddenSections []string
 	CreatedAt      *time.Time
 	MediaType      string
 }
 
 type preparedImport struct {
-	Parsed    format.Parsed
-	Blocks    []block.Block
-	Elements  []block.Element
-	Media     []work.PreparedMedia
-	Shelf     []WaitingPiece
-	MediaType string
+	Parsed         format.Parsed
+	Blocks         []block.Block
+	Elements       []block.Element
+	Media          []work.PreparedMedia
+	Sections       []work.AddedText
+	HiddenSections []string
+	MediaType      string
 }
 
 func (s *Service) readImport(
@@ -289,18 +293,13 @@ func (s *Service) ProcessNextUpload(ctx context.Context) (bool, error) {
 		}
 	}
 
-	prepared, err := prepareUpload(job, read.Parsed)
+	prepared, err := s.prepareUpload(ctx, job, read)
 	if errors.Is(err, errWrongType) {
 		return true, s.finishUploadFailure(ctx, job, format.FailureWrongType)
 	}
 	if err != nil {
 		return true, s.finishUploadFailure(ctx, job, format.FailureInternal)
 	}
-	prepared.Blocks = read.Blocks
-	prepared.SuppliedRoles = suppliedRoles(read.Elements)
-	prepared.Media = read.Media
-	prepared.Shelf = read.Shelf
-	prepared.MediaType = read.MediaType
 	finish := s.finalizeUpload
 	if job.Target != nil {
 		finish = s.stageReplacement
@@ -415,7 +414,8 @@ func nameFromFile(filename string) string {
 	return words
 }
 
-func prepareUpload(job uploadJob, parsed format.Parsed) (preparedUpload, error) {
+func (s *Service) prepareUpload(ctx context.Context, job uploadJob, read preparedImport) (preparedUpload, error) {
+	parsed := read.Parsed
 	workType := parsed.Type
 	if workType == "" {
 		return preparedUpload{}, errors.New("matched format did not declare a type")
@@ -446,8 +446,19 @@ func prepareUpload(job uploadJob, parsed format.Parsed) (preparedUpload, error) 
 	if job.IsNSFW != nil {
 		isNSFW = job.IsNSFW
 	}
+	workID := uuid.New()
+	if job.Target != nil {
+		workID = job.Target.WorkID
+	}
+	files, err := s.works.TakeFiles(ctx, workID, read.Blocks)
+	if err != nil {
+		return preparedUpload{}, err
+	}
 	return preparedUpload{
-		Type: workType, Format: parsed.Format,
+		WorkID: workID, Type: workType, Format: parsed.Format,
+		Blocks: read.Blocks, SuppliedRoles: suppliedRoles(read.Elements), Files: files,
+		Media: read.Media, MediaType: read.MediaType,
+		Sections: read.Sections, HiddenSections: read.HiddenSections,
 		Name: name, Blurb: blurb, Tags: tags, IsNSFW: isNSFW,
 		Visibility:     job.Visibility,
 		Header:         parsed.Header,
@@ -536,12 +547,7 @@ func (s *Service) finalizeUpload(ctx context.Context, job uploadJob, prepared pr
 	if status != UploadProcessing || !lease.Valid || uuidFromPgtype(lease) != job.LeaseToken {
 		return errUploadLeaseLost
 	}
-	candidates := make([]uuid.UUID, 1, len(prepared.Media)+1)
-	candidates[0] = job.BlobID
-	for _, media := range prepared.Media {
-		candidates = append(candidates, media.BlobID)
-	}
-	if err := s.works.EnsureAccountStorage(ctx, tx, job.OwnerID, candidates); err != nil {
+	if err := s.works.EnsureAccountStorage(ctx, tx, job.OwnerID, uploadBlobIDs(job, prepared)); err != nil {
 		return err
 	}
 
@@ -616,7 +622,7 @@ func (s *Service) writeUploadResultWithDecisions(
 		if _, err := candidate.Lock(ctx, tx, job.OwnerID, job.Target.WorkID); err != nil {
 			return uuid.Nil, err
 		}
-		existing, err := block.Read(ctx, tx, job.Target.WorkID)
+		existing, err := block.ReadDraft(ctx, tx, job.Target.WorkID)
 		if err != nil {
 			return uuid.Nil, err
 		}
@@ -643,7 +649,7 @@ func (s *Service) writeUploadResultWithDecisions(
 		}
 		return job.Target.WorkID, nil
 	}
-	workID := uuid.New()
+	workID := prepared.WorkID
 	a := work.Work{
 		ID: workID, Type: prepared.Type, Format: prepared.Format,
 		OriginalFormat: &prepared.Format,
@@ -656,7 +662,10 @@ func (s *Service) writeUploadResultWithDecisions(
 	if _, err := work.InsertWork(ctx, tx, a, job.OwnerID, prepared.CreatedAt); err != nil {
 		return uuid.Nil, err
 	}
-	if err := block.Insert(ctx, tx, workID, blocks); err != nil {
+	if err := s.works.KeepFiles(ctx, tx, workID, prepared.Files); err != nil {
+		return uuid.Nil, err
+	}
+	if err := block.SaveDraft(ctx, tx, workID, blocks); err != nil {
 		return uuid.Nil, err
 	}
 	if err := replacePreservedData(ctx, tx, workID, prepared.Remainder); err != nil {
@@ -668,8 +677,14 @@ func (s *Service) writeUploadResultWithDecisions(
 	if err := writeOriginalFile(ctx, tx, workID, 1, job, prepared); err != nil {
 		return uuid.Nil, err
 	}
-	if err := insertShelf(ctx, tx, workID, ShelfSourceReadme, "", prepared.Shelf); err != nil {
-		return uuid.Nil, err
+	if len(prepared.Sections) > 0 {
+		look, err := work.AddSections(nil, prepared.Sections, prepared.HiddenSections)
+		if err != nil {
+			return uuid.Nil, err
+		}
+		if _, err := tx.Exec(ctx, `update work_versions set look = $2 where id = draft_of($1)`, workID, look); err != nil {
+			return uuid.Nil, fmt.Errorf("add the README to the page: %w", err)
+		}
 	}
 	return workID, s.writeSummary(ctx, tx, workID)
 }
@@ -686,10 +701,10 @@ func (s *Service) replaceContent(
 	if err := appendOriginalFile(ctx, tx, job, prepared); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `delete from work_blocks where work_id = $1`, job.Target.WorkID); err != nil {
-		return fmt.Errorf("replace imported blocks: %w", err)
+	if err := s.works.KeepFiles(ctx, tx, job.Target.WorkID, prepared.Files); err != nil {
+		return err
 	}
-	if err := block.Insert(ctx, tx, job.Target.WorkID, blocks); err != nil {
+	if err := block.SaveDraft(ctx, tx, job.Target.WorkID, blocks); err != nil {
 		return err
 	}
 	remainder, err := retainUnrepresentableRemainder(ctx, tx, job.Target.WorkID, existing, prepared.Remainder, decisions)
@@ -709,18 +724,17 @@ func (s *Service) replaceContent(
 		return fmt.Errorf("reconcile private prompts: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `
-		update works
-		   set original_format = $2, work_version = $3, credited_author = $4,
-		       nickname = $5, updated_at = now()
-		 where id = $1
+		update work_versions
+		   set original_format = $2, work_version = $3, credited_author = $4, nickname = $5
+		 where id = draft_of($1)
 	`, job.Target.WorkID, prepared.Format, prepared.Header.WorkVersion,
 		prepared.Header.CreditedAuthor, prepared.Header.Nickname); err != nil {
 		return fmt.Errorf("move work origin: %w", err)
 	}
-	if err := s.writeSummary(ctx, tx, job.Target.WorkID); err != nil {
-		return err
+	if _, err := tx.Exec(ctx, `update works set updated_at = now() where id = $1`, job.Target.WorkID); err != nil {
+		return fmt.Errorf("mark the work as changed: %w", err)
 	}
-	return nil
+	return s.writeSummary(ctx, tx, job.Target.WorkID)
 }
 
 func replacePreservedData(
@@ -729,7 +743,7 @@ func replacePreservedData(
 	workID uuid.UUID,
 	remainder []format.Remainder,
 ) error {
-	if _, err := tx.Exec(ctx, `delete from work_preserved_data where work_id = $1`, workID); err != nil {
+	if _, err := tx.Exec(ctx, `delete from work_kept_data where version_id = draft_of($1)`, workID); err != nil {
 		return fmt.Errorf("replace preserved data: %w", err)
 	}
 	for _, item := range remainder {
@@ -748,10 +762,9 @@ func replacePreservedData(
 			return fmt.Errorf("preserved %s belongs to %q", item.Namespace, item.Owner)
 		}
 		if _, err := tx.Exec(ctx, `
-			insert into work_preserved_data
-			  (id, work_id, owner_type, owner_id, namespace, payload)
-			values ($1, $2, $3, $4, $5, $6)
-		`, uuid.New(), workID, string(item.Owner), owner, item.Namespace, item.Payload); err != nil {
+			insert into work_kept_data (version_id, owner_type, owner_id, namespace, payload)
+			values (draft_of($1), $2, $3, $4, $5)
+		`, workID, string(item.Owner), owner, item.Namespace, item.Payload); err != nil {
 			return fmt.Errorf("preserve %s: %w", item.Namespace, err)
 		}
 	}

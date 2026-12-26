@@ -50,7 +50,10 @@ type StylesheetFile struct {
 	ID        uuid.UUID `json:"id"`
 	Path      string    `json:"path"`
 	MediaType string    `json:"mediaType,omitempty"`
-	Data      []byte    `json:"data"`
+	// Data is set while a theme is read or written as a file, and File once it is in storage
+	Data  []byte    `json:"data,omitempty"`
+	File  uuid.UUID `json:"file,omitzero"`
+	Bytes int64     `json:"bytes,omitempty"`
 }
 
 func (s StylesheetSet) Empty() bool {

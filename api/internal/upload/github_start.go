@@ -90,7 +90,7 @@ func (s *GitHubReleases) Start(ctx context.Context, ownerID uuid.UUID, repositor
 		return Started{}, err
 	}
 	defer tx.Rollback(ctx)
-	if err := s.uploads.works.EnsureAccountStorage(ctx, tx, ownerID, replacementBlobIDs(job, prepared)); err != nil {
+	if err := s.uploads.works.EnsureAccountStorage(ctx, tx, ownerID, uploadBlobIDs(job, prepared)); err != nil {
 		return Started{}, startRefusal(err)
 	}
 	id, err := s.uploads.writeUploadResult(ctx, tx, job, prepared)

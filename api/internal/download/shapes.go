@@ -12,7 +12,7 @@ type DownloadExportParams struct {
 
 type RecordedVersionDownloads struct {
 	AppFormats        []page.AppFormat             `json:"appFormats"`
-	Blocks            []block.WorkBlock            `json:"blocks"`
+	Parts             map[string]block.WorkPart    `json:"parts"`
 	Downloads         []page.DownloadFormat        `json:"downloads"`
 	Type              RecordedVersionDownloadsType `json:"type"`
 	HasPrivatePrompts bool                         `json:"hasPrivatePrompts"`

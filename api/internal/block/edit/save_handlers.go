@@ -2,7 +2,6 @@ package edit
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 
@@ -10,16 +9,13 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
+	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/gin-gonic/gin"
 )
 
-func (h *Handlers) SaveWorkBlock(c *gin.Context) {
+func (h *Handlers) SavePart(c *gin.Context) {
 	id, ok := api.PathID(c, "id")
-	if !ok {
-		return
-	}
-	blockID, ok := api.PathID(c, "blockId")
 	if !ok {
 		return
 	}
@@ -31,19 +27,16 @@ func (h *Handlers) SaveWorkBlock(c *gin.Context) {
 	if !ok {
 		return
 	}
-	var request SaveWorkBlockRequest
+	var request SavePartRequest
 	if err := api.DecodeOneJSON(c.Request.Body, &request); err != nil {
-		api.Refuse(c, http.StatusBadRequest, "Send valid JSON with a title, layout, width and elements. Every element id must be a UUID; display must be rich or verbatim, and an image size small, medium or large.")
-		return
-	}
-	update, err := blockUpdate(request)
-	if err != nil {
-		api.Refuse(c, http.StatusBadRequest, err.Error())
+		api.Refuse(c, http.StatusBadRequest, "Send valid JSON with the content of the part.")
 		return
 	}
 	candidate := &work.Candidate{Version: version}
-	saved, err := h.blocks.SaveBlock(
-		c.Request.Context(), owner.ID, id, blockID, update, candidate)
+	saved, err := h.parts.SavePart(c.Request.Context(), owner.ID, id, block.Role(c.Param("role")), PartUpdate{
+		Content: request.Content, AllowedApps: request.AllowedApps,
+		MakePromptsPublic: request.MakePromptsPublic != nil && *request.MakePromptsPublic,
+	}, candidate)
 	if page.CandidateResult(c, candidate, err) {
 		return
 	}
@@ -59,60 +52,18 @@ func (h *Handlers) SaveWorkBlock(c *gin.Context) {
 	}
 	switch {
 	case errors.Is(err, work.ErrNotFound):
-		api.Refuse(c, http.StatusNotFound, "No such block.")
+		api.Refuse(c, http.StatusNotFound, "No such work.")
 	case errors.Is(err, block.ErrInvalid):
 		api.Refuse(c, http.StatusBadRequest, err.Error())
+	case errors.Is(err, work.ErrStorageCap):
+		api.Refuse(c, http.StatusRequestEntityTooLarge, "Your account does not have enough storage left for this file.")
+	case errors.Is(err, storage.ErrInsufficientSpace):
+		api.Refuse(c, http.StatusServiceUnavailable, "Uploads are temporarily unavailable because storage is low.")
 	case err != nil:
-		api.Fail(c, err, "Could not save the block.")
+		api.Fail(c, err, "Could not save the part.")
 	default:
-		blocks, conversionErr := block.ToBlocks(saved.Type, []block.Block{saved.Block})
-		if conversionErr != nil {
-			api.Fail(c, err, "Could not read the saved block.")
-			return
-		}
-		c.JSON(http.StatusOK, blocks[0])
+		c.JSON(http.StatusOK, saved)
 	}
-}
-
-func blockUpdate(request SaveWorkBlockRequest) (BlockUpdate, error) {
-	elements := make([]block.Element, len(request.Elements))
-	for i, incoming := range request.Elements {
-		elementType := block.Type(incoming.Type)
-		role := block.Role("")
-		if incoming.Role != nil {
-			role = block.Role(*incoming.Role)
-		}
-		content, err := block.DecodeContent(elementType, incoming.Content)
-		if err != nil {
-			name := block.Element{Type: elementType, Role: role}.Label()
-			if name == "" {
-				name = fmt.Sprintf("Element %d", i+1)
-			}
-			return BlockUpdate{}, fmt.Errorf("%s content is malformed: %w", name, err)
-		}
-		display := block.Display("")
-		if incoming.Display != nil {
-			display = block.Display(*incoming.Display)
-		}
-		itemSize := block.ItemSize("")
-		if incoming.ItemSize != nil {
-			itemSize = block.ItemSize(*incoming.ItemSize)
-		}
-		elements[i] = block.Element{
-			ID: incoming.Id, Type: elementType, Role: role,
-			Slot:    block.Slot(incoming.Slot),
-			Options: block.Options{Display: display, ItemSize: itemSize},
-			Content: content,
-		}
-	}
-	return BlockUpdate{
-		Title:             request.Title,
-		Layout:            block.Layout(request.Layout),
-		Width:             block.Width(request.Width),
-		Elements:          elements,
-		AllowedApps:       request.AllowedApps,
-		MakePromptsPublic: request.MakePromptsPublic != nil && *request.MakePromptsPublic,
-	}, nil
 }
 
 func joinNames(names []string) string {

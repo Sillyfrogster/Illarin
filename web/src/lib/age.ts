@@ -26,7 +26,8 @@ export const isSearchEngine = (agent: string) =>
 // what someone sees of an adult work before they say they are 18 or older
 export const coverOnly = (work: WorkDetail): WorkDetail => ({
   ...work,
-  blocks: [],
+  parts: {},
+  look: { ...work.look, added: [] },
   extensionDependencies: [],
   media: work.media.filter((one) => one.isCover),
 });

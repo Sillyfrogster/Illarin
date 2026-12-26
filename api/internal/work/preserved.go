@@ -27,8 +27,8 @@ func (s *Service) PreservedData(
 	}
 	rows, err := s.pool.Query(ctx, `
 		select namespace, sum(length(payload::text))::bigint, min(payload::text)
-		  from work_preserved_data
-		 where work_id = $1
+		  from work_kept_data
+		 where version_id = draft_of($1)
 		 group by namespace
 		 order by namespace
 	`, workID)
@@ -70,7 +70,7 @@ func (s *Service) DeletePreservedData(
 		return err
 	}
 	result, err := tx.Exec(ctx, `
-		delete from work_preserved_data where work_id = $1 and namespace = $2
+		delete from work_kept_data where version_id = draft_of($1) and namespace = $2
 	`, workID, namespace)
 	if err != nil {
 		return fmt.Errorf("delete preserved %s: %w", namespace, err)
@@ -103,8 +103,8 @@ func dropPreservedData(ctx context.Context, tx pgx.Tx, workID uuid.UUID, blocks 
 		types = append(types, string(owner))
 	}
 	if _, err := tx.Exec(ctx, `
-		delete from work_preserved_data
-		 where work_id = $1 and owner_type <> all($2) and owner_id <> all($3)
+		delete from work_kept_data
+		 where version_id = draft_of($1) and owner_type <> all($2) and owner_id <> all($3)
 	`, workID, types, owners); err != nil {
 		return fmt.Errorf("drop preserved data with no owner: %w", err)
 	}
@@ -119,7 +119,7 @@ func (s *Service) originalFormatOf(
 	var originalFormat *string
 	err := s.pool.QueryRow(ctx, `
 		select original_format
-		  from works
+		  from drafted_works
 		 where id = $1 and owner_id = $2 and deleted_at is null
 	`, workID, ownerID).Scan(&originalFormat)
 	if errors.Is(err, pgx.ErrNoRows) {

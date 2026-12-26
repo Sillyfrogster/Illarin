@@ -193,29 +193,16 @@ func TestCharacterUploadBecomesDraft(t *testing.T) {
 	if page.Lifecycle != "draft" {
 		t.Errorf("lifecycle = %q, want draft", page.Lifecycle)
 	}
-	if len(page.Blocks) != 3 {
-		t.Fatalf("blocks = %d, want character core, messages and model instructions", len(page.Blocks))
+	if got := string(page.Parts["description"].Content); got != `{"text":"Keeps the archive."}` {
+		t.Errorf("description = %s", got)
 	}
-	core := apitest.BlockNamed(t, page.Blocks, "character_core")
-	if core.Layout != "stack-3" || core.Width != "two_thirds" {
-		t.Errorf("character core = %s at %s", core.Layout, core.Width)
-	}
-	if string(core.Elements[0].Content) != `{"text":"Keeps the archive."}` {
-		t.Errorf("description = %s", core.Elements[0].Content)
-	}
-	messages := apitest.BlockNamed(t, page.Blocks, "messages")
-	if messages.Layout != "stack-3" || len(messages.Elements) != 3 {
-		t.Errorf("messages = %+v, want three roles in stack-3", messages)
-	}
-	instructions := apitest.BlockNamed(t, page.Blocks, "model_instructions")
-	if instructions.Width != "half" || len(instructions.Elements) != 1 ||
-		instructions.Elements[0].Role != "system_prompt" {
-		t.Errorf("model instructions = %+v", instructions)
+	if _, held := page.Parts["system_prompt"]; !held {
+		t.Error("the card's system prompt is missing")
 	}
 	var origin, version, author, nickname string
 	if err := pool.QueryRow(context.Background(), `
 		select original_format, work_version, credited_author, nickname
-		  from works where id = $1
+		  from drafted_works where id = $1
 	`, workID).Scan(&origin, &version, &author, &nickname); err != nil {
 		t.Fatalf("read imported header: %v", err)
 	}
@@ -224,7 +211,7 @@ func TestCharacterUploadBecomesDraft(t *testing.T) {
 	}
 	var preserved []byte
 	if err := pool.QueryRow(context.Background(), `
-		select payload from work_preserved_data where work_id = $1 and namespace = 'card'
+		select payload from work_kept_data where version_id = draft_of($1) and namespace = 'card'
 	`, workID).Scan(&preserved); err != nil {
 		t.Fatalf("read preserved remainder: %v", err)
 	}
@@ -272,7 +259,7 @@ func TestBrokenCardImageSkipped(t *testing.T) {
 	}
 	var preserved []byte
 	if err := pool.QueryRow(context.Background(), `
-		select payload from work_preserved_data where work_id = $1 and namespace = 'card'
+		select payload from work_kept_data where version_id = draft_of($1) and namespace = 'card'
 	`, workID).Scan(&preserved); err != nil {
 		t.Fatalf("read preserved works: %v", err)
 	}

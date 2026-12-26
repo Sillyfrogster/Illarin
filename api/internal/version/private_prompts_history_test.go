@@ -58,11 +58,11 @@ func TestOldVersionsHidePrivatePrompts(t *testing.T) {
 		"Answer plainly.", firstSecret)
 
 	owner := apitest.FetchStartedWork(t, router, session, started.ID)
-	core := apitest.EditableBlock(apitest.BlockNamed(t, owner.Blocks, "preset_core"))
-	core.Elements[0].Content = apitest.PrivatePresetPrompts(publicID, privateID,
+	core := apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
+	core.Content = apitest.PrivatePresetPrompts(publicID, privateID,
 		"Answer plainly and briefly.", secondSecret)
 	core.AllowedApps = &[]string{"lumiverse"}
-	if got := apitest.SaveBlock(t, router, session, started.ID, owner.Blocks[0].ID, core); got.Code != http.StatusOK {
+	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("edit the prompts: %d %s", got.Code, got.Body.String())
 	}
 	if got := apitest.PublishWorkVersion(t, router, session, started.ID,
@@ -129,16 +129,16 @@ func TestOldVersionsHidePrivatePrompts(t *testing.T) {
 	}
 
 	owner = apitest.FetchStartedWork(t, router, session, started.ID)
-	core = apitest.EditableBlock(apitest.BlockNamed(t, owner.Blocks, "preset_core"))
-	core.Elements[0].Content = json.RawMessage(strings.ReplaceAll(
-		string(core.Elements[0].Content), `"private":true`, `"private":false`))
+	core = apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
+	core.Content = json.RawMessage(strings.ReplaceAll(
+		string(core.Content), `"private":true`, `"private":false`))
 	core.AllowedApps = &[]string{}
-	if got := apitest.SaveBlock(t, router, session, started.ID, owner.Blocks[0].ID, core); got.Code != http.StatusConflict {
+	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); got.Code != http.StatusConflict {
 		t.Fatalf("make public without confirming = %d, want 409: %s", got.Code, got.Body.String())
 	}
 	confirmed := true
 	core.MakePromptsPublic = &confirmed
-	if got := apitest.SaveBlock(t, router, session, started.ID, owner.Blocks[0].ID, core); got.Code != http.StatusOK {
+	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("make the prompt public: %d %s", got.Code, got.Body.String())
 	}
 
@@ -172,10 +172,10 @@ func TestUnmatchedOldPromptsStayHidden(t *testing.T) {
 	started := apitest.PublishTwoPromptPreset(t, router, session, publicID, privateID, houseRule, secret)
 
 	owner := apitest.FetchStartedWork(t, router, session, started.ID)
-	core := apitest.EditableBlock(apitest.BlockNamed(t, owner.Blocks, "preset_core"))
-	core.Elements[0].Content = apitest.PrivatePresetPrompts(publicID, privateID, houseRule+" And briefly.", secret)
+	core := apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
+	core.Content = apitest.PrivatePresetPrompts(publicID, privateID, houseRule+" And briefly.", secret)
 	core.AllowedApps = &[]string{"lumiverse"}
-	if got := apitest.SaveBlock(t, router, session, started.ID, owner.Blocks[0].ID, core); got.Code != http.StatusOK {
+	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("edit the house rule: %d %s", got.Code, got.Body.String())
 	}
 	if got := apitest.PublishWorkVersion(t, router, session, started.ID,
@@ -185,11 +185,11 @@ func TestUnmatchedOldPromptsStayHidden(t *testing.T) {
 
 	reimportedPublic, reimportedPrivate := uuid.New(), uuid.New()
 	owner = apitest.FetchStartedWork(t, router, session, started.ID)
-	core = apitest.EditableBlock(apitest.BlockNamed(t, owner.Blocks, "preset_core"))
-	core.Elements[0].Content = apitest.PrivatePresetPrompts(
+	core = apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
+	core.Content = apitest.PrivatePresetPrompts(
 		reimportedPublic, reimportedPrivate, houseRule+" And briefly.", secret)
 	core.AllowedApps = &[]string{"lumiverse"}
-	if got := apitest.SaveBlock(t, router, session, started.ID, owner.Blocks[0].ID, core); got.Code != http.StatusOK {
+	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("reimport the prompts under new ids: %d %s", got.Code, got.Body.String())
 	}
 
@@ -253,13 +253,13 @@ func TestUnmatchedOldPromptsStayHidden(t *testing.T) {
 	}
 
 	owner = apitest.FetchStartedWork(t, router, session, started.ID)
-	core = apitest.EditableBlock(apitest.BlockNamed(t, owner.Blocks, "preset_core"))
-	core.Elements[0].Content = json.RawMessage(strings.ReplaceAll(
-		string(core.Elements[0].Content), `"private":true`, `"private":false`))
+	core = apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
+	core.Content = json.RawMessage(strings.ReplaceAll(
+		string(core.Content), `"private":true`, `"private":false`))
 	core.AllowedApps = &[]string{}
 	confirmed := true
 	core.MakePromptsPublic = &confirmed
-	if got := apitest.SaveBlock(t, router, session, started.ID, owner.Blocks[0].ID, core); got.Code != http.StatusOK {
+	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("make the settled prompt public: %d %s", got.Code, got.Body.String())
 	}
 	if got := apitest.PublishWorkVersion(t, router, session, started.ID, `{}`); got.Code != http.StatusOK {

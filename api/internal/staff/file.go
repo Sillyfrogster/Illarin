@@ -24,31 +24,35 @@ func (s *Service) File(ctx context.Context, id uuid.UUID) (File, error) {
 	}
 	defer tx.Rollback(ctx)
 	var kind string
-	err = tx.QueryRow(ctx, `select type from works where id = $1 and lifecycle = 'published'`, id).Scan(&kind)
+	var version uuid.UUID
+	var file File
+	err = tx.QueryRow(ctx, `
+		select type, version_id, look from shown_works where id = $1 and lifecycle = 'published'
+	`, id).Scan(&kind, &version, &file.Look)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return File{}, ErrWorkNotFound
 	}
 	if err != nil {
 		return File{}, fmt.Errorf("read the work of a file: %w", err)
 	}
-	blocks, err := block.Read(ctx, tx, id)
+	blocks, err := block.Read(ctx, tx, version)
 	if err != nil {
 		return File{}, err
 	}
 	if err := private.ApplyPublishedPolicy(ctx, tx, id, blocks); err != nil {
 		return File{}, err
 	}
-	var file File
-	if file.Blocks, err = block.ToBlocks(kind, blocks); err != nil {
+	if file.Parts, err = block.ServeParts(kind, blocks); err != nil {
 		return File{}, err
 	}
-	if file.Unseen, err = unseen(ctx, tx, id); err != nil {
+	if file.Unseen, err = unseen(ctx, tx, version); err != nil {
 		return File{}, err
 	}
 	rows, err := tx.Query(ctx, `
-		select id from work_media
-		 where work_id = $1 and is_current and blob_id is not null and width is not null order by created_at, id
-	`, id)
+		select media.id from work_media media join work_version_media kept on kept.media_id = media.id
+		 where kept.version_id = $1 and media.blob_id is not null and media.width is not null
+		 order by media.created_at, media.id
+	`, version)
 	if err != nil {
 		return File{}, fmt.Errorf("read the pictures of a file: %w", err)
 	}
@@ -67,13 +71,15 @@ func (s *Service) File(ctx context.Context, id uuid.UUID) (File, error) {
 }
 
 // what a file keeps beside a private prompt is left out, since it may repeat the prompt
-func unseen(ctx context.Context, tx pgx.Tx, id uuid.UUID) ([]FileText, error) {
+func unseen(ctx context.Context, tx pgx.Tx, version uuid.UUID) ([]FileText, error) {
 	rows, err := tx.Query(ctx, `
-		select kept.namespace, kept.payload from work_preserved_data kept
-		 where kept.work_id = $1
-		   and not exists (select from private_prompts secret where secret.work_id = $1 and secret.owner_id = kept.owner_id)
-		 order by kept.owner_type, kept.namespace, kept.id
-	`, id)
+		select kept.namespace, kept.payload
+		  from work_kept_data kept join work_versions version on version.id = kept.version_id
+		 where kept.version_id = $1
+		   and not exists (select from work_private_prompts secret
+		                    where secret.version_id in ($1, draft_of(version.work_id)) and secret.prompt_id = kept.owner_id)
+		 order by kept.owner_type, kept.namespace, kept.owner_id
+	`, version)
 	if err != nil {
 		return nil, fmt.Errorf("read what a page does not show: %w", err)
 	}

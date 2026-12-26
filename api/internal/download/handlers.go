@@ -216,7 +216,7 @@ func (h *Handlers) GetRecordedVersionDownloads(c *gin.Context) {
 		api.Fail(c, err, "Could not read the version's downloads.")
 		return
 	}
-	blocks, err := block.ToBlocks(offered.Type, offered.Blocks)
+	parts, err := block.ServeParts(offered.Type, offered.Blocks)
 	if err != nil {
 		api.Fail(c, err, "Could not read the version's downloads.")
 		return
@@ -227,7 +227,7 @@ func (h *Handlers) GetRecordedVersionDownloads(c *gin.Context) {
 		HasPrivatePrompts: offered.HasPrivatePrompts,
 		Downloads:         page.ToDownloads(offered.Downloads),
 		AppFormats:        page.ToAppFormats(offered.AppFormats),
-		Blocks:            blocks,
+		Parts:             parts,
 		Media:             page.ToImages(offered.Media),
 	})
 }

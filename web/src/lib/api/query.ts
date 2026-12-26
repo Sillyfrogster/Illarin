@@ -55,7 +55,7 @@ import type {
   ReplacementAcceptance,
   ReplacementPreview,
   RestrictedProfile,
-  SaveWorkBlockRequest,
+  SavePartRequest,
   ScriptListContent,
   SearchSuggestions,
   SettingGroupContent,
@@ -68,13 +68,12 @@ import type {
   VersionChange,
   VersionChangeGroup,
   VersionComparison,
-  WorkBlock,
   WorkConnectedApp,
   WorkConnectedAppList,
   WorkDetail,
   WorkDetailsRequest,
-  WorkElement,
   WorkList,
+  WorkPart,
   WorkVersion,
   WorkVersionNotesRequest,
   WorkVersionRequest,
@@ -85,7 +84,7 @@ export type {
   AppName,
   AppFormat,
   WorkDetail,
-  WorkElement,
+  WorkPart,
   WorkConnectedApp,
   WorkConnectedAppList,
   BrowseWork,
@@ -355,24 +354,19 @@ export async function saveWorkVisibility(
   if (error) throw writeRefusal(error, "Could not save the visibility");
 }
 
-export async function saveWorkBlock(
+export async function saveWorkPart(
   candidate: Candidate,
   workId: string,
-  blockId: string,
-  block: SaveWorkBlockRequest,
-): Promise<WorkBlock> {
-  const { data, error } = await api<WorkBlock>(
+  role: string,
+  part: SavePartRequest,
+) {
+  const { error } = await api<WorkPart>(
     "PUT",
-    `/v1/works/${workId}/blocks/${blockId}`,
-    {
-      candidate,
-      body: block,
-    },
+    `/v1/works/${workId}/parts/${role}`,
+    { candidate, body: part },
   );
-  if (error || !data) {
-    throw writeRefusal(error, "The block could not be saved. Try again.");
-  }
-  return data;
+  if (error)
+    throw writeRefusal(error, "Your changes weren’t saved. Try again.");
 }
 
 export async function compareDraftedChanges(
@@ -386,26 +380,6 @@ export async function compareDraftedChanges(
   );
   if (error || !data)
     throw writeRefusal(error, "Could not load your changes. Try again.");
-  return data;
-}
-
-export async function addWorkBlock(
-  candidate: Candidate,
-  workId: string,
-  definition: string,
-  elementType: ElementType,
-): Promise<WorkBlock> {
-  const { data, error } = await api<WorkBlock>(
-    "POST",
-    `/v1/works/${workId}/blocks`,
-    {
-      candidate,
-      body: { definition, elementType },
-    },
-  );
-  if (error || !data) {
-    throw writeRefusal(error, "The block could not be added. Try again.");
-  }
   return data;
 }
 

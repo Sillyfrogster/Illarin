@@ -82,7 +82,7 @@ func changeWork(change string, values ...any) func(context.Context, pgx.Tx) (pgt
 		var name string
 		err := tx.QueryRow(ctx, `
 			with changed as (update works `+change+` returning id, owner_id)
-			select changed.owner_id, shown.name from changed join work_public.works shown on shown.id = changed.id
+			select changed.owner_id, shown.name from changed join shown_works shown on shown.id = changed.id
 		`, values...).Scan(&owner, &name)
 		return owner, name, err
 	}
@@ -152,7 +152,7 @@ func (s *Service) Takedowns(ctx context.Context, show, find string, skip int) (T
 		select `+workColumns+`, work.taken_down_reason, coalesce(actor.username, ''), work.taken_down_at,
 		       case when work.takedown_final then 'final' when work.takedown_asked_at is not null then 'asked' else 'open' end,
 		       (select id from cases where work_id = work.id and closed_at is null)
-		  from work_public.works work
+		  from shown_works work
 		  left join users creator on creator.id = work.owner_id
 		  left join users actor on actor.id = work.taken_down_by
 		 where work.taken_down_at is not null

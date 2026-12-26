@@ -30,17 +30,8 @@ func (s *Service) readRelease(ctx context.Context, ownerID uuid.UUID, target *or
 		return uploadJob{}, preparedUpload{}, err
 	}
 	job := uploadJob{OwnerID: ownerID, BlobID: stored.ID, Filename: filename, Visibility: work.VisibilityListed, Target: target}
-	prepared, err := prepareUpload(job, read.Parsed)
-	if err != nil {
-		return uploadJob{}, preparedUpload{}, err
-	}
-	prepared.Blocks = read.Blocks
-	prepared.SuppliedRoles = suppliedRoles(read.Elements)
-	prepared.Media = read.Media
-	prepared.Shelf = read.Shelf
-	prepared.MediaType = read.MediaType
-
-	return job, prepared, nil
+	prepared, err := s.prepareUpload(ctx, job, read)
+	return job, prepared, err
 }
 
 func (s *Service) importGitHubRelease(ctx context.Context, tx pgx.Tx, versions *version.Service, ownerID, workID uuid.UUID, filename, tag string, archive []byte) (version.Version, error) {
@@ -48,7 +39,7 @@ func (s *Service) importGitHubRelease(ctx context.Context, tx pgx.Tx, versions *
 	if err != nil {
 		return version.Version{}, err
 	}
-	if err := s.works.EnsureAccountStorage(ctx, tx, ownerID, replacementBlobIDs(job, prepared)); err != nil {
+	if err := s.works.EnsureAccountStorage(ctx, tx, ownerID, uploadBlobIDs(job, prepared)); err != nil {
 		return version.Version{}, err
 	}
 	if err := tx.QueryRow(ctx, `select drafted_changes_version from works where id = $1`, workID).Scan(&job.Target.Version); err != nil {

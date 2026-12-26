@@ -24,22 +24,19 @@ func TestSpindleArchiveUnchanged(t *testing.T) {
 	if page.Type != "extension" || page.Identifier == nil || *page.Identifier != "quiet_toolbox" {
 		t.Fatalf("page type %q identifier %v, want an extension showing quiet_toolbox", page.Type, page.Identifier)
 	}
-	if len(page.Blocks) != 2 {
-		t.Fatalf("page blocks = %+v, want permissions and source", page.Blocks)
+	if len(page.Parts) == 0 {
+		t.Fatal("the archive's permissions and source are not on the page")
 	}
-	for _, holder := range page.Blocks {
-		for _, element := range holder.Elements {
-			if !element.Pinned || !element.FromFile {
-				t.Errorf("%s is pinned %t and from the file %t, want both", element.Role, element.Pinned, element.FromFile)
-			}
+	for role, part := range page.Parts {
+		if !part.FromFile {
+			t.Errorf("%s is not from the file", role)
 		}
 	}
 
 	started := apitest.FetchStartedWork(t, r, session, workID)
-	source := apitest.BlockNamed(t, started.Blocks, "extension_source")
-	edited := apitest.EditableBlock(source)
-	edited.Elements[0].Content = json.RawMessage(`{"fields":[{"name":"Version","value":"9.9.9"}]}`)
-	refused := apitest.SaveBlock(t, r, session, workID, source.ID, edited)
+	edited := apitest.PartSave{Content: started.Parts["extension_details"].Content}
+	edited.Content = json.RawMessage(`{"fields":[{"name":"Version","value":"9.9.9"}]}`)
+	refused := apitest.SavePartWith(t, r, session, workID, "extension_details", edited)
 	if refused.Code != http.StatusBadRequest || !strings.Contains(refused.Body.String(), "archive") {
 		t.Fatalf("edit an element from the file = %d %s, want a refusal naming the archive", refused.Code, refused.Body.String())
 	}
@@ -110,17 +107,13 @@ func TestSillyTavernArchiveUnchanged(t *testing.T) {
 	if page.Identifier == nil || *page.Identifier != "Extension-CustomSliders" {
 		t.Fatalf("identifier = %v, want the folder SillyTavern clones into", page.Identifier)
 	}
-	definitions := []string{}
-	for _, holder := range page.Blocks {
-		definitions = append(definitions, holder.Definition)
-		for _, element := range holder.Elements {
-			if !element.FromFile {
-				t.Errorf("%s is not from the file", element.Role)
-			}
+	for role, part := range page.Parts {
+		if !part.FromFile {
+			t.Errorf("%s is not from the file", role)
 		}
 	}
-	if strings.Join(definitions, " ") != "extension_dependencies extension_source" {
-		t.Fatalf("blocks = %v, want dependencies and source with no permissions", definitions)
+	if _, held := page.Parts["extension_granted_permissions"]; held {
+		t.Fatal("a SillyTavern extension shows permissions")
 	}
 	dependencies := page.ExtensionDependencies
 	if len(dependencies) != 2 || dependencies[0].Name != "third-party/SillyTavern-LALib" || dependencies[1].Name != "vectors" {

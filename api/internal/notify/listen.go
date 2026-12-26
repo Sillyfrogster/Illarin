@@ -40,7 +40,7 @@ func recordFailedDelivery(ctx context.Context, tx pgx.Tx, failed connect.FailedD
 
 func nameOf(ctx context.Context, tx pgx.Tx, work uuid.UUID) (string, error) {
 	var name string
-	if err := tx.QueryRow(ctx, `select name from work_public.works where id = $1`, work).Scan(&name); err != nil {
+	if err := tx.QueryRow(ctx, `select name from shown_works where id = $1`, work).Scan(&name); err != nil {
 		return "", fmt.Errorf("read the name of a work to tell someone about: %w", err)
 	}
 	return name, nil

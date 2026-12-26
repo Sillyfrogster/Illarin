@@ -95,20 +95,6 @@ func (r Role) Known() bool {
 	}
 }
 
-type Cardinality int
-
-const (
-	Singular Cardinality = iota
-	Repeatable
-)
-
-func (r Role) Cardinality() Cardinality {
-	if r == RoleGallery {
-		return Repeatable
-	}
-	return Singular
-}
-
 type Display string
 
 const (
@@ -139,13 +125,10 @@ type Options struct {
 	ItemSize ItemSize `json:"itemSize,omitempty"`
 }
 
-type Slot string
-
 type Element struct {
 	ID      uuid.UUID
 	Type    Type
 	Role    Role
-	Slot    Slot
 	Options Options
 	Content Content
 }
@@ -425,7 +408,6 @@ type wireElement struct {
 	ID      uuid.UUID       `json:"id"`
 	Type    Type            `json:"type"`
 	Role    Role            `json:"role,omitempty"`
-	Slot    Slot            `json:"slot"`
 	Version int             `json:"version"`
 	Options Options         `json:"options"`
 	Content json.RawMessage `json:"content"`
@@ -441,7 +423,7 @@ func (e Element) MarshalJSON() ([]byte, error) {
 		return nil, fmt.Errorf("write %s content: %w", e.Type, err)
 	}
 	return json.Marshal(wireElement{
-		ID: e.ID, Type: e.Type, Role: e.Role, Slot: e.Slot,
+		ID: e.ID, Type: e.Type, Role: e.Role,
 		Version: known.version(), Options: e.Options, Content: content,
 	})
 }
@@ -468,7 +450,7 @@ func (e *Element) UnmarshalJSON(data []byte) error {
 		return fmt.Errorf("read %s content: %w", stored.Type, err)
 	}
 	*e = Element{
-		ID: stored.ID, Type: stored.Type, Role: stored.Role, Slot: stored.Slot,
+		ID: stored.ID, Type: stored.Type, Role: stored.Role,
 		Options: stored.Options, Content: content,
 	}
 	return nil
@@ -569,18 +551,3 @@ var roleTypes = map[Role][]Type{
 }
 
 func (r Role) Label() string { return labels[r] }
-
-func (r Role) Allows(elementType Type) bool {
-	allowed, ok := roleTypes[r]
-	if !ok {
-		return false
-	}
-	for _, candidate := range allowed {
-		if candidate == elementType {
-			return true
-		}
-	}
-	return false
-}
-
-func (r Role) AllowedTypes() []Type { return roleTypes[r] }

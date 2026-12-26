@@ -2,22 +2,18 @@ package private
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"sort"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
+	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-type Querier interface {
-	Query(context.Context, string, ...any) (pgx.Rows, error)
-}
-
-func ApplyPublishedPolicy(ctx context.Context, q Querier, workID uuid.UUID, blocks []block.Block) error {
-	if err := restorePromptFragments(ctx, q, workID, blocks, "work_public.private_prompts"); err != nil {
+func ApplyPublishedPolicy(ctx context.Context, q db.DBTX, workID uuid.UUID, blocks []block.Block) error {
+	if err := restorePrompts(ctx, q, "shown_of($1)", workID, blocks); err != nil {
 		return err
 	}
 	_, err := ApplyRecordedPolicy(ctx, q, workID, nil, blocks)
@@ -27,12 +23,12 @@ func ApplyPublishedPolicy(ctx context.Context, q Querier, workID uuid.UUID, bloc
 // a prompt that was published as private stays private until the change is published too
 func ApplyRecordedPolicy(
 	ctx context.Context,
-	q Querier,
+	q db.DBTX,
 	workID uuid.UUID,
 	versionID *uuid.UUID,
 	blocks []block.Block,
 ) (bool, error) {
-	published, err := promptsIn(ctx, q, workID, "work_public.work_blocks")
+	published, err := promptsIn(ctx, q, workID, block.ReadShown)
 	if err != nil {
 		return false, err
 	}
@@ -50,13 +46,13 @@ func ApplyRecordedPolicy(
 
 func markCurrentPrivacy(
 	ctx context.Context,
-	q Querier,
+	q db.DBTX,
 	workID uuid.UUID,
 	versionID *uuid.UUID,
 	blocks []block.Block,
 	published map[uuid.UUID]promptState,
 ) (bool, error) {
-	current, err := promptsIn(ctx, q, workID, "public.work_blocks")
+	current, err := promptsIn(ctx, q, workID, block.ReadDraft)
 	if err != nil {
 		return false, err
 	}
@@ -86,46 +82,15 @@ func markCurrentPrivacy(
 	return uncertain, nil
 }
 
-func RestoreRecordedPrompts(payloads []byte, blocks []block.Block) error {
-	var recorded []struct {
-		OwnerType string          `json:"owner_type"`
-		OwnerID   uuid.UUID       `json:"owner_id"`
-		Payload   json.RawMessage `json:"payload"`
-	}
-	if err := json.Unmarshal(payloads, &recorded); err != nil {
-		return fmt.Errorf("read recorded private prompts: %w", err)
-	}
-	texts := map[uuid.UUID]string{}
-	for _, item := range recorded {
-		if item.OwnerType != promptOwnerType {
-			continue
-		}
-		var held struct {
-			Text string `json:"text"`
-		}
-		if err := json.Unmarshal(item.Payload, &held); err != nil {
-			return fmt.Errorf("decode a recorded private prompt: %w", err)
-		}
-		texts[item.OwnerID] = held.Text
-	}
-	forEachFragment(blocks, func(fragment *block.PromptFragment) {
-		if text, held := texts[fragment.ID]; held {
-			fragment.Text = text
-		}
-	})
-	return nil
-}
-
 // PrepareRestoration applies today's private prompts to historical content without changing allowed apps.
 func PrepareRestoration(
 	ctx context.Context,
 	tx pgx.Tx,
 	workID uuid.UUID,
 	versionID uuid.UUID,
-	payloads []byte,
 	blocks []block.Block,
 ) error {
-	if err := RestoreRecordedPrompts(payloads, blocks); err != nil {
+	if err := RestorePrompts(ctx, tx, versionID, blocks); err != nil {
 		return err
 	}
 	if _, err := markCurrentPrivacy(ctx, tx, workID, &versionID, blocks, nil); err != nil {
@@ -139,7 +104,7 @@ func PrepareRestoration(
 		}
 	})
 	if len(privateValues) == 0 {
-		_, err := tx.Exec(ctx, `delete from private_prompts where work_id = $1`, workID)
+		_, err := tx.Exec(ctx, `delete from work_private_prompts where version_id = draft_of($1)`, workID)
 		return err
 	}
 	return replacePromptPayloads(ctx, tx, workID, privateValues)
@@ -147,14 +112,13 @@ func PrepareRestoration(
 
 func PromptsMadePublic(
 	ctx context.Context,
-	q Querier,
+	q db.DBTX,
 	workID uuid.UUID,
 	blocks []block.Block,
 ) ([]string, error) {
 	rows, err := q.Query(ctx, `
-		select owner_id from private_prompts
-		 where work_id = $1 and owner_type = $2 and payload_type = $3
-	`, workID, promptOwnerType, promptPayload)
+		select prompt_id from work_private_prompts where version_id = draft_of($1)
+	`, workID)
 	if err != nil {
 		return nil, fmt.Errorf("read private prompts: %w", err)
 	}
@@ -189,13 +153,13 @@ func PromptName(fragment block.PromptFragment) string {
 // ReplacementMakesPublic names the private prompts a replacement would make public.
 func ReplacementMakesPublic(
 	ctx context.Context,
-	q Querier,
+	q db.DBTX,
 	workID uuid.UUID,
 	blocks []block.Block,
 	identities map[uuid.UUID]string,
 	imports []format.PrivatePrompt,
 ) ([]string, error) {
-	current, err := promptsIn(ctx, q, workID, "public.work_blocks")
+	current, err := promptsIn(ctx, q, workID, block.ReadDraft)
 	if err != nil {
 		return nil, err
 	}
@@ -227,9 +191,8 @@ func ReplacementMakesPublic(
 		}
 	}
 	rows, err := q.Query(ctx, `
-		select owner_id, coalesce(source_key, '') from private_prompts
-		 where work_id = $1 and owner_type = $2 and payload_type = $3
-	`, workID, promptOwnerType, promptPayload)
+		select prompt_id, coalesce(source_key, '') from work_private_prompts where version_id = draft_of($1)
+	`, workID)
 	if err != nil {
 		return nil, fmt.Errorf("read the replacement's private prompts: %w", err)
 	}
@@ -256,8 +219,8 @@ func ReplacementMakesPublic(
 	return exposed, rows.Err()
 }
 
-func PrivatePromptNames(ctx context.Context, q Querier, workID uuid.UUID) (map[uuid.UUID]string, error) {
-	current, err := promptsIn(ctx, q, workID, "public.work_blocks")
+func PrivatePromptNames(ctx context.Context, q db.DBTX, workID uuid.UUID) (map[uuid.UUID]string, error) {
+	current, err := promptsIn(ctx, q, workID, block.ReadDraft)
 	if err != nil {
 		return nil, err
 	}
@@ -275,47 +238,33 @@ type promptState struct {
 	name      string
 }
 
-func promptsIn(ctx context.Context, q Querier, workID uuid.UUID, table string) (map[uuid.UUID]promptState, error) {
-	rows, err := q.Query(ctx, `select elements from `+table+` where work_id = $1`, workID)
+func promptsIn(
+	ctx context.Context,
+	q db.DBTX,
+	workID uuid.UUID,
+	read func(context.Context, db.DBTX, uuid.UUID) ([]block.Block, error),
+) (map[uuid.UUID]promptState, error) {
+	blocks, err := read(ctx, q, workID)
 	if err != nil {
 		return nil, fmt.Errorf("read private prompts: %w", err)
 	}
-	defer rows.Close()
 	found := map[uuid.UUID]promptState{}
-	for rows.Next() {
-		var data []byte
-		if err := rows.Scan(&data); err != nil {
-			return nil, err
-		}
-		var elements []block.Element
-		if err := json.Unmarshal(data, &elements); err != nil {
-			return nil, err
-		}
-		for _, element := range elements {
-			list, ok := element.Content.(block.PromptList)
-			if !ok {
-				continue
-			}
-			for _, fragment := range list.Fragments {
-				found[fragment.ID] = promptState{
-					isPrivate: fragment.Private, name: PromptName(fragment),
-				}
-			}
-		}
-	}
-	return found, rows.Err()
+	forEachFragment(blocks, func(fragment *block.PromptFragment) {
+		found[fragment.ID] = promptState{isPrivate: fragment.Private, name: PromptName(*fragment)}
+	})
+	return found, nil
 }
 
 func correspondence(
 	ctx context.Context,
-	q Querier,
+	q db.DBTX,
 	workID uuid.UUID,
 	versionID *uuid.UUID,
 ) (map[uuid.UUID]bool, map[uuid.UUID]uuid.UUID, error) {
 	rows, err := q.Query(ctx, `
 		select match.current_fragment_id, match.recorded_fragment_id
 		  from work_version_prompt_matches match
-		  join public.works owner on owner.id = $1
+		  join works owner on owner.id = $1
 		 where match.version_id = coalesce($2, owner.published_version_id)
 	`, workID, versionID)
 	if err != nil {

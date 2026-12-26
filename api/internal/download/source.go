@@ -44,7 +44,7 @@ func (s *Service) Source(
 	if err != nil {
 		return Source{}, err
 	}
-	blocks, err := block.Read(ctx, tx, workID)
+	blocks, err := block.ReadShown(ctx, tx, workID)
 	if err != nil {
 		return Source{}, err
 	}

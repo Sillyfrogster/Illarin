@@ -22,6 +22,6 @@ type BuildChoice struct {
 
 // Draft is the page an empty draft opens with, for one app or for none
 type Draft struct {
-	App    string            `json:"app"`
-	Blocks []block.WorkBlock `json:"blocks"`
+	App   string                    `json:"app"`
+	Parts map[string]block.WorkPart `json:"parts"`
 }

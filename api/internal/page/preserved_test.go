@@ -115,13 +115,12 @@ func TestRemovedEntryKeepsDataUntilPublish(t *testing.T) {
 
 	before := namespaceBytes(t, r, session, workID, "character_book")
 	page := apitest.FetchStartedWork(t, r, session, workID)
-	lorebook := apitest.BlockNamed(t, page.Blocks, "lorebook")
-	body := apitest.EditableBlock(lorebook)
+	body := apitest.PartSave{Content: page.Parts["lorebook_entries"].Content}
 
 	var book struct {
 		Entries []json.RawMessage `json:"entries"`
 	}
-	if err := json.Unmarshal(body.Elements[0].Content, &book); err != nil {
+	if err := json.Unmarshal(body.Content, &book); err != nil {
 		t.Fatalf("read the imported book: %v", err)
 	}
 	if len(book.Entries) != 2 {
@@ -131,8 +130,8 @@ func TestRemovedEntryKeepsDataUntilPublish(t *testing.T) {
 	if err != nil {
 		t.Fatalf("write the shortened book: %v", err)
 	}
-	body.Elements[0].Content = kept
-	if saved := apitest.SaveBlock(t, r, session, workID, lorebook.ID, body); saved.Code != http.StatusOK {
+	body.Content = kept
+	if saved := apitest.SavePartWith(t, r, session, workID, "lorebook_entries", body); saved.Code != http.StatusOK {
 		t.Fatalf("save the shortened book: status = %d: %s", saved.Code, saved.Body.String())
 	}
 
@@ -264,9 +263,9 @@ func TestDownloadReturnsPreservedData(t *testing.T) {
 	))
 
 	page := apitest.FetchStartedWork(t, r, session, workID)
-	core := apitest.EditableBlock(apitest.BlockNamed(t, page.Blocks, "character_core"))
-	core.Elements[0].Content = json.RawMessage(`{"text":"Keeps the archive, and the ledger."}`)
-	saved := apitest.SaveBlock(t, r, session, workID, apitest.BlockNamed(t, page.Blocks, "character_core").ID, core)
+	core := apitest.PartSave{Content: page.Parts["description"].Content}
+	core.Content = json.RawMessage(`{"text":"Keeps the archive, and the ledger."}`)
+	saved := apitest.SavePartWith(t, r, session, workID, "description", core)
 	if saved.Code != http.StatusOK {
 		t.Fatalf("save the description: status = %d: %s", saved.Code, saved.Body.String())
 	}

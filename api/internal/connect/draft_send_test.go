@@ -33,10 +33,9 @@ func TestOnlyOwnerSendsDraft(t *testing.T) {
 		t.Fatalf("publish = %d: %s", got.Code, got.Body.String())
 	}
 	work := apitest.FetchStartedWork(t, router, session, started.ID)
-	core := apitest.BlockNamed(t, work.Blocks, "character_core")
-	edited := apitest.EditableBlock(core)
-	edited.Elements[0].Content = json.RawMessage(`{"text":"She burns them now."}`)
-	if got := apitest.SaveBlock(t, router, session, started.ID, core.ID, edited); got.Code != http.StatusOK {
+	edited := apitest.PartSave{Content: work.Parts["description"].Content}
+	edited.Content = json.RawMessage(`{"text":"She burns them now."}`)
+	if got := apitest.SavePartWith(t, router, session, started.ID, "description", edited); got.Code != http.StatusOK {
 		t.Fatalf("edit = %d: %s", got.Code, got.Body.String())
 	}
 	if fetched := sentFile(t, router, session, started.ID, mine); !strings.Contains(fetched, "She burns them now.") {

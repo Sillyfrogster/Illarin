@@ -16,12 +16,12 @@ func TestPrivatePromptsCanBecomePublic(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouter(t)
 	started := apitest.StartPreset(t, r, session, "lumiverse")
-	core := apitest.EditableBlock(apitest.BlockNamed(t, started.Blocks, "preset_core"))
+	core := apitest.PartSave{Content: started.Parts["prompt_fragments"].Content}
 	const publicText = "Readers can use this instruction."
 	const firstSecret = "Only allowed applications receive this first instruction."
 	const secondSecret = "Only allowed applications receive this second instruction."
 	groupID := uuid.NewString()
-	core.Elements[0].Content = json.RawMessage(`{
+	core.Content = json.RawMessage(`{
 		"groups":[{"id":"` + groupID + `","name":"Private guidance"}],
 		"fragments":[
 			{"name":"Visible","role":"system","text":"` + publicText + `","enabled":true},
@@ -31,20 +31,20 @@ func TestPrivatePromptsCanBecomePublic(t *testing.T) {
 	}`)
 	apps := []string{"lumiverse"}
 	core.AllowedApps = &apps
-	if got := apitest.SaveBlock(t, r, session, started.ID, started.Blocks[0].ID, core); got.Code != http.StatusOK {
+	if got := apitest.SavePartWith(t, r, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("save several private prompts status = %d, want 200: %s", got.Code, got.Body.String())
 	}
 
 	withoutApps := core
 	withoutApps.AllowedApps = &[]string{}
-	if got := apitest.SaveBlock(t, r, session, started.ID, started.Blocks[0].ID, withoutApps); got.Code != http.StatusBadRequest {
+	if got := apitest.SavePartWith(t, r, session, started.ID, "prompt_fragments", withoutApps); got.Code != http.StatusBadRequest {
 		t.Fatalf("private prompts with no allowed app status = %d, want 400: %s", got.Code, got.Body.String())
 	}
 	owner := apitest.FetchStartedWork(t, r, session, started.ID)
 	if !owner.HasPrivatePrompts || len(owner.AllowedApps) != 1 || owner.AllowedApps[0] != (apitest.AppName{ID: "lumiverse", Label: "Lumiverse"}) {
 		t.Fatalf("private prompt policy = has private prompts %t, allowed apps %v", owner.HasPrivatePrompts, owner.AllowedApps)
 	}
-	ownerContent := string(owner.Blocks[0].Elements[0].Content)
+	ownerContent := string(owner.Parts["prompt_fragments"].Content)
 	for _, want := range []string{publicText, firstSecret, secondSecret, "First private", "pre_history", "Private guidance"} {
 		if !strings.Contains(ownerContent, want) {
 			t.Errorf("owner response does not contain %q: %s", want, ownerContent)
@@ -70,16 +70,16 @@ func TestPrivatePromptsCanBecomePublic(t *testing.T) {
 		}
 	}
 
-	core = apitest.EditableBlock(apitest.BlockNamed(t, owner.Blocks, "preset_core"))
-	content := strings.ReplaceAll(string(core.Elements[0].Content), `"private":true`, `"private":false`)
-	core.Elements[0].Content = json.RawMessage(content)
+	core = apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
+	content := strings.ReplaceAll(string(core.Content), `"private":true`, `"private":false`)
+	core.Content = json.RawMessage(content)
 	core.AllowedApps = &[]string{}
-	if got := apitest.SaveBlock(t, r, session, started.ID, started.Blocks[0].ID, core); got.Code != http.StatusConflict {
+	if got := apitest.SavePartWith(t, r, session, started.ID, "prompt_fragments", core); got.Code != http.StatusConflict {
 		t.Fatalf("make public without confirming status = %d, want 409: %s", got.Code, got.Body.String())
 	}
 	confirmed := true
 	core.MakePromptsPublic = &confirmed
-	if got := apitest.SaveBlock(t, r, session, started.ID, started.Blocks[0].ID, core); got.Code != http.StatusOK {
+	if got := apitest.SavePartWith(t, r, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("make the final prompts public status = %d, want 200: %s", got.Code, got.Body.String())
 	}
 	owner = apitest.FetchStartedWork(t, r, session, started.ID)
@@ -106,26 +106,25 @@ func TestSavedTextComesBack(t *testing.T) {
 	r, session := harness.NewVerifiedRouter(t)
 	started := apitest.StartCharacter(t, r, session)
 
-	core := apitest.EditableBlock(apitest.BlockNamed(t, started.Blocks, "character_core"))
-	core.Elements[0].Content = json.RawMessage(`{"text":"She keeps the memories that books forget."}`)
-	response := apitest.SaveBlock(t, r, session, started.ID, started.Blocks[0].ID, core)
+	core := apitest.PartSave{Content: started.Parts["description"].Content}
+	core.Content = json.RawMessage(`{"text":"She keeps the memories that books forget."}`)
+	response := apitest.SavePartWith(t, r, session, started.ID, "description", core)
 	if response.Code != http.StatusOK {
 		t.Fatalf("save description status = %d, want 200: %s", response.Code, response.Body.String())
 	}
 
-	messagesBlock := apitest.BlockNamed(t, started.Blocks, "messages")
-	messages := apitest.EditableBlock(messagesBlock)
-	messages.Elements[0].Content = json.RawMessage(`{"texts":[{"text":"The west shelf moved again. Come in."}]}`)
-	response = apitest.SaveBlock(t, r, session, started.ID, messagesBlock.ID, messages)
+	messages := apitest.PartSave{Content: started.Parts["greetings"].Content}
+	messages.Content = json.RawMessage(`{"texts":[{"text":"The west shelf moved again. Come in."}]}`)
+	response = apitest.SavePartWith(t, r, session, started.ID, "greetings", messages)
 	if response.Code != http.StatusOK {
 		t.Fatalf("save greeting status = %d, want 200: %s", response.Code, response.Body.String())
 	}
 
 	saved := apitest.FetchStartedWork(t, r, session, started.ID)
-	core = apitest.EditableBlock(apitest.BlockNamed(t, saved.Blocks, "character_core"))
-	messages = apitest.EditableBlock(apitest.BlockNamed(t, saved.Blocks, "messages"))
-	if string(core.Elements[0].Content) != `{"text":"She keeps the memories that books forget."}` {
-		t.Errorf("saved description = %s", core.Elements[0].Content)
+	core = apitest.PartSave{Content: saved.Parts["description"].Content}
+	messages = apitest.PartSave{Content: saved.Parts["greetings"].Content}
+	if string(core.Content) != `{"text":"She keeps the memories that books forget."}` {
+		t.Errorf("saved description = %s", core.Content)
 	}
 	var greetings struct {
 		Texts []struct {
@@ -133,11 +132,11 @@ func TestSavedTextComesBack(t *testing.T) {
 			Text string    `json:"text"`
 		} `json:"texts"`
 	}
-	if err := json.Unmarshal(messages.Elements[0].Content, &greetings); err != nil {
+	if err := json.Unmarshal(messages.Content, &greetings); err != nil {
 		t.Fatalf("read the saved greetings: %v", err)
 	}
 	if len(greetings.Texts) != 1 || greetings.Texts[0].Text != "The west shelf moved again. Come in." {
-		t.Errorf("saved greetings = %s", messages.Elements[0].Content)
+		t.Errorf("saved greetings = %s", messages.Content)
 	}
 	if greetings.Texts[0].ID == uuid.Nil {
 		t.Error("the saved greeting carries no id")
@@ -148,11 +147,10 @@ func TestBadContentSaysWhatToFix(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouter(t)
 	started := apitest.StartCharacter(t, r, session)
-	coreBlock := apitest.BlockNamed(t, started.Blocks, "character_core")
-	core := apitest.EditableBlock(coreBlock)
-	core.Elements[0].Content = json.RawMessage(`{}`)
+	core := apitest.PartSave{Content: started.Parts["description"].Content}
+	core.Content = json.RawMessage(`{}`)
 
-	response := apitest.SaveBlock(t, r, session, started.ID, coreBlock.ID, core)
+	response := apitest.SavePartWith(t, r, session, started.ID, "description", core)
 
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("malformed content status = %d, want 400: %s", response.Code, response.Body.String())
@@ -168,15 +166,15 @@ func TestRemovedPromptsLeaveNothing(t *testing.T) {
 	t.Parallel()
 	_, r, session, _, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())
 	started := apitest.StartPreset(t, r, session, "lumiverse")
-	core := apitest.EditableBlock(apitest.BlockNamed(t, started.Blocks, "preset_core"))
-	core.Elements[0].Content = json.RawMessage(`{"groups":[],"fragments":[
+	core := apitest.PartSave{Content: started.Parts["prompt_fragments"].Content}
+	core.Content = json.RawMessage(`{"groups":[],"fragments":[
 		{"name":"Visible","role":"system","text":"Readers keep this one.","enabled":true},
 		{"name":"First private","role":"system","text":"Only allowed applications receive this first instruction.","private":true,"enabled":true},
 		{"name":"Second private","role":"system","text":"Only allowed applications receive this second instruction.","private":true,"enabled":true}
 	]}`)
 	apps := []string{"lumiverse"}
 	core.AllowedApps = &apps
-	if got := apitest.SaveBlock(t, r, session, started.ID, started.Blocks[0].ID, core); got.Code != http.StatusOK {
+	if got := apitest.SavePartWith(t, r, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("make two prompts private status = %d, want 200: %s", got.Code, got.Body.String())
 	}
 	if payloads, policies := apitest.PrivatePromptCounts(t, pool, started.ID); payloads != 2 || policies != 1 {
@@ -184,10 +182,10 @@ func TestRemovedPromptsLeaveNothing(t *testing.T) {
 	}
 
 	owner := apitest.FetchStartedWork(t, r, session, started.ID)
-	shorter := apitest.EditableBlock(apitest.BlockNamed(t, owner.Blocks, "preset_core"))
-	shorter.Elements[0].Content = withoutFragment(t, owner, "First private")
+	shorter := apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
+	shorter.Content = withoutFragment(t, owner, "First private")
 	shorter.AllowedApps = &apps
-	if got := apitest.SaveBlock(t, r, session, started.ID, started.Blocks[0].ID, shorter); got.Code != http.StatusOK {
+	if got := apitest.SavePartWith(t, r, session, started.ID, "prompt_fragments", shorter); got.Code != http.StatusOK {
 		t.Fatalf("remove one private prompt status = %d, want 200: %s", got.Code, got.Body.String())
 	}
 	if payloads, policies := apitest.PrivatePromptCounts(t, pool, started.ID); payloads != 1 || policies != 1 {
@@ -195,10 +193,10 @@ func TestRemovedPromptsLeaveNothing(t *testing.T) {
 	}
 
 	owner = apitest.FetchStartedWork(t, r, session, started.ID)
-	shortest := apitest.EditableBlock(apitest.BlockNamed(t, owner.Blocks, "preset_core"))
-	shortest.Elements[0].Content = withoutFragment(t, owner, "Second private")
+	shortest := apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
+	shortest.Content = withoutFragment(t, owner, "Second private")
 	shortest.AllowedApps = &[]string{}
-	if got := apitest.SaveBlock(t, r, session, started.ID, started.Blocks[0].ID, shortest); got.Code != http.StatusOK {
+	if got := apitest.SavePartWith(t, r, session, started.ID, "prompt_fragments", shortest); got.Code != http.StatusOK {
 		t.Fatalf("remove the final private prompt status = %d, want 200: %s", got.Code, got.Body.String())
 	}
 	if payloads, policies := apitest.PrivatePromptCounts(t, pool, started.ID); payloads != 0 || policies != 0 {
@@ -218,7 +216,7 @@ func withoutFragment(t *testing.T, owner apitest.StartedWork, name string) json.
 		Groups    json.RawMessage   `json:"groups"`
 		Fragments []json.RawMessage `json:"fragments"`
 	}
-	if err := json.Unmarshal(owner.Blocks[0].Elements[0].Content, &content); err != nil {
+	if err := json.Unmarshal(owner.Parts["prompt_fragments"].Content, &content); err != nil {
 		t.Fatalf("decode prompt content: %v", err)
 	}
 	kept := make([]json.RawMessage, 0, len(content.Fragments))

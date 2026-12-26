@@ -23,10 +23,9 @@ func TestRestoreKeepsNewerWork(t *testing.T) {
 	}
 
 	page := apitest.FetchStartedWork(t, r, session, started.ID)
-	coreBlock := apitest.BlockNamed(t, page.Blocks, "character_core")
-	core := apitest.EditableBlock(coreBlock)
-	core.Elements[0].Content = json.RawMessage(`{"text":"The second public description."}`)
-	if got := apitest.SaveBlock(t, r, session, started.ID, coreBlock.ID, core); got.Code != http.StatusOK {
+	core := apitest.PartSave{Content: page.Parts["description"].Content}
+	core.Content = json.RawMessage(`{"text":"The second public description."}`)
+	if got := apitest.SavePartWith(t, r, session, started.ID, "description", core); got.Code != http.StatusOK {
 		t.Fatalf("save second description = %d: %s", got.Code, got.Body.String())
 	}
 	if got := apitest.PublishWorkVersion(t, r, session, started.ID, `{"summary":"Second version"}`); got.Code != http.StatusOK {
@@ -54,11 +53,11 @@ func TestRestoreKeepsNewerWork(t *testing.T) {
 		t.Fatalf("restore = %d, want 204: %s", got.Code, got.Body.String())
 	}
 	working := apitest.FetchStartedWork(t, r, session, started.ID)
-	if working.Name != "Ilse of the west shelf" || blockText(t, working.Blocks, "character_core") != "She keeps the books that forget themselves." {
-		t.Fatalf("restored drafted changes = %q / %q", working.Name, blockText(t, working.Blocks, "character_core"))
+	if working.Name != "Ilse of the west shelf" || descriptionOf(t, working.Parts) != "She keeps the books that forget themselves." {
+		t.Fatalf("restored drafted changes = %q / %q", working.Name, descriptionOf(t, working.Parts))
 	}
 	public := apitest.FetchWork(t, r, nil, started.ID)
-	if got := blockText(t, public.Blocks, "character_core"); got != "The second public description." {
+	if got := descriptionOf(t, public.Parts); got != "The second public description." {
 		t.Fatalf("restore changed public description to %q", got)
 	}
 	published := apitest.PublishWorkVersion(t, r, session, started.ID, `{"summary":"Restored the original description"}`)
@@ -125,12 +124,11 @@ func TestRestoredPromptsStayPrivate(t *testing.T) {
 	started := apitest.PublishTwoPromptPreset(t, r, session, publicID, privateID,
 		"First public prompt.", "First private prompt.")
 	working := apitest.FetchStartedWork(t, r, session, started.ID)
-	coreBlock := apitest.BlockNamed(t, working.Blocks, "preset_core")
-	core := apitest.EditableBlock(coreBlock)
-	core.Elements[0].Content = apitest.PrivatePresetPrompts(uuid.New(), uuid.New(),
+	core := apitest.PartSave{Content: working.Parts["prompt_fragments"].Content}
+	core.Content = apitest.PrivatePresetPrompts(uuid.New(), uuid.New(),
 		"Second public prompt.", "Second private prompt.")
 	core.AllowedApps = &[]string{"lumiverse"}
-	if got := apitest.SaveBlock(t, r, session, started.ID, coreBlock.ID, core); got.Code != http.StatusOK {
+	if got := apitest.SavePartWith(t, r, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("save second prompts = %d: %s", got.Code, got.Body.String())
 	}
 	if got := apitest.PublishWorkVersion(t, r, session, started.ID, `{"summary":"Changed both prompts"}`); got.Code != http.StatusOK {
@@ -171,36 +169,13 @@ func TestRestoredVersionMustBeReady(t *testing.T) {
 		t.Fatalf("publish status = %d: %s", got.Code, got.Body.String())
 	}
 
-	var payload, privatePrompts []byte
-	if err := pool.QueryRow(t.Context(), `
-		select payload, private_prompts
-		  from work_versions where work_id = $1 and number = 1
-	`, started.ID).Scan(&payload, &privatePrompts); err != nil {
-		t.Fatal(err)
-	}
-	var recorded map[string]any
-	if err := json.Unmarshal(payload, &recorded); err != nil {
-		t.Fatal(err)
-	}
-	for _, value := range recorded["blocks"].([]any) {
-		holder := value.(map[string]any)
-		if holder["definition"] != "messages" {
-			continue
+	for _, sql := range []string{
+		`update work_parts set content = '{"texts":[]}' where version_id = draft_of($1) and role = 'greetings'`,
+		`select publish_draft($1, 'Recorded under an older rule', null, null)`,
+	} {
+		if _, err := pool.Exec(t.Context(), sql, started.ID); err != nil {
+			t.Fatal(err)
 		}
-		elements := holder["elements"].([]any)
-		content := elements[0].(map[string]any)["content"].(map[string]any)
-		content["texts"] = []any{}
-	}
-	invalid, err := json.Marshal(recorded)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := pool.Exec(t.Context(), `
-		insert into work_versions
-			(work_id, number, payload, private_prompts, summary)
-		values ($1, 2, $2, $3, 'Recorded under an older rule')
-	`, started.ID, invalid, privatePrompts); err != nil {
-		t.Fatal(err)
 	}
 
 	restore := apitest.Authorized(httptest.NewRequest(http.MethodPost,
@@ -225,10 +200,9 @@ func TestWithdrawnVersionIsHidden(t *testing.T) {
 	withdrawnMedia := apitest.UploadedImageID(t, r, session, started.ID, "gallery", apitest.PNG(t, 600, 800))
 	for number, description := range []string{"Second secret history", "Current public history"} {
 		page := apitest.FetchStartedWork(t, r, session, started.ID)
-		coreBlock := apitest.BlockNamed(t, page.Blocks, "character_core")
-		core := apitest.EditableBlock(coreBlock)
-		core.Elements[0].Content = json.RawMessage(`{"text":"` + description + `"}`)
-		if got := apitest.SaveBlock(t, r, session, started.ID, coreBlock.ID, core); got.Code != http.StatusOK {
+		core := apitest.PartSave{Content: page.Parts["description"].Content}
+		core.Content = json.RawMessage(`{"text":"` + description + `"}`)
+		if got := apitest.SavePartWith(t, r, session, started.ID, "description", core); got.Code != http.StatusOK {
 			t.Fatalf("save version %d = %d: %s", number+2, got.Code, got.Body.String())
 		}
 		notes := "Current notes"
@@ -305,13 +279,12 @@ func TestWithdrawnVersionIsHidden(t *testing.T) {
 	}
 }
 
-func blockText(t *testing.T, blocks []apitest.StartedBlock, definition string) string {
+func descriptionOf(t *testing.T, parts map[string]apitest.StartedPart) string {
 	t.Helper()
-	holder := apitest.BlockNamed(t, blocks, definition)
 	var prose struct {
 		Text string `json:"text"`
 	}
-	if err := json.Unmarshal(holder.Elements[0].Content, &prose); err != nil {
+	if err := json.Unmarshal(parts["description"].Content, &prose); err != nil {
 		t.Fatal(err)
 	}
 	return prose.Text

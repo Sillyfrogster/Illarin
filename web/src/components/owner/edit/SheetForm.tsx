@@ -84,7 +84,9 @@ function Carried({ all, onChange }: Files) {
                 {one.path}
               </code>
               <span className="text-meta text-mute">
-                {fileWeight(Math.round((one.data.length * 3) / 4))}
+                {fileWeight(
+                  one.bytes ?? Math.round(((one.data?.length ?? 0) * 3) / 4),
+                )}
               </span>
               <Button
                 aria-label={`Remove ${one.path}`}

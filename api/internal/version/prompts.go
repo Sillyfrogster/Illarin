@@ -151,7 +151,7 @@ func ownedWork(ctx context.Context, tx pgx.Tx, ownerID, workID uuid.UUID) error 
 
 func recordedNumbers(ctx context.Context, tx pgx.Tx, workID uuid.UUID) ([]int, error) {
 	rows, err := tx.Query(ctx,
-		`select number from work_versions where work_id = $1 order by number desc`, workID)
+		`select number from work_versions where work_id = $1 and number is not null order by number desc`, workID)
 	if err != nil {
 		return nil, fmt.Errorf("list the recorded versions: %w", err)
 	}

@@ -40,18 +40,9 @@ type Service struct {
 	siteURL string
 }
 
+// BeginReadSnapshot reads everything as it was at one moment
 func (s *Service) BeginReadSnapshot(ctx context.Context) (pgx.Tx, error) {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{
-		IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly,
-	})
-	if err != nil {
-		return nil, err
-	}
-	if _, err := tx.Exec(ctx, `set local search_path = work_public, public`); err != nil {
-		tx.Rollback(ctx)
-		return nil, err
-	}
-	return tx, nil
+	return s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 }
 
 type UploadSettings struct {
@@ -172,6 +163,13 @@ func (s *Service) EnsureAccountStorage(
 			  join works work on work.id = media.work_id
 			 where work.owner_id = $1
 			   and media.blob_id is not null
+			   and (work.deleted_at is null or work.recoverable_until > $3)
+			union
+			select file.blob_id
+			  from work_files file
+			  join works work on work.id = file.work_id
+			 where work.owner_id = $1
+			   and file.blob_id is not null
 			   and (work.deleted_at is null or work.recoverable_until > $3)
 		), candidate_blobs as (
 			select distinct unnest($2::uuid[]) as blob_id

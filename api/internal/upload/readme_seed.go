@@ -5,7 +5,6 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -17,7 +16,7 @@ const (
 	shownSections = 3
 )
 
-// seedFromReadme turns a README into blocks and puts its later sections and its pictures on the shelf when a work is first made
+// seedFromReadme turns a README into added sections and hides all but the first few
 func (s *Service) seedFromReadme(ctx context.Context, file format.Inspection, read preparedImport) (preparedImport, error) {
 	source := read.Parsed.Readme
 	if source == nil {
@@ -28,18 +27,12 @@ func (s *Service) seedFromReadme(ctx context.Context, file format.Inspection, re
 		_, ok := held[entry]
 		return ok
 	}))
-	opening, sections, targets := readmeBlocks(page)
-	blocks := slices.Concat(opening, read.Blocks, sections)
-	for index := range blocks {
-		blocks[index].Position = index
-	}
-	prepared, pieces, err := s.readmePieces(ctx, file, page, held, targets)
+	pictures, err := s.readmePictures(ctx, file, page, held)
 	if err != nil {
 		return preparedImport{}, err
 	}
-	read.Blocks = blocks
-	read.Media = append(read.Media, prepared...)
-	read.Shelf = pieces
+	read.Media = append(read.Media, pictures...)
+	read.Sections, read.HiddenSections = readmeSections(page)
 	return read, nil
 }
 
@@ -53,56 +46,35 @@ func archivedImages(file format.Inspection) map[string]uint32 {
 	return held
 }
 
-// readmePieces shelves each section that has no block and each picture, remembering the block its section became
-func (s *Service) readmePieces(
-	ctx context.Context, file format.Inspection, page readmePage, held map[string]uint32, targets []*uuid.UUID,
-) ([]work.PreparedMedia, []WaitingPiece, error) {
+func (s *Service) readmePictures(
+	ctx context.Context, file format.Inspection, page readmePage, held map[string]uint32,
+) ([]work.PreparedMedia, error) {
 	var prepared []work.PreparedMedia
-	var pieces []WaitingPiece
-	if page.Cover != nil {
-		cover, ok, err := s.seededPicture(ctx, file, held[page.Cover.Entry], work.MediaAvatar)
-		if err != nil {
-			return nil, nil, err
-		}
+	add := func(entry string, role work.MediaRole) error {
+		picture, ok, err := s.seededPicture(ctx, file, held[entry], role)
 		if ok {
-			prepared = append(prepared, cover)
+			prepared = append(prepared, picture)
+		}
+		return err
+	}
+	if page.Cover != nil {
+		if err := add(page.Cover.Entry, work.MediaAvatar); err != nil {
+			return nil, err
 		}
 	}
-	stored := make(map[string]uuid.UUID)
-	for index, section := range slices.Concat([]readmeSection{page.Opening}, page.Sections) {
-		target := targets[index]
-		if target == nil && section.Text != "" {
-			pieces = append(pieces, WaitingPiece{
-				ID: uuid.New(), Kind: ShelfPieceKindSection, Section: section.Title, Text: section.Text,
-			})
-		}
+	stored := make(map[string]bool)
+	for _, section := range slices.Concat([]readmeSection{page.Opening}, page.Sections) {
 		for _, image := range section.Images {
-			id, done := stored[image.Entry]
-			if !done {
-				picture, ok, err := s.seededPicture(ctx, file, held[image.Entry], work.MediaGallery)
-				if err != nil {
-					return nil, nil, err
-				}
-				if !ok {
-					continue
-				}
-				prepared = append(prepared, picture)
-				id, stored[image.Entry] = picture.ID, picture.ID
+			if stored[image.Entry] {
+				continue
 			}
-			media := id
-			pieces = append(pieces, WaitingPiece{
-				ID: uuid.New(), Kind: ShelfPieceKindPicture, MediaID: &media, Address: image.Entry, Name: image.Name,
-				BlockID: target, Section: section.Title,
-			})
-		}
-		for _, picture := range section.Remote {
-			pieces = append(pieces, WaitingPiece{
-				ID: uuid.New(), Kind: ShelfPieceKindPicture, Address: picture.Address, Name: picture.Name,
-				BlockID: target, Section: section.Title,
-			})
+			stored[image.Entry] = true
+			if err := add(image.Entry, work.MediaGallery); err != nil {
+				return nil, err
+			}
 		}
 	}
-	return prepared, pieces, nil
+	return prepared, nil
 }
 
 func (s *Service) seededPicture(
@@ -119,43 +91,20 @@ func (s *Service) seededPicture(
 	return prepared[0], true, nil
 }
 
-func readmeBlocks(page readmePage) ([]block.Block, []block.Block, []*uuid.UUID) {
-	var opening, sections []block.Block
-	targets := make([]*uuid.UUID, 1+len(page.Sections))
-	if seeded, ok := readmeBlock(openingTitle, prose(page.Opening.Text)); ok {
-		opening = append(opening, seeded)
-		targets[0] = &seeded.ID
-	}
-	for index, section := range page.Sections[:min(shownSections, len(page.Sections))] {
-		if seeded, ok := readmeBlock(section.Title, prose(section.Text)); ok {
-			sections = append(sections, seeded)
-			targets[1+index] = &seeded.ID
+func readmeSections(page readmePage) (sections []work.AddedText, hidden []string) {
+	add := func(title, text string, shown bool) {
+		if text == "" {
+			return
+		}
+		section := work.AddedText{ID: uuid.NewString(), Kind: "text", Title: title, Text: text, Guide: true}
+		sections = append(sections, section)
+		if !shown {
+			hidden = append(hidden, section.ID)
 		}
 	}
-	return opening, sections, targets
-}
-
-func prose(text string) *block.Element {
-	if text == "" {
-		return nil
+	add(openingTitle, page.Opening.Text, true)
+	for index, section := range page.Sections {
+		add(section.Title, section.Text, index < shownSections)
 	}
-	return &block.Element{
-		ID: uuid.New(), Type: block.TypeProse, Options: block.Options{Display: block.DisplayRich},
-		Content: block.Prose{Text: text},
-	}
-}
-
-func readmeBlock(title string, writing *block.Element) (block.Block, bool) {
-	if writing == nil {
-		return block.Block{}, false
-	}
-	writing.Slot = block.Single.Slots()[0]
-	var named *string
-	if title != "" {
-		named = &title
-	}
-	return block.Block{
-		ID: uuid.New(), Definition: block.CustomBlock, Title: named,
-		Layout: block.Single, Width: block.Full, Elements: []block.Element{*writing},
-	}, true
+	return sections, hidden
 }

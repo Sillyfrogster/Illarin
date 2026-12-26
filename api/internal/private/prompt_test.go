@@ -16,10 +16,10 @@ func TestPublicPresetHidesPrivateText(t *testing.T) {
 	t.Parallel()
 	router, session, _ := harness.NewConnectRouter(t)
 	started := apitest.StartPreset(t, router, session, "lumiverse")
-	core := apitest.EditableBlock(apitest.BlockNamed(t, started.Blocks, "preset_core"))
+	core := apitest.PartSave{Content: started.Parts["prompt_fragments"].Content}
 	groupID := uuid.NewString()
 	const privateText = "disclosure-canary-7bb627e4"
-	core.Elements[0].Content = json.RawMessage(`{
+	core.Content = json.RawMessage(`{
 		"groups":[{"id":"` + groupID + `","name":"Reasoning"}],
 		"fragments":[
 			{"name":"Visible shape","role":"user","placement":"pre_history","text":"Public prompt.","enabled":true,"groupId":"` + groupID + `"},
@@ -28,7 +28,7 @@ func TestPublicPresetHidesPrivateText(t *testing.T) {
 	}`)
 	apps := []string{"lumiverse"}
 	core.AllowedApps = &apps
-	if got := apitest.SaveBlock(t, router, session, started.ID, started.Blocks[0].ID, core); got.Code != http.StatusOK {
+	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("save private prompt status = %d, want 200: %s", got.Code, got.Body.String())
 	}
 	if got := apitest.SaveDetails(t, router, session, started.ID, `{"name":"Reader-safe preset","blurb":"","isNsfw":false}`); got.Code != http.StatusNoContent {
@@ -51,7 +51,7 @@ func TestPublicPresetHidesPrivateText(t *testing.T) {
 		`"name":"Private shape"`, `"role":"assistant"`,
 		`"placement":"post_history"`, `"private":true`,
 		`"enabled":false`, `"groupId":"` + groupID + `"`, `"text":""`,
-		`"facts":["2 fragments","1 switched on"]`, `"downloads":[]`,
+		`"downloads":[]`,
 	} {
 		if !strings.Contains(publicBody, visible) {
 			t.Errorf("reader response is missing %s: %s", visible, publicBody)
@@ -174,14 +174,13 @@ func TestReplacementDropsPrivatePrompts(t *testing.T) {
 	t.Parallel()
 	_, router, session, works, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())
 	started := apitest.StartPreset(t, router, session, "lumiverse")
-	coreBlock := apitest.BlockNamed(t, started.Blocks, "preset_core")
-	core := apitest.EditableBlock(coreBlock)
-	core.Elements[0].Content = json.RawMessage(`{"groups":[],"fragments":[
+	core := apitest.PartSave{Content: started.Parts["prompt_fragments"].Content}
+	core.Content = json.RawMessage(`{"groups":[],"fragments":[
 		{"name":"Old private prompt","role":"system","text":"Private text with an old owner.","private":true,"enabled":true}
 	]}`)
 	apps := []string{"lumiverse"}
 	core.AllowedApps = &apps
-	if response := apitest.SaveBlock(t, router, session, started.ID, coreBlock.ID, core); response.Code != http.StatusOK {
+	if response := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); response.Code != http.StatusOK {
 		t.Fatalf("save private prompt: %d %s", response.Code, response.Body.String())
 	}
 

@@ -37,9 +37,9 @@ func TestPageChangesMakeNoVersion(t *testing.T) {
 	t.Parallel()
 	_, router, session, _, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())
 	started := apitest.StartPreset(t, router, session, "lumiverse")
-	core := apitest.EditableBlock(apitest.BlockNamed(t, started.Blocks, "preset_core"))
-	core.Elements[0].Content = json.RawMessage(`{"groups":[],"fragments":[{"name":"House rule","role":"system","text":"Stay in the scene.","enabled":true}]}`)
-	if got := apitest.SaveBlock(t, router, session, started.ID, started.Blocks[0].ID, core); got.Code != http.StatusOK {
+	core := apitest.PartSave{Content: started.Parts["prompt_fragments"].Content}
+	core.Content = json.RawMessage(`{"groups":[],"fragments":[{"name":"House rule","role":"system","text":"Stay in the scene.","enabled":true}]}`)
+	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("save the prompt: %d %s", got.Code, got.Body.String())
 	}
 	save := func(details string) {

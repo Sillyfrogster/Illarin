@@ -23,24 +23,7 @@ func Place(workType string, tagged []Element) ([]Block, error) {
 		if len(elements) == 0 && (!definition.Required || definition.readFromUpload()) {
 			continue
 		}
-		layout, ok := definition.layoutFor(len(elements))
-		if !ok {
-			return nil, fmt.Errorf(
-				"%s has %d elements and no layout with room for them",
-				definition.ID, len(elements),
-			)
-		}
-		for i := range elements {
-			elements[i].Slot = layout.Slots()[i]
-		}
-		blocks = append(blocks, Block{
-			ID:         uuid.New(),
-			Definition: definition.ID,
-			Position:   len(blocks),
-			Layout:     layout,
-			Width:      definition.Width,
-			Elements:   elements,
-		})
+		blocks = append(blocks, Block{ID: uuid.New(), Definition: definition.ID, Elements: elements})
 	}
 
 	for i, element := range tagged {
@@ -113,23 +96,4 @@ func (d Definition) readFromUpload() bool {
 	return len(d.Elements) > 0 && !slices.ContainsFunc(d.Elements, func(defined DefinedElement) bool {
 		return !defined.FromFile
 	})
-}
-
-func (b Block) Pinned(role Role, workType string) bool {
-	definition, ok := b.Definition.Definition(workType)
-	if !ok {
-		return false
-	}
-	defined, ok := definition.element(role)
-	return ok && defined.Pinned
-}
-
-// FromFile says whether the element is read from an upload and never edited on Illarin.
-func (b Block) FromFile(role Role, workType string) bool {
-	definition, ok := b.Definition.Definition(workType)
-	if !ok {
-		return false
-	}
-	defined, ok := definition.element(role)
-	return ok && defined.FromFile
 }

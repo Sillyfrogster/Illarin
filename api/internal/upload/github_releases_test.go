@@ -175,7 +175,7 @@ func TestReleaseWaitsForEdits(t *testing.T) {
 	if processed, err := service.ProcessNext(t.Context()); err != nil || processed {
 		t.Fatalf("resumed while edits still exist: %v %v", processed, err)
 	}
-	if _, err := pool.Exec(t.Context(), `update works set is_nsfw = false where id = $1`, id); err != nil {
+	if _, err := pool.Exec(t.Context(), `update work_versions set is_nsfw = false where id = draft_of($1)`, id); err != nil {
 		t.Fatal(err)
 	}
 	if err := service.ResumeHeld(t.Context()); err != nil {
@@ -219,7 +219,7 @@ func TestBadReleaseKeepsOldDownload(t *testing.T) {
 	if status != "held" || apitest.VersionNumber(t, pool, workID) != 1 {
 		t.Fatalf("invalid archive bypassed unpublished edits: %s", status)
 	}
-	if _, err := pool.Exec(t.Context(), `update works set is_nsfw = false where id = $1`, id); err != nil {
+	if _, err := pool.Exec(t.Context(), `update work_versions set is_nsfw = false where id = draft_of($1)`, id); err != nil {
 		t.Fatal(err)
 	}
 	if err := service.ResumeHeld(t.Context()); err != nil {

@@ -15,6 +15,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type DetailTag struct {
@@ -83,24 +84,18 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 		return Detail{}, fmt.Errorf("begin work page snapshot: %w", err)
 	}
 	defer tx.Rollback(ctx)
-	if working {
-		if _, err := tx.Exec(ctx, `set local search_path = public`); err != nil {
-			return Detail{}, err
-		}
-	}
-
 	queries := db.New(tx)
-	row, err := queries.WorkPage(ctx, db.WorkPageParams{
-		ID: uuidToPgtype(id), ViewerID: uuidToNullable(viewerID),
-	})
+	opened, err := openVersion(ctx, queries, id, viewerID, working)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Detail{}, work.ErrNotFound
 	}
 	if err != nil {
-		return Detail{}, fmt.Errorf("read work page: %w", err)
+		return Detail{}, fmt.Errorf("open work page: %w", err)
 	}
-	if working && !row.IsOwner {
-		return Detail{}, work.ErrNotFound
+	versionID := uuidFromPgtype(opened)
+	row, err := queries.WorkPage(ctx, db.WorkPageParams{ID: opened, ViewerID: uuidToNullable(viewerID)})
+	if err != nil {
+		return Detail{}, fmt.Errorf("read work page: %w", err)
 	}
 	found := Detail{
 		ID:           uuidFromPgtype(row.ID),
@@ -119,12 +114,17 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 		CreatedAt:    timeFromPgtype(row.CreatedAt),
 		Media:        []work.DetailImage{},
 	}
+	if !found.IsOwner {
+		if found.Look, err = work.ReaderLook(found.Look); err != nil {
+			return Detail{}, err
+		}
+	}
 	if row.Identifier != "" {
 		found.Identifier = &row.Identifier
 	}
 	if working || (found.IsOwner && found.Lifecycle == work.LifecycleDraft) {
 		var version int64
-		if err := tx.QueryRow(ctx, `select drafted_changes_version from public.works where id = $1`, id).Scan(&version); err != nil {
+		if err := tx.QueryRow(ctx, `select drafted_changes_version from works where id = $1`, id).Scan(&version); err != nil {
 			return Detail{}, err
 		}
 		found.DraftedChangesVersion = &version
@@ -137,11 +137,11 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 	if found.IsOwner {
 		found.ViewCount, found.FollowerCount = &views, &followers
 	}
-	found.Downloads, err = summary.Offered(ctx, tx, id)
+	found.Downloads, err = summary.Offered(row.Formats)
 	if err != nil {
 		return Detail{}, err
 	}
-	found.Blocks, err = block.Read(ctx, tx, id)
+	found.Blocks, err = block.Read(ctx, tx, versionID)
 	if err != nil {
 		return Detail{}, err
 	}
@@ -175,7 +175,7 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 		}
 	}
 
-	images, err := queries.WorkPageMedia(ctx, uuidToPgtype(id))
+	images, err := queries.VersionMedia(ctx, opened)
 	if err != nil {
 		return Detail{}, fmt.Errorf("read work page media: %w", err)
 	}
@@ -197,7 +197,7 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 		})
 	}
 	if found.IsOwner {
-		if err := private.RestorePromptFragments(ctx, tx, id, found.Blocks); err != nil {
+		if err := private.RestorePrompts(ctx, tx, versionID, found.Blocks); err != nil {
 			return Detail{}, err
 		}
 		if draft {
@@ -239,13 +239,21 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 	return found, nil
 }
 
+// openVersion finds the version a viewer may open: the draft for its owner, or what readers have
+func openVersion(ctx context.Context, queries *db.Queries, id uuid.UUID, viewerID *uuid.UUID, working bool) (pgtype.UUID, error) {
+	if working {
+		return queries.OpenDraft(ctx, db.OpenDraftParams{ID: uuidToPgtype(id), OwnerID: uuidToNullable(viewerID)})
+	}
+	return queries.OpenWork(ctx, db.OpenWorkParams{ID: uuidToPgtype(id), ViewerID: uuidToNullable(viewerID)})
+}
+
 func latestVersion(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (*work.Version, error) {
 	var recorded work.Version
 	err := tx.QueryRow(ctx, `
 		select s.id, s.number, s.recorded_at, s.initial_recorded,
 		       s.version_label, s.summary, s.notes
-		  from public.works a
-		  join public.work_versions s on s.id = a.published_version_id
+		  from works a
+		  join work_versions s on s.id = a.published_version_id
 		 where a.id = $1
 	`, workID).Scan(&recorded.ID, &recorded.Number, &recorded.RecordedAt,
 		&recorded.Initial, &recorded.VersionLabel, &recorded.Summary, &recorded.Notes)

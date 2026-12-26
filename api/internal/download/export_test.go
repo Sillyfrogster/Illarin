@@ -77,10 +77,8 @@ func TestNotesPicturesWorkInDownload(t *testing.T) {
 	workID := apitest.UploadedCharacterID(t, r, session, works, apitest.PlainCard)
 	picture := apitest.UploadedImageID(t, r, session, workID, "notes", apitest.PNG(t, 64, 64))
 	notes := "Before ![Ana](media:" + picture + "){50%} after"
-	added := apitest.AddedBlock(t, apitest.AddBlock(t, r, session, workID, "author_notes", "prose"))
-	body := apitest.EditableBlock(added)
-	body.Elements[0].Content, _ = json.Marshal(map[string]string{"text": notes})
-	if saved := apitest.SaveBlock(t, r, session, workID, added.ID, body); saved.Code != http.StatusOK {
+	text, _ := json.Marshal(map[string]string{"text": notes})
+	if saved := apitest.SavePart(t, r, session, workID, "creator_notes", string(text)); saved.Code != http.StatusOK {
 		t.Fatalf("save the notes: %d %s", saved.Code, saved.Body.String())
 	}
 	apitest.PublishCharacter(t, r, session, workID)

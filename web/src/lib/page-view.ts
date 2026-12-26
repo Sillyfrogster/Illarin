@@ -1,4 +1,5 @@
 import type { WorkDetail } from "@/lib/api/query";
+import { type Guide, isGuide, readKept } from "./page-theme";
 import type { Spot } from "./text-spot";
 import { entries, fill, groups, prose, type Script, tidy } from "./work-view";
 
@@ -155,14 +156,13 @@ export function gist(entry: string): string {
 
 export function captionsOf(work: WorkDetail): Record<string, string> {
   const named: Record<string, string> = {};
-  for (const block of work.blocks)
-    for (const one of block.elements) {
-      const { images } = (one.content ?? {}) as {
-        images?: { mediaId: string; name?: string }[];
-      };
-      for (const image of images ?? [])
-        if (image.name) named[image.mediaId] = image.name;
-    }
+  for (const { content } of Object.values(work.parts)) {
+    const { images } = content as {
+      images?: { mediaId: string; name?: string }[];
+    };
+    for (const image of images ?? [])
+      if (image.name) named[image.mediaId] = image.name;
+  }
   return named;
 }
 
@@ -192,47 +192,24 @@ export function loreOf(work: WorkDetail, name: string): LoreEntry[] {
   );
 }
 
-const titled = (one: { name?: string; text: string }) =>
-  one.name ? `### ${one.name}\n${one.text}` : one.text;
+const LISTED = /^- \[[^\n]*\]\(\S+\)( {2}\n[^\n]*)?$/;
+const onlyLinks = (text: string) =>
+  text.split(/\n(?=- )/).every((line) => LISTED.test(line));
 
-// elements without a role are the ones a creator added to the page themselves
-export function addedTopics(work: WorkDetail, name: string): Topic[] {
-  return work.blocks.flatMap((block) =>
-    block.hidden
-      ? []
-      : block.elements.flatMap((one): Topic[] => {
-          if (one.role || one.isEmpty) return [];
-          const {
-            links = [],
-            text = "",
-            texts = [],
-          } = one.content as {
-            links?: { label: string; note?: string; url: string }[];
-            text?: string;
-            texts?: { name?: string; text: string }[];
-          };
-          const title = tidy(block.title);
-          const written = [text, ...texts.map(titled)].filter(Boolean);
-          if (written.length)
-            return [
-              {
-                title,
-                text: fill(written.join("\n\n"), name),
-                spot:
-                  written.length > 1
-                    ? undefined
-                    : {
-                        part: one.id,
-                        path: text ? ["text"] : ["texts", 0, "text"],
-                      },
-              },
-            ];
-          const listed = links.map(({ label, note, url }) =>
-            [`- [${label || url}](${url})`, note].filter(Boolean).join("  \n"),
-          );
-          return listed.length
-            ? [{ title, text: listed.join("\n"), links: true }]
-            : [];
-        }),
-  );
-}
+// the creator's own writing beside the file, which these pages draw as their guide
+export const guideOf = (work: WorkDetail): Guide[] => {
+  const { added, hidden } = readKept(work.look);
+  return added.filter(isGuide).filter((one) => !hidden.includes(one.id));
+};
+
+export const guideSpot = (id: string): Spot => ({ part: id, path: ["text"] });
+
+export const addedTopics = (work: WorkDetail, name: string): Topic[] =>
+  guideOf(work)
+    .filter((one) => one.text.trim())
+    .map(({ id, text, title }) => ({
+      title: tidy(title),
+      text: fill(text, name),
+      links: onlyLinks(text) || undefined,
+      spot: guideSpot(id),
+    }));

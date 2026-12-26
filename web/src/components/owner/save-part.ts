@@ -1,25 +1,20 @@
-import {
-  fetchWork,
-  saveWorkBlock,
-  type WorkDetail,
-  type WorkElement,
-} from "@/lib/api/query";
+import { saveWorkPart, type WorkDetail, type WorkPart } from "@/lib/api/query";
 import type { Candidate } from "@/lib/drafted-changes";
+import { guideOf } from "@/lib/page-view";
 import { tidy } from "@/lib/work-view";
 import { OWN, type Tool } from "./edit-contents";
 
-export type PartContent = WorkElement["content"];
+export type PartContent = WorkPart["content"];
 
 export const NOTES = "creator_notes";
 
-// a part the creator added has no role, so it goes by its id
-const isPart = (one: WorkElement, part: string) =>
-  one.role === part || one.id === part;
+const EMPTY_NOTES: PartContent = { text: "" };
 
-export function partIn(work: WorkDetail, role: string): PartContent | null {
-  for (const block of work.blocks)
-    for (const one of block.elements) if (isPart(one, role)) return one.content;
-  return null;
+// the creator's own writing on the page goes by its id, and everything in the file by its role
+export function partIn(work: WorkDetail, part: string): PartContent | null {
+  const guide = guideOf(work).find((one) => one.id === part);
+  if (guide) return { text: guide.text };
+  return work.parts[part]?.content ?? null;
 }
 
 const NAMES: Record<string, string> = {
@@ -46,21 +41,21 @@ const NAMES: Record<string, string> = {
 export type EditPart = { id: string; name: string; content: PartContent };
 
 export function partsIn(work: WorkDetail, { parts }: Tool): EditPart[] {
-  const held = work.blocks.flatMap((block) =>
-    block.elements
-      .filter((one) => !one.fromFile)
-      .map((one) => ({
-        id: one.role || one.id,
-        name: (one.role && NAMES[one.role]) || tidy(block.title) || one.label,
-        content: one.content,
-        own: !one.role,
-      })),
-  );
-  return parts.flatMap((part) =>
-    held
-      .filter((one) => (part === OWN ? one.own : one.id === part))
-      .map(({ own, ...one }) => one),
-  );
+  return parts.flatMap((part): EditPart[] => {
+    if (part === OWN)
+      return guideOf(work).map(({ id, text, title }) => ({
+        id,
+        name: tidy(title),
+        content: { text },
+      }));
+    const held = work.parts[part];
+    const content = held
+      ? !held.fromFile && held.content
+      : part === NOTES && EMPTY_NOTES;
+    return content
+      ? [{ id: part, name: NAMES[part] || held.label, content }]
+      : [];
+  });
 }
 
 // null when this kind of file has no place for notes
@@ -72,41 +67,18 @@ export function notesIn(work: WorkDetail): string | null {
 const keepsPrivate = (content: PartContent) =>
   "fragments" in content && content.fragments.some((one) => one.private);
 
-// the rest of the block is read again first, because only this part was edited here
 export async function savePart(
   candidate: Candidate,
-  workId: string,
+  work: WorkDetail,
   role: string,
   content: PartContent,
   reveals = false,
 ) {
-  const work = await fetchWork(workId, undefined, true);
-  const block = work?.blocks.find((one) =>
-    one.elements.some((element) => isPart(element, role)),
-  );
-  if (!work || !block)
-    throw new Error("Your changes weren’t saved. Try again.");
-  const elements = block.elements.map((element) =>
-    isPart(element, role) ? ({ ...element, content } as WorkElement) : element,
-  );
-  await saveWorkBlock(candidate, workId, block.id, {
+  await saveWorkPart(candidate, work.id, role, {
     allowedApps: keepsPrivate(content)
       ? work.eligibleApps.map((app) => app.id)
       : undefined,
-    elements: elements.map(
-      ({ content, display, id, itemSize, role, slot, type }) => ({
-        content,
-        display,
-        id,
-        itemSize,
-        role,
-        slot,
-        type,
-      }),
-    ),
-    layout: block.layout,
+    content,
     makePromptsPublic: reveals || undefined,
-    title: block.titleIsDefault ? null : block.title,
-    width: block.width,
   });
 }

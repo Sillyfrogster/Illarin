@@ -13,7 +13,7 @@ func tellFollowers(ctx context.Context, tx pgx.Tx, published Version) error {
 		return nil
 	}
 	var name string
-	if err := tx.QueryRow(ctx, `select name from works where id = $1`, published.WorkID).Scan(&name); err != nil {
+	if err := tx.QueryRow(ctx, `select name from shown_works where id = $1`, published.WorkID).Scan(&name); err != nil {
 		return fmt.Errorf("read the name of the updated work: %w", err)
 	}
 	return notify.Record(ctx, tx, notify.Event{

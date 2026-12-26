@@ -17,7 +17,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 var ErrFormatNotOffered = errors.New("that download is not offered for this work")
@@ -61,7 +60,9 @@ type exportSubject struct {
 	originalFileID *uuid.UUID
 	versionNumber  *int
 	gallery        *GallerySelection
-	recorded       *work.FullVersion
+	version        work.FullVersion
+	// older says the reader asked for one version by its number
+	older bool
 }
 
 var notePicture = regexp.MustCompile(`\]\(media:[0-9a-fA-F-]{36}`)
@@ -79,7 +80,7 @@ func (s *Service) OpenExport(
 	}
 	defer tx.Rollback(ctx)
 
-	subject, err := s.exportSubject(ctx, tx, workID, viewerID, false)
+	subject, err := s.exportSubject(ctx, tx, workID, viewerID, work.ReadShown, false)
 	if err != nil {
 		return Export{}, err
 	}
@@ -134,10 +135,10 @@ func (subject exportSubject) export(
 }
 
 func (subject exportSubject) versionName() string {
-	if subject.recorded == nil {
+	if !subject.older {
 		return ""
 	}
-	return fmt.Sprintf("version %d", subject.recorded.Number)
+	return fmt.Sprintf("version %d", subject.version.Number)
 }
 
 // a receiver who owns the work gets their latest edits, and anyone else gets what is published
@@ -157,12 +158,11 @@ func (s *Service) OpenExportForSend(
 	if err != nil {
 		return Export{}, err
 	}
+	read := work.ReadShown
 	if owned {
-		if _, err := tx.Exec(ctx, `set local search_path = public`); err != nil {
-			return Export{}, fmt.Errorf("read the owner's latest edits: %w", err)
-		}
+		read = work.ReadDraft
 	}
-	subject, err := s.exportSubject(ctx, tx, workID, &receiverID, false)
+	subject, err := s.exportSubject(ctx, tx, workID, &receiverID, read, false)
 	if err != nil {
 		return Export{}, err
 	}
@@ -181,7 +181,7 @@ func (s *Service) OpenExportForSend(
 			return Export{}, ErrPrivatePrompts
 		}
 	}
-	if err := private.RestorePromptFragments(ctx, tx, workID, subject.blocks); err != nil {
+	if err := private.RestorePrompts(ctx, tx, subject.version.ID, subject.blocks); err != nil {
 		return Export{}, err
 	}
 	if !offersFormat(s.reg.OfferedFormats(subject.capability()), formatID) {
@@ -217,6 +217,9 @@ func (s *Service) writeExport(
 ) (format.MainFile, error) {
 	travelling := subject.travellingElements()
 	s.writeOutNotes(travelling)
+	if err := s.works.PutFiles(ctx, q, subject.workID, travelling); err != nil {
+		return format.MainFile{}, err
+	}
 	work := format.ExportWork{
 		Type: subject.workType, Header: subject.header, Elements: travelling,
 	}
@@ -225,10 +228,7 @@ func (s *Service) writeExport(
 		return format.MainFile{}, err
 	}
 	work.Cover, work.Images = cover, images
-	work.Preserved, err = s.travellingPreservedData(ctx, q, subject, writer.ID())
-	if err != nil {
-		return format.MainFile{}, err
-	}
+	work.Preserved = s.travellingPreservedData(subject, writer.ID())
 	if declaration, known := s.reg.Declaration(writer.ID()); known && declaration.KeepsUpload {
 		work.Upload, err = s.readUpload(ctx, q, subject)
 		if err != nil {
@@ -281,13 +281,7 @@ func (s *Service) readUpload(ctx context.Context, q db.DBTX, subject exportSubje
 	return upload.Data, nil
 }
 
-func (subject exportSubject) elements() []block.Element {
-	elements := make([]block.Element, 0)
-	for _, holder := range subject.blocks {
-		elements = append(elements, holder.Elements...)
-	}
-	return elements
-}
+func (subject exportSubject) elements() []block.Element { return block.Elements(subject.blocks) }
 
 // travellingElements drops the gallery images this download leaves behind.
 func (subject exportSubject) travellingElements() []block.Element {
@@ -333,86 +327,68 @@ func offersFormat(offered []format.Offered, formatID string) bool {
 	return false
 }
 
+type readVersion func(context.Context, pgx.Tx, uuid.UUID) (work.FullVersion, error)
+
 // exportSubject finds a work hidden by its owner's closing account only when withHidden is set
 func (s *Service) exportSubject(
 	ctx context.Context,
-	q db.DBTX,
+	tx pgx.Tx,
 	workID uuid.UUID,
 	viewerID *uuid.UUID,
+	read readVersion,
 	withHidden bool,
 ) (exportSubject, error) {
-	var subject exportSubject
-	var originalFormat pgtype.Text
-	var ownerID, originalFileID, cover pgtype.UUID
-	err := q.QueryRow(ctx, `
-		select work.type, work.name, work.blurb, work.original_format, work.lifecycle,
-		       work.work_version, work.credited_author, work.nickname,
-		       work.owner_id, work.original_file_id, work.cover_media_id,
+	var ownerID *uuid.UUID
+	var lifecycle work.Lifecycle
+	var published *int
+	err := tx.QueryRow(ctx, `
+		select work.owner_id, work.lifecycle,
 		       (select number from work_versions where id = work.published_version_id)
 		  from works work
 		 where work.id = $1
-		   and (work.deleted_at is null or $3 and work.deleted_at = (select closing_since from users where id = $2))
-		   and (work.lifecycle = 'published' or work.owner_id = $2)
-		   and (work.taken_down_at is null or work.owner_id = $2)
-	`, workID, viewerID, withHidden).Scan(
-		&subject.workType, &subject.name, &subject.header.Blurb, &originalFormat, &subject.lifecycle,
-		&subject.header.WorkVersion, &subject.header.CreditedAuthor,
-		&subject.header.Nickname, &ownerID, &originalFileID, &cover, &subject.versionNumber,
-	)
+		   and (work.id in (select id from linked_works)
+		        or work.owner_id = $2
+		           and (work.deleted_at is null
+		                or $3 and work.deleted_at = (select closing_since from users where id = $2)))
+	`, workID, viewerID, withHidden).Scan(&ownerID, &lifecycle, &published)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return exportSubject{}, work.ErrNotFound
 	}
 	if err != nil {
-		return exportSubject{}, fmt.Errorf("read the work to export: %w", err)
+		return exportSubject{}, fmt.Errorf("find the work to export: %w", err)
 	}
-	subject.workID = workID
-	subject.header.Name = subject.name
-	subject.originalFormat = originalFormat.String
-	subject.cover = uuidOrNil(cover)
-	subject.ownerID = uuidOrNil(ownerID)
-	subject.originalFileID = uuidOrNil(originalFileID)
-	subject.blocks, err = block.Read(ctx, q, workID)
+	version, err := read(ctx, tx, workID)
 	if err != nil {
 		return exportSubject{}, err
 	}
-	return subject, nil
+	about := version.Metadata
+	return exportSubject{
+		workID: workID, workType: version.Type, name: about.Name, originalFormat: version.OriginalFormat,
+		header: format.Header{
+			Name: about.Name, Blurb: about.Blurb, WorkVersion: about.WorkVersion,
+			CreditedAuthor: about.CreditedAuthor, Nickname: about.Nickname,
+		},
+		blocks: version.Blocks, cover: about.Cover, ownerID: ownerID, lifecycle: lifecycle,
+		originalFileID: version.OriginalFileID, versionNumber: published, version: version,
+	}, nil
 }
 
-func (s *Service) travellingPreservedData(
-	ctx context.Context,
-	q db.DBTX,
-	subject exportSubject,
-	formatID string,
-) ([]format.Remainder, error) {
+func (s *Service) travellingPreservedData(subject exportSubject, formatID string) []format.Remainder {
 	if subject.originalFormat == "" {
-		return nil, nil
+		return nil
 	}
 	written, writes := s.reg.Declaration(formatID)
 	if !writes || !s.reg.TravelsWithOriginalFormat(subject.originalFormat, written) {
-		return nil, nil
+		return nil
 	}
-	if subject.recorded != nil {
-		return recordedRemainder(*subject.recorded), nil
+	preserved := make([]format.Remainder, 0, len(subject.version.Preserved))
+	for _, row := range subject.version.Preserved {
+		preserved = append(preserved, format.Remainder{
+			Owner: format.Owner(row.Owner), OwnerID: row.OwnerID,
+			Namespace: row.Namespace, Payload: []byte(row.Payload),
+		})
 	}
-	rows, err := q.Query(ctx, `
-		select owner_type, owner_id, namespace, payload
-		  from work_preserved_data
-		 where work_id = $1
-		 order by namespace, owner_id
-	`, subject.workID)
-	if err != nil {
-		return nil, fmt.Errorf("read preserved data: %w", err)
-	}
-	defer rows.Close()
-	preserved := make([]format.Remainder, 0)
-	for rows.Next() {
-		var row format.Remainder
-		if err := rows.Scan(&row.Owner, &row.OwnerID, &row.Namespace, &row.Payload); err != nil {
-			return nil, fmt.Errorf("read a preserved row: %w", err)
-		}
-		preserved = append(preserved, row)
-	}
-	return preserved, rows.Err()
+	return preserved
 }
 
 func (s *Service) exportImages(
@@ -444,7 +420,13 @@ func (s *Service) exportImages(
 		return nil, map[uuid.UUID]format.ExportMedia{}, nil
 	}
 
-	rows, err := q.Query(ctx, subject.pictureQuery(), subject.workID, wanted, subject.versionID())
+	rows, err := q.Query(ctx, `
+		select media.id, media.blob_id, blob.byte_size
+		  from work_media media
+		  join work_version_media kept on kept.media_id = media.id
+		  join blobs blob on blob.id = media.blob_id
+		 where kept.version_id = $1 and media.id = any($2)
+	`, subject.version.ID, wanted)
 	if err != nil {
 		return nil, nil, fmt.Errorf("list the pictures to export: %w", err)
 	}
@@ -487,31 +469,6 @@ func (s *Service) exportImages(
 	return cover, images, nil
 }
 
-// pictureQuery lists the pictures a download may carry, published now or kept by a recorded version.
-func (subject exportSubject) pictureQuery() string {
-	if subject.recorded == nil {
-		return `
-			select media.id, media.blob_id, blob.byte_size
-			  from work_media media
-			  join blobs blob on blob.id = media.blob_id
-			 where media.work_id = $1 and media.is_current and media.id = any($2)
-			   and $3::uuid is null`
-	}
-	return `
-		select media.id, media.blob_id, blob.byte_size
-		  from public.work_media media
-		  join public.work_version_media kept on kept.media_id = media.id
-		  join public.blobs blob on blob.id = media.blob_id
-		 where media.work_id = $1 and media.id = any($2) and kept.version_id = $3`
-}
-
-func (subject exportSubject) versionID() *uuid.UUID {
-	if subject.recorded == nil {
-		return nil
-	}
-	return &subject.recorded.ID
-}
-
 func (s *Service) readBlob(ctx context.Context, blobID uuid.UUID) (format.ExportMedia, error) {
 	opened, err := s.store.Open(ctx, blobID)
 	if err != nil {
@@ -526,12 +483,4 @@ func (s *Service) readBlob(ctx context.Context, blobID uuid.UUID) (format.Export
 		return format.ExportMedia{}, closeErr
 	}
 	return format.ExportMedia{MediaType: http.DetectContentType(data), Data: data}, nil
-}
-
-func uuidOrNil(p pgtype.UUID) *uuid.UUID {
-	if !p.Valid {
-		return nil
-	}
-	found := uuid.UUID(p.Bytes)
-	return &found
 }

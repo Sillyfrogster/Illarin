@@ -1,18 +1,6 @@
 package block
 
-import (
-	"encoding/json"
-
-	"github.com/Sillyfrogster/Illarin/api/internal/api"
-)
-
-// The field name an element answered to before the rename, kept for sixty days
-var workElementAliases = map[string]string{"fromFile": "locked"}
-
-func (e WorkElement) MarshalJSON() ([]byte, error) {
-	type plain WorkElement
-	return api.MarshalAliased(plain(e), workElementAliases)
-}
+import "encoding/json"
 
 // aliasPromptFragments reads the name a private fragment had before the rename, for sixty days
 func aliasPromptFragments(raw json.RawMessage) json.RawMessage {

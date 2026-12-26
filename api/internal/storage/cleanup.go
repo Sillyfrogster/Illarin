@@ -27,7 +27,7 @@ func (s *Cleanup) Cleanup(ctx context.Context) (CleanupResult, error) {
 	if err := s.deleteExpiredVersions(ctx); err != nil {
 		return CleanupResult{}, err
 	}
-	if err := s.deleteExpiredPrivatePrompts(ctx, now); err != nil {
+	if err := s.deleteUnusedFiles(ctx, now); err != nil {
 		return CleanupResult{}, err
 	}
 	if _, err := s.store.RecordOrphans(ctx); err != nil {
@@ -91,6 +91,14 @@ func (s *Cleanup) deleteExpiredVersions(ctx context.Context) error {
 	`); err != nil {
 		return fmt.Errorf("release expired published versions: %w", err)
 	}
+	if _, err := tx.Exec(ctx, `delete from private_prompts prompt using works a
+		where prompt.work_id = a.id and a.deleted_at is not null and a.recoverable_until <= now()`); err != nil {
+		return fmt.Errorf("remove expired private prompts from the old table: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `delete from private_prompt_apps app using works a
+		where app.work_id = a.id and a.deleted_at is not null and a.recoverable_until <= now()`); err != nil {
+		return fmt.Errorf("remove expired allowed apps: %w", err)
+	}
 	if _, err := tx.Exec(ctx, `delete from work_versions s using works a
 		where s.work_id = a.id and a.deleted_at is not null and a.recoverable_until <= now()`); err != nil {
 		return fmt.Errorf("remove expired history: %w", err)
@@ -98,48 +106,15 @@ func (s *Cleanup) deleteExpiredVersions(ctx context.Context) error {
 	return tx.Commit(ctx)
 }
 
-func (s *Cleanup) deleteExpiredPrivatePrompts(ctx context.Context, now time.Time) error {
-	tx, err := s.pool.Begin(ctx)
+// deleteUnusedFiles lets go of theme files that no version of their work holds any more
+func (s *Cleanup) deleteUnusedFiles(ctx context.Context, now time.Time) error {
+	_, err := s.pool.Exec(ctx, `
+		delete from work_files file
+		 where file.created_at <= $1
+		   and not exists (select from work_parts part where part.files @> array[file.id])
+	`, now.Add(-CleanupDelay))
 	if err != nil {
-		return fmt.Errorf("begin private prompt cleanup: %w", err)
-	}
-	defer tx.Rollback(ctx)
-
-	rows, err := tx.Query(ctx, `
-		select id from works
-		 where deleted_at is not null and recoverable_until <= $1
-		   and (exists (select 1 from private_prompts where work_id = works.id)
-		        or exists (select 1 from private_prompt_apps where work_id = works.id))
-		 for update
-	`, now)
-	if err != nil {
-		return fmt.Errorf("lock expired works for private prompt cleanup: %w", err)
-	}
-	var expired []uuid.UUID
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return fmt.Errorf("read expired work for private prompt cleanup: %w", err)
-		}
-		expired = append(expired, id)
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return fmt.Errorf("list expired works for private prompt cleanup: %w", err)
-	}
-	rows.Close()
-	if len(expired) == 0 {
-		return tx.Commit(ctx)
-	}
-	if _, err := tx.Exec(ctx, `delete from private_prompts where work_id = any($1)`, expired); err != nil {
-		return fmt.Errorf("remove expired private prompts: %w", err)
-	}
-	if _, err := tx.Exec(ctx, `delete from private_prompt_apps where work_id = any($1)`, expired); err != nil {
-		return fmt.Errorf("remove expired allowed apps: %w", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit private prompt cleanup: %w", err)
+		return fmt.Errorf("remove unused theme files: %w", err)
 	}
 	return nil
 }
@@ -309,6 +284,11 @@ func liveBlobReferenceExpression(blobID, at string) string {
 		 where media.blob_id = ` + blobID + `
 		   and (work.deleted_at is null or work.recoverable_until > ` + at + `)
 		union all
+		select 1 from work_files file
+		  join works work on work.id = file.work_id
+		 where file.blob_id = ` + blobID + `
+		   and (work.deleted_at is null or work.recoverable_until > ` + at + `)
+		union all
 		select 1 from profile_media media where media.blob_id = ` + blobID + `
 		union all
 		select 1 from post_media media
@@ -326,6 +306,10 @@ func releaseExpiredReferences(ctx context.Context, tx pgx.Tx, id uuid.UUID, now 
 		`update work_media media set blob_id = null
 		   from works work
 		  where media.work_id = work.id and media.blob_id = $1
+		    and work.deleted_at is not null and work.recoverable_until <= $2`,
+		`update work_files file set blob_id = null
+		   from works work
+		  where file.work_id = work.id and file.blob_id = $1
 		    and work.deleted_at is not null and work.recoverable_until <= $2`,
 	}
 	for _, statement := range statements {

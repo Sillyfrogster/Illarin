@@ -210,10 +210,8 @@ func savedGallery(
 		}
 		items = append(items, `{"mediaId":"`+mediaID+`","name":"`+one.name+`"`+choice+`}`)
 	}
-	block := apitest.AddedBlock(t, apitest.AddBlock(t, r, session, workID, "gallery", "image_set"))
-	body := apitest.EditableBlock(block)
-	body.Elements[0].Content = json.RawMessage(`{"images":[` + strings.Join(items, ",") + `]}`)
-	if saved := apitest.SaveBlock(t, r, session, workID, block.ID, body); saved.Code != http.StatusOK {
+	pictures := `{"images":[` + strings.Join(items, ",") + `]}`
+	if saved := apitest.SavePart(t, r, session, workID, "gallery", pictures); saved.Code != http.StatusOK {
 		t.Fatalf("save the gallery: %d %s", saved.Code, saved.Body.String())
 	}
 	return byName

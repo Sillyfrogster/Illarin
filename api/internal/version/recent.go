@@ -32,17 +32,15 @@ func (s *Service) RecentByCreator(
 	rows, err := s.pool.Query(ctx, `
 		select version.work_id, owned.name, owned.type, version.number, version.initial_recorded,
 		       coalesce(version.version_label, ''), version.summary, version.recorded_at,
-		       cover.id, owned.is_nsfw or owned.adult_by_staff
+		       cover.id, owned.is_nsfw
 		  from work_versions version
-		  join works owned on owned.id = version.work_id
+		  join listed_works owned on owned.id = version.work_id
 		  left join work_media cover
 		         on cover.id = owned.cover_media_id and cover.work_id = owned.id
-		        and cover.is_current and cover.blob_id is not null
+		        and cover.blob_id is not null
 		 where owned.owner_id = $1
-		   and owned.lifecycle = 'published' and owned.visibility = 'listed'
-		   and owned.deleted_at is null and owned.taken_down_at is null
-		   and version.withdrawn_at is null
-		   and ($2::text <> 'hidden' or not (owned.is_nsfw or owned.adult_by_staff))
+		   and version.number is not null and version.withdrawn_at is null
+		   and ($2::text <> 'hidden' or not owned.is_nsfw)
 		 order by version.recorded_at desc, version.number desc
 		 limit $3
 	`, creatorID, string(preference), limit)

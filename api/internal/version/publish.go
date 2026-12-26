@@ -78,7 +78,7 @@ func (s *Service) PublishLocked(ctx context.Context, tx pgx.Tx, in PublishReques
 	var name, lifecycle string
 	var isNSFW *bool
 	err = tx.QueryRow(ctx, `
-		select name, is_nsfw, lifecycle from works where id = $1
+		select name, is_nsfw, lifecycle from drafted_works where id = $1
 	`, in.WorkID).Scan(&name, &isNSFW, &lifecycle)
 	if err != nil {
 		return Version{}, nil, fmt.Errorf("read the work to publish a version of: %w", err)
@@ -87,7 +87,7 @@ func (s *Service) PublishLocked(ctx context.Context, tx pgx.Tx, in PublishReques
 		return Version{}, nil, work.ErrWorkIsDraft
 	}
 
-	blocks, err := block.Read(ctx, tx, in.WorkID)
+	blocks, err := block.ReadDraft(ctx, tx, in.WorkID)
 	if err != nil {
 		return Version{}, nil, err
 	}
@@ -138,7 +138,7 @@ func (s *Service) updatePage(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (
 	if err != nil {
 		return Version{}, fmt.Errorf("update the published page: %w", err)
 	}
-	return shown, s.writeSummary(ctx, tx, workID)
+	return shown, nil
 }
 
 func (s *Service) record(
@@ -154,7 +154,7 @@ func (s *Service) record(
 		chosenLabel = &in.VersionLabel
 	}
 	var versionID pgtype.UUID
-	err := tx.QueryRow(ctx, `select record_work_version($1, false, $2, $3, $4)`,
+	err := tx.QueryRow(ctx, `select publish_draft($1, $2, $3, $4)`,
 		in.WorkID, in.Summary, in.Notes, chosenLabel).Scan(&versionID)
 	if err != nil {
 		return Version{}, fmt.Errorf("record the version: %w", err)

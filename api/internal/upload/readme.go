@@ -5,7 +5,6 @@ import (
 	"net/url"
 	"path"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/yuin/goldmark"
@@ -22,16 +21,10 @@ type readmeImage struct {
 	Name  string
 }
 
-type remoteImage struct {
-	Address string
-	Name    string
-}
-
 type readmeSection struct {
 	Title  string
 	Text   string
 	Images []readmeImage
-	Remote []remoteImage
 }
 
 type readmePage struct {
@@ -47,29 +40,13 @@ var parser = goldmark.New(goldmark.WithExtensions(extension.Table)).Parser()
 
 // readReadme splits a README into sections at its shallowest heading below the title
 func readReadme(source string, find findEntry) readmePage {
-	return readMarkdown(source, find, false)
-}
-
-// readPaste splits pasted Markdown at every heading below its title, leaving out the page's navigation links
-func readPaste(source string) readmePage {
-	return readMarkdown(source, func(string) (string, bool) { return "", false }, true)
-}
-
-func readMarkdown(source string, find findEntry, everyHeading bool) readmePage {
 	source = strings.TrimPrefix(strings.ReplaceAll(source, "\r\n", "\n"), "\uFEFF")
 	raw := []byte(source)
 	parts := divide(parser.Parse(text.NewReader(raw)), raw, find)
-	skipped := map[int]bool{}
-	if everyHeading {
-		skipped = navigation(parts)
-	}
-	title := titlePart(parts, skipped)
-	if title < 0 {
-		skipped = map[int]bool{}
-	}
+	title := titlePart(parts)
 	depth := sectionDepth(parts, title)
 	starts := func(index int) bool {
-		return parts[index].depth > 0 && (everyHeading || parts[index].depth == depth)
+		return parts[index].depth > 0 && parts[index].depth == depth
 	}
 
 	page := readmePage{}
@@ -79,7 +56,7 @@ func readMarkdown(source string, find findEntry, everyHeading bool) readmePage {
 	current := &page.Opening
 	for index, part := range parts {
 		switch {
-		case index == title || skipped[index]:
+		case index == title:
 		case starts(index):
 			page.Sections = append(page.Sections, readmeSection{Title: part.words})
 			current = &page.Sections[len(page.Sections)-1]
@@ -87,7 +64,7 @@ func readMarkdown(source string, find findEntry, everyHeading bool) readmePage {
 			current.add(part)
 		}
 	}
-	page.Sections = kept(page.Sections, parts, title, starts, skipped, everyHeading)
+	page.Sections = kept(page.Sections, parts, title, starts)
 	if len(page.Opening.Images) > 0 {
 		cover := page.Opening.Images[0]
 		page.Cover = &cover
@@ -121,21 +98,14 @@ type part struct {
 	words    string
 	text     string
 	images   []readmeImage
-	remote   []remoteImage
 	pictures bool
 	anchors  bool
-	links    bool
 }
 
 func (s *readmeSection) add(p part) {
 	for _, image := range p.images {
 		if !containsEntry(s.Images, image.Entry) {
 			s.Images = append(s.Images, image)
-		}
-	}
-	for _, picture := range p.remote {
-		if !slices.Contains(s.Remote, picture) {
-			s.Remote = append(s.Remote, picture)
 		}
 	}
 	if p.pictures || p.text == "" {
@@ -174,42 +144,24 @@ func (p *part) read(source []byte, find findEntry) {
 		p.words = withoutRentryMarks(plain(node, source))
 	case *ast.Paragraph:
 		found, only := paragraphPictures(node, source)
-		p.images, p.remote = located(found, find)
+		p.images = located(found, find)
 		p.pictures = only
-		p.links = onlyLinks(node, source)
 	case *ast.HTMLBlock:
 		found, words := readHTML(p.text)
-		p.images, p.remote = located(found, find)
+		p.images = located(found, find)
 		p.pictures = blank(words)
 	case *east.Table:
 		found, only := tablePictures(node, source)
-		p.images, p.remote = located(found, find)
+		p.images = located(found, find)
 		p.pictures = only
 	case *ast.List:
 		p.anchors = onlyAnchors(node, source)
 	}
 }
 
-// navigation finds link-only lines before the first heading, and the same line again at the very end
-func navigation(parts []part) map[int]bool {
-	skipped := map[int]bool{}
-	seen := map[string]bool{}
+func titlePart(parts []part) int {
 	for index, candidate := range parts {
-		if candidate.depth > 0 || !candidate.links {
-			break
-		}
-		skipped[index] = true
-		seen[candidate.text] = true
-	}
-	if last := len(parts) - 1; last > 0 && parts[last].links && seen[parts[last].text] {
-		skipped[last] = true
-	}
-	return skipped
-}
-
-func titlePart(parts []part, skipped map[int]bool) int {
-	for index, candidate := range parts {
-		if candidate.pictures || skipped[index] {
+		if candidate.pictures {
 			continue
 		}
 		if candidate.depth == 0 {
@@ -235,14 +187,12 @@ func sectionDepth(parts []part, title int) int {
 	return depth
 }
 
-// kept leaves out sections holding nothing or only a contents list, and folds an empty heading into the next one's name when asked
-func kept(
-	sections []readmeSection, parts []part, title int, starts func(int) bool, skipped map[int]bool, fold bool,
-) []readmeSection {
+// kept leaves out sections holding nothing or only a contents list
+func kept(sections []readmeSection, parts []part, title int, starts func(int) bool) []readmeSection {
 	anchorsOnly := make([]bool, 0, len(sections))
 	for index, candidate := range parts {
 		switch {
-		case index == title || skipped[index]:
+		case index == title:
 		case starts(index):
 			anchorsOnly = append(anchorsOnly, true)
 		case len(anchorsOnly) > 0 && !candidate.pictures:
@@ -251,17 +201,9 @@ func kept(
 		}
 	}
 	result := make([]readmeSection, 0, len(sections))
-	carried := ""
 	for index, section := range sections {
-		pictured := len(section.Images) > 0 || len(section.Remote) > 0
-		if carried != "" {
-			section.Title = carried + " · " + section.Title
-			carried = ""
-		}
-		if (section.Text != "" || pictured) && !(anchorsOnly[index] && !pictured) {
+		if len(section.Images) > 0 || section.Text != "" && !anchorsOnly[index] {
 			result = append(result, section)
-		} else if fold && section.Text == "" && !pictured {
-			carried = section.Title
 		}
 	}
 	return result
@@ -272,37 +214,14 @@ type picture struct {
 	name    string
 }
 
-func located(found []picture, find findEntry) ([]readmeImage, []remoteImage) {
+func located(found []picture, find findEntry) []readmeImage {
 	var images []readmeImage
-	var remote []remoteImage
 	for _, candidate := range found {
-		if entry, ok := find(candidate.address); ok {
-			if !containsEntry(images, entry) {
-				images = append(images, readmeImage{Entry: entry, Name: candidate.name})
-			}
-			continue
-		}
-		if shown, ok := remotePicture(candidate); ok && !slices.Contains(remote, shown) {
-			remote = append(remote, shown)
+		if entry, ok := find(candidate.address); ok && !containsEntry(images, entry) {
+			images = append(images, readmeImage{Entry: entry, Name: candidate.name})
 		}
 	}
-	return images, remote
-}
-
-// badgeHosts serve status badges, which are not pictures of the extension
-var badgeHosts = map[string]bool{"img.shields.io": true, "badgen.net": true, "badge.fury.io": true}
-
-// remotePicture keeps a picture from another site when Illarin could hold a copy of it
-func remotePicture(candidate picture) (remoteImage, bool) {
-	address := strings.TrimSpace(candidate.address)
-	parsed, err := url.Parse(address)
-	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
-		return remoteImage{}, false
-	}
-	if badgeHosts[parsed.Host] || strings.EqualFold(path.Ext(parsed.Path), ".svg") {
-		return remoteImage{}, false
-	}
-	return remoteImage{Address: address, Name: candidate.name}, true
+	return images
 }
 
 func paragraphPictures(paragraph ast.Node, source []byte) ([]picture, bool) {
@@ -402,23 +321,6 @@ var rentryMarks = regexp.MustCompile(`->|<-|%[#\w]*%`)
 
 func withoutRentryMarks(words string) string {
 	return strings.Join(strings.Fields(rentryMarks.ReplaceAllString(words, " ")), " ")
-}
-
-func onlyLinks(paragraph ast.Node, source []byte) bool {
-	links := 0
-	for child := paragraph.FirstChild(); child != nil; child = child.NextSibling() {
-		switch node := child.(type) {
-		case *ast.Link:
-			links++
-		case *ast.Text:
-			if !blank(string(node.Segment.Value(source))) {
-				return false
-			}
-		default:
-			return false
-		}
-	}
-	return links > 0
 }
 
 func onlyAnchors(list ast.Node, source []byte) bool {

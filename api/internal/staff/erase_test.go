@@ -41,7 +41,7 @@ func TestErasedFilesStayGone(t *testing.T) {
 
 	path := "/v1/staff/works/" + workID
 	var name string
-	if err := stack.pool.QueryRow(t.Context(), `select name from work_public.works where id = $1`, workID).Scan(&name); err != nil {
+	if err := stack.pool.QueryRow(t.Context(), `select name from shown_works where id = $1`, workID).Scan(&name); err != nil {
 		t.Fatal(err)
 	}
 	right := `{"name":"` + name + `","reason":"A court order."}`

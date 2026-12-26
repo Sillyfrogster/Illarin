@@ -5,7 +5,7 @@ import { ImageZoom } from "@/components/ui/image-zoom";
 import { RichText } from "@/components/ui/RichText";
 import { cn, focusRing } from "@/lib/cn";
 import type { Added } from "@/lib/page-theme";
-import type { Picture } from "@/lib/work-view";
+import { fill, type Picture } from "@/lib/work-view";
 import { usePage } from "./page-context";
 import { Deal, Section } from "./Section";
 
@@ -63,7 +63,9 @@ export function AddedSection({ section }: { section: Added }) {
         >
           <RichText
             className="reading max-w-[46rem] text-ink/90"
-            text={section.text || (editing ? "Your text" : "")}
+            text={
+              fill(section.text, content.short) || (editing ? "Your text" : "")
+            }
           />
           {shown ? (
             // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.

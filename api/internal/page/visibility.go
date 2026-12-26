@@ -82,7 +82,7 @@ func (s *Service) Publish(
 	var visibility work.Visibility
 	var isNSFW *bool
 	err = tx.QueryRow(ctx, `
-		select type, name, is_nsfw, lifecycle, visibility from works where id = $1
+		select type, name, is_nsfw, lifecycle, visibility from drafted_works where id = $1
 	`, workID).Scan(&workType, &name, &isNSFW, &lifecycle, &visibility)
 	if err != nil {
 		return nil, fmt.Errorf("read work to publish: %w", err)
@@ -95,7 +95,7 @@ func (s *Service) Publish(
 		visibility = *chosen
 	}
 
-	blocks, err := block.Read(ctx, tx, workID)
+	blocks, err := block.ReadDraft(ctx, tx, workID)
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +116,7 @@ func (s *Service) Publish(
 	`, workID, visibility); err != nil {
 		return nil, fmt.Errorf("publish work: %w", err)
 	}
-	if _, err := tx.Exec(ctx, `select record_initial_work_version($1, false)`, workID); err != nil {
+	if _, err := tx.Exec(ctx, `select publish_draft($1, '', '', null)`, workID); err != nil {
 		return nil, fmt.Errorf("record initial publication: %w", err)
 	}
 	if visibility == work.VisibilityListed {

@@ -50,7 +50,6 @@ packages:
     preserve_comments: "none"
     frontmatter: |
       import type {
-        WorkElementItemSize,
         ColorSetContent,
         DialogueSampleContent,
         ElementType,
@@ -70,23 +69,21 @@ packages:
     type_mappings:
       uuid.UUID: "string"
       json.RawMessage: "unknown"
-      block.WorkElementItemSize: "WorkElementItemSize"
       block.ElementType: "ElementType"
     include_files:
       - "save_shapes.go"
-      - "shapes.go"
   - path: "github.com/Sillyfrogster/Illarin/api/internal/page"
     output_path: "../web/src/lib/api/shapes/work.ts"
     enum_style: "union"
     preserve_comments: "none"
     frontmatter: |
-      import type { WorkBlock, ElementType } from "./block";
+      import type { WorkPart, ElementType } from "./block";
       import type { WorkFollow } from "./notify";
     type_mappings:
       time.Time: "string"
       uuid.UUID: "string"
       json.RawMessage: "unknown"
-      block.WorkBlock: "WorkBlock"
+      block.WorkPart: "WorkPart"
       block.ElementType: "ElementType"
       notify.WorkFollow: "WorkFollow"
     include_files:
@@ -109,7 +106,7 @@ packages:
     enum_style: "union"
     preserve_comments: "none"
     frontmatter: |
-      import type { WorkBlock } from "./block";
+      import type { WorkPart } from "./block";
       import type { VersionChangeGroup } from "./version";
       import type { AppName } from "./work";
     type_mappings:
@@ -117,7 +114,7 @@ packages:
       uuid.UUID: "string"
       version.VersionChangeGroup: "VersionChangeGroup"
       page.AppName: "AppName"
-      block.WorkBlock: "WorkBlock"
+      block.WorkPart: "WorkPart"
     include_files:
       - "shapes.go"
       - "start_shapes.go"
@@ -127,7 +124,7 @@ packages:
     enum_style: "union"
     preserve_comments: "none"
     frontmatter: |
-      import type { WorkBlock } from "./block";
+      import type { WorkPart } from "./block";
       import type {
         AppFormat,
         AppName,
@@ -137,7 +134,7 @@ packages:
       } from "./work";
     type_mappings:
       uuid.UUID: "string"
-      block.WorkBlock: "WorkBlock"
+      block.WorkPart: "WorkPart"
       block.Role: "string"
       page.AppFormat: "AppFormat"
       page.AppName: "AppName"
@@ -203,12 +200,12 @@ packages:
     enum_style: "union"
     preserve_comments: "none"
     frontmatter: |
-      import type { WorkBlock } from "./block";
+      import type { WorkPart } from "./block";
       import type { TakedownStep } from "./work";
     type_mappings:
       time.Time: "string"
       uuid.UUID: "string"
-      block.WorkBlock: "WorkBlock"
+      block.WorkPart: "WorkPart"
       page.TakedownStep: "TakedownStep"
     include_files:
       - "shapes.go"

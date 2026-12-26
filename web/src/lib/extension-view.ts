@@ -8,6 +8,8 @@ import { permissionChoices, permissionRisks } from "./extension-permissions";
 import {
   type Choice,
   captionsOf,
+  guideOf,
+  guideSpot,
   type PageView,
   plain,
   premiseOf,
@@ -177,36 +179,12 @@ const WHAT =
 const CONTENTS = /^(table of )?contents$/i;
 
 function readmeOf(work: WorkDetail, repository?: string): Topic[] {
-  const found = work.blocks.flatMap((block) =>
-    block.hidden
-      ? []
-      : block.elements.flatMap((one) => {
-          if (one.role || one.isEmpty) return [];
-          const { text = "", texts = [] } = one.content as {
-            text?: string;
-            texts?: { name?: string; text: string }[];
-          };
-          return [
-            { title: block.title, text, path: ["text"] },
-            ...texts.map((each, at) => ({
-              title: each.name || block.title,
-              text: each.text,
-              path: ["texts", at, "text"],
-            })),
-          ].flatMap((each) => {
-            const written = followed(each.text, repository);
-            return written && !CONTENTS.test(each.title ?? "")
-              ? [
-                  {
-                    title: (each.title ?? "").trim(),
-                    text: written,
-                    spot: { part: one.id, path: each.path },
-                  },
-                ]
-              : [];
-          });
-        }),
-  );
+  const found = guideOf(work).flatMap(({ id, text, title }) => {
+    const written = followed(text, repository);
+    return written && !CONTENTS.test(title)
+      ? [{ title: title.trim(), text: written, spot: guideSpot(id) }]
+      : [];
+  });
   const met = new Map<string, Topic>();
   for (const { spot, text, title } of found) {
     const before = met.get(title);

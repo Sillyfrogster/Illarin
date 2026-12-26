@@ -203,10 +203,9 @@ func TestUnchangedWorkNotRepublished(t *testing.T) {
 	if got := apitest.PublishWork(t, r, session, started.ID); got.Code != http.StatusOK {
 		t.Fatalf("publish status = %d, want 200: %s", got.Code, got.Body.String())
 	}
-	coreBlock := apitest.BlockNamed(t, started.Blocks, "character_core")
-	core := apitest.EditableBlock(coreBlock)
-	core.Elements[0].Content = json.RawMessage(`{"text":"She has moved to the east shelf."}`)
-	if got := apitest.SaveBlock(t, r, session, started.ID, coreBlock.ID, core); got.Code != http.StatusOK {
+	core := apitest.PartSave{Content: started.Parts["description"].Content}
+	core.Content = json.RawMessage(`{"text":"She has moved to the east shelf."}`)
+	if got := apitest.SavePartWith(t, r, session, started.ID, "description", core); got.Code != http.StatusOK {
 		t.Fatalf("save the description status = %d, want 200: %s", got.Code, got.Body.String())
 	}
 

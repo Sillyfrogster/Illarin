@@ -12,14 +12,9 @@ import (
 func TestTooManyItemsRefused(t *testing.T) {
 	t.Parallel()
 	texts := make([]TextItem, MaxCollectionItems+1)
-	holder := Block{
-		ID: uuid.New(), Definition: Messages, Layout: Stack2, Width: Full,
-		Elements: []Element{{
-			ID: uuid.New(), Type: TypeTextSet, Role: RoleGreetings, Slot: "top",
-			Options: Options{Display: DisplayRich}, Content: TextSet{Texts: texts},
-		}},
-	}
-	err := ValidateStructure(holder)
+	err := ValidateContentLimits([]Element{{
+		ID: uuid.New(), Type: TypeTextSet, Role: RoleGreetings, Content: TextSet{Texts: texts},
+	}})
 	if err == nil || !strings.Contains(err.Error(), "5001") || !strings.Contains(err.Error(), "5000") {
 		t.Fatalf("limit error = %v, want the actual and allowed counts", err)
 	}

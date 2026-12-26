@@ -131,9 +131,13 @@ func TestReportCoversThirtyDays(t *testing.T) {
 	ctx := context.Background()
 	workID := apitest.PublishedCharacter(t, router, session)
 	apitest.UploadedImageID(t, router, session, workID, "avatar", apitest.PNG(t, 64, 64))
+	if got := apitest.PublishWorkVersion(t, router, session, workID, `{}`); got.Code != http.StatusOK {
+		t.Fatalf("publish the picture = %d: %s", got.Code, got.Body.String())
+	}
 	other := uuid.New()
 	if _, err := pool.Exec(ctx, `
-		insert into works (id, type, name, lifecycle) values ($1, 'character', 'Quiet Shelf', 'published')
+		with quiet as (insert into works (id, type, lifecycle) values ($1, 'character', 'published') returning id)
+		insert into work_versions (work_id, name) select id, 'Quiet Shelf' from quiet
 	`, other); err != nil {
 		t.Fatalf("insert a second work: %v", err)
 	}

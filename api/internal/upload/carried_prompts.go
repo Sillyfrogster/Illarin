@@ -85,8 +85,8 @@ func readSourceIdentities(
 ) (map[uuid.UUID]sourceIdentity, error) {
 	rows, err := tx.Query(ctx, `
 		select owner_id, namespace, payload
-		  from work_preserved_data
-		 where work_id = $1 and owner_type = $2
+		  from work_kept_data
+		 where version_id = draft_of($1) and owner_type = $2
 	`, workID, string(format.OwnerItem))
 	if err != nil {
 		return nil, err

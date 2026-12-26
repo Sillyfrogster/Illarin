@@ -43,7 +43,7 @@ func TestEraseBeatsUploadInProgress(t *testing.T) {
 		t.Fatalf("lease upload = %+v, %v, %v", job, ok, err)
 	}
 	prepared := preparedUpload{
-		Type: "character", Format: "unknown", Name: "Race", Tags: []string{},
+		WorkID: uuid.New(), Type: "character", Format: "unknown", Name: "Race", Tags: []string{},
 		Visibility: work.VisibilityListed, MediaType: "application/octet-stream",
 	}
 	prepared.Blocks, err = block.Place(prepared.Type, nil)

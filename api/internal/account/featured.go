@@ -35,10 +35,7 @@ func (s *Service) SaveFeatured(ctx context.Context, owner api.Account, workIDs [
 	}
 	var listed int
 	err = tx.QueryRow(ctx, `
-		select count(*) from works
-		 where id = any($2) and owner_id = $1
-		   and lifecycle = 'published' and visibility = 'listed'
-		   and deleted_at is null and taken_down_at is null
+		select count(*) from listed_works where id = any($2) and owner_id = $1
 	`, owner.ID, workIDs).Scan(&listed)
 	if err != nil {
 		return PublicProfile{}, fmt.Errorf("check the works to feature: %w", err)

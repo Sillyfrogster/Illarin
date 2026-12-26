@@ -6,73 +6,22 @@ import (
 	"github.com/google/uuid"
 )
 
-type WorkBlock struct {
-	AllowedLayouts []WorkBlockAllowedLayouts `json:"allowedLayouts"`
-	Definition     string                    `json:"definition"`
-	Elements       []WorkElement             `json:"elements"`
-	Hidden         bool                      `json:"hidden"`
-	Hideable       bool                      `json:"hideable"`
-	Id             uuid.UUID                 `json:"id"`
-	IsEmpty        bool                      `json:"isEmpty"`
-	Layout         WorkBlockLayout           `json:"layout"`
-	Position       int                       `json:"position"`
-	Required       bool                      `json:"required"`
-	Title          string                    `json:"title"`
-	TitleIsDefault bool                      `json:"titleIsDefault"`
-	Width          WorkBlockWidth            `json:"width"`
+// WorkPart is one thing a work's file holds, sent under the role it plays
+type WorkPart struct {
+	Content  json.RawMessage  `json:"content" tstype:"ProseContent | TextSetContent | FieldListContent | DialogueSampleContent | ImageSetContent | LinkListContent | EntryTableContent | PromptListContent | VariableSchemaContent | SettingGroupContent | ScriptListContent | ColorSetContent | StylesheetSetContent | RecordListContent"`
+	Display  *WorkPartDisplay `json:"display,omitempty"`
+	FromFile bool             `json:"fromFile"`
+	Hidden   bool             `json:"hidden"`
+	IsEmpty  bool             `json:"isEmpty"`
+	Label    string           `json:"label"`
+	Type     ElementType      `json:"type"`
 }
 
-type WorkBlockAllowedLayouts string
+type WorkPartDisplay string
 
 const (
-	WorkBlockAllowedLayoutsDuo       WorkBlockAllowedLayouts = "duo"
-	WorkBlockAllowedLayoutsMainAside WorkBlockAllowedLayouts = "main-aside"
-	WorkBlockAllowedLayoutsSingle    WorkBlockAllowedLayouts = "single"
-	WorkBlockAllowedLayoutsStack2    WorkBlockAllowedLayouts = "stack-2"
-	WorkBlockAllowedLayoutsStack3    WorkBlockAllowedLayouts = "stack-3"
-	WorkBlockAllowedLayoutsTrio      WorkBlockAllowedLayouts = "trio"
-)
-
-type WorkBlockLayout string
-
-const (
-	WorkBlockLayoutDuo       WorkBlockLayout = "duo"
-	WorkBlockLayoutMainAside WorkBlockLayout = "main-aside"
-	WorkBlockLayoutSingle    WorkBlockLayout = "single"
-	WorkBlockLayoutStack2    WorkBlockLayout = "stack-2"
-	WorkBlockLayoutStack3    WorkBlockLayout = "stack-3"
-	WorkBlockLayoutTrio      WorkBlockLayout = "trio"
-)
-
-type WorkBlockWidth string
-
-const (
-	WorkBlockWidthFull      WorkBlockWidth = "full"
-	WorkBlockWidthHalf      WorkBlockWidth = "half"
-	WorkBlockWidthThird     WorkBlockWidth = "third"
-	WorkBlockWidthTwoThirds WorkBlockWidth = "two_thirds"
-)
-
-type WorkElement struct {
-	Content  json.RawMessage      `json:"content" tstype:"ProseContent | TextSetContent | FieldListContent | DialogueSampleContent | ImageSetContent | LinkListContent | EntryTableContent | PromptListContent | VariableSchemaContent | SettingGroupContent | ScriptListContent | ColorSetContent | StylesheetSetContent | RecordListContent"`
-	Display  *WorkElementDisplay  `json:"display,omitempty"`
-	Facts    []string             `json:"facts"`
-	Id       uuid.UUID            `json:"id"`
-	IsEmpty  bool                 `json:"isEmpty"`
-	ItemSize *WorkElementItemSize `json:"itemSize,omitempty"`
-	Label    string               `json:"label"`
-	FromFile bool                 `json:"fromFile"`
-	Pinned   bool                 `json:"pinned"`
-	Role     *string              `json:"role,omitempty"`
-	Slot     string               `json:"slot"`
-	Type     ElementType          `json:"type"`
-}
-
-type WorkElementDisplay string
-
-const (
-	WorkElementDisplayRich     WorkElementDisplay = "rich"
-	WorkElementDisplayVerbatim WorkElementDisplay = "verbatim"
+	WorkPartDisplayRich     WorkPartDisplay = "rich"
+	WorkPartDisplayVerbatim WorkPartDisplay = "verbatim"
 )
 
 type ColorSetContent struct {
@@ -237,7 +186,9 @@ const (
 
 type StylesheetSetContent struct {
 	Works []struct {
-		Data      []byte     `json:"data"`
+		Data      []byte     `json:"data,omitempty"`
+		File      *uuid.UUID `json:"file,omitempty"`
+		Bytes     int64      `json:"bytes,omitempty"`
 		Id        *uuid.UUID `json:"id,omitempty"`
 		MediaType *string    `json:"mediaType,omitempty"`
 		Path      string     `json:"path"`
@@ -340,14 +291,6 @@ type LinkListContent struct {
 		Url   string     `json:"url"`
 	} `json:"links"`
 }
-
-type WorkElementItemSize string
-
-const (
-	WorkElementItemSizeLarge  WorkElementItemSize = "large"
-	WorkElementItemSizeMedium WorkElementItemSize = "medium"
-	WorkElementItemSizeSmall  WorkElementItemSize = "small"
-)
 
 type ElementType string
 

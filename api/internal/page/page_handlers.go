@@ -133,11 +133,15 @@ func (h *Handlers) GetWork(c *gin.Context) {
 
 func ToPage(found Detail, preference work.NSFWPreference) (WorkDetail, error) {
 	media := ToImages(found.Media)
-	blocks, err := block.ToBlocks(found.Type, found.Blocks)
+	parts, err := block.ServeParts(found.Type, found.Blocks)
 	if err != nil {
 		return WorkDetail{}, err
 	}
-	addable := toAPIAddableBlocks(found.Type, found.IsOwner)
+	var missing *[]string
+	if found.IsOwner {
+		roles := block.MissingRoles(found.Type, found.Blocks)
+		missing = &roles
+	}
 	return WorkDetail{
 		DraftedChangesVersion: found.DraftedChangesVersion,
 		UnpublishedChanges:    waitingChanges(found.Drafted),
@@ -167,12 +171,12 @@ func ToPage(found Detail, preference work.NSFWPreference) (WorkDetail, error) {
 		AppFormats:            ToAppFormats(found.AppFormats),
 		Original:              toAPIOriginalUpload(found.Original),
 		CreatedAt:             found.CreatedAt,
-		Blocks:                blocks,
+		Parts:                 parts,
 		Media:                 media,
 		Preview:               found.Preview,
 		Readiness:             ToReadiness(found.Readiness),
 		PreservedPrompts:      countOrAbsent(found.PreservedPrompts),
-		AddableBlocks:         addable,
+		MissingParts:          missing,
 		NSFWPreference:        WorkDetailNSFWPreference(preference),
 		LatestVersion:         toAPILatestVersion(found.LatestVersion),
 		Takedown:              toAPITakedown(found.Takedown),
@@ -304,35 +308,6 @@ func textOrNil(value string) *string {
 		return nil
 	}
 	return &value
-}
-
-func toAPIAddableBlocks(workType string, isOwner bool) *[]AddableBlock {
-	if !isOwner {
-		return nil
-	}
-	offers, ok := block.Offers(workType)
-	if !ok {
-		return nil
-	}
-	addable := make([]AddableBlock, 0, len(offers))
-	for _, offer := range offers {
-		choices := make([]AddableBlockChoice, 0, len(offer.Choices))
-		for _, choice := range offer.Choices {
-			choices = append(choices, AddableBlockChoice{
-				Label: choice.Label, Type: block.ElementType(choice.Type),
-			})
-		}
-		addable = append(addable, AddableBlock{
-			Definition: string(offer.Definition),
-			Title:      offer.Title,
-			Summary:    offer.Summary,
-			Group:      AddableBlockGroup(offer.Group),
-			GroupTitle: offer.Group.Title(),
-			Repeatable: offer.Repeatable,
-			Choices:    choices,
-		})
-	}
-	return &addable
 }
 
 func toAPITakedown(found *Takedown) *WorkTakedown {

@@ -1,6 +1,7 @@
 package staff
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
@@ -340,7 +341,8 @@ type FilePicture struct {
 
 // File leaves the text of private prompts out
 type File struct {
-	Blocks   []block.WorkBlock `json:"blocks"`
-	Unseen   []FileText        `json:"unseen"`
-	Pictures []FilePicture     `json:"pictures"`
+	Parts    map[string]block.WorkPart `json:"parts"`
+	Look     json.RawMessage           `json:"look" tstype:"{ [key: string]: unknown }"`
+	Unseen   []FileText                `json:"unseen"`
+	Pictures []FilePicture             `json:"pictures"`
 }

@@ -15,67 +15,38 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/block"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
-	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // contentFingerprint covers the work itself and leaves out its page: the look, blurb, tags and notes
-func (s *Service) contentFingerprint(
-	ctx context.Context,
-	q db.DBTX,
-	workID uuid.UUID,
-) (string, error) {
+func (s *Service) contentFingerprint(ctx context.Context, q db.DBTX, version FullVersion) (string, error) {
 	digest := sha256.New()
-
-	var workType, name, blurb, workVersion, creditedAuthor, nickname string
-	var origin pgtype.Text
-	var cover pgtype.UUID
-	err := q.QueryRow(ctx, `
-		select type, original_format, name, blurb, work_version, credited_author,
-		       nickname, cover_media_id
-		  from works
-		 where id = $1 and deleted_at is null
-	`, workID).Scan(&workType, &origin, &name, &blurb, &workVersion, &creditedAuthor,
-		&nickname, &cover)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", ErrNotFound
-	}
-	if err != nil {
-		return "", fmt.Errorf("read the work to fingerprint: %w", err)
-	}
-	fmt.Fprintf(digest, "asset\x00%s\x00%s\n", workType, origin.String)
-	if err := s.fingerprintUpload(ctx, q, workID, origin.String, digest); err != nil {
+	about := version.Metadata
+	fmt.Fprintf(digest, "asset\x00%s\x00%s\n", version.Type, version.OriginalFormat)
+	if err := s.fingerprintUpload(ctx, q, version, digest); err != nil {
 		return "", err
 	}
 
 	values := map[format.HeaderField]string{
-		format.HeaderName:           name,
-		format.HeaderBlurb:          blurb,
-		format.HeaderWorkVersion:    workVersion,
-		format.HeaderCreditedAuthor: creditedAuthor,
-		format.HeaderNickname:       nickname,
+		format.HeaderName:           about.Name,
+		format.HeaderBlurb:          about.Blurb,
+		format.HeaderWorkVersion:    about.WorkVersion,
+		format.HeaderCreditedAuthor: about.CreditedAuthor,
+		format.HeaderNickname:       about.Nickname,
 	}
-	for _, field := range s.reg.ExportedHeaderFields(workType) {
+	for _, field := range s.reg.ExportedHeaderFields(version.Type) {
 		if field == format.HeaderBlurb {
 			continue
 		}
 		fmt.Fprintf(digest, "header\x00%s\x00%s\n", field, values[field])
 	}
 
-	blocks, err := block.Read(ctx, q, workID)
-	if err != nil {
-		return "", err
-	}
-	if err := private.RestorePromptFragments(ctx, q, workID, blocks); err != nil {
-		return "", err
-	}
 	elements := make([]block.Element, 0)
-	for _, holder := range blocks {
+	for _, holder := range version.Blocks {
 		elements = append(elements, holder.Elements...)
 	}
-	names, err := fingerprintNames(ctx, q, workID, elements)
+	names, err := fingerprintNames(ctx, q, version.ID, elements)
 	if err != nil {
 		return "", err
 	}
@@ -110,33 +81,32 @@ func (s *Service) contentFingerprint(
 		fmt.Fprintf(digest, "element\x00%s\x00%s\n", names[element.ID], content)
 	}
 
-	if err := fingerprintPreserved(ctx, q, workID, names, digest); err != nil {
+	if err := fingerprintPreserved(version.Preserved, names, digest); err != nil {
 		return "", err
 	}
-	ownCover := uuidOrNil(cover)
-	if !slices.Contains(s.reg.FileFields(workType), "cover") {
+	ownCover := about.Cover
+	if !slices.Contains(s.reg.FileFields(version.Type), "cover") {
 		ownCover = nil
 	}
-	if err := fingerprintPictures(ctx, q, workID, elements, ownCover, names, digest); err != nil {
+	if err := fingerprintPictures(ctx, q, version.ID, elements, ownCover, names, digest); err != nil {
 		return "", err
 	}
 	return hex.EncodeToString(digest.Sum(nil)), nil
 }
 
 // fingerprintUpload counts the uploaded bytes as content where the export hands them back unchanged.
-func (s *Service) fingerprintUpload(ctx context.Context, q db.DBTX, workID uuid.UUID, origin string, digest hash.Hash) error {
-	declaration, known := s.reg.Declaration(origin)
+func (s *Service) fingerprintUpload(ctx context.Context, q db.DBTX, version FullVersion, digest hash.Hash) error {
+	declaration, known := s.reg.Declaration(version.OriginalFormat)
 	if !known || !declaration.KeepsUpload {
 		return nil
 	}
 	var sum []byte
 	err := q.QueryRow(ctx, `
 		select blob.sha256
-		  from works work
-		  join work_original_files original on original.id = work.original_file_id
+		  from work_original_files original
 		  join blobs blob on blob.id = original.blob_id
-		 where work.id = $1
-	`, workID).Scan(&sum)
+		 where original.id = $1
+	`, version.OriginalFileID).Scan(&sum)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -148,7 +118,7 @@ func (s *Service) fingerprintUpload(ctx context.Context, q db.DBTX, workID uuid.
 }
 
 // fingerprintNames gives imported elements, items and pictures stable comparison keys.
-func fingerprintNames(ctx context.Context, q db.DBTX, workID uuid.UUID, elements []block.Element) (map[uuid.UUID]string, error) {
+func fingerprintNames(ctx context.Context, q db.DBTX, versionID uuid.UUID, elements []block.Element) (map[uuid.UUID]string, error) {
 	names := make(map[uuid.UUID]string)
 	counts := make(map[string]int)
 	for _, element := range elements {
@@ -160,7 +130,9 @@ func fingerprintNames(ctx context.Context, q db.DBTX, workID uuid.UUID, elements
 			names[id] = key + "/" + strconv.Itoa(index)
 		}
 	}
-	rows, err := q.Query(ctx, `select id, blob_id from work_media where work_id = $1`, workID)
+	rows, err := q.Query(ctx, `
+		select id, blob_id from work_media
+		 where work_id = (select work_id from work_versions where id = $1) and blob_id is not null`, versionID)
 	if err != nil {
 		return nil, err
 	}
@@ -175,32 +147,11 @@ func fingerprintNames(ctx context.Context, q db.DBTX, workID uuid.UUID, elements
 	return names, rows.Err()
 }
 
-func fingerprintPreserved(
-	ctx context.Context,
-	q db.DBTX,
-	workID uuid.UUID,
-	names map[uuid.UUID]string,
-	digest hash.Hash,
-) error {
-	rows, err := q.Query(ctx, `
-		select owner_type, owner_id, namespace, payload::text
-		  from work_preserved_data
-		 where work_id = $1
-		 order by owner_type, owner_id, namespace
-	`, workID)
-	if err != nil {
-		return fmt.Errorf("read preserved data to fingerprint: %w", err)
-	}
-	defer rows.Close()
+func fingerprintPreserved(preserved []VersionPreserved, names map[uuid.UUID]string, digest hash.Hash) error {
 	entries := []string{}
-	for rows.Next() {
-		var ownerType, namespace, payload string
-		var ownerID uuid.UUID
-		if err := rows.Scan(&ownerType, &ownerID, &namespace, &payload); err != nil {
-			return fmt.Errorf("read a preserved row to fingerprint: %w", err)
-		}
+	for _, kept := range preserved {
 		var value any
-		decoder := json.NewDecoder(strings.NewReader(payload))
+		decoder := json.NewDecoder(strings.NewReader(kept.Payload))
 		decoder.UseNumber()
 		if err := decoder.Decode(&value); err != nil {
 			return err
@@ -209,24 +160,24 @@ func fingerprintPreserved(
 		if err != nil {
 			return err
 		}
-		owner := ownerID.String()
-		if stable, ok := names[ownerID]; ok {
+		owner := kept.OwnerID.String()
+		if stable, ok := names[kept.OwnerID]; ok {
 			owner = stable
 		}
 		entries = append(entries, fmt.Sprintf("preserved\x00%s\x00%s\x00%s\x00%s\n",
-			ownerType, owner, namespace, canonical))
+			kept.Owner, owner, kept.Namespace, canonical))
 	}
 	slices.Sort(entries)
 	for _, entry := range entries {
 		fmt.Fprint(digest, entry)
 	}
-	return rows.Err()
+	return nil
 }
 
 func fingerprintPictures(
 	ctx context.Context,
 	q db.DBTX,
-	workID uuid.UUID,
+	versionID uuid.UUID,
 	elements []block.Element,
 	cover *uuid.UUID,
 	names map[uuid.UUID]string,
@@ -249,11 +200,12 @@ func fingerprintPictures(
 		return nil
 	}
 	rows, err := q.Query(ctx, `
-		select id, blob_id, is_current
+		select id, blob_id,
+		       exists (select from work_version_media kept where kept.version_id = $1 and kept.media_id = work_media.id)
 		  from work_media
-		 where work_id = $1 and id = any($2)
+		 where id = any($2) and blob_id is not null
 		 order by id
-	`, workID, wanted)
+	`, versionID, wanted)
 	if err != nil {
 		return fmt.Errorf("read pictures to fingerprint: %w", err)
 	}

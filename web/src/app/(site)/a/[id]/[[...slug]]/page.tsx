@@ -122,7 +122,7 @@ export default async function WorkPage({
         held={heldBy(work)}
         missing={missingFrom(work)}
         notes={notesIn(work)}
-        work={{ ...work, blocks: [] }}
+        work={{ ...work, parts: {} }}
       >
         {page}
       </OwnerProvider>

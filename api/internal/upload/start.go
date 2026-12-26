@@ -56,11 +56,11 @@ func drafts(workType string) []Draft {
 		if err != nil {
 			continue
 		}
-		served, err := block.ToBlocks(workType, placed)
+		served, err := block.ServeParts(workType, placed)
 		if err != nil {
 			continue
 		}
-		out = append(out, Draft{App: app, Blocks: served})
+		out = append(out, Draft{App: app, Parts: served})
 	}
 	return out
 }
@@ -131,7 +131,7 @@ func (s *Service) StartFromNothing(
 	if _, err := work.InsertWork(ctx, tx, a, ownerID, nil); err != nil {
 		return uuid.Nil, err
 	}
-	if err := block.Insert(ctx, tx, a.ID, blocks); err != nil {
+	if err := block.SaveDraft(ctx, tx, a.ID, blocks); err != nil {
 		return uuid.Nil, err
 	}
 	if err := s.writeSummary(ctx, tx, a.ID); err != nil {

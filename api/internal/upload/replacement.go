@@ -47,7 +47,7 @@ func (s *Service) stageReplacement(ctx context.Context, job uploadJob, prepared 
 	if err != nil {
 		return fmt.Errorf("encode replacement preview: %w", err)
 	}
-	if err := s.works.EnsureAccountStorage(ctx, tx, job.OwnerID, replacementBlobIDs(job, prepared)); err != nil {
+	if err := s.works.EnsureAccountStorage(ctx, tx, job.OwnerID, uploadBlobIDs(job, prepared)); err != nil {
 		return err
 	}
 	result, err := tx.Exec(ctx, `
@@ -68,24 +68,27 @@ func (s *Service) stageReplacement(ctx context.Context, job uploadJob, prepared 
 	return nil
 }
 
-func replacementBlobIDs(job uploadJob, prepared preparedUpload) []uuid.UUID {
+func uploadBlobIDs(job uploadJob, prepared preparedUpload) []uuid.UUID {
 	ids := make([]uuid.UUID, 1, len(prepared.Media)+1)
 	ids[0] = job.BlobID
 	for _, media := range prepared.Media {
 		ids = append(ids, media.BlobID)
 	}
+	for _, file := range prepared.Files {
+		ids = append(ids, file.BlobID)
+	}
 	return ids
 }
 
 func (s *Service) replacementPreview(ctx context.Context, tx pgx.Tx, workID uuid.UUID, prepared preparedUpload) (Preview, error) {
-	working, err := block.Read(ctx, tx, workID)
+	working, err := block.ReadDraft(ctx, tx, workID)
 	if err != nil {
 		return Preview{}, err
 	}
-	if err := private.RestorePromptFragments(ctx, tx, workID, working); err != nil {
+	if err := private.RestoreDraftPrompts(ctx, tx, workID, working); err != nil {
 		return Preview{}, err
 	}
-	public, err := work.ReadPublishedBlocks(ctx, tx, workID)
+	public, err := block.ReadShown(ctx, tx, workID)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -103,11 +106,11 @@ func (s *Service) replacementPreview(ctx context.Context, tx pgx.Tx, workID uuid
 	arriving := mergeReplacementBlocks(working, prepared.Blocks, prepared.SuppliedRoles, nil)
 	fillPrivatePrompts(arriving, carried, prepared.PrivatePrompts)
 
-	currentRemainder, err := readRemainder(ctx, tx, "work_preserved_data", workID)
+	currentRemainder, err := readRemainder(ctx, tx, "draft_of", workID)
 	if err != nil {
 		return Preview{}, err
 	}
-	publicRemainder, err := readRemainder(ctx, tx, "work_public.work_preserved_data", workID)
+	publicRemainder, err := readRemainder(ctx, tx, "shown_of", workID)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -306,35 +309,23 @@ func replacementConflicts(
 }
 
 func replacementImages(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (current, public []uuid.UUID, err error) {
-	for _, source := range []struct {
-		table string
-		into  *[]uuid.UUID
-	}{
-		{table: "work_media", into: &current},
-		{table: "work_public.work_media", into: &public},
-	} {
-		rows, queryErr := tx.Query(ctx, fmt.Sprintf(`
-			select blob_id from %s
-			 where work_id = $1 and is_extracted and blob_id is not null%s
-		`, source.table, map[bool]string{true: " and is_current", false: ""}[source.table == "work_media"]), workID)
-		if queryErr != nil {
-			return nil, nil, queryErr
-		}
-		for rows.Next() {
-			var id uuid.UUID
-			if err := rows.Scan(&id); err != nil {
-				rows.Close()
-				return nil, nil, err
-			}
-			*source.into = append(*source.into, id)
-		}
-		if err := rows.Err(); err != nil {
-			rows.Close()
-			return nil, nil, err
-		}
-		rows.Close()
+	if current, err = extractedImages(ctx, tx, "draft_of", workID); err != nil {
+		return nil, nil, err
 	}
-	return current, public, nil
+	public, err = extractedImages(ctx, tx, "shown_of", workID)
+	return current, public, err
+}
+
+func extractedImages(ctx context.Context, tx pgx.Tx, version string, workID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := tx.Query(ctx, `
+		select media.blob_id
+		  from work_media media join work_version_media kept on kept.media_id = media.id
+		 where kept.version_id = `+version+`($1) and media.is_extracted and media.blob_id is not null
+	`, workID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
 }
 
 func sameImageSet(first, second []uuid.UUID) bool {
@@ -383,10 +374,6 @@ func blocksWithSuppliedRoles(blocks []block.Block, supplied []block.Role) []bloc
 		filtered[index] = holder
 		filtered[index].Elements = make([]block.Element, 0, len(holder.Elements))
 		for _, element := range holder.Elements {
-			if element.Role == "" {
-				filtered[index].Elements = append(filtered[index].Elements, element)
-				continue
-			}
 			if _, ok := known[element.Role]; ok {
 				filtered[index].Elements = append(filtered[index].Elements, element)
 			}
@@ -405,43 +392,23 @@ func mergeReplacementBlocks(existing, incoming []block.Block, supplied []block.R
 	for _, holder := range existing {
 		replacement, supplied := byDefinition[holder.Definition]
 		if !supplied {
-			if hasSemanticContent(holder) && !keepUnrepresentable(holder, decisions) {
-				continue
+			if keepUnrepresentable(holder, decisions) {
+				merged = append(merged, holder)
 			}
-			merged = append(merged, holder)
 			continue
 		}
 		delete(byDefinition, holder.Definition)
 		replacement.ID = holder.ID
-		replacement.Title = holder.Title
 		replacement.Hidden = holder.Hidden
-		replacement.Position = holder.Position
-		replacement.Width = holder.Width
-		if len(holder.Layout.Slots()) == len(replacement.Elements) {
-			replacement.Layout = holder.Layout
-			for index := range replacement.Elements {
-				replacement.Elements[index].Slot = holder.Layout.Slots()[index]
-			}
-		}
-		for index, element := range replacement.Elements {
-			if decisions[string(element.Role)] != "keep" {
-				continue
-			}
-			for _, prior := range holder.Elements {
-				if prior.Role == element.Role {
-					replacement.Elements[index] = prior
-					break
-				}
-			}
-		}
 		for _, prior := range holder.Elements {
-			if decisions[string(prior.Role)] != "keep" || containsRole(replacement.Elements, prior.Role) {
+			if decisions[string(prior.Role)] != "keep" {
 				continue
 			}
-			replacement.Elements = append(replacement.Elements, prior)
-			replacement.Layout = holder.Layout
-			for index := range replacement.Elements {
-				replacement.Elements[index].Slot = holder.Layout.Slots()[index]
+			at := slices.IndexFunc(replacement.Elements, func(one block.Element) bool { return one.Role == prior.Role })
+			if at < 0 {
+				replacement.Elements = append(replacement.Elements, prior)
+			} else {
+				replacement.Elements[at] = prior
 			}
 		}
 		merged = append(merged, replacement)
@@ -449,22 +416,9 @@ func mergeReplacementBlocks(existing, incoming []block.Block, supplied []block.R
 	for _, holder := range incoming {
 		if _, left := byDefinition[holder.Definition]; left {
 			merged = append(merged, holder)
-			delete(byDefinition, holder.Definition)
 		}
-	}
-	for index := range merged {
-		merged[index].Position = index
 	}
 	return merged
-}
-
-func containsRole(elements []block.Element, role block.Role) bool {
-	for _, element := range elements {
-		if element.Role == role {
-			return true
-		}
-	}
-	return false
 }
 
 func keepUnrepresentable(holder block.Block, decisions map[string]string) bool {
@@ -505,7 +459,7 @@ func retainUnrepresentableRemainder(
 	}
 	rows, err := tx.Query(ctx, `
 		select owner_type, owner_id, namespace, payload
-		  from work_preserved_data where work_id = $1
+		  from work_kept_data where version_id = draft_of($1)
 		 order by owner_type, owner_id, namespace
 	`, workID)
 	if err != nil {
@@ -537,42 +491,20 @@ func remainderKey(owner format.Owner, ownerID uuid.UUID, namespace string) strin
 	return string(owner) + "\x00" + ownerID.String() + "\x00" + namespace
 }
 
-func hasSemanticContent(holder block.Block) bool {
-	for _, element := range holder.Elements {
-		if element.Role != "" {
-			return true
-		}
-	}
-	return false
-}
-
-func readRemainder(ctx context.Context, tx pgx.Tx, table string, workID uuid.UUID) ([]format.Remainder, error) {
-	rows, err := tx.Query(ctx, fmt.Sprintf(`
+func readRemainder(ctx context.Context, tx pgx.Tx, version string, workID uuid.UUID) ([]format.Remainder, error) {
+	rows, err := tx.Query(ctx, `
 		select owner_type, owner_id, namespace, payload
-		  from %s where work_id = $1
+		  from work_kept_data where version_id = `+version+`($1)
 		 order by owner_type, owner_id, namespace
-	`, table), workID)
+	`, workID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	current := make([]format.Remainder, 0)
-	for rows.Next() {
-		var owner format.Owner
-		var ownerID uuid.UUID
-		var namespace string
-		var payload []byte
-		if err := rows.Scan(&owner, &ownerID, &namespace, &payload); err != nil {
-			return nil, err
-		}
-		current = append(current, format.Remainder{
-			Owner: owner, OwnerID: ownerID, Namespace: namespace, Payload: payload,
-		})
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return current, nil
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (format.Remainder, error) {
+		var kept format.Remainder
+		err := row.Scan(&kept.Owner, &kept.OwnerID, &kept.Namespace, &kept.Payload)
+		return kept, err
+	})
 }
 
 func (s *Service) AcceptReplacement(ctx context.Context, ownerID, workID, operationID uuid.UUID, candidate *work.Candidate, decisions map[string]string, makePromptsPublic bool) (Operation, error) {

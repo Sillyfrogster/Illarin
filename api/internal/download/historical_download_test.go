@@ -27,10 +27,9 @@ type writtenCard struct {
 
 func describeBlock(t *testing.T, r http.Handler, session *http.Cookie, started apitest.StartedWork, text string) {
 	t.Helper()
-	coreBlock := apitest.BlockNamed(t, started.Blocks, "character_core")
-	core := apitest.EditableBlock(coreBlock)
-	core.Elements[0].Content = json.RawMessage(`{"text":"` + text + `"}`)
-	if got := apitest.SaveBlock(t, r, session, started.ID, coreBlock.ID, core); got.Code != http.StatusOK {
+	core := apitest.PartSave{Content: started.Parts["description"].Content}
+	core.Content = json.RawMessage(`{"text":"` + text + `"}`)
+	if got := apitest.SavePartWith(t, r, session, started.ID, "description", core); got.Code != http.StatusOK {
 		t.Fatalf("save the description: %d %s", got.Code, got.Body.String())
 	}
 }
@@ -218,10 +217,10 @@ func TestOldVersionsKeepPromptsPrivate(t *testing.T) {
 	const secondSecret = "The second private instruction."
 	started := apitest.PublishTwoPromptPreset(t, router, session, publicID, privateID, "Answer plainly.", firstSecret)
 	owner := apitest.FetchStartedWork(t, router, session, started.ID)
-	core := apitest.EditableBlock(apitest.BlockNamed(t, owner.Blocks, "preset_core"))
-	core.Elements[0].Content = apitest.PrivatePresetPrompts(publicID, privateID, "Answer plainly.", secondSecret)
+	core := apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
+	core.Content = apitest.PrivatePresetPrompts(publicID, privateID, "Answer plainly.", secondSecret)
 	core.AllowedApps = &[]string{"lumiverse"}
-	if got := apitest.SaveBlock(t, router, session, started.ID, owner.Blocks[0].ID, core); got.Code != http.StatusOK {
+	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("edit the private prompt: %d %s", got.Code, got.Body.String())
 	}
 	if got := apitest.PublishWorkVersion(t, router, session, started.ID,
@@ -242,14 +241,14 @@ func TestOldVersionsKeepPromptsPrivate(t *testing.T) {
 	}
 
 	owner = apitest.FetchStartedWork(t, router, session, started.ID)
-	core = apitest.EditableBlock(apitest.BlockNamed(t, owner.Blocks, "preset_core"))
-	core.Elements[0].Content = apitest.PrivatePresetPrompts(publicID, privateID, "Answer plainly.", secondSecret)
-	core.Elements[0].Content = json.RawMessage(strings.ReplaceAll(
-		string(core.Elements[0].Content), `"private":true`, `"private":false`))
+	core = apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
+	core.Content = apitest.PrivatePresetPrompts(publicID, privateID, "Answer plainly.", secondSecret)
+	core.Content = json.RawMessage(strings.ReplaceAll(
+		string(core.Content), `"private":true`, `"private":false`))
 	core.AllowedApps = &[]string{}
 	confirmed := true
 	core.MakePromptsPublic = &confirmed
-	if got := apitest.SaveBlock(t, router, session, started.ID, owner.Blocks[0].ID, core); got.Code != http.StatusOK {
+	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("make the prompt public: %d %s", got.Code, got.Body.String())
 	}
 
@@ -283,11 +282,11 @@ func TestRemovedPromptStaysPrivate(t *testing.T) {
 	const secret = "Words that were private when version 1 was recorded."
 	started := apitest.PublishTwoPromptPreset(t, router, session, publicID, privateID, "Answer plainly.", secret)
 	owner := apitest.FetchStartedWork(t, router, session, started.ID)
-	core := apitest.EditableBlock(apitest.BlockNamed(t, owner.Blocks, "preset_core"))
-	core.Elements[0].Content = json.RawMessage(`{"groups":[],"fragments":[` +
+	core := apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
+	core.Content = json.RawMessage(`{"groups":[],"fragments":[` +
 		`{"id":"` + publicID.String() + `","name":"House rule","role":"system","text":"Answer plainly.","enabled":true}]}`)
 	core.AllowedApps = &[]string{}
-	if got := apitest.SaveBlock(t, router, session, started.ID, owner.Blocks[0].ID, core); got.Code != http.StatusOK {
+	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("remove the private prompt: %d %s", got.Code, got.Body.String())
 	}
 	if got := apitest.PublishWorkVersion(t, router, session, started.ID,
@@ -377,12 +376,12 @@ func TestDeletedWorkHasNoDownloads(t *testing.T) {
 }
 
 type recordedDownloadsBody struct {
-	Version           apitest.RecordedVersionBody `json:"version"`
-	Type              string                      `json:"type"`
-	HasPrivatePrompts bool                        `json:"hasPrivatePrompts"`
-	Downloads         []apitest.DownloadFormat    `json:"downloads"`
-	AppFormats        []apitest.AppFormat         `json:"appFormats"`
-	Blocks            []apitest.StartedBlock      `json:"blocks"`
+	Version           apitest.RecordedVersionBody    `json:"version"`
+	Type              string                         `json:"type"`
+	HasPrivatePrompts bool                           `json:"hasPrivatePrompts"`
+	Downloads         []apitest.DownloadFormat       `json:"downloads"`
+	AppFormats        []apitest.AppFormat            `json:"appFormats"`
+	Parts             map[string]apitest.StartedPart `json:"parts"`
 	Media             []struct {
 		ID       string `json:"id"`
 		IsCover  bool   `json:"isCover"`

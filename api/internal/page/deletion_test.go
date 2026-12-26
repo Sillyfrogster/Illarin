@@ -87,15 +87,14 @@ func TestPromptsLeaveAfterRecoveryEnds(t *testing.T) {
 	t.Parallel()
 	_, router, session, works, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())
 	started := apitest.StartPreset(t, router, session, "lumiverse")
-	coreBlock := apitest.BlockNamed(t, started.Blocks, "preset_core")
-	core := apitest.EditableBlock(coreBlock)
+	core := apitest.PartSave{Content: started.Parts["prompt_fragments"].Content}
 	const privateText = "Recover this exact private prompt."
-	core.Elements[0].Content = json.RawMessage(`{"groups":[],"fragments":[
+	core.Content = json.RawMessage(`{"groups":[],"fragments":[
 		{"name":"Recoverable","role":"system","text":"` + privateText + `","private":true,"enabled":true}
 	]}`)
 	apps := []string{"lumiverse"}
 	core.AllowedApps = &apps
-	if response := apitest.SaveBlock(t, router, session, started.ID, coreBlock.ID, core); response.Code != http.StatusOK {
+	if response := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); response.Code != http.StatusOK {
 		t.Fatalf("save private prompt: %d %s", response.Code, response.Body.String())
 	}
 
@@ -120,7 +119,7 @@ func TestPromptsLeaveAfterRecoveryEnds(t *testing.T) {
 		t.Fatalf("restore status = %d, want 204: %s", restored.Code, restored.Body.String())
 	}
 	owner := apitest.FetchStartedWork(t, router, session, started.ID)
-	if !strings.Contains(string(owner.Blocks[0].Elements[0].Content), privateText) ||
+	if !strings.Contains(string(owner.Parts["prompt_fragments"].Content), privateText) ||
 		!owner.HasPrivatePrompts || len(owner.AllowedApps) != 1 || owner.AllowedApps[0].ID != "lumiverse" {
 		t.Fatalf("restored work with private prompts lost its prompt or policy: %+v", owner)
 	}

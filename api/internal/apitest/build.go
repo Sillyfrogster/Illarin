@@ -3,6 +3,7 @@ package apitest
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -90,55 +91,47 @@ func CurrentCandidate(t *testing.T, works *work.Service, id uuid.UUID) *work.Can
 
 func DraftBlocks(t *testing.T, pool *pgxpool.Pool, workID uuid.UUID) []block.Block {
 	t.Helper()
-	blocks, err := block.Read(context.Background(), pool, workID)
+	blocks, err := block.ReadDraft(context.Background(), pool, workID)
 	if err != nil {
 		t.Fatalf("read the blocks: %v", err)
 	}
 	return blocks
 }
 
-func BlockFor(t *testing.T, blocks []block.Block, definition block.DefinitionID) block.Block {
+func PartOf(t *testing.T, blocks []block.Block, role block.Role) block.Element {
 	t.Helper()
-	for _, holder := range blocks {
-		if holder.Definition == definition {
-			return holder
+	for _, element := range block.Elements(blocks) {
+		if element.Role == role {
+			return element
 		}
 	}
-	t.Fatalf("no %s block on the page", definition)
-	return block.Block{}
+	t.Fatalf("no %s part", role)
+	return block.Element{}
 }
 
-func UpdateOf(holder block.Block) edit.BlockUpdate {
-	return edit.BlockUpdate{
-		Title: holder.Title, Layout: holder.Layout, Width: holder.Width,
-		Elements: append([]block.Element(nil), holder.Elements...),
+func WritePart(t *testing.T, works *work.Service, owner, draft uuid.UUID, role block.Role, content block.Content) {
+	t.Helper()
+	written, err := json.Marshal(content)
+	if err != nil {
+		t.Fatalf("write %s: %v", role, err)
+	}
+	if _, err := Blocks(works).SavePart(
+		context.Background(), owner, draft, role, edit.PartUpdate{Content: written}, CurrentCandidate(t, works, draft),
+	); err != nil {
+		t.Fatalf("save %s: %v", role, err)
 	}
 }
 
 func SaveDescription(t *testing.T, works *work.Service, owner, draft uuid.UUID, text string) {
 	t.Helper()
-	core := BlockFor(t, DraftBlocks(t, works.Pool(), draft), block.CharacterCore)
-	update := UpdateOf(core)
-	update.Elements[0].Content = block.Prose{Text: text}
-	if _, err := Blocks(works).SaveBlock(
-		context.Background(), owner, draft, core.ID, update, CurrentCandidate(t, works, draft),
-	); err != nil {
-		t.Fatalf("save the description: %v", err)
-	}
+	WritePart(t, works, owner, draft, block.RoleDescription, block.Prose{Text: text})
 }
 
 func SaveGreeting(t *testing.T, works *work.Service, owner, draft uuid.UUID, text string) {
 	t.Helper()
-	messages := BlockFor(t, DraftBlocks(t, works.Pool(), draft), block.Messages)
-	update := UpdateOf(messages)
-	update.Elements[0].Content = block.TextSet{
+	WritePart(t, works, owner, draft, block.RoleGreetings, block.TextSet{
 		Texts: []block.TextItem{{ID: block.NewItemID(), Text: text}},
-	}
-	if _, err := Blocks(works).SaveBlock(
-		context.Background(), owner, draft, messages.ID, update, CurrentCandidate(t, works, draft),
-	); err != nil {
-		t.Fatalf("save the greeting: %v", err)
-	}
+	})
 }
 
 // Cleanup cleans up blobs the way the server's background job does

@@ -31,56 +31,26 @@ type StartedWork struct {
 		DetailURL string `json:"detailUrl"`
 		ThumbURL  string `json:"thumbUrl"`
 	} `json:"media"`
-	Readiness         []ReadinessItem  `json:"readiness"`
-	Blocks            []StartedBlock   `json:"blocks"`
-	AddableBlocks     []AddableBlock   `json:"addableBlocks"`
-	Downloads         []DownloadFormat `json:"downloads"`
-	AppFormats        []AppFormat      `json:"appFormats"`
-	HasPrivatePrompts bool             `json:"hasPrivatePrompts"`
-	AllowedApps       []AppName        `json:"allowedApps"`
-	EligibleApps      []AppName        `json:"eligibleApps"`
-	Original          *OriginalUpload  `json:"original"`
+	Readiness         []ReadinessItem        `json:"readiness"`
+	Look              json.RawMessage        `json:"look"`
+	Parts             map[string]StartedPart `json:"parts"`
+	MissingParts      []string               `json:"missingParts"`
+	Downloads         []DownloadFormat       `json:"downloads"`
+	AppFormats        []AppFormat            `json:"appFormats"`
+	HasPrivatePrompts bool                   `json:"hasPrivatePrompts"`
+	AllowedApps       []AppName              `json:"allowedApps"`
+	EligibleApps      []AppName              `json:"eligibleApps"`
+	Original          *OriginalUpload        `json:"original"`
 }
 
-type StartedBlock struct {
-	ID             string   `json:"id"`
-	Definition     string   `json:"definition"`
-	Title          string   `json:"title"`
-	TitleIsDefault bool     `json:"titleIsDefault"`
-	Position       int      `json:"position"`
-	Hidden         bool     `json:"hidden"`
-	Layout         string   `json:"layout"`
-	Width          string   `json:"width"`
-	AllowedLayouts []string `json:"allowedLayouts"`
-	Required       bool     `json:"required"`
-	Hideable       bool     `json:"hideable"`
-	IsEmpty        bool     `json:"isEmpty"`
-	Elements       []struct {
-		ID       string          `json:"id"`
-		Type     string          `json:"type"`
-		Role     string          `json:"role"`
-		Slot     string          `json:"slot"`
-		Label    string          `json:"label"`
-		Pinned   bool            `json:"pinned"`
-		Display  string          `json:"display"`
-		ItemSize string          `json:"itemSize"`
-		IsEmpty  bool            `json:"isEmpty"`
-		Facts    []string        `json:"facts"`
-		Content  json.RawMessage `json:"content"`
-	} `json:"elements"`
-}
-
-type AddableBlock struct {
-	Definition string `json:"definition"`
-	Title      string `json:"title"`
-	Summary    string `json:"summary"`
-	Group      string `json:"group"`
-	GroupTitle string `json:"groupTitle"`
-	Repeatable bool   `json:"repeatable"`
-	Choices    []struct {
-		Type  string `json:"type"`
-		Label string `json:"label"`
-	} `json:"choices"`
+type StartedPart struct {
+	Type     string          `json:"type"`
+	Label    string          `json:"label"`
+	Display  string          `json:"display"`
+	Hidden   bool            `json:"hidden"`
+	FromFile bool            `json:"fromFile"`
+	IsEmpty  bool            `json:"isEmpty"`
+	Content  json.RawMessage `json:"content"`
 }
 
 type DownloadFormat struct {
@@ -138,70 +108,35 @@ func StartCharacter(t *testing.T, r http.Handler, session *http.Cookie) StartedW
 	return started
 }
 
-func BlockNamed(t *testing.T, blocks []StartedBlock, definition string) StartedBlock {
-	t.Helper()
-	for _, b := range blocks {
-		if b.Definition == definition {
-			return b
-		}
-	}
-	t.Fatalf("no %s block on the page", definition)
-	return StartedBlock{}
+type PartSave struct {
+	Content           json.RawMessage `json:"content,omitempty"`
+	AllowedApps       *[]string       `json:"allowedApps,omitempty"`
+	MakePromptsPublic *bool           `json:"makePromptsPublic,omitempty"`
 }
 
-type SaveBlockBody struct {
-	Title             *string            `json:"title"`
-	Layout            string             `json:"layout"`
-	Width             string             `json:"width"`
-	Elements          []SaveBlockElement `json:"elements"`
-	AllowedApps       *[]string          `json:"allowedApps,omitempty"`
-	MakePromptsPublic *bool              `json:"makePromptsPublic,omitempty"`
-}
-
-type SaveBlockElement struct {
-	ID       string          `json:"id"`
-	Type     string          `json:"type"`
-	Role     string          `json:"role,omitempty"`
-	Slot     string          `json:"slot"`
-	Display  string          `json:"display,omitempty"`
-	ItemSize string          `json:"itemSize,omitempty"`
-	Content  json.RawMessage `json:"content"`
-}
-
-func EditableBlock(block StartedBlock) SaveBlockBody {
-	elements := make([]SaveBlockElement, len(block.Elements))
-	for i, element := range block.Elements {
-		elements[i] = SaveBlockElement{
-			ID: element.ID, Type: element.Type, Role: element.Role,
-			Slot: element.Slot, Display: element.Display, ItemSize: element.ItemSize,
-			Content: element.Content,
-		}
-	}
-	return SaveBlockBody{
-		Layout:   block.Layout,
-		Width:    block.Width,
-		Elements: elements,
-	}
-}
-
-func SaveBlock(
+func SavePart(
 	t *testing.T,
 	r http.Handler,
 	session *http.Cookie,
-	workID string,
-	blockID string,
-	body SaveBlockBody,
+	workID, role, content string,
+) *httptest.ResponseRecorder {
+	t.Helper()
+	return SavePartWith(t, r, session, workID, role, PartSave{Content: json.RawMessage(content)})
+}
+
+func SavePartWith(
+	t *testing.T,
+	r http.Handler,
+	session *http.Cookie,
+	workID, role string,
+	body PartSave,
 ) *httptest.ResponseRecorder {
 	t.Helper()
 	encoded, err := json.Marshal(body)
 	if err != nil {
-		t.Fatalf("encode block save: %v", err)
+		t.Fatalf("encode a part: %v", err)
 	}
-	request := httptest.NewRequest(
-		http.MethodPut,
-		"/v1/works/"+workID+"/blocks/"+blockID,
-		strings.NewReader(string(encoded)),
-	)
+	request := httptest.NewRequest(http.MethodPut, "/v1/works/"+workID+"/parts/"+role, strings.NewReader(string(encoded)))
 	request.Header.Set("Content-Type", "application/json")
 	return Send(t, r, Authorized(request, session))
 }
@@ -234,17 +169,13 @@ func WriteCharacterFloor(t *testing.T, r http.Handler, session *http.Cookie, sta
 		`{"name":"Ilse of the west shelf","blurb":"","isNsfw":false}`); got.Code != http.StatusNoContent {
 		t.Fatalf("save details status = %d, want 204: %s", got.Code, got.Body.String())
 	}
-	coreBlock := BlockNamed(t, started.Blocks, "character_core")
-	core := EditableBlock(coreBlock)
-	core.Elements[0].Content = json.RawMessage(`{"text":"She keeps the books that forget themselves."}`)
-	if got := SaveBlock(t, r, session, started.ID, coreBlock.ID, core); got.Code != http.StatusOK {
-		t.Fatalf("save description status = %d, want 200: %s", got.Code, got.Body.String())
-	}
-	messagesBlock := BlockNamed(t, started.Blocks, "messages")
-	messages := EditableBlock(messagesBlock)
-	messages.Elements[0].Content = json.RawMessage(`{"texts":[{"text":"The west shelf moved again."}]}`)
-	if got := SaveBlock(t, r, session, started.ID, messagesBlock.ID, messages); got.Code != http.StatusOK {
-		t.Fatalf("save greeting status = %d, want 200: %s", got.Code, got.Body.String())
+	for role, content := range map[string]string{
+		"description": `{"text":"She keeps the books that forget themselves."}`,
+		"greetings":   `{"texts":[{"text":"The west shelf moved again."}]}`,
+	} {
+		if got := SavePart(t, r, session, started.ID, role, content); got.Code != http.StatusOK {
+			t.Fatalf("save %s status = %d, want 200: %s", role, got.Code, got.Body.String())
+		}
 	}
 }
 
@@ -276,7 +207,7 @@ func WithReviewedVersion(t *testing.T, r http.Handler, req *http.Request) {
 		return
 	}
 	switch parts[3] {
-	case "details", "blocks", "publish", "versions", "preserved", "media", "original-file", "shelf", "found-images":
+	case "details", "parts", "publish", "versions", "preserved", "media", "original-file":
 	default:
 		return
 	}

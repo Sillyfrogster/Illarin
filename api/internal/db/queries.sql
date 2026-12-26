@@ -1,22 +1,12 @@
 -- name: InsertWork :one
-insert into works
-  (id, type, owner_id, name, blurb, tags, is_nsfw, visibility, lifecycle,
-   work_version, credited_author, nickname, original_format, created_at)
-values ($1, $2, $3, $4, $5, $6, sqlc.narg('is_nsfw')::boolean, $7, $8,
-        $9, $10, $11, sqlc.narg('original_format')::text,
-        coalesce(sqlc.narg('created_at')::timestamptz, now()))
+insert into works (id, type, owner_id, visibility, lifecycle, created_at)
+values ($1, $2, $3, $4, $5, coalesce(sqlc.narg('created_at')::timestamptz, now()))
 returning created_at;
 
--- name: InsertWorkBlock :exec
-insert into work_blocks
-  (id, work_id, definition, title, position, hidden, layout, width, elements)
-values ($1, $2, $3, sqlc.narg('title')::text, $4, $5, $6, $7, $8);
-
--- name: WorkBlocks :many
-select id, definition, title, position, hidden, layout, width, elements
-  from work_blocks
- where work_id = $1
- order by position;
+-- name: InsertDraft :exec
+insert into work_versions
+  (work_id, name, blurb, tags, is_nsfw, work_version, credited_author, nickname, original_format)
+values ($1, $2, $3, $4, sqlc.narg('is_nsfw')::boolean, $5, $6, $7, sqlc.narg('original_format')::text);
 
 -- name: InsertOriginalFile :exec
 insert into work_original_files
@@ -24,7 +14,10 @@ insert into work_original_files
 values ($1, $2, $3, $4, $5, $6, $7, $8);
 
 -- name: SetOriginalFile :exec
-update works set original_file_id = $2, updated_at = now() where id = $1;
+with drafted as (
+    update work_versions set original_file_id = $2 where work_id = $1 and number is null
+)
+update works set updated_at = now() where works.id = $1;
 
 -- name: BrowseWorks :many
 with ranking as (
@@ -36,18 +29,16 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        cover.id as cover_id, cover.width as cover_width, cover.height as cover_height,
        a.visibility, a.taken_down_at, a.taken_down_reason,
        array(select offered.format ->> 'format'
-               from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format))::text[] as formats,
+               from jsonb_array_elements(a.formats) as offered(format))::text[] as formats,
        (select coalesce(sum(counted.count), 0) from work_day_counts counted
          where counted.work_id = a.id and counted.kind in ('download', 'send'))::int as download_count
-  from works a
+  from shown_works a
  cross join ranking
   left join work_rankings ranked_work on ranked_work.day = ranking.day and ranked_work.work_id = a.id
-  left join work_summaries summary on summary.work_id = a.id
   left join users owner on owner.id = a.owner_id
   left join public_profiles profile on profile.user_id = a.owner_id
   left join work_media cover
     on cover.id = a.cover_media_id and cover.work_id = a.id
-   and cover.is_current
    and cover.width is not null and cover.height is not null
    and cover.blob_id is not null
   left join work_versions first on first.work_id = a.id and first.number = 1
@@ -66,24 +57,16 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
                         else 1 end
                    else 0 end)::int as activity
  ) ranked
- where (a.lifecycle = 'published'
-        or (sqlc.arg('own_profile')::boolean
+ where (sqlc.narg('creator_id')::uuid is null or a.owner_id = sqlc.narg('creator_id')::uuid)
+   and (exists (select from listed_works listed where listed.id = a.id)
+        or (sqlc.arg('own_profile')::boolean and a.deleted_at is null
             and a.owner_id = sqlc.narg('creator_id')::uuid))
-   and a.deleted_at is null
-   and (
-       (sqlc.narg('creator_id')::uuid is null
-        and a.visibility = 'listed' and a.taken_down_at is null)
-       or
-       (a.owner_id = sqlc.narg('creator_id')::uuid
-        and (sqlc.arg('own_profile')::boolean
-             or (a.visibility = 'listed' and a.taken_down_at is null)))
-   )
    and (sqlc.arg('type')::text = '' or a.type = sqlc.arg('type')::text)
    and (sqlc.arg('own_profile')::boolean
         or sqlc.arg('nsfw_preference')::text <> 'hidden' or not a.is_nsfw)
    and (sqlc.arg('app')::text = '' or exists (
         select 1
-          from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format)
+          from jsonb_array_elements(a.formats) as offered(format)
          where offered.format ->> 'format' = any(sqlc.arg('formats')::text[])
    ))
    and not exists (
@@ -114,22 +97,18 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        cover.id as cover_id, cover.width as cover_width, cover.height as cover_height,
        a.visibility, a.taken_down_at, a.taken_down_reason,
        array(select offered.format ->> 'format'
-               from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format))::text[] as formats,
+               from jsonb_array_elements(a.formats) as offered(format))::text[] as formats,
        (select coalesce(sum(counted.count), 0) from work_day_counts counted
          where counted.work_id = a.id and counted.kind in ('download', 'send'))::int as download_count
   from profile_featured_works featured
-  join works a on a.id = featured.work_id
-  left join work_summaries summary on summary.work_id = a.id
+  join listed_works a on a.id = featured.work_id
   left join users owner on owner.id = a.owner_id
   left join work_media cover
     on cover.id = a.cover_media_id and cover.work_id = a.id
-   and cover.is_current
    and cover.width is not null and cover.height is not null
    and cover.blob_id is not null
  where featured.user_id = sqlc.arg('creator_id')::uuid
    and a.owner_id = featured.user_id
-   and a.lifecycle = 'published' and a.visibility = 'listed'
-   and a.deleted_at is null and a.taken_down_at is null
    and (sqlc.arg('nsfw_preference')::text <> 'hidden' or not a.is_nsfw)
  order by featured.position;
 
@@ -139,31 +118,25 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        cover.id as cover_id, cover.width as cover_width, cover.height as cover_height,
        a.visibility, a.taken_down_at, a.taken_down_reason,
        array(select offered.format ->> 'format'
-               from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format))::text[] as formats,
+               from jsonb_array_elements(a.formats) as offered(format))::text[] as formats,
        (select coalesce(sum(counted.count), 0) from work_day_counts counted
          where counted.work_id = a.id and counted.kind in ('download', 'send'))::int as download_count
   from profile_recommendations recommendation
-  join works a on a.id = recommendation.work_id
-  left join work_summaries summary on summary.work_id = a.id
+  join listed_works a on a.id = recommendation.work_id
   left join users owner on owner.id = a.owner_id
   left join work_media cover
     on cover.id = a.cover_media_id and cover.work_id = a.id
-   and cover.is_current
    and cover.width is not null and cover.height is not null
    and cover.blob_id is not null
  where recommendation.user_id = sqlc.arg('creator_id')::uuid
    and a.owner_id <> recommendation.user_id
-   and a.lifecycle = 'published' and a.visibility = 'listed'
-   and a.deleted_at is null and a.taken_down_at is null
  order by recommendation.created_at, a.id;
 
 -- name: SuggestTags :many
 select lower(btrim(stored.tag))::text as tag, count(*)::int as works
-  from works a
+  from listed_works a
  cross join lateral unnest(a.tags) stored(tag)
- where a.lifecycle = 'published' and a.visibility = 'listed'
-   and a.deleted_at is null and a.taken_down_at is null
-   and (sqlc.arg('nsfw_preference')::text <> 'hidden' or not a.is_nsfw)
+ where (sqlc.arg('nsfw_preference')::text <> 'hidden' or not a.is_nsfw)
    and position(sqlc.arg('typed')::text in lower(btrim(stored.tag))) > 0
  group by 1
  order by position(sqlc.arg('typed')::text in lower(btrim(stored.tag))) = 1 desc, count(*) desc, 1
@@ -173,13 +146,11 @@ select lower(btrim(stored.tag))::text as tag, count(*)::int as works
 select owner.username, coalesce(profile.display_name, '')::text as display_name,
        avatar.id as avatar_id, avatar.width as avatar_width, avatar.height as avatar_height,
        count(*)::int as works
-  from works a
+  from listed_works a
   join users owner on owner.id = a.owner_id
   left join public_profiles profile on profile.user_id = owner.id
   left join profile_media avatar on avatar.id = profile.avatar_media_id and avatar.blob_id is not null
- where a.lifecycle = 'published' and a.visibility = 'listed'
-   and a.deleted_at is null and a.taken_down_at is null
-   and (sqlc.arg('nsfw_preference')::text <> 'hidden' or not a.is_nsfw)
+ where (sqlc.arg('nsfw_preference')::text <> 'hidden' or not a.is_nsfw)
    and not exists (select 1 from restricted_profiles restricted where restricted.user_id = owner.id)
    and (position(sqlc.arg('typed')::text in lower(owner.username)) > 0
         or position(sqlc.arg('typed')::text in lower(coalesce(profile.display_name, ''))) > 0)
@@ -197,23 +168,14 @@ with matched as (
             or sqlc.arg('nsfw_preference')::text <> 'hidden' or a.is_nsfw is false) as shown,
            coalesce(a.is_nsfw, false) as adult,
            array(select offered.format ->> 'format'
-                   from jsonb_array_elements(coalesce(summary.export, '[]'::jsonb)) as offered(format))::text[] as formats
-      from works a
-      left join work_summaries summary on summary.work_id = a.id
+                   from jsonb_array_elements(a.formats) as offered(format))::text[] as formats
+      from shown_works a
       left join users owner on owner.id = a.owner_id
       left join public_profiles profile on profile.user_id = a.owner_id
-     where (a.lifecycle = 'published'
-            or (sqlc.arg('own_profile')::boolean
+     where (sqlc.narg('creator_id')::uuid is null or a.owner_id = sqlc.narg('creator_id')::uuid)
+       and (exists (select from listed_works listed where listed.id = a.id)
+            or (sqlc.arg('own_profile')::boolean and a.deleted_at is null
                 and a.owner_id = sqlc.narg('creator_id')::uuid))
-       and a.deleted_at is null
-       and (
-           (sqlc.narg('creator_id')::uuid is null
-            and a.visibility = 'listed' and a.taken_down_at is null)
-           or
-           (a.owner_id = sqlc.narg('creator_id')::uuid
-            and (sqlc.arg('own_profile')::boolean
-                 or (a.visibility = 'listed' and a.taken_down_at is null)))
-       )
        and not exists (
             select 1 from unnest(sqlc.arg('search_words')::text[]) wanted(word)
              where position(wanted.word in lower(concat_ws(' ', a.name, a.blurb, array_to_string(a.tags, ' '),
@@ -250,57 +212,64 @@ union all
   order by count(distinct opened.owner_id) desc, 3 desc, 2
   limit sqlc.arg('tag_limit'));
 
+-- name: OpenWork :one
+select version_id from shown_works a
+ where a.id = $1
+   and a.deleted_at is null
+   and (exists (select from linked_works linked where linked.id = a.id)
+        or a.owner_id = sqlc.narg('viewer_id')::uuid
+        or (a.lifecycle = 'published' and reads_taken_down(sqlc.narg('viewer_id')::uuid)));
+
+-- name: OpenDraft :one
+select version_id from drafted_works
+ where id = $1 and owner_id = $2 and deleted_at is null;
+
 -- name: WorkPage :one
-select a.id, a.type, a.name, a.blurb, a.tags, (a.is_nsfw or a.adult_by_staff) as is_nsfw, a.adult_by_staff, a.visibility,
-       a.lifecycle, a.created_at, a.look,
+select a.id, a.type, version.name, version.blurb, version.tags,
+       (version.is_nsfw or a.adult_by_staff) as is_nsfw, a.adult_by_staff, a.visibility,
+       a.lifecycle, a.created_at, version.look, version.formats,
        original.format as original_format, original.media_type as original_media_type,
        original.created_at as original_arrived_at,
        coalesce(original.identifier, '')::text as identifier,
        coalesce(owner.username, 'unknown') as creator,
        coalesce(a.owner_id = sqlc.narg('viewer_id')::uuid, false)::boolean as is_owner,
        a.taken_down_reason, a.taken_down_at, a.takedown_asked_at, a.takedown_final
-  from works a
+  from work_versions version
+  join works a on a.id = version.work_id
   left join users owner on owner.id = a.owner_id
-  left join work_original_files original on original.id = a.original_file_id
- where a.id = $1
-   and a.deleted_at is null
-   and (a.lifecycle = 'published' or a.owner_id = sqlc.narg('viewer_id')::uuid)
-   and (a.taken_down_at is null or a.owner_id = sqlc.narg('viewer_id')::uuid or reads_taken_down(sqlc.narg('viewer_id')::uuid));
+  left join work_original_files original on original.id = version.original_file_id
+ where version.id = $1;
 
--- name: WorkPageMedia :many
+-- name: VersionMedia :many
 select media.id, media.role, media.width, media.height, blob.byte_size,
-       coalesce(media.id = a.cover_media_id, false)::boolean as is_cover
-  from works a
-  join work_media media on media.work_id = a.id
+       coalesce(media.id = version.cover_media_id, false)::boolean as is_cover
+  from work_versions version
+  join work_version_media kept on kept.version_id = version.id
+  join work_media media on media.id = kept.media_id
   join blobs blob on blob.id = media.blob_id
- where a.id = $1
-   and media.is_current
+ where version.id = $1
    and media.width is not null
    and media.height is not null
-   and media.blob_id is not null
- order by (media.id = a.cover_media_id) desc,
-		  case media.role
-		    when 'avatar' then 1
-		    when 'avatar_alt' then 2
-		    when 'gallery' then 3
-		    when 'expression' then 4
-		    when 'pack_item' then 5
-		    else 6
-		  end,
+ order by (media.id = version.cover_media_id) desc,
+          case media.role
+            when 'avatar' then 1
+            when 'avatar_alt' then 2
+            when 'gallery' then 3
+            when 'expression' then 4
+            when 'pack_item' then 5
+            else 6
+          end,
           media.created_at desc, media.id desc;
 
 -- name: OriginalFileLocation :one
 select a.id as work_id, r.id as original_file_id, r.blob_id, r.media_type, r.filename, r.format, a.owner_id,
-       version.number as version_number
-  from works a
-  left join public.work_versions version on version.id = a.published_version_id
-  join work_original_files r on r.id = case when version.id is null
-      then a.original_file_id else version.original_file_id end
+       a.version_number
+  from shown_works a
+  join work_original_files r on r.id = a.original_file_id
  where a.id = $1
    and r.blob_id is not null
-   and a.lifecycle = 'published'
-   and a.deleted_at is null
-   and (a.taken_down_at is null or a.owner_id = sqlc.narg('viewer_id')::uuid);
+   and (exists (select from linked_works linked where linked.id = a.id)
+        or (a.lifecycle = 'published' and a.deleted_at is null and a.owner_id = sqlc.narg('viewer_id')::uuid));
 
 -- name: WorkByID :one
 select a.id, a.type, original.format, a.original_format,
@@ -308,7 +277,7 @@ select a.id, a.type, original.format, a.original_format,
        a.name, a.blurb, a.tags,
        coalesce(a.is_nsfw, true)::boolean as is_nsfw, a.visibility,
        a.original_file_id, a.created_at
-  from works a
+  from drafted_works a
   join work_original_files original on original.id = a.original_file_id
  where a.id = $1;
 
@@ -330,16 +299,16 @@ with taken_down as (
            updated_at = now()
      where work.id = $1 and work.lifecycle = 'published'
        and work.taken_down_at is null
-    returning work.id, work.owner_id, work.name, work.published_version_id
+    returning work.id, work.owner_id
 ), stopped as (
     update sends as send
        set state = 'failed', settled_at = now(), settled_reason = 'withdrawn'
      where send.work_id in (select taken_down.id from taken_down)
        and send.state = 'queued'
 )
-select taken_down.owner_id, coalesce(version.payload ->> 'name', taken_down.name)::text as public_name
+select taken_down.owner_id, shown.name as public_name
   from taken_down
-  left join work_versions version on version.id = taken_down.published_version_id;
+  join shown_works shown on shown.id = taken_down.id;
 
 -- name: LiftTakedown :one
 with cleared as (
@@ -348,11 +317,11 @@ with cleared as (
            takedown_asked_at = null, takedown_final = false,
            updated_at = now()
      where work.id = $1 and work.taken_down_at is not null
-    returning work.id, work.owner_id, work.name, work.published_version_id
+    returning work.id, work.owner_id
 )
-select cleared.owner_id, coalesce(version.payload ->> 'name', cleared.name)::text as public_name
+select cleared.owner_id, shown.name as public_name
   from cleared
-  left join work_versions version on version.id = cleared.published_version_id;
+  join shown_works shown on shown.id = cleared.id;
 
 -- name: WorkDeletionState :one
 select taken_down_at, deleted_at
@@ -373,7 +342,7 @@ update works
 
 -- name: ListDeletedWorks :many
 select work.id, work.name, work.type, work.deleted_at, work.recoverable_until
-  from works work
+  from drafted_works work
   join users owner on owner.id = work.owner_id
  where work.owner_id = $1 and owner.username = $2
    and work.deleted_at is not null and work.recoverable_until > $3
@@ -1336,28 +1305,21 @@ select app.id, app.app_name, app.name,
 select entry.connected_app_id,
        count(*)::bigint as installed,
        count(*) filter (
-           where version.number > entry.version_number
+           where work.version_number > entry.version_number
        )::bigint as updates_available
   from app_library_entries as entry
-  join works as work on work.id = entry.work_id
-  join work_versions as version on version.id = work.published_version_id
+  join linked_works as work on work.id = entry.work_id
   join connected_apps as app on app.id = entry.connected_app_id
  where app.user_id = sqlc.arg('user_id')
    and app.revoked_at is null
-   and work.deleted_at is null
-   and work.taken_down_at is null
-   and work.lifecycle = 'published'
  group by entry.connected_app_id;
 
 -- name: LibraryWorkVersions :many
 select entry.work_id, version.number, version.notes
   from app_library_entries as entry
-  join works as work on work.id = entry.work_id
-  join work_versions as version on version.id = work.published_version_id
+  join linked_works as work on work.id = entry.work_id
+  join work_versions as version on version.id = work.version_id
  where entry.connected_app_id = sqlc.arg('connected_app_id')
-   and work.deleted_at is null
-   and work.taken_down_at is null
-   and work.lifecycle = 'published'
  order by entry.work_id;
 
 -- name: ReportLibraryEntries :execrows
@@ -1391,7 +1353,7 @@ delete from app_library_entries
 -- name: TakeTakedownNotices :many
 update app_library_entries as entry
    set notified_taken_down_at = work.taken_down_at
-  from work_public.works as work
+  from shown_works as work
  where entry.connected_app_id = sqlc.arg('connected_app_id')
    and work.id = entry.work_id
    and work.type = any(sqlc.arg('types')::text[])

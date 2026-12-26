@@ -36,13 +36,9 @@ func TestPackKeepsEditsAndImages(t *testing.T) {
 	}`)
 	workID := apitest.WorkIDFromUpload(t, apitest.UploadAndFinish(t, r, session, works, metadata, source))
 	page := apitest.FetchStartedWork(t, r, session, workID)
-	if page.Type != "pack" || page.Lifecycle != "draft" || len(page.Blocks) != 1 ||
+	if page.Type != "pack" || page.Lifecycle != "draft" || len(page.Parts) == 0 ||
 		len(page.Media) != 0 {
 		t.Fatalf("imported Pack page = %+v", page)
-	}
-	core := apitest.BlockNamed(t, page.Blocks, "pack_core")
-	if core.Elements[0].Facts[0] != "1 item" {
-		t.Errorf("Pack facts = %v, want one computed item", core.Elements[0].Facts)
 	}
 
 	added := apitest.Send(t, r, apitest.Authorized(apitest.MediaUploadRequest(
@@ -58,18 +54,18 @@ func TestPackKeepsEditsAndImages(t *testing.T) {
 		t.Fatalf("decode Pack item image: %v", err)
 	}
 
-	body := apitest.EditableBlock(core)
+	body := apitest.PartSave{Content: page.Parts["pack_items"].Content}
 	var content struct {
 		Schema  string                   `json:"schema"`
 		Records []map[string]interface{} `json:"records"`
 	}
-	if err := json.Unmarshal(body.Elements[0].Content, &content); err != nil {
+	if err := json.Unmarshal(body.Content, &content); err != nil {
 		t.Fatalf("decode Pack records: %v", err)
 	}
 	content.Records[0]["lumiaBehavior"] = "Answers with source notes."
 	content.Records[0]["avatarUrl"] = itemImage.ID
-	body.Elements[0].Content = json.RawMessage(apitest.JSONText(t, content))
-	if saved := apitest.SaveBlock(t, r, session, workID, core.ID, body); saved.Code != http.StatusOK {
+	body.Content = json.RawMessage(apitest.JSONText(t, content))
+	if saved := apitest.SavePartWith(t, r, session, workID, "pack_items", body); saved.Code != http.StatusOK {
 		t.Fatalf("save edited Pack item = %d, want 200: %s", saved.Code, saved.Body.String())
 	}
 

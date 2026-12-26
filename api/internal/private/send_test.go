@@ -47,9 +47,9 @@ func newOrdinarySend(t *testing.T) (r *gin.Engine, token string, pool *pgxpool.P
 	}
 	return router, credentials.AccessToken, pool, workID, func() {
 		t.Helper()
-		core := apitest.BlockNamed(t, apitest.FetchStartedWork(t, router, session, workID).Blocks, "preset_core")
-		private := apitest.MakeEveryFragmentPrivate(t, apitest.EditableBlock(core), []string{"lumiverse"})
-		if got := apitest.SaveBlock(t, router, session, workID, core.ID, private); got.Code != http.StatusOK {
+		prompts := apitest.FetchStartedWork(t, router, session, workID).Parts["prompt_fragments"]
+		private := apitest.MakeEveryFragmentPrivate(t, prompts.Content, []string{"lumiverse"})
+		if got := apitest.SavePartWith(t, router, session, workID, "prompt_fragments", private); got.Code != http.StatusOK {
 			t.Fatalf("make the prompt private status = %d, want 200: %s", got.Code, got.Body.String())
 		}
 	}

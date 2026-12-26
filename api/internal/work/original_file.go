@@ -94,7 +94,7 @@ func LocateOriginalFile(
 
 func setCoverMedia(ctx context.Context, tx pgx.Tx, workID uuid.UUID, mediaID *uuid.UUID) error {
 	if _, err := tx.Exec(ctx,
-		`update works set cover_media_id = $2 where id = $1`, workID, mediaID,
+		`update work_versions set cover_media_id = $2 where work_id = $1 and number is null`, workID, mediaID,
 	); err != nil {
 		return fmt.Errorf("set cover media: %w", err)
 	}
@@ -103,16 +103,15 @@ func setCoverMedia(ctx context.Context, tx pgx.Tx, workID uuid.UUID, mediaID *uu
 
 func setAlternateCoverMedia(ctx context.Context, tx pgx.Tx, workID, mediaID uuid.UUID) error {
 	if _, err := tx.Exec(ctx, `
-		update works work
+		update work_versions draft
 		   set cover_media_id = $2
-		 where work.id = $1
+		 where draft.work_id = $1 and draft.number is null
 		   and (
-		       work.cover_media_id is null
+		       draft.cover_media_id is null
 		       or exists (
 		           select 1
 		             from work_media cover
-		            where cover.id = work.cover_media_id
-		              and cover.work_id = work.id
+		            where cover.id = draft.cover_media_id
 		              and cover.role = 'avatar_alt'
 		       )
 		   )
@@ -124,15 +123,12 @@ func setAlternateCoverMedia(ctx context.Context, tx pgx.Tx, workID, mediaID uuid
 
 func clearSupersededCover(ctx context.Context, tx pgx.Tx, workID uuid.UUID) error {
 	if _, err := tx.Exec(ctx, `
-		update works work
+		update work_versions draft
 		   set cover_media_id = null
-		 where work.id = $1
-		   and exists (
-		       select 1
-		         from work_media media
-		        where media.id = work.cover_media_id
-		          and media.work_id = work.id
-		          and not media.is_current
+		 where draft.work_id = $1 and draft.number is null
+		   and not exists (
+		       select from work_version_media kept
+		        where kept.version_id = draft.id and kept.media_id = draft.cover_media_id
 		   )
 	`, workID); err != nil {
 		return fmt.Errorf("clear superseded cover: %w", err)

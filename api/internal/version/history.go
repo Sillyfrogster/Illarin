@@ -29,7 +29,7 @@ func (s *Service) VersionHistory(
 			 where $2 and work_id = $1 and access in ('public', 'app')
 			 group by version_number
 		  ) handed on handed.version_number = number
-		 where work_id = $1 order by number desc
+		 where work_id = $1 and number is not null order by number desc
 	`, workID, owner)
 	if err != nil {
 		return nil, fmt.Errorf("read the version history: %w", err)
@@ -83,9 +83,8 @@ func (s *Service) readerRole(
 	err := s.pool.QueryRow(ctx, `
 		select coalesce(owner_id = $2, false)
 		  from works
-		 where id = $1 and deleted_at is null
-		   and (lifecycle = 'published' or owner_id = $2)
-		   and (taken_down_at is null or owner_id = $2)
+		 where id = $1
+		   and (id in (select id from linked_works) or deleted_at is null and owner_id = $2)
 	`, workID, viewerID).Scan(&owner)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, work.ErrNotFound

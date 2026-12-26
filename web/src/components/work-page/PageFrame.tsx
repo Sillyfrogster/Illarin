@@ -22,12 +22,15 @@ import {
 } from "@/lib/nsfw-preference";
 import {
   type Added,
+  drawsGuide,
   FIRST,
+  isGuide,
   type PageTheme,
   readKept,
   sectionsOf,
   themeStyle,
   type Worn,
+  withGuide,
 } from "@/lib/page-theme";
 import type { PageView } from "@/lib/page-view";
 import type { FrameView } from "@/lib/work-view";
@@ -271,13 +274,34 @@ export function PageFrame({
     [keep, theme],
   );
 
+  const guide = owner?.guide;
+  useEffect(() => {
+    if (!guide) return;
+    guide.current = {
+      read: (id) =>
+        newest.current.added.filter(isGuide).find((one) => one.id === id)?.text,
+      write: (id, text) =>
+        change({
+          added: newest.current.added.map((one) =>
+            one.id === id && isGuide(one) ? { ...one, text } : one,
+          ),
+        }),
+    };
+    return () => {
+      guide.current = null;
+    };
+  }, [change, guide]);
+
   const wears: Worn = Opening === Top && view.supports ? theme.worn : "none";
   const worn = wears === "none" ? undefined : THEMES[wears];
   const style = worn
     ? { ...FIRST.style, accent: theme.style.accent }
     : theme.style;
   const Begin = worn?.Opening ?? Opening;
-  const sections = useMemo(() => sectionsOf(theme, built), [built, theme]);
+  const sections = useMemo(
+    () => sectionsOf(theme, built, drawsGuide(view.type)),
+    [built, theme, view.type],
+  );
   const seen = view.asksAge
     ? []
     : sections.filter((id) => !theme.hidden.includes(id));
@@ -504,7 +528,7 @@ export function PageFrame({
             onReset={(from) => {
               setPast((before) => [...before, theme]);
               setPicked(undefined);
-              glide("paint", () => keep(() => usual), from);
+              glide("paint", () => keep((now) => withGuide(usual, now)), from);
             }}
             onUndo={() => {
               const before = past.at(-1);

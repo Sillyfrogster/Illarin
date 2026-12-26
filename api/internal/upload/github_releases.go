@@ -259,9 +259,8 @@ func (s *GitHubReleases) ResumeHeld(ctx context.Context) error {
 	defer tx.Rollback(ctx)
 	rows, err := tx.Query(ctx, `
 		select distinct item.work_id
-		  from extension_release_imports item join works work on work.id = item.work_id
-		 where item.status = 'held' and work.lifecycle = 'published'
-		   and work.deleted_at is null and work.taken_down_at is null
+		  from extension_release_imports item join linked_works work on work.id = item.work_id
+		 where item.status = 'held'
 		   and not exists (select from active_locks held where held.user_id = work.owner_id)
 	`)
 	if err != nil {
@@ -360,11 +359,12 @@ func (s *GitHubReleases) ProcessNext(ctx context.Context) (bool, error) {
 	var tag, repository, filename, workName, lifecycle string
 	var attachment *string
 	err = tx.QueryRow(ctx, `
-		select item.work_id, work.owner_id, work.name, work.lifecycle, item.release_id, item.tag, source.repository,
+		select item.work_id, work.owner_id, draft.name, work.lifecycle, item.release_id, item.tag, source.repository,
 		       coalesce(item.asset_id, 0), source.attachment
 		  from extension_release_imports item
 		  join extension_release_sources source on source.work_id = item.work_id
 		  join works work on work.id = item.work_id
+		  join work_versions draft on draft.work_id = work.id and draft.number is null
 		 where item.status = 'queued' and work.deleted_at is null and work.taken_down_at is null
 		   and not exists (select from active_locks held where held.user_id = work.owner_id)
 		   and not exists (

@@ -373,11 +373,10 @@ func changeTheWork(t *testing.T, r *gin.Engine, session *http.Cookie, workID str
 	if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil {
 		t.Fatalf("decode the work to change: %v", err)
 	}
-	core := apitest.BlockNamed(t, page.Blocks, "character_core")
-	edited := apitest.EditableBlock(core)
-	edited.Elements[0].Content = json.RawMessage(
+	edited := apitest.PartSave{Content: page.Parts["description"].Content}
+	edited.Content = json.RawMessage(
 		`{"text":"She keeps the books, and one of them keeps her."}`)
-	if saved := apitest.SaveBlock(t, r, session, workID, core.ID, edited); saved.Code != http.StatusOK {
+	if saved := apitest.SavePartWith(t, r, session, workID, "description", edited); saved.Code != http.StatusOK {
 		t.Fatalf("change the work: %d %s", saved.Code, saved.Body.String())
 	}
 }

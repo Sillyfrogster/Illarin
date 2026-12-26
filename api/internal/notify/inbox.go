@@ -59,7 +59,7 @@ type Page struct {
 }
 
 const (
-	shownEntries = `inbox_entries entry left join work_public.works subject on subject.id = entry.work_id`
+	shownEntries = `inbox_entries entry left join shown_works subject on subject.id = entry.work_id`
 	// $2 is the account's adult content setting, which never hides news about its own works
 	allowsAdult = `($2::text <> 'hidden' or not coalesce(subject.is_nsfw, false) or subject.owner_id = entry.account_id)`
 )
@@ -82,7 +82,7 @@ func (s *Service) Inbox(
 		       coalesce(person.username, ''), coalesce(profile.display_name, ''), portrait.id,
 		       coalesce(recommendation.review, ''), coalesce(post.slug, ''), coalesce(edition.title, ''), header.id
 		  from `+shownEntries+`
-		  left join work_media cover on cover.id = subject.cover_media_id and cover.is_current and cover.blob_id is not null
+		  left join work_media cover on cover.id = subject.cover_media_id and cover.blob_id is not null
 		  left join users person on person.id = coalesce(entry.by_id, case when entry.type = 'work_published' then subject.owner_id end)
 		  left join public_profiles profile on profile.user_id = person.id
 		  left join profile_media portrait on portrait.id = profile.avatar_media_id and portrait.blob_id is not null

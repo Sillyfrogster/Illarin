@@ -23,10 +23,7 @@ func (s *Service) AddRecommendation(ctx context.Context, owner api.Account, work
 	}
 	var creator uuid.UUID
 	err = tx.QueryRow(ctx, `
-		select owner_id from works
-		 where id = $2 and owner_id <> $1
-		   and lifecycle = 'published' and visibility = 'listed'
-		   and deleted_at is null and taken_down_at is null
+		select owner_id from listed_works where id = $2 and owner_id <> $1
 	`, owner.ID, workID).Scan(&creator)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return PublicProfile{}, FieldError{Field: "workId", Message: "Choose another creator's published work that is in Browse."}
@@ -35,10 +32,8 @@ func (s *Service) AddRecommendation(ctx context.Context, owner api.Account, work
 		return PublicProfile{}, fmt.Errorf("check the work to recommend: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `
-		delete from profile_recommendations recommendation using works work
-		 where recommendation.user_id = $1 and recommendation.work_id = work.id
-		   and (work.lifecycle <> 'published' or work.visibility <> 'listed'
-		        or work.deleted_at is not null or work.taken_down_at is not null)
+		delete from profile_recommendations
+		 where user_id = $1 and work_id not in (select id from listed_works)
 	`, owner.ID); err != nil {
 		return PublicProfile{}, fmt.Errorf("clear unavailable recommendations: %w", err)
 	}
