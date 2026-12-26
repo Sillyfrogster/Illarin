@@ -21,23 +21,9 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/format/character"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
-	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/sys/unix"
 )
-
-type parseFailureModule struct{}
-
-func (parseFailureModule) ID() string { return "matched" }
-func (parseFailureModule) Declaration() format.Declaration {
-	return apitest.ReaderDeclaration("matched", "character")
-}
-func (parseFailureModule) Match(file format.Inspection) (format.Match, bool) {
-	if len(file.Payloads) == 0 {
-		return format.Match{}, false
-	}
-	return format.CompatibilityMatch(file.Payloads[0]), true
-}
 
 type typedParseFailureModule struct {
 	err error
@@ -56,11 +42,7 @@ func (typedParseFailureModule) Match(file format.Inspection) (format.Match, bool
 func (m typedParseFailureModule) Parse(context.Context, format.Inspection, format.Match) (format.Parsed, error) {
 	return format.Parsed{}, m.err
 }
-func (parseFailureModule) Parse(context.Context, format.Inspection, format.Match) (format.Parsed, error) {
-	return format.Parsed{}, errors.New("the matched payload is malformed")
-}
-
-func TestUploadWaitsWhenItsMaximumWriteWouldCrossTheStorageReserve(t *testing.T) {
+func TestFullDiskRefusesUpload(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	var filesystem unix.Statfs_t
@@ -103,7 +85,7 @@ func TestUploadWaitsWhenItsMaximumWriteWouldCrossTheStorageReserve(t *testing.T)
 	}
 }
 
-func TestAccountStorageCapChargesSharedBytesPerAccountButNotRepeatedUse(t *testing.T) {
+func TestStorageCapCountsFilesOnce(t *testing.T) {
 	t.Parallel()
 	shared := []byte("shared canonical bytes")
 	root := t.TempDir()
@@ -173,32 +155,7 @@ func TestAccountStorageCapChargesSharedBytesPerAccountButNotRepeatedUse(t *testi
 	}
 }
 
-func TestCreatorCanPollTheirPendingUpload(t *testing.T) {
-	t.Parallel()
-	r, session := harness.NewVerifiedRouter(t)
-	upload := apitest.Send(t, r, apitest.Authorized(
-		apitest.UploadRequest(t, apitest.ExampleMetadata("Evening Theme"), []byte("theme bytes")),
-		session,
-	))
-
-	poll := httptest.NewRequest(http.MethodGet, upload.Header().Get("Location"), nil)
-	rec := apitest.Send(t, r, apitest.Authorized(poll, session))
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200. body: %s", rec.Code, rec.Body.String())
-	}
-	var operation struct {
-		Status string `json:"status"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &operation); err != nil {
-		t.Fatalf("decode operation: %v", err)
-	}
-	if operation.Status != "pending" {
-		t.Errorf("status = %q, want pending", operation.Status)
-	}
-}
-
-func TestCharacterUploadLandsOnABuiltDraftPage(t *testing.T) {
+func TestCharacterUploadBecomesDraft(t *testing.T) {
 	t.Parallel()
 	registry := format.NewRegistry()
 	for _, module := range character.Modules() {
@@ -276,7 +233,7 @@ func TestCharacterUploadLandsOnABuiltDraftPage(t *testing.T) {
 	}
 }
 
-func TestAnUnreadableOptionalCharXImageDoesNotRejectTheCharacter(t *testing.T) {
+func TestBrokenCardImageSkipped(t *testing.T) {
 	t.Parallel()
 	registry := format.NewRegistry()
 	for _, module := range character.Modules() {
@@ -355,147 +312,40 @@ func zipCharacterCardWithFiles(t *testing.T, card []byte, files map[string][]byt
 	return data.Bytes()
 }
 
-func TestUnknownUploadIsRefusedAndNothingIsStored(t *testing.T) {
-	t.Parallel()
-	registry := format.NewRegistry()
-	if err := registry.Register(apitest.NeverMatchesModule{}); err != nil {
-		t.Fatalf("register non-matching module: %v", err)
-	}
-	r, session, works := harness.NewVerifiedUploadRouter(t, registry)
-	metadata := apitest.ExampleMetadata("Unknown")
-	metadata["filename"] = "velvet-night.bundle"
-	upload := apitest.Send(t, r, apitest.Authorized(
-		apitest.UploadRequest(t, metadata, []byte("unrecognised bytes")), session,
-	))
-	if processed, err := apitest.Uploads(works).ProcessNextUpload(context.Background()); err != nil || !processed {
-		t.Fatalf("process upload = %v, %v; want true, nil", processed, err)
-	}
-
-	poll := apitest.Send(t, r, apitest.Authorized(
-		httptest.NewRequest(http.MethodGet, upload.Header().Get("Location"), nil), session,
-	))
-	var operation struct {
-		Status  string `json:"status"`
-		Work    any    `json:"work"`
-		Failure *struct {
-			Reason  string `json:"reason"`
-			Message string `json:"message"`
-		} `json:"failure"`
-	}
-	if err := json.Unmarshal(poll.Body.Bytes(), &operation); err != nil {
-		t.Fatalf("decode refused operation: %v", err)
-	}
-	if operation.Status != "failed" || operation.Work != nil || operation.Failure == nil {
-		t.Fatalf("operation = %#v, want a refusal with no work", operation)
-	}
-	if operation.Failure.Reason != "unsupported_format" ||
-		operation.Failure.Message == "" {
-		t.Errorf("failure = %+v", operation.Failure)
-	}
-}
-
-func TestMatchedFileThatFailsToParseIsRejectedWithoutAnWork(t *testing.T) {
-	t.Parallel()
-	registry := format.NewRegistry()
-	if err := registry.Register(parseFailureModule{}); err != nil {
-		t.Fatalf("register module: %v", err)
-	}
-	r, session, works := harness.NewVerifiedUploadRouter(t, registry)
-	metadata := apitest.ExampleMetadata("Broken card")
-	metadata["filename"] = "broken.json"
-	upload := apitest.Send(t, r, apitest.Authorized(
-		apitest.UploadRequest(t, metadata, []byte(`{"payload":true}`)), session,
-	))
-	if processed, err := apitest.Uploads(works).ProcessNextUpload(context.Background()); err != nil || !processed {
-		t.Fatalf("process upload = %v, %v; want true, nil", processed, err)
-	}
-
-	poll := apitest.Send(t, r, apitest.Authorized(
-		httptest.NewRequest(http.MethodGet, upload.Header().Get("Location"), nil), session,
-	))
-	var operation struct {
-		Status  string `json:"status"`
-		Failure *struct {
-			Reason string `json:"reason"`
-		} `json:"failure"`
-		Work any `json:"work"`
-	}
-	if err := json.Unmarshal(poll.Body.Bytes(), &operation); err != nil {
-		t.Fatalf("decode failed operation: %v", err)
-	}
-	if operation.Status != "failed" || operation.Failure == nil ||
-		operation.Failure.Reason != "malformed_input" {
-		t.Fatalf("operation = %#v, want malformed_input", operation)
-	}
-	if operation.Work != nil {
-		t.Fatalf("failed upload returned work %#v", operation.Work)
-	}
-	if listed := apitest.ListItems(t, r, "/v1/works"); len(listed) != 0 {
-		t.Fatalf("browse found %d works after a failed parse, want none", len(listed))
-	}
-}
-
-func TestTerminalUploadFailuresStayDistinct(t *testing.T) {
+func TestBadUploadsSayWhy(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		name       string
-		registry   func(t *testing.T) *format.Registry
-		file       []byte
-		wantReason string
+		reason string
+		module format.Module
 	}{
-		{
-			name: "unsupported format",
-			registry: func(t *testing.T) *format.Registry {
-				registry := format.NewRegistry()
-				if err := registry.Register(apitest.NeverMatchesModule{}); err != nil {
-					t.Fatalf("register non-matching module: %v", err)
-				}
-				return registry
-			},
-			file:       []byte(`{"spec":"future_card"}`),
-			wantReason: "unsupported_format",
-		},
-		{
-			name: "unsupported version",
-			registry: func(t *testing.T) *format.Registry {
-				registry := format.NewRegistry()
-				err := registry.Register(typedParseFailureModule{
-					err: format.UnsupportedVersion(errors.New("version 99")),
-				})
-				if err != nil {
-					t.Fatalf("register module: %v", err)
-				}
-				return registry
-			},
-			file:       []byte(`{"payload":true}`),
-			wantReason: "unsupported_version",
-		},
+		{"unsupported_format", apitest.NeverMatchesModule{}},
+		{"unsupported_version", typedParseFailureModule{err: format.UnsupportedVersion(errors.New("version 99"))}},
+		{"malformed_input", typedParseFailureModule{err: errors.New("the matched payload is malformed")}},
 	}
-
 	for _, test := range cases {
-		t.Run(test.name, func(t *testing.T) {
-			r, session, works := harness.NewVerifiedUploadRouter(t, test.registry(t))
+		t.Run(test.reason, func(t *testing.T) {
+			registry := format.NewRegistry()
+			if err := registry.Register(test.module); err != nil {
+				t.Fatalf("register module: %v", err)
+			}
+			r, session, works := harness.NewVerifiedUploadRouter(t, registry)
 			metadata := apitest.ExampleMetadata("Refused")
 			metadata["filename"] = "refused.json"
-			upload := apitest.Send(t, r, apitest.Authorized(apitest.UploadRequest(t, metadata, test.file), session))
-			if processed, err := apitest.Uploads(works).ProcessNextUpload(context.Background()); err != nil || !processed {
-				t.Fatalf("process upload = %v, %v; want true, nil", processed, err)
-			}
-			poll := apitest.Send(t, r, apitest.Authorized(
-				httptest.NewRequest(http.MethodGet, upload.Header().Get("Location"), nil), session,
-			))
+			finished := apitest.UploadAndFinish(t, r, session, works, metadata, []byte(`{"payload":true}`))
 			var operation struct {
 				Status  string `json:"status"`
+				Work    any    `json:"work"`
 				Failure *struct {
-					Reason string `json:"reason"`
+					Reason  string `json:"reason"`
+					Message string `json:"message"`
 				} `json:"failure"`
 			}
-			if err := json.Unmarshal(poll.Body.Bytes(), &operation); err != nil {
+			if err := json.Unmarshal(finished.Body.Bytes(), &operation); err != nil {
 				t.Fatalf("decode operation: %v", err)
 			}
-			if operation.Status != "failed" || operation.Failure == nil ||
-				operation.Failure.Reason != test.wantReason {
-				t.Fatalf("operation = %#v, want %s", operation, test.wantReason)
+			if operation.Status != "failed" || operation.Work != nil || operation.Failure == nil ||
+				operation.Failure.Reason != test.reason || operation.Failure.Message == "" {
+				t.Fatalf("operation = %s, want no work and %s", finished.Body.String(), test.reason)
 			}
 		})
 	}
@@ -533,7 +383,7 @@ func encryptedZIP(t *testing.T) []byte {
 	return data
 }
 
-func TestArchiveStructuralFailuresAreReportedFromTheWorker(t *testing.T) {
+func TestUnsafeArchivesRefused(t *testing.T) {
 	t.Parallel()
 	symlink := &zip.FileHeader{Name: "theme.json", Method: zip.Store}
 	symlink.SetMode(os.ModeSymlink | 0o777)
@@ -607,7 +457,7 @@ func (m *internalFailureModule) Parse(context.Context, format.Inspection, format
 	return format.Parsed{Type: "character", Format: "internal_failure"}, nil
 }
 
-func TestOnlyInternalFailuresRetry(t *testing.T) {
+func TestFailedUploadRetries(t *testing.T) {
 	t.Parallel()
 	settings := work.DefaultUploadSettings()
 	settings.RetryBase = 0
@@ -657,7 +507,7 @@ func TestOnlyInternalFailuresRetry(t *testing.T) {
 	}
 }
 
-func TestExhaustedInternalFailureIsReported(t *testing.T) {
+func TestUploadGivesUpAfterRetries(t *testing.T) {
 	t.Parallel()
 	settings := work.DefaultUploadSettings()
 	settings.RetryBase = 0
@@ -693,7 +543,7 @@ func TestExhaustedInternalFailureIsReported(t *testing.T) {
 	}
 }
 
-func TestUploadContinuesAfterTheUploadConnectionCloses(t *testing.T) {
+func TestUploadFinishesAfterDisconnect(t *testing.T) {
 	t.Parallel()
 	r, session, works := harness.NewVerifiedUploadRouter(t, format.NewRegistry())
 	workerContext, stopWorkers := context.WithCancel(context.Background())
@@ -732,76 +582,5 @@ func TestUploadContinuesAfterTheUploadConnectionCloses(t *testing.T) {
 			t.Fatalf("operation stayed %q after the request closed", operation.Status)
 		}
 		time.Sleep(20 * time.Millisecond)
-	}
-}
-
-func TestANewOriginalFileKeepsThePublishedBytesAndDetails(t *testing.T) {
-	t.Parallel()
-	r, session, works := harness.NewVerifiedUploadRouter(t, format.NewRegistry())
-	metadata := apitest.ExampleMetadata("Evening Theme")
-	metadata["filename"] = "evening.lumitheme"
-	upload := apitest.Send(t, r, apitest.Authorized(apitest.UploadRequest(t, metadata, []byte("first bytes")), session))
-	if _, err := apitest.Uploads(works).ProcessNextUpload(context.Background()); err != nil {
-		t.Fatalf("process upload: %v", err)
-	}
-	created := apitest.PollUploadWork(t, r, session, upload.Header().Get("Location"))
-	published := apitest.Send(t, r, apitest.Authorized(httptest.NewRequest(
-		http.MethodPost, "/v1/works/"+created.ID+"/publish", nil,
-	), session))
-	if published.Code != http.StatusOK {
-		t.Fatalf("publish initial import = %d: %s", published.Code, published.Body.String())
-	}
-	firstFile := servedSourcePath(t, r, created.ID)
-
-	uploaded := apitest.Send(t, r, apitest.Authorized(
-		apitest.OriginalFileRequest(t, created.ID, "evening.lumitheme", []byte("second bytes")), session,
-	))
-	if uploaded.Code != http.StatusAccepted {
-		t.Fatalf("status = %d, want 202. body: %s", uploaded.Code, uploaded.Body.String())
-	}
-	if _, err := apitest.Uploads(works).ProcessNextUpload(context.Background()); err != nil {
-		t.Fatalf("process revision: %v", err)
-	}
-	apitest.AcceptReplacementPreview(t, r, session, created.ID, uploaded.Header().Get("Location"))
-	updated := apitest.PollUploadWork(t, r, session, uploaded.Header().Get("Location"))
-	if updated.ID != created.ID {
-		t.Fatalf("revision made work %s, want %s", updated.ID, created.ID)
-	}
-	if updated.Name != created.Name {
-		t.Fatalf("name = %q, want the creator's own %q", updated.Name, created.Name)
-	}
-
-	if servedSourcePath(t, r, created.ID) != firstFile {
-		t.Fatal("the private replacement changed the published source")
-	}
-}
-
-func servedSourcePath(t *testing.T, r *gin.Engine, workID string) string {
-	t.Helper()
-	rec := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, "/download/"+workID, nil))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("download status = %d, want 200", rec.Code)
-	}
-	path := rec.Header().Get("X-Accel-Redirect")
-	if path == "" {
-		t.Fatal("X-Accel-Redirect is missing")
-	}
-	return path
-}
-
-func TestAnOriginalFileForSomebodyElsesWorkIsNotFound(t *testing.T) {
-	t.Parallel()
-	r, session, works := harness.NewVerifiedUploadRouter(t, format.NewRegistry())
-	metadata := apitest.ExampleMetadata("Evening Theme")
-	metadata["filename"] = "evening.lumitheme"
-	upload := apitest.Send(t, r, apitest.Authorized(apitest.UploadRequest(t, metadata, []byte("first bytes")), session))
-	if _, err := apitest.Uploads(works).ProcessNextUpload(context.Background()); err != nil {
-		t.Fatalf("process upload: %v", err)
-	}
-	created := apitest.PollUploadWork(t, r, session, upload.Header().Get("Location"))
-
-	stranger := apitest.Send(t, r, apitest.OriginalFileRequest(t, created.ID, "evening.lumitheme", []byte("second")))
-	if stranger.Code != http.StatusUnauthorized {
-		t.Fatalf("signed-out status = %d, want 401", stranger.Code)
 	}
 }

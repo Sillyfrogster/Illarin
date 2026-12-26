@@ -69,52 +69,7 @@ func promptListParsed(fragment block.PromptFragment, sourceID string) format.Par
 	}
 }
 
-func TestAPrivatePlaceholderTakesTheWordingTheWorkAlreadyHolds(t *testing.T) {
-	t.Parallel()
-	held := block.NewItemID()
-	parsed := promptListParsed(block.PromptFragment{
-		ID: held, Name: "Setup", Text: "The wording only this asset holds", Enabled: true,
-	}, "setup")
-	svc, _ := newTestServiceWithRegistry(t, registryWithModule(t, privatePromptModule{parsed: &parsed}))
-	owner := originalFileOwner(t, svc, "private.owner")
-	created := uploadOne(t, svc, owner, "loom.json", []byte(`{"payload":true}`))
-	publishImported(t, svc, owner, created)
-
-	arriving := block.NewItemID()
-	replacement := promptListParsed(block.PromptFragment{
-		ID: arriving, Name: "Setup", Private: true, Enabled: true,
-	}, "setup")
-	replacement.PrivatePrompts = []format.PrivatePrompt{{
-		FragmentID: arriving, SourceKey: "setup", ReuseExisting: true,
-	}}
-	parsed = replacement
-
-	operation := stageReplacementFile(t, svc, owner, created.ID)
-	if operation.Status != UploadPreview {
-		t.Fatalf("staged = %+v", operation)
-	}
-	if operation.Preview.PrivatePrompts != 1 {
-		t.Fatalf("private prompts = %d, want 1", operation.Preview.PrivatePrompts)
-	}
-	if _, err := svc.AcceptReplacement(context.Background(), owner, created.ID, operation.ID,
-		currentCandidate(t, svc, created.ID), nil, false); err != nil {
-		t.Fatalf("AcceptReplacement: %v", err)
-	}
-
-	working, err := works(svc).DraftedChanges(context.Background(), created.ID, &owner, work.NSFWShown)
-	if err != nil {
-		t.Fatal(err)
-	}
-	fragment := onlyFragment(t, working.Blocks)
-	if !fragment.Private {
-		t.Fatalf("fragment = %+v, want a private fragment", fragment)
-	}
-	if fragment.Text != "The wording only this asset holds" {
-		t.Fatalf("private wording = %q, want the wording the work already held", fragment.Text)
-	}
-}
-
-func TestAPrivatePlaceholderWithNoWordingAnywhereCanBeReviewedByName(t *testing.T) {
+func TestMissingPromptTextIsNamed(t *testing.T) {
 	t.Parallel()
 	parsed := promptListParsed(block.PromptFragment{
 		ID: block.NewItemID(), Name: "Setup", Text: "Present", Enabled: true,

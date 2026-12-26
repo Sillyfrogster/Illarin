@@ -12,7 +12,7 @@ import (
 	packformat "github.com/Sillyfrogster/Illarin/api/internal/format/pack"
 )
 
-func TestPackUploadBuildsAPageAndExportsEditedItemImages(t *testing.T) {
+func TestPackKeepsEditsAndImages(t *testing.T) {
 	t.Parallel()
 	registry := format.NewRegistry()
 	for _, module := range packformat.Modules() {

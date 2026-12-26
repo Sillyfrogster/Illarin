@@ -12,7 +12,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/format/extension"
 )
 
-func TestASpindleExtensionIsListedDownloadedAndSentAsTheUploadedArchive(t *testing.T) {
+func TestSpindleArchiveUnchanged(t *testing.T) {
 	t.Parallel()
 	r, session, works, pool := harness.NewExtensionRouter(t)
 	upload := apitest.ExtensionZip(t, map[string]string{
@@ -88,7 +88,7 @@ func TestASpindleExtensionIsListedDownloadedAndSentAsTheUploadedArchive(t *testi
 	}
 }
 
-func TestASillyTavernExtensionListsItsDependenciesAndIsDownloadedAsTheUploadedArchive(t *testing.T) {
+func TestSillyTavernArchiveUnchanged(t *testing.T) {
 	t.Parallel()
 	r, session, works, _ := harness.NewExtensionRouter(t)
 	library := apitest.ExtensionZip(t, map[string]string{
@@ -151,7 +151,7 @@ func TestASillyTavernExtensionListsItsDependenciesAndIsDownloadedAsTheUploadedAr
 	}
 }
 
-func TestAnUnsafeOrInvalidExtensionArchiveIsRefused(t *testing.T) {
+func TestBadExtensionRefused(t *testing.T) {
 	t.Parallel()
 	cases := map[string]struct {
 		files  map[string]string

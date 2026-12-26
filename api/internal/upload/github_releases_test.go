@@ -76,7 +76,7 @@ func githubFixture(t *testing.T, attachment string, archive []byte, proofOverrid
 	return service, workID, owner, pool, router, session
 }
 
-func TestGitHubRepositoryProofMustMatch(t *testing.T) {
+func TestWrongRepoProofRefused(t *testing.T) {
 	t.Parallel()
 	service, workID, owner, _, _, _ := githubFixture(t, "", nil, "someone else's code")
 	id := uuid.MustParse(workID)
@@ -88,7 +88,7 @@ func TestGitHubRepositoryProofMustMatch(t *testing.T) {
 	}
 }
 
-func TestGitHubReleaseProofImportAndDuplicateDiscovery(t *testing.T) {
+func TestReleaseImportedOnce(t *testing.T) {
 	t.Parallel()
 	archive := apitest.ExtensionZip(t, map[string]string{
 		"spindle.json":     strings.Replace(apitest.ToolboxManifest, "1.0.0", "2.0.0", 1),
@@ -136,7 +136,7 @@ func TestGitHubReleaseProofImportAndDuplicateDiscovery(t *testing.T) {
 	}
 }
 
-func TestGitHubReleaseHoldsUnpublishedEditsAndLeavesFailuresVisible(t *testing.T) {
+func TestReleaseWaitsForEdits(t *testing.T) {
 	t.Parallel()
 	archive := apitest.ExtensionZip(t, map[string]string{
 		"spindle.json":     strings.Replace(apitest.ToolboxManifest, "1.0.0", "2.0.0", 1),
@@ -189,7 +189,7 @@ func TestGitHubReleaseHoldsUnpublishedEditsAndLeavesFailuresVisible(t *testing.T
 	}
 }
 
-func TestGitHubReleaseFailureKeepsPublishedBytes(t *testing.T) {
+func TestBadReleaseKeepsOldDownload(t *testing.T) {
 	t.Parallel()
 	service, workID, owner, pool, router, session := githubFixture(t, "", []byte("not an archive"))
 	id := uuid.MustParse(workID)

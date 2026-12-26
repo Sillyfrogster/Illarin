@@ -39,7 +39,7 @@ func draftedVersion(t *testing.T, r http.Handler, session *http.Cookie, workID s
 	return page.DraftedChangesVersion
 }
 
-func TestAnotherAccountCannotReachTheShelf(t *testing.T) {
+func TestOnlyOwnerReachesShelf(t *testing.T) {
 	t.Parallel()
 	r, session, _, pool := harness.NewExtensionRouter(t)
 	workID := apitest.StartCharacter(t, r, session).ID

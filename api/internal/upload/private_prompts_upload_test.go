@@ -32,7 +32,7 @@ func promptListFromPage(t *testing.T, page apitest.StartedWork) promptListRespon
 	return list
 }
 
-func TestAKeyedPrivateUploadStoresAnOwnerPromptAndARedactedReaderStub(t *testing.T) {
+func TestUploadHidesPrivatePrompts(t *testing.T) {
 	t.Parallel()
 	router, session, works, _ := harness.NewVerifiedUploadRouterWithPool(t, apitest.LumiverseRegistry(t))
 	metadata := apitest.ExampleMetadata("Keyed private prompt preset")
@@ -67,7 +67,7 @@ func TestAKeyedPrivateUploadStoresAnOwnerPromptAndARedactedReaderStub(t *testing
 	}
 }
 
-func TestAKeyedPlaceholderOriginalFileKeepsTheExistingPrivateText(t *testing.T) {
+func TestNewFileKeepsPrivatePromptText(t *testing.T) {
 	t.Parallel()
 	router, session, works, _ := harness.NewVerifiedUploadRouterWithPool(t, apitest.LumiverseRegistry(t))
 	metadata := apitest.ExampleMetadata("Keyed private prompt preset")
@@ -108,7 +108,7 @@ func TestAKeyedPlaceholderOriginalFileKeepsTheExistingPrivateText(t *testing.T) 
 	}
 }
 
-func TestReplacementNeedsConfirmationBeforeMakingPrivatePromptsPublic(t *testing.T) {
+func TestPublicPromptsNeedConfirmation(t *testing.T) {
 	t.Parallel()
 	for _, madePrivateAfterPublication := range []bool{false, true} {
 		name := "private on upload"
@@ -178,7 +178,7 @@ func TestReplacementNeedsConfirmationBeforeMakingPrivatePromptsPublic(t *testing
 	}
 }
 
-func TestANewKeyedPlaceholderAndDuplicateKeysAreMalformedInputs(t *testing.T) {
+func TestBadPrivatePresetRefused(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name       string
@@ -252,7 +252,7 @@ func TestANewKeyedPlaceholderAndDuplicateKeysAreMalformedInputs(t *testing.T) {
 	}
 }
 
-func TestAnOrdinaryLumiversePresetStillUploadsAsPublicContent(t *testing.T) {
+func TestOrdinaryPresetStaysPublic(t *testing.T) {
 	t.Parallel()
 	router, session, works, _ := harness.NewVerifiedUploadRouterWithPool(t, apitest.LumiverseRegistry(t))
 	metadata := apitest.ExampleMetadata("Ordinary preset")

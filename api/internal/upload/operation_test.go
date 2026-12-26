@@ -20,7 +20,7 @@ type leasedModule struct {
 	calls   atomic.Int32
 }
 
-func TestUnrecognisedImportFailsTerminallyAndReleasesItsBlobReference(t *testing.T) {
+func TestRefusedUploadReleasesFile(t *testing.T) {
 	t.Parallel()
 	pool := testdb.Connect(t)
 	ownerID := uuid.New()
@@ -80,7 +80,7 @@ func (m *leasedModule) Parse(context.Context, format.Inspection, format.Match) (
 	return format.Parsed{Type: "character", Format: "leased"}, nil
 }
 
-func TestSlowUploadKeepsItsLeaseAndExpiredLeaseRetries(t *testing.T) {
+func TestSlowUploadMakesOneWork(t *testing.T) {
 	t.Parallel()
 	pool := testdb.Connect(t)
 	ownerID := uuid.New()

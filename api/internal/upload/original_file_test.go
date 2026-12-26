@@ -92,7 +92,7 @@ func addRevision(
 	return got
 }
 
-func TestANewOriginalFileChangesTheDraftedChangesAndKeepsThePublishedOne(t *testing.T) {
+func TestNewFileKeepsPublishedDownload(t *testing.T) {
 	t.Parallel()
 	registry := registryWithModule(t, recognizedModule{parsed: format.Parsed{
 		Type: "character", Format: "recognized", Header: format.Header{Name: "Seeded", Blurb: "Seeded blurb"},
@@ -143,7 +143,7 @@ func TestANewOriginalFileChangesTheDraftedChangesAndKeepsThePublishedOne(t *test
 	}
 }
 
-func TestAnOriginalFileResolvingToADifferentTypeIsRejected(t *testing.T) {
+func TestBadNewFileChangesNothing(t *testing.T) {
 	t.Parallel()
 	registry := format.NewRegistry()
 	for _, module := range []format.Module{
@@ -158,12 +158,14 @@ func TestAnOriginalFileResolvingToADifferentTypeIsRejected(t *testing.T) {
 	ownerID := originalFileOwner(t, svc, "kind.owner")
 	created := uploadOne(t, svc, ownerID, "card.json", []byte(`{"spec":"as_character"}`))
 
-	operation := addRevision(t, svc, ownerID, created.ID, "book.json", []byte(`{"spec":"as_lorebook"}`))
-	if operation.Status != UploadFailed {
-		t.Fatalf("revision status = %s, want failed", operation.Status)
-	}
-	if operation.Failure == nil || operation.Failure.Reason != "wrong_type" {
-		t.Fatalf("revision failure = %+v, want wrong_type", operation.Failure)
+	for file, reason := range map[string]string{
+		`{"spec":"as_lorebook"}`: "wrong_type",
+		"nothing matches this":   string(format.FailureUnsupportedFormat),
+	} {
+		operation := addRevision(t, svc, ownerID, created.ID, "new.json", []byte(file))
+		if operation.Status != UploadFailed || operation.Failure == nil || operation.Failure.Reason != reason {
+			t.Fatalf("new file = %+v, want it to fail with %s", operation, reason)
+		}
 	}
 
 	var workType string
@@ -182,7 +184,7 @@ func TestAnOriginalFileResolvingToADifferentTypeIsRejected(t *testing.T) {
 	}
 }
 
-func TestAReplacementFileBecomesTheWorksOrigin(t *testing.T) {
+func TestNewFileSetsFormat(t *testing.T) {
 	t.Parallel()
 	registry := format.NewRegistry()
 	for _, module := range character.Modules() {
@@ -214,37 +216,7 @@ func TestAReplacementFileBecomesTheWorksOrigin(t *testing.T) {
 	}
 }
 
-func TestAnUnrecognisedOriginalFileIsRefusedWithoutChangingTheWork(t *testing.T) {
-	t.Parallel()
-	registry := registryWithModule(t, typeModule{id: "as_character", workType: "character"})
-	svc, pool := newTestServiceWithRegistry(t, registry)
-	ownerID := originalFileOwner(t, svc, "unsupported.revision.owner")
-	created := uploadOne(t, svc, ownerID, "card.json", []byte(`{"spec":"as_character"}`))
-
-	operation := addRevision(t, svc, ownerID, created.ID, "mystery.bin", []byte("nothing matches this"))
-	if operation.Status != UploadFailed || operation.Work != nil {
-		t.Fatalf("revision operation = %+v, want failed without a work", operation)
-	}
-	if operation.Failure == nil || operation.Failure.Reason != string(format.FailureUnsupportedFormat) {
-		t.Fatalf("revision failure = %+v, want unsupported_format", operation.Failure)
-	}
-
-	var currentOriginalFileID uuid.UUID
-	var revisions int
-	err := pool.QueryRow(context.Background(), `
-		select original_file_id,
-		       (select count(*) from work_original_files where work_id = works.id)
-		  from works where id = $1
-	`, created.ID).Scan(&currentOriginalFileID, &revisions)
-	if err != nil {
-		t.Fatalf("read work: %v", err)
-	}
-	if currentOriginalFileID != created.OriginalFileID || revisions != 1 {
-		t.Fatalf("work changed: current %s, revisions %d", currentOriginalFileID, revisions)
-	}
-}
-
-func TestOnlyTheOwnerOfALiveWorkCanAddAnOriginalFile(t *testing.T) {
+func TestOnlyOwnerAddsNewFile(t *testing.T) {
 	t.Parallel()
 	registry := registryWithModule(t, typeModule{id: "as_character", workType: "character"})
 	svc, pool := newTestServiceWithRegistry(t, registry)

@@ -13,7 +13,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 )
 
-func TestRevocationRejectsAnUploadWaitingForCandidateAcceptance(t *testing.T) {
+func TestTakedownStopsNewFile(t *testing.T) {
 	t.Parallel()
 	svc, pool := newTestService(t)
 	owner := originalFileOwner(t, svc, "candidate.owner")
@@ -71,7 +71,7 @@ func TestRevocationRejectsAnUploadWaitingForCandidateAcceptance(t *testing.T) {
 	}
 }
 
-func TestAQueuedOriginalFileCannotOverwriteNewerDraftedChanges(t *testing.T) {
+func TestNewFileKeepsNewerEdits(t *testing.T) {
 	t.Parallel()
 	registry := registryWithModule(t, typeModule{id: "as_character", workType: "character"})
 	svc, _ := newTestServiceWithRegistry(t, registry)

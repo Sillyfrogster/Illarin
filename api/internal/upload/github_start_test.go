@@ -82,7 +82,7 @@ func startFixture(t *testing.T, repository *fakeRepository) (*upload.GitHubRelea
 	return service, owner, pool, router, session
 }
 
-func TestGitHubStartDraftsTheLatestReleaseAndFollowsLaterOnes(t *testing.T) {
+func TestNewWorkFollowsReleases(t *testing.T) {
 	t.Parallel()
 	week := time.Now().Add(-7 * 24 * time.Hour)
 	repository := &fakeRepository{releases: []fakeRelease{
@@ -154,7 +154,7 @@ func TestGitHubStartDraftsTheLatestReleaseAndFollowsLaterOnes(t *testing.T) {
 	}
 }
 
-func TestGitHubStartRefusesARepositoryTheAccountCannotProve(t *testing.T) {
+func TestNewWorkNeedsRepoProof(t *testing.T) {
 	t.Parallel()
 	repository := &fakeRepository{releases: []fakeRelease{
 		{ID: 1, Tag: "v1", Published: time.Now().Add(-time.Hour), Archive: toolboxAt(t, "1.0.0", "one")},

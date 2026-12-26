@@ -1,7 +1,6 @@
 package upload
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"slices"
@@ -13,7 +12,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 )
 
-func TestReplacementPreviewLeavesThePublishedWorkAloneUntilAccepted(t *testing.T) {
+func TestReplacementWaitsForAccept(t *testing.T) {
 	t.Parallel()
 	parsed := format.Parsed{
 		Type: "character", Format: "replacing",
@@ -32,20 +31,7 @@ func TestReplacementPreviewLeavesThePublishedWorkAloneUntilAccepted(t *testing.T
 
 	parsed.Elements[0].Content = block.Prose{Text: "After"}
 	candidate := currentCandidate(t, svc, created.ID)
-	operation, err := svc.AcceptOriginalFile(context.Background(), OriginalFileInput{
-		OwnerID: owner, WorkID: created.ID, Filename: "wren.json",
-		File: bytes.NewBufferString(`{"payload":true,"replacement":true}`),
-	}, candidate)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if processed, err := svc.ProcessNextUpload(context.Background()); err != nil || !processed {
-		t.Fatalf("ProcessNextUpload = %v, %v", processed, err)
-	}
-	preview, err := svc.GetUpload(context.Background(), owner, operation.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	preview := stageReplacementFile(t, svc, owner, created.ID)
 	if preview.Status != UploadPreview || preview.Preview == nil {
 		t.Fatalf("preview = %+v", preview)
 	}
@@ -56,7 +42,7 @@ func TestReplacementPreviewLeavesThePublishedWorkAloneUntilAccepted(t *testing.T
 	if text := blockFor(t, public.Blocks, block.CharacterCore).Elements[0].Content.(block.Prose).Text; text != "Before" {
 		t.Fatalf("published description = %q, want Before", text)
 	}
-	accepted, err := svc.AcceptReplacement(context.Background(), owner, created.ID, operation.ID, candidate, nil, false)
+	accepted, err := svc.AcceptReplacement(context.Background(), owner, created.ID, preview.ID, candidate, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +58,7 @@ func TestReplacementPreviewLeavesThePublishedWorkAloneUntilAccepted(t *testing.T
 	}
 }
 
-func TestReplacementPreviewRefusesAStaleAcceptance(t *testing.T) {
+func TestStaleReplacementRefused(t *testing.T) {
 	t.Parallel()
 	parsed := format.Parsed{
 		Type: "character", Format: "replacing", Header: format.Header{Name: "Wren"},
@@ -82,29 +68,21 @@ func TestReplacementPreviewRefusesAStaleAcceptance(t *testing.T) {
 	owner := originalFileOwner(t, svc, "stale.preview.owner")
 	created := uploadOne(t, svc, owner, "wren.json", []byte(`{"payload":true}`))
 	candidate := currentCandidate(t, svc, created.ID)
-	operation, err := svc.AcceptOriginalFile(context.Background(), OriginalFileInput{
-		OwnerID: owner, WorkID: created.ID, Filename: "wren.json", File: bytes.NewBufferString(`{"payload":true}`),
-	}, candidate)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if processed, err := svc.ProcessNextUpload(context.Background()); err != nil || !processed {
-		t.Fatalf("ProcessNextUpload = %v, %v", processed, err)
-	}
+	operation := stageReplacementFile(t, svc, owner, created.ID)
 	nsfw := false
 	if err := works(svc).SetDetails(context.Background(), page.Details{
 		OwnerID: owner, WorkID: created.ID, Name: "Newer", IsNSFW: &nsfw,
 	}, currentCandidate(t, svc, created.ID)); err != nil {
 		t.Fatal(err)
 	}
-	_, err = svc.AcceptReplacement(context.Background(), owner, created.ID, operation.ID, candidate, nil, false)
+	_, err := svc.AcceptReplacement(context.Background(), owner, created.ID, operation.ID, candidate, nil, false)
 	var conflict *work.VersionConflict
 	if !errors.As(err, &conflict) {
 		t.Fatalf("stale acceptance = %v, want version conflict", err)
 	}
 }
 
-func TestReplacementPreviewRequiresAChoiceForUnrepresentableContent(t *testing.T) {
+func TestLostContentNeedsChoice(t *testing.T) {
 	t.Parallel()
 	parsed := format.Parsed{
 		Type: "character", Format: "replacing", Header: format.Header{Name: "Wren"},
@@ -118,30 +96,18 @@ func TestReplacementPreviewRequiresAChoiceForUnrepresentableContent(t *testing.T
 	created := uploadOne(t, svc, owner, "wren.json", []byte(`{"payload":true}`))
 	parsed.Elements = parsed.Elements[:1]
 	candidate := currentCandidate(t, svc, created.ID)
-	operation, err := svc.AcceptOriginalFile(context.Background(), OriginalFileInput{
-		OwnerID: owner, WorkID: created.ID, Filename: "wren.json", File: bytes.NewBufferString(`{"payload":true,"replacement":true}`),
-	}, candidate)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if processed, err := svc.ProcessNextUpload(context.Background()); err != nil || !processed {
-		t.Fatalf("ProcessNextUpload = %v, %v", processed, err)
-	}
-	preview, err := svc.GetUpload(context.Background(), owner, operation.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	preview := stageReplacementFile(t, svc, owner, created.ID)
 	if !slices.Contains(preview.Preview.Unrepresentable, string(block.RolePersonality)) {
 		t.Fatalf("unrepresentable content = %+v", preview.Preview)
 	}
-	if _, err := svc.AcceptReplacement(context.Background(), owner, created.ID, operation.ID, candidate, nil, false); !errors.Is(err, ErrReplacementDecision) {
+	if _, err := svc.AcceptReplacement(context.Background(), owner, created.ID, preview.ID, candidate, nil, false); !errors.Is(err, ErrReplacementDecision) {
 		t.Fatalf("accept without a decision = %v", err)
 	}
 	decisions := make(map[string]string, len(preview.Preview.Unrepresentable))
 	for _, role := range preview.Preview.Unrepresentable {
 		decisions[role] = "keep"
 	}
-	if _, err := svc.AcceptReplacement(context.Background(), owner, created.ID, operation.ID, currentCandidate(t, svc, created.ID), decisions, false); err != nil {
+	if _, err := svc.AcceptReplacement(context.Background(), owner, created.ID, preview.ID, currentCandidate(t, svc, created.ID), decisions, false); err != nil {
 		t.Fatal(err)
 	}
 	working, err := works(svc).DraftedChanges(context.Background(), created.ID, &owner, work.NSFWShown)
@@ -162,7 +128,7 @@ func hasRole(elements []block.Element, role block.Role) bool {
 	return false
 }
 
-func TestCancellingAReplacementPreviewLeavesTheCandidateAlone(t *testing.T) {
+func TestCancelledReplacementDoesNothing(t *testing.T) {
 	t.Parallel()
 	parsed := format.Parsed{
 		Type: "character", Format: "replacing", Header: format.Header{Name: "Wren"},
@@ -172,16 +138,7 @@ func TestCancellingAReplacementPreviewLeavesTheCandidateAlone(t *testing.T) {
 	owner := originalFileOwner(t, svc, "cancel.preview.owner")
 	created := uploadOne(t, svc, owner, "wren.json", []byte(`{"payload":true}`))
 	parsed.Elements[0].Content = block.Prose{Text: "After"}
-	candidate := currentCandidate(t, svc, created.ID)
-	operation, err := svc.AcceptOriginalFile(context.Background(), OriginalFileInput{
-		OwnerID: owner, WorkID: created.ID, Filename: "wren.json", File: bytes.NewBufferString(`{"payload":true,"replacement":true}`),
-	}, candidate)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if processed, err := svc.ProcessNextUpload(context.Background()); err != nil || !processed {
-		t.Fatalf("ProcessNextUpload = %v, %v", processed, err)
-	}
+	operation := stageReplacementFile(t, svc, owner, created.ID)
 	if err := svc.CancelReplacement(context.Background(), owner, created.ID, operation.ID); err != nil {
 		t.Fatal(err)
 	}

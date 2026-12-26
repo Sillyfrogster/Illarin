@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestGitHubFetchesStayOnPublicGitHubHosts(t *testing.T) {
+func TestGitHubFetchesStayOnGitHub(t *testing.T) {
 	t.Parallel()
 	for _, address := range []string{
 		"http://api.github.com/repos/example/repo",

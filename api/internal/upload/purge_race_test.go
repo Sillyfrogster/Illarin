@@ -15,7 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func TestPurgeAndUploadFinalizationSerializeOnTheDigest(t *testing.T) {
+func TestEraseBeatsUploadInProgress(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
