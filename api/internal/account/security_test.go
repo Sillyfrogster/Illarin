@@ -85,7 +85,7 @@ func securityStack(t *testing.T) (*pgxpool.Pool, http.Handler, *apitest.Verifica
 	return pool, router, outbox, owner
 }
 
-func TestAPasswordSavedWithBcryptStillSignsInAndIsHashedAgain(t *testing.T) {
+func TestBcryptPasswordRehashedOnSignIn(t *testing.T) {
 	t.Parallel()
 	pool, router, _, _ := securityStack(t)
 	digest := sha256.Sum256([]byte("short"))
@@ -110,7 +110,7 @@ func TestAPasswordSavedWithBcryptStillSignsInAndIsHashedAgain(t *testing.T) {
 	newVisitor(t, router).want(200, "POST", "/v1/auth/sign-in", signInBody("owner@example.com", "short"))
 }
 
-func TestResettingAPasswordSignsOutEveryDevice(t *testing.T) {
+func TestPasswordResetSignsOutEverywhere(t *testing.T) {
 	t.Parallel()
 	_, router, outbox, owner := securityStack(t)
 	owner.want(204, "POST", "/v1/auth/password-reset", `{"email":"owner@example.com"}`)
@@ -123,7 +123,7 @@ func TestResettingAPasswordSignsOutEveryDevice(t *testing.T) {
 	}
 }
 
-func TestChangingAPasswordNeedsTheOldOneAndKeepsOnlyThisDevice(t *testing.T) {
+func TestPasswordChangeNeedsOldPassword(t *testing.T) {
 	t.Parallel()
 	_, router, _, owner := securityStack(t)
 	other := newVisitor(t, router)
@@ -137,7 +137,7 @@ func TestChangingAPasswordNeedsTheOldOneAndKeepsOnlyThisDevice(t *testing.T) {
 	}
 }
 
-func TestAStrangersGuessesSlowDownWithoutHoldingUpTheOwner(t *testing.T) {
+func TestWrongGuessesDoNotBlockOwner(t *testing.T) {
 	t.Parallel()
 	_, router, _, owner := securityStack(t)
 	for range 4 {
@@ -150,7 +150,7 @@ func TestAStrangersGuessesSlowDownWithoutHoldingUpTheOwner(t *testing.T) {
 	owner.want(200, "POST", "/v1/auth/sign-in", signInBody("owner@example.com", testPassword))
 }
 
-func TestTwoStepSignInNeedsACodeAndEachCodeWorksOnce(t *testing.T) {
+func TestTwoStepCodeWorksOnce(t *testing.T) {
 	t.Parallel()
 	_, router, outbox, owner := securityStack(t)
 	var setup struct{ Key string }
@@ -196,7 +196,7 @@ func phoneCode(t *testing.T, key string) string {
 	return fmt.Sprintf("%06d", (binary.BigEndian.Uint32(sum[at:at+4])&0x7fffffff)%1_000_000)
 }
 
-func TestAVerifiedEmailChangesOnlyOnceTheNewOneIsOpened(t *testing.T) {
+func TestEmailChangeNeedsNewOneVerified(t *testing.T) {
 	t.Parallel()
 	_, router, outbox, owner := securityStack(t)
 	owner.want(403, "PATCH", "/v1/account/email", `{"email":"new@example.com","password":"not it"}`)
@@ -212,7 +212,7 @@ func TestAVerifiedEmailChangesOnlyOnceTheNewOneIsOpened(t *testing.T) {
 	}
 }
 
-func TestClosingAnAccountHidesItsWorksAndKeepingItBringsThemBack(t *testing.T) {
+func TestClosingAccountHidesWorks(t *testing.T) {
 	t.Parallel()
 	pool, router, _, owner := securityStack(t)
 	kept, binned := seedOwnedWork(t, pool, false), seedOwnedWork(t, pool, true)
@@ -254,7 +254,7 @@ func TestAgeAnswerClosesOrKeepsAccount(t *testing.T) {
 	}
 }
 
-func TestAClosedAccountIsRemovedOnlyAfterThirtyDays(t *testing.T) {
+func TestClosedAccountRemovedAfter30Days(t *testing.T) {
 	t.Parallel()
 	pool, _, _, owner := securityStack(t)
 	accounts := apitest.NewAccounts(pool, &apitest.VerificationOutbox{}, nil, nil)

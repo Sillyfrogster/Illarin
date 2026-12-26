@@ -77,7 +77,7 @@ func (s blogStack) fetch(t *testing.T, address string) *httptest.ResponseRecorde
 	return apitest.Send(t, s.router, httptest.NewRequest(http.MethodGet, address, nil))
 }
 
-func TestAnAuthorPlacesAnUploadedPictureAndAReaderReceivesIt(t *testing.T) {
+func TestPicturePrivateUntilPublished(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "pictures@example.com", "illarin.pictures")
@@ -121,7 +121,7 @@ func TestAnAuthorPlacesAnUploadedPictureAndAReaderReceivesIt(t *testing.T) {
 	}
 }
 
-func TestAPostCannotPlaceAPictureAnotherPostOwns(t *testing.T) {
+func TestPostCannotUseAnothersPicture(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "foreign@example.com", "illarin.foreign")
@@ -142,7 +142,7 @@ func TestAPostCannotPlaceAPictureAnotherPostOwns(t *testing.T) {
 	}
 }
 
-func TestReplacingAPictureLeavesTheOneAPublishedEditionCarries(t *testing.T) {
+func TestPublishedPictureSurvivesReplacement(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "replace@example.com", "illarin.replace")
@@ -172,20 +172,6 @@ func TestReplacingAPictureLeavesTheOneAPublishedEditionCarries(t *testing.T) {
 	if live := stack.reader(t, draft.Slug); live.Media[0].ID != first.ID {
 		t.Errorf("the published edition now shows %s, want the picture it was published with",
 			live.Media[0].ID)
-	}
-}
-
-func TestOnlyTheEditorOfAPostUploadsPicturesToIt(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "owner@example.com", "illarin.owner")
-	outsider := stack.member(t, "outsider@example.com", "outsider.account")
-	draft := stack.illarinDraft(t, session, "Not everyone writes here")
-
-	refused := stack.upload(t, outsider, draft.ID, "body", apitest.PNG(t, 200, 200))
-	if refused.Code != http.StatusForbidden {
-		t.Fatalf("an outsider uploading status = %d, want 403: %s",
-			refused.Code, refused.Body.String())
 	}
 }
 

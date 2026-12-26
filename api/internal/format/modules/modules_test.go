@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestACharacterWithExpressionsReachesEachAppInAFileItReadsThemFrom(t *testing.T) {
+func TestAppsGetExpressionsAsCharX(t *testing.T) {
 	t.Parallel()
 	registry, err := Registry()
 	if err != nil {

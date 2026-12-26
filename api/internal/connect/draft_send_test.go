@@ -10,7 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func TestOnlyItsOwnerCanSendADraftAndItCarriesTheLatestEdits(t *testing.T) {
+func TestOnlyOwnerSendsDraft(t *testing.T) {
 	t.Parallel()
 	router, session, pool := harness.NewConnectRouter(t)
 	other := apitest.AddVerifiedUser(t, router, pool, "other@example.com", "other.reader")

@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-func TestMicrosoftGraphSendsIllarinMailAndReusesItsToken(t *testing.T) {
+func TestGraphSendsMailAndReusesToken(t *testing.T) {
 	t.Parallel()
 	var tokens atomic.Int32
 	var messages atomic.Int32
@@ -80,7 +80,7 @@ func TestMicrosoftGraphSendsIllarinMailAndReusesItsToken(t *testing.T) {
 	}
 }
 
-func TestMicrosoftGraphDoesNotHideARefusal(t *testing.T) {
+func TestGraphReportsRefusal(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/token") {

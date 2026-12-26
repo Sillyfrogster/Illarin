@@ -9,7 +9,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 )
 
-func TestAppRoutesAnswerCrossOriginRequestsWithoutCookieCredentials(t *testing.T) {
+func TestAppRoutesIgnoreCookies(t *testing.T) {
 	t.Parallel()
 	router, session, _ := harness.NewConnectRouter(t)
 	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{apitest.LibrarySyncPermission})
@@ -64,7 +64,7 @@ func TestAppRoutesAnswerCrossOriginRequestsWithoutCookieCredentials(t *testing.T
 	}
 }
 
-func TestOnlyAppEndpointsAnswerCrossOriginPreflights(t *testing.T) {
+func TestOnlyAppRoutesAllowCrossOrigin(t *testing.T) {
 	t.Parallel()
 	router := harness.NewRouter(t)
 	for _, endpoint := range []struct {

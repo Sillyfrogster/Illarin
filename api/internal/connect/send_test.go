@@ -14,7 +14,7 @@ func offered(ids ...string) []SendFormat {
 	return formats
 }
 
-func TestTheAppGetsTheFirstFormatItAcceptsThatIllarinOffers(t *testing.T) {
+func TestAppsFirstFormatWins(t *testing.T) {
 	t.Parallel()
 	chosen, label, found := chooseFormat(
 		[]string{"card_v3", "card_v2"}, offered("card_v2", "card_v3"), false,
@@ -25,61 +25,38 @@ func TestTheAppGetsTheFirstFormatItAcceptsThatIllarinOffers(t *testing.T) {
 	}
 }
 
-func TestASecondWaitSupersedesTheFirst(t *testing.T) {
+func TestNewWaitReplacesOldOne(t *testing.T) {
 	t.Parallel()
-	waiting := newHub(4)
+	waiting := newHub(1)
 	appID := uuid.New()
-
 	first, admitted := waiting.hold(appID)
 	if !admitted {
-		t.Fatal("the first wait was not admitted")
+		t.Fatal("the first wait was refused")
 	}
 	second, admitted := waiting.hold(appID)
 	if !admitted {
-		t.Fatal("the second wait was not admitted")
+		t.Fatal("the same app was refused its own place back")
+	}
+	if _, admitted := waiting.hold(uuid.New()); admitted {
+		t.Fatal("a second app was admitted past the limit")
 	}
 
 	select {
 	case <-first.superseded:
 	default:
-		t.Fatal("the first wait was left hanging by the second")
+		t.Fatal("the first wait was left hanging")
 	}
 	select {
 	case <-second.superseded:
-		t.Fatal("the second wait was superseded by itself")
+		t.Fatal("the second wait was ended too")
 	default:
 	}
-}
 
-func TestOneConnectedAppNeverHoldsTwoPlacesAtOnce(t *testing.T) {
-	t.Parallel()
-	waiting := newHub(1)
-	appID := uuid.New()
-
-	if _, admitted := waiting.hold(appID); !admitted {
-		t.Fatal("the first wait was not admitted")
-	}
-	if _, admitted := waiting.hold(appID); !admitted {
-		t.Fatal("the same connected app was refused its own place back")
-	}
-	if _, admitted := waiting.hold(uuid.New()); admitted {
-		t.Fatal("a second connected app was admitted past the limit")
-	}
-}
-
-func TestReleasingLeavesAWaitThatAlreadySupersededItRegistered(t *testing.T) {
-	t.Parallel()
-	waiting := newHub(2)
-	appID := uuid.New()
-
-	first, _ := waiting.hold(appID)
-	second, _ := waiting.hold(appID)
 	waiting.release(appID, first)
 	waiting.signal(appID)
-
 	select {
 	case <-second.work:
 	default:
-		t.Fatal("the live wait lost its wake-up when a superseded one was released")
+		t.Fatal("releasing the old wait cost the new one its wake-up")
 	}
 }

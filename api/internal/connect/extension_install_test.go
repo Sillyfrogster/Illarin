@@ -18,7 +18,7 @@ func publishedSpindleExtension(t *testing.T, r http.Handler, session *http.Cooki
 	return apitest.PublishExtension(t, r, session, works, "Quiet Toolbox", upload)
 }
 
-func TestAnExtensionGoesOnlyToAConnectedAppDeclaringItsAppsInstallCapability(t *testing.T) {
+func TestExtensionNeedsAppThatInstalls(t *testing.T) {
 	t.Parallel()
 	r, session, works, _ := harness.NewExtensionRouter(t)
 	workID := publishedSpindleExtension(t, r, session, works)
@@ -52,7 +52,7 @@ func TestAnExtensionGoesOnlyToAConnectedAppDeclaringItsAppsInstallCapability(t *
 	}
 }
 
-func TestALibraryEntryAddressMustBeAWebAddress(t *testing.T) {
+func TestLibraryAddressMustBeWeb(t *testing.T) {
 	t.Parallel()
 	r, session, works, _ := harness.NewExtensionRouter(t)
 	workID := publishedSpindleExtension(t, r, session, works)

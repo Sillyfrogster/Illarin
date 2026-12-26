@@ -9,7 +9,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/testdb"
 )
 
-func TestCleanuperRunsWithoutAnExternalCaller(t *testing.T) {
+func TestCleanupRunsByItself(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

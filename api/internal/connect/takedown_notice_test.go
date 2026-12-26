@@ -33,7 +33,7 @@ func clearTakeDown(t *testing.T, r http.Handler, session *http.Cookie, workID st
 	}
 }
 
-func TestTheNextCollectFromAConnectedAppReportingATakenDownExtensionCarriesTheNoticeOnce(t *testing.T) {
+func TestTakedownNoticeSentOnce(t *testing.T) {
 	t.Parallel()
 	r, session, works, pool := harness.NewExtensionRouter(t)
 	workID := publishedSpindleExtension(t, r, session, works)
@@ -59,7 +59,7 @@ func TestTheNextCollectFromAConnectedAppReportingATakenDownExtensionCarriesTheNo
 	}
 }
 
-func TestTakingDownAnExtensionStopsItsQueuedSendsAsWithdrawn(t *testing.T) {
+func TestTakedownStopsWaitingSends(t *testing.T) {
 	t.Parallel()
 	r, session, works, pool := harness.NewExtensionRouter(t)
 	workID := publishedSpindleExtension(t, r, session, works)

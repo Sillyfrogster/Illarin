@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-func TestOversizedHeaderIsRejectedBeforePixelDecode(t *testing.T) {
+func TestOversizedImageRefused(t *testing.T) {
 	t.Parallel()
 	limits := DefaultLimits()
 	_, err := NewProcessor(limits).Prepare(
@@ -24,7 +24,7 @@ func TestOversizedHeaderIsRejectedBeforePixelDecode(t *testing.T) {
 	}
 }
 
-func TestBlurredCounterpartDoesNotCarryClearPixels(t *testing.T) {
+func TestBlurredSizeHidesPicture(t *testing.T) {
 	t.Parallel()
 	source := image.NewRGBA(image.Rect(0, 0, 640, 320))
 	for y := range 320 {
@@ -104,7 +104,7 @@ func writePNGChunk(out *bytes.Buffer, chunkType string, data []byte) {
 	_ = binary.Write(out, binary.BigEndian, checksum.Sum32())
 }
 
-func TestSocialPreviewOfFlaggedWorkIsBlurred(t *testing.T) {
+func TestAdultLinkCardIsBlurred(t *testing.T) {
 	t.Parallel()
 	source := image.NewRGBA(image.Rect(0, 0, 400, 400))
 	for y := range 400 {

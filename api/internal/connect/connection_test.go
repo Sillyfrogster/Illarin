@@ -1,20 +1,14 @@
 package connect
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"strings"
 	"testing"
-
-	"github.com/Sillyfrogster/Illarin/api/internal/limit"
-	"github.com/Sillyfrogster/Illarin/api/internal/testdb"
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func TestCanonicalPermissionsAcceptsEachKnownPermissionOnce(t *testing.T) {
+func TestUnknownPermissionsRefused(t *testing.T) {
 	t.Parallel()
 	both, err := canonicalPermissions([]Permission{PermissionSyncLibrary, PermissionReceiveWorks})
 	if err != nil {
@@ -44,7 +38,7 @@ func TestCanonicalPermissionsAcceptsEachKnownPermissionOnce(t *testing.T) {
 	}
 }
 
-func TestAUserCodeIsReadTheWayACreatorTypesIt(t *testing.T) {
+func TestUserCodeReadAsTyped(t *testing.T) {
 	t.Parallel()
 	code, err := newCode(codeLength)
 	if err != nil {
@@ -67,7 +61,7 @@ func TestAUserCodeIsReadTheWayACreatorTypesIt(t *testing.T) {
 	}
 }
 
-func TestOpaqueInputsAreRejectedBeforeDecodingUnboundedText(t *testing.T) {
+func TestOversizedCodeRefused(t *testing.T) {
 	t.Parallel()
 	code, _, err := newOpaqueCode()
 	if err != nil {
@@ -79,47 +73,9 @@ func TestOpaqueInputsAreRejectedBeforeDecodingUnboundedText(t *testing.T) {
 	if _, ok := opaqueCodeHash(code + strings.Repeat("A", 1000)); ok {
 		t.Fatal("an oversized opaque code was accepted")
 	}
-
-	token, _, _, err := newCredential(refreshTokenType)
-	if err != nil {
-		t.Fatalf("new credential: %v", err)
-	}
-	if _, ok := credentialHash(token+strings.Repeat("A", 1000), refreshTokenType); ok {
-		t.Fatal("an oversized credential was accepted")
-	}
 }
 
-func TestCredentialsHaveSeparateTypesAndRejectMalformedValues(t *testing.T) {
-	t.Parallel()
-	for _, secretType := range []string{accessTokenType, refreshTokenType} {
-		token, prefix, hash, err := newCredential(secretType)
-		if err != nil {
-			t.Fatalf("new %s credential: %v", secretType, err)
-		}
-		if !strings.HasPrefix(token, secretType+"."+prefix+".") {
-			t.Errorf("token %q does not carry type and prefix", token)
-		}
-		got, ok := credentialHash(token, secretType)
-		if !ok || string(got) != string(hash) {
-			t.Error("a fresh credential does not hash to what was stored")
-		}
-		other := accessTokenType
-		if secretType == accessTokenType {
-			other = refreshTokenType
-		}
-		if _, ok := credentialHash(token, other); ok {
-			t.Errorf("%s credential was accepted as %s", secretType, other)
-		}
-	}
-
-	for _, malformed := range []string{"", "no-dot", "ia1.SHORT.abc", "ia1.BAD-CODE.not-base64"} {
-		if _, ok := credentialHash(malformed, accessTokenType); ok {
-			t.Errorf("credentialHash(%q) accepted a malformed value", malformed)
-		}
-	}
-}
-
-func TestAuthorizationAcceptsOnlyExactLoopbackCallbacksAndS256(t *testing.T) {
+func TestCallbackMustBeLocal(t *testing.T) {
 	t.Parallel()
 	verifier := strings.Repeat("v", 64)
 	digest := sha256.Sum256([]byte(verifier))
@@ -155,6 +111,7 @@ func TestAuthorizationAcceptsOnlyExactLoopbackCallbacksAndS256(t *testing.T) {
 		"http://[0:0:0:0:0:0:0:1]:49152/link/callback",
 		"http://192.168.1.4:49152/link/callback",
 		"https://127.0.0.1:49152/link/callback",
+		"https://client.example/callback",
 		"http://127.0.0.1/link/callback",
 		"http://127.0.0.1:49152/link/callback?code=old",
 		"http://user@127.0.0.1:49152/link/callback",
@@ -165,47 +122,6 @@ func TestAuthorizationAcceptsOnlyExactLoopbackCallbacksAndS256(t *testing.T) {
 		if _, err := validateAuthorization(candidate); !errors.Is(err, ErrInvalidRedirect) {
 			t.Errorf("callback %q error = %v, want refusal", callback, err)
 		}
-	}
-}
-
-func TestAConnectedAppIsRefusedAPermissionItWasNotGranted(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	pool := testdb.Connect(t)
-	service := NewApps(
-		pool,
-		"http://localhost:3000",
-		[]byte("01234567890123456789012345678901"),
-		limit.NewService(pool, []byte("synthetic key")),
-	)
-	creator := insertCreator(t, pool)
-
-	started, err := service.Start(ctx, "127.0.0.1", testStart(PermissionReceiveWorks))
-	if err != nil {
-		t.Fatalf("start: %v", err)
-	}
-	pending, err := service.Pending(ctx, creator, started.UserCode)
-	if err != nil {
-		t.Fatalf("review: %v", err)
-	}
-	if _, err := service.Approve(ctx, creator, started.UserCode, pending.ApprovalToken, []Permission{PermissionReceiveWorks}, nil); err != nil {
-		t.Fatalf("approve: %v", err)
-	}
-	credentials, connected, err := service.Poll(ctx, "127.0.0.1", started.DeviceCode)
-	if err != nil || !connected {
-		t.Fatalf("poll: %v, connected %v", err, connected)
-	}
-
-	if _, err := service.Authenticate(ctx, credentials.AccessToken, PermissionReceiveWorks); err != nil {
-		t.Errorf("granted permission refused: %v", err)
-	}
-	if _, err := service.Authenticate(ctx, credentials.AccessToken, PermissionSyncLibrary); !errors.Is(
-		err, ErrMissingPermission,
-	) {
-		t.Errorf("ungranted permission error = %v, want a refusal", err)
-	}
-	if _, err := service.Authenticate(ctx, credentials.AccessToken, ""); err != nil {
-		t.Errorf("an endpoint needing no permission refused a live credential: %v", err)
 	}
 }
 
@@ -222,16 +138,4 @@ func testStart(permissions ...Permission) StartInput {
 		AppName: "Paper Lantern", Name: "studio workstation",
 		Capabilities: testCapabilities(), Permissions: permissions,
 	}
-}
-
-func insertCreator(t *testing.T, pool *pgxpool.Pool) uuid.UUID {
-	t.Helper()
-	id := uuid.New()
-	if _, err := pool.Exec(context.Background(),
-		`insert into users (id, username, email, email_source, email_verified_at)
-		 values ($1, 'connect.creator', 'creator@example.com', 'creator', now())`,
-		id); err != nil {
-		t.Fatalf("create creator: %v", err)
-	}
-	return id
 }

@@ -50,7 +50,7 @@ func (r *fakeRunner) run(_ context.Context, name string, args, _ []string) error
 	return nil
 }
 
-func TestTakeBackupKeepsDeletionLockedThroughDumpAndBlobCopy(t *testing.T) {
+func TestBackupHoldsDeletionLock(t *testing.T) {
 	t.Parallel()
 	uploadsDir := t.TempDir()
 	if err := os.Mkdir(filepath.Join(uploadsDir, "blobs"), 0o700); err != nil {
@@ -87,7 +87,7 @@ func TestTakeBackupKeepsDeletionLockedThroughDumpAndBlobCopy(t *testing.T) {
 	}
 }
 
-func TestTakeBackupReleasesLockAfterDumpFailure(t *testing.T) {
+func TestFailedBackupReleasesLock(t *testing.T) {
 	t.Parallel()
 	uploadsDir := t.TempDir()
 	if err := os.Mkdir(filepath.Join(uploadsDir, "blobs"), 0o700); err != nil {
@@ -109,7 +109,7 @@ func TestTakeBackupReleasesLockAfterDumpFailure(t *testing.T) {
 	}
 }
 
-func TestLoadSettingsUsesThirtyDayRetention(t *testing.T) {
+func TestBackupsKeptThirtyDays(t *testing.T) {
 	t.Parallel()
 	values := map[string]string{
 		"DATABASE_URL":         "postgres://db/illarin",
@@ -132,7 +132,7 @@ func TestLoadSettingsUsesThirtyDayRetention(t *testing.T) {
 	}
 }
 
-func TestPostgresLockBlocksBlobDeletionLock(t *testing.T) {
+func TestBackupLockBlocksBlobDeletion(t *testing.T) {
 	t.Parallel()
 	databaseURL := os.Getenv("TEST_DATABASE_URL")
 	if databaseURL == "" {

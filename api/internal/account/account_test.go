@@ -16,7 +16,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestSignUpStartsAnUnverifiedSessionAndSendsAVerificationLink(t *testing.T) {
+func TestSignUpSendsVerificationLink(t *testing.T) {
 	t.Parallel()
 	outbox := &apitest.VerificationOutbox{}
 	r := harness.NewRouterWithSender(t, 1<<20, api.DefaultDeadlines(), outbox)
@@ -71,7 +71,7 @@ func TestSignUpStartsAnUnverifiedSessionAndSendsAVerificationLink(t *testing.T) 
 	}
 }
 
-func TestAccountEntryPointsLimitRepeatedAttemptsFromOneSource(t *testing.T) {
+func TestRepeatedSignInAttemptsLimited(t *testing.T) {
 	t.Parallel()
 	r := harness.NewRouter(t)
 	tests := []struct {
@@ -111,7 +111,7 @@ func accountAttempt(t *testing.T, r http.Handler, path, remoteAddress string) *h
 	return apitest.Send(t, r, apitest.BrowserMutation(request))
 }
 
-func TestSignUpAcceptsOnlyTheHandleVocabulary(t *testing.T) {
+func TestSignUpRefusesBadHandles(t *testing.T) {
 	t.Parallel()
 	r := harness.NewRouter(t)
 	invalid := []string{
@@ -139,7 +139,7 @@ func TestSignUpAcceptsOnlyTheHandleVocabulary(t *testing.T) {
 	}
 }
 
-func TestTheFirstAccountToVerifyAnAddressClaimsIt(t *testing.T) {
+func TestFirstToVerifyClaimsEmail(t *testing.T) {
 	t.Parallel()
 	outbox := &apitest.VerificationOutbox{}
 	r := harness.NewRouterWithSender(t, 1<<20, api.DefaultDeadlines(), outbox)
@@ -186,7 +186,7 @@ func TestTheFirstAccountToVerifyAnAddressClaimsIt(t *testing.T) {
 	}
 }
 
-func TestConcurrentVerificationProducesOneWinnerWithoutDeadlock(t *testing.T) {
+func TestConcurrentVerifyHasOneWinner(t *testing.T) {
 	t.Parallel()
 	outbox := &apitest.VerificationOutbox{}
 	r, pool := harness.NewRouterWithSenderAndPool(t, 1<<20, api.DefaultDeadlines(), outbox)
@@ -267,7 +267,7 @@ func TestConcurrentVerificationProducesOneWinnerWithoutDeadlock(t *testing.T) {
 	}
 }
 
-func TestAnUnverifiedAccountCanSignOutAndBackIn(t *testing.T) {
+func TestSignOutAndBackIn(t *testing.T) {
 	t.Parallel()
 	r := harness.NewRouter(t)
 	session := apitest.SignUp(t, r, "Return.Reader@example.com", "return.reader")
@@ -306,7 +306,7 @@ func TestAnUnverifiedAccountCanSignOutAndBackIn(t *testing.T) {
 	}
 }
 
-func TestRenamingAHandleRetiresTheOldProfileWithoutARedirect(t *testing.T) {
+func TestOldHandleIsRetired(t *testing.T) {
 	t.Parallel()
 	outbox := &apitest.VerificationOutbox{}
 	r := harness.NewRouterWithSender(t, 1<<20, api.DefaultDeadlines(), outbox)
@@ -358,7 +358,7 @@ func TestRenamingAHandleRetiresTheOldProfileWithoutARedirect(t *testing.T) {
 	}
 }
 
-func TestOnlyAVerifiedAccountCanUpload(t *testing.T) {
+func TestUploadNeedsVerifiedAccount(t *testing.T) {
 	t.Parallel()
 	outbox := &apitest.VerificationOutbox{}
 	r, _, handlers := harness.NewRouterWithSenderPoolAndServices(
@@ -412,7 +412,7 @@ func TestOnlyAVerifiedAccountCanUpload(t *testing.T) {
 	}
 }
 
-func TestAnUnverifiedAccountCanCorrectItsEmail(t *testing.T) {
+func TestUnverifiedEmailCanBeCorrected(t *testing.T) {
 	t.Parallel()
 	outbox := &apitest.VerificationOutbox{}
 	r := harness.NewRouterWithSender(t, 1<<20, api.DefaultDeadlines(), outbox)

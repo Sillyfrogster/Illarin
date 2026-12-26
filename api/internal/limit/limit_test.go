@@ -15,7 +15,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestAnAccountThatKeepsGoingOverALimitWaitsLongerAndShowsUpForStaff(t *testing.T) {
+func TestRepeatedLimitHitsWaitLonger(t *testing.T) {
 	t.Parallel()
 	outbox := &apitest.VerificationOutbox{}
 	router, pool := full.Harness.NewRouterWithSenderAndPool(t, 1<<20, api.DefaultDeadlines(), outbox)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -237,7 +238,7 @@ func (s blogStack) illarinDraft(t *testing.T, session *http.Cookie, title string
 	))
 }
 
-func TestAnAdminWritesAndPublishesTheFirstPost(t *testing.T) {
+func TestAdminPublishesPost(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
@@ -281,43 +282,42 @@ func TestAnAdminWritesAndPublishesTheFirstPost(t *testing.T) {
 	}
 }
 
-func TestOneContributorNeverReachesAnothersPost(t *testing.T) {
+func TestWritersReachOnlyTheirPosts(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
-	first := stack.contributor(t, "first@example.com", "first.dev")
-	announcement := stack.categoryBySlug(t, "announcement")
-	second := stack.contributor(t, "second@example.com", "second.dev").session
+	owner := stack.contributor(t, "first@example.com", "first.dev").session
+	other := stack.contributor(t, "second@example.com", "second.dev").session
+	draft := stack.illarinDraft(t, owner, "First post")
+	written := stack.saved(t, owner, draft.ID, finished(draft, nil))
+	kept := stack.checkpointed(t, owner, draft.ID, written.Version)
 
-	draft := stack.started(t, first.session, fmt.Sprintf(
-		`{"categoryId":%q,"title":"First post"}`, announcement.ID,
-	))
-
-	reading := apitest.Send(t, stack.router, apitest.Authorized(
-		httptest.NewRequest(http.MethodGet, "/v1/blog/posts/"+draft.ID, nil), second,
-	))
-	if reading.Code != http.StatusForbidden {
-		t.Errorf("another contributor read the post: %d", reading.Code)
+	path := "/v1/blog/posts/" + draft.ID
+	for name, response := range map[string]*httptest.ResponseRecorder{
+		"read":            stack.readPost(t, other, draft.ID),
+		"read revisions":  apitest.Send(t, stack.router, apitest.Authorized(httptest.NewRequest(http.MethodGet, path+"/revisions", nil), other)),
+		"read history":    apitest.Send(t, stack.router, apitest.Authorized(httptest.NewRequest(http.MethodGet, path+"/history", nil), other)),
+		"save":            stack.save(t, other, draft.ID, finished(written, nil)),
+		"publish":         stack.publishAt(t, other, draft.ID, written.Version),
+		"checkpoint":      stack.checkpoint(t, other, draft.ID, written.Version),
+		"restore":         stack.restore(t, other, draft.ID, kept.ID, written.Version),
+		"upload pictures": stack.upload(t, other, draft.ID, "body", apitest.PNG(t, 200, 200)),
+	} {
+		if response.Code != http.StatusForbidden {
+			t.Errorf("another writer could %s: %d", name, response.Code)
+		}
+		if strings.Contains(response.Body.String(), "first.dev") {
+			t.Errorf("%s named the other writer: %s", name, response.Body.String())
+		}
 	}
-	if code := stack.save(t, second, draft.ID, finished(draft, nil)).Code; code != http.StatusForbidden {
-		t.Errorf("another contributor saved the post: %d", code)
+	if listed := stack.listing(t, other, false); len(listed) != 0 {
+		t.Errorf("another writer sees %d posts", len(listed))
 	}
-	if code := stack.publish(t, second, draft.ID).Code; code != http.StatusForbidden {
-		t.Errorf("another contributor published the post: %d", code)
-	}
-
-	listed := apitest.Send(t, stack.router, apitest.Authorized(
-		httptest.NewRequest(http.MethodGet, "/v1/blog/posts", nil), second,
-	))
-	var mine postList
-	if err := json.Unmarshal(listed.Body.Bytes(), &mine); err != nil {
-		t.Fatalf("decode posts: %v", err)
-	}
-	if len(mine.Posts) != 0 {
-		t.Errorf("another contributor sees %d posts", len(mine.Posts))
+	if len(stack.revisions(t, stack.admin, draft.ID)) != 1 {
+		t.Error("an admin could not read the revisions of a writer's post")
 	}
 }
 
-func TestAModeratorAndAnOrdinaryAccountReachNoPostAtAll(t *testing.T) {
+func TestOthersReachNoPosts(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	writer := stack.contributor(t, "writer@example.com", "writer.dev")
@@ -347,7 +347,7 @@ func TestAModeratorAndAnOrdinaryAccountReachNoPostAtAll(t *testing.T) {
 	}
 }
 
-func TestAStaleSaveIsRefusedAndLeavesTheNewerDraftedChanges(t *testing.T) {
+func TestStaleSaveRefused(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
@@ -385,7 +385,7 @@ func TestAStaleSaveIsRefusedAndLeavesTheNewerDraftedChanges(t *testing.T) {
 	}
 }
 
-func TestAPublishedRevisionIsTheOneReadersGetUntilItIsPublishedAgain(t *testing.T) {
+func TestEditsHiddenUntilPublished(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
@@ -425,36 +425,7 @@ func TestAPublishedRevisionIsTheOneReadersGetUntilItIsPublishedAgain(t *testing.
 	}
 }
 
-func TestSwitchingAWriterOffEndsPostAccessAndLeavesThePublishedPost(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	writer := stack.contributor(t, "writer@example.com", "writer.dev")
-	announcement := stack.categoryBySlug(t, "announcement")
-	draft := stack.started(t, writer.session, fmt.Sprintf(
-		`{"categoryId":%q,"title":"Still readable"}`, announcement.ID,
-	))
-	stack.saved(t, writer.session, draft.ID, finished(draft, nil))
-	stack.published(t, writer.session, draft.ID)
-
-	revoke := apitest.Send(t, stack.router, apitest.Authorized(jsonRequest(t,
-		http.MethodDelete, "/v1/blog/writers/"+writer.writer.AccountID, "",
-	), stack.admin))
-	if revoke.Code != http.StatusNoContent {
-		t.Fatalf("revoke status = %d: %s", revoke.Code, revoke.Body.String())
-	}
-
-	response := apitest.Send(t, stack.router, apitest.Authorized(
-		httptest.NewRequest(http.MethodGet, "/v1/blog/posts/"+draft.ID, nil), writer.session,
-	))
-	if response.Code != http.StatusForbidden {
-		t.Errorf("a former writer still reads the post: %d", response.Code)
-	}
-	if found := stack.reader(t, draft.Slug); found.Title != "Still readable" {
-		t.Errorf("the switch changed the public post: %q", found.Title)
-	}
-}
-
-func TestAPostKeepsItsMarkdownExactlyAsItWasWritten(t *testing.T) {
+func TestMarkdownKeptExactly(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")

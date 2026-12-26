@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
@@ -41,7 +40,7 @@ func (s blogStack) postsOf(t *testing.T, who contributor) []blogPost {
 	return listed.Posts
 }
 
-func TestSavingDraftedChangesIsNeverAPublicTransition(t *testing.T) {
+func TestSavingNeverPublishes(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	writer := stack.contributor(t, "writer@example.com", "publication.writer")
@@ -76,39 +75,5 @@ func TestSavingDraftedChangesIsNeverAPublicTransition(t *testing.T) {
 	}
 	if reading := stack.read(t, draft.Slug); reading.Code != http.StatusNotFound {
 		t.Fatalf("a saved draft answered readers with %d", reading.Code)
-	}
-}
-
-func TestAWriterReachesOnlyTheirOwnPosts(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	mine := stack.contributor(t, "writer@example.com", "publication.writer")
-	theirs := stack.contributor(t, "another@example.com", "publication.another")
-	announcement := stack.categoryBySlug(t, "announcement")
-
-	stack.startedBy(t, mine, fmt.Sprintf(
-		`{"categoryId":%q,"title":"Mine alone"}`, announcement.ID,
-	))
-	hidden := stack.started(t, theirs.session, fmt.Sprintf(
-		`{"categoryId":%q,"title":"Theirs alone"}`, announcement.ID,
-	))
-
-	listed := stack.postsOf(t, mine)
-	if len(listed) != 1 || listed[0].Title != "Mine alone" {
-		t.Fatalf("a contributor listed %d posts: %+v", len(listed), listed)
-	}
-	for _, address := range []string{
-		"/v1/blog/posts/" + hidden.ID,
-		"/v1/blog/posts/" + hidden.ID + "/revisions",
-		"/v1/blog/posts/" + hidden.ID + "/history",
-	} {
-		response := stack.sent(t, mine, httptest.NewRequest(http.MethodGet, address, nil))
-		if response.Code != http.StatusForbidden {
-			t.Errorf("%s answered %d to another contributor: %s",
-				address, response.Code, response.Body.String())
-		}
-		if strings.Contains(response.Body.String(), "publication.another") {
-			t.Errorf("%s named the other contributor: %s", address, response.Body.String())
-		}
 	}
 }

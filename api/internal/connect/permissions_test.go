@@ -31,7 +31,7 @@ func setPermissions(t *testing.T, r *gin.Engine, session *http.Cookie, appID str
 	))
 }
 
-func TestOnlyTheOwnersChoiceGrantsPermissions(t *testing.T) {
+func TestOwnerChoosesPermissions(t *testing.T) {
 	t.Parallel()
 	r, session, _ := harness.NewConnectRouter(t)
 
@@ -69,7 +69,7 @@ func TestOnlyTheOwnersChoiceGrantsPermissions(t *testing.T) {
 	}
 }
 
-func TestAChangedPermissionEndsIssuedAccessTokensAndSurvivesRefresh(t *testing.T) {
+func TestPermissionChangeEndsTokens(t *testing.T) {
 	t.Parallel()
 	r, session, pool := harness.NewConnectRouter(t)
 	app := apitest.ConnectApp(t, r, session, "Paper Lantern", "desk", bothPermissions)

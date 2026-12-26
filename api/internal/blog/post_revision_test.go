@@ -145,7 +145,7 @@ func taken(done []postAction) []string {
 	return names
 }
 
-func TestACheckpointKeepsTheEditionAndPublishesNothing(t *testing.T) {
+func TestCheckpointPublishesNothing(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "keeper@example.com", "illarin.keeper")
@@ -172,7 +172,7 @@ func TestACheckpointKeepsTheEditionAndPublishesNothing(t *testing.T) {
 	}
 }
 
-func TestRestoringAnEditionCopiesItForwardAndLeavesHistoryAlone(t *testing.T) {
+func TestRestoringRevisionKeepsHistory(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "restore@example.com", "illarin.restore")
@@ -215,7 +215,7 @@ func TestRestoringAnEditionCopiesItForwardAndLeavesHistoryAlone(t *testing.T) {
 	}
 }
 
-func TestStaleCheckpointRestoreAndPublishChangeNothing(t *testing.T) {
+func TestStaleRevisionActionsRefused(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "stale@example.com", "illarin.stale")
@@ -252,46 +252,7 @@ func TestStaleCheckpointRestoreAndPublishChangeNothing(t *testing.T) {
 	}
 }
 
-func TestOneContributorNeverReachesAnothersEditions(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	mine := stack.contributor(t, "mine@example.com", "mine.dev")
-	announcement := stack.categoryBySlug(t, "announcement")
-	theirs := stack.contributor(t, "theirs@example.com", "theirs.dev").session
-
-	draft := stack.started(t, mine.session, fmt.Sprintf(
-		`{"categoryId":%q,"title":"Mine alone"}`, announcement.ID,
-	))
-	written := stack.saved(t, mine.session, draft.ID, finished(draft, nil))
-	kept := stack.checkpointed(t, mine.session, draft.ID, written.Version)
-
-	listing := apitest.Send(t, stack.router, apitest.Authorized(httptest.NewRequest(
-		http.MethodGet, "/v1/blog/posts/"+draft.ID+"/revisions", nil,
-	), theirs))
-	if listing.Code != http.StatusForbidden {
-		t.Errorf("another contributor listed the editions: %d", listing.Code)
-	}
-	reading := apitest.Send(t, stack.router, apitest.Authorized(httptest.NewRequest(
-		http.MethodGet, "/v1/blog/posts/"+draft.ID+"/history", nil,
-	), theirs))
-	if reading.Code != http.StatusForbidden {
-		t.Errorf("another contributor read the history: %d", reading.Code)
-	}
-	if code := stack.checkpoint(t, theirs, draft.ID, written.Version).Code; code != http.StatusForbidden {
-		t.Errorf("another contributor checkpointed the post: %d", code)
-	}
-	code := stack.restore(t, theirs, draft.ID, kept.ID, written.Version).Code
-	if code != http.StatusForbidden {
-		t.Errorf("another contributor restored an edition: %d", code)
-	}
-
-	admin := stack.siteAdmin(t, "over@example.com", "illarin.over")
-	if len(stack.revisions(t, admin, draft.ID)) != 1 {
-		t.Error("an admin could not read the editions of a contributor's post")
-	}
-}
-
-func TestAnEditionOfAnotherPostIsNotRestorable(t *testing.T) {
+func TestAnothersRevisionNotRestorable(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "elsewhere@example.com", "illarin.elsewhere")
@@ -311,24 +272,7 @@ func TestAnEditionOfAnotherPostIsNotRestorable(t *testing.T) {
 	}
 }
 
-func TestACheckpointedPictureStaysBehindItsSignature(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	session := stack.siteAdmin(t, "signed@example.com", "illarin.signed")
-	draft := stack.illarinDraft(t, session, "A draft with a picture in it")
-	picture := stack.uploaded(t, session, draft.ID, "body", apitest.PNG(t, 800, 400))
-	written := stack.saved(t, session, draft.ID, finished(draft, map[string]any{
-		"body": bodyWithPicture(picture.ID, "A picture nobody has seen"),
-	}))
-	stack.checkpointed(t, session, draft.ID, written.Version)
-
-	plain := strings.SplitN(picture.URL, "?", 2)[0]
-	if answered := stack.fetch(t, plain); answered.Code != http.StatusNotFound {
-		t.Errorf("a checkpointed picture answers %d without a signature", answered.Code)
-	}
-}
-
-func TestRestoringBringsBackThePicturesTheEditionUsed(t *testing.T) {
+func TestRestoredRevisionHasItsPictures(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "pictured@example.com", "illarin.pictured")
@@ -338,6 +282,10 @@ func TestRestoringBringsBackThePicturesTheEditionUsed(t *testing.T) {
 		"body": bodyWithPicture(picture.ID, "The workspace as it stood"),
 	}))
 	kept := stack.checkpointed(t, session, draft.ID, written.Version)
+	plain := strings.SplitN(picture.URL, "?", 2)[0]
+	if answered := stack.fetch(t, plain); answered.Code != http.StatusNotFound {
+		t.Errorf("a checkpointed picture answers %d without a signature", answered.Code)
+	}
 
 	bare := stack.saved(t, session, draft.ID, finished(written, map[string]any{
 		"version": written.Version,

@@ -81,7 +81,7 @@ func titlesOf(found postArchive) []string {
 	return titles
 }
 
-func TestTheArchiveHoldsOnlyPostsAReaderCanAlreadyOpen(t *testing.T) {
+func TestArchiveListsOnlyPublicPosts(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")

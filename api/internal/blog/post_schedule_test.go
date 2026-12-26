@@ -87,7 +87,7 @@ func (s blogStack) scheduledDraft(
 	return s.scheduled(t, session, written.ID, written.Version, due), due
 }
 
-func TestASchedulePublishesTheEditionItNamedAndNotALaterOne(t *testing.T) {
+func TestSchedulePublishesChosenRevision(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
@@ -131,7 +131,7 @@ func TestASchedulePublishesTheEditionItNamedAndNotALaterOne(t *testing.T) {
 	}
 }
 
-func TestCancellingAScheduleStopsItAndAskingTwiceIsHarmless(t *testing.T) {
+func TestCancelledScheduleNeverPublishes(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
@@ -164,7 +164,7 @@ func TestCancellingAScheduleStopsItAndAskingTwiceIsHarmless(t *testing.T) {
 	}
 }
 
-func TestAFormerWriterCannotPublishThroughAScheduleTheyLeftBehind(t *testing.T) {
+func TestFormerWritersScheduleStops(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	writer := stack.contributor(t, "writer@example.com", "writer.dev")
@@ -195,7 +195,7 @@ func TestAFormerWriterCannotPublishThroughAScheduleTheyLeftBehind(t *testing.T) 
 	}
 }
 
-func TestAnInterruptedWorkerLeavesTheEditionRecoverableAndNotHalfPublic(t *testing.T) {
+func TestInterruptedScheduleRecovers(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
@@ -224,7 +224,7 @@ func TestAnInterruptedWorkerLeavesTheEditionRecoverableAndNotHalfPublic(t *testi
 	}
 }
 
-func TestAScheduledEditionKeepsItsPicturesAfterTheDraftedChangesDropsThem(t *testing.T) {
+func TestScheduledPostKeepsItsPictures(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")

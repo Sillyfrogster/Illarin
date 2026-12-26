@@ -39,7 +39,7 @@ func (s blogStack) hearsOfPosts(t *testing.T, session *http.Cookie) []string {
 	return titles
 }
 
-func TestAPostReachesTheBellOnlyWhenItsWriterChoosesAndOnlyThoseWhoWantIt(t *testing.T) {
+func TestPostReachesBellOnlyIfChosen(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	author := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
@@ -83,7 +83,7 @@ func TestAPostReachesTheBellOnlyWhenItsWriterChoosesAndOnlyThoseWhoWantIt(t *tes
 	}
 }
 
-func TestADraftIsSavedWithoutATitleButNotPublished(t *testing.T) {
+func TestPublishingNeedsTitle(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	author := stack.siteAdmin(t, "editor@example.com", "illarin.editor")

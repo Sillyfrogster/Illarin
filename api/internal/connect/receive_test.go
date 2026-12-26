@@ -7,7 +7,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 )
 
-func TestAnAppCanRequestAWorkOnlyForItselfWithReceivePermission(t *testing.T) {
+func TestAppRequestsOnlyForItself(t *testing.T) {
 	t.Parallel()
 	router, session, _ := harness.NewConnectRouter(t)
 	app := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{"work:receive"})

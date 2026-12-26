@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-func TestAccountEmailHasEscapedHTMLAndPlainText(t *testing.T) {
+func TestAccountEmailEscapesLinks(t *testing.T) {
 	link := `https://illarin.test/verify?token=one&next="<script>`
 	message, err := verificationEmail(link)
 	if err != nil {

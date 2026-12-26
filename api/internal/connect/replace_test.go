@@ -28,7 +28,7 @@ func linkReplacing(t *testing.T, r *gin.Engine, session *http.Cookie, replaces s
 	return *polled.ConnectedApp
 }
 
-func TestALinkThatReplacesAnotherKeepsItsWaitingWorksAndLibrary(t *testing.T) {
+func TestReplacedLinkKeepsItsWorks(t *testing.T) {
 	t.Parallel()
 	router, session, pool := harness.NewConnectRouter(t)
 	old := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk",
@@ -54,7 +54,7 @@ func TestALinkThatReplacesAnotherKeepsItsWaitingWorksAndLibrary(t *testing.T) {
 	}
 }
 
-func TestALinkCannotReplaceAnotherAccountsApp(t *testing.T) {
+func TestCannotReplaceAnothersApp(t *testing.T) {
 	t.Parallel()
 	router, session, pool := harness.NewConnectRouter(t)
 	other := apitest.AddVerifiedUser(t, router, pool, "other@example.com", "other.reader")

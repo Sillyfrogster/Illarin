@@ -30,7 +30,7 @@ func installedAppVersions(t *testing.T, r http.Handler, workID string) []string 
 	return apitest.ReadExtensionPage(t, r, nil, workID).InstalledAppVersions
 }
 
-func TestAnExtensionPageListsAnAppVersionOnlyOnceFiveInstallationsReportIt(t *testing.T) {
+func TestAppVersionShownAfterFiveReports(t *testing.T) {
 	t.Parallel()
 	r, session, works, _ := harness.NewExtensionRouter(t)
 	workID := publishedSpindleExtension(t, r, session, works)

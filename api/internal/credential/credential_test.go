@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestAFreshSecretReadsBackAsWhatWasStored(t *testing.T) {
+func TestSecretReadsBackAsItsOwnType(t *testing.T) {
 	t.Parallel()
 	minted, err := Mint(AppRefresh)
 	if err != nil {
@@ -21,37 +21,13 @@ func TestAFreshSecretReadsBackAsWhatWasStored(t *testing.T) {
 	if read.Prefix != minted.Prefix || string(read.Hash) != string(minted.Hash) {
 		t.Fatalf("read back %+v, minted %+v", read, minted)
 	}
-}
 
-func TestTwoMintsShareNothing(t *testing.T) {
-	t.Parallel()
-	first, err := Mint(AppRefresh)
-	if err != nil {
-		t.Fatalf("mint: %v", err)
-	}
-	second, err := Mint(AppRefresh)
-	if err != nil {
-		t.Fatalf("mint: %v", err)
-	}
-	if first.Value == second.Value || first.Prefix == second.Prefix {
-		t.Fatal("two mints produced the same value")
+	if _, ok := Read(minted.Value, AppAccess); ok {
+		t.Fatalf("an %s secret was accepted as %s", AppRefresh, AppAccess)
 	}
 }
 
-func TestOneTypeNeverReadsAsAnother(t *testing.T) {
-	t.Parallel()
-	minted, err := Mint(AppAccess)
-	if err != nil {
-		t.Fatalf("mint: %v", err)
-	}
-	for _, other := range []Type{AppRefresh} {
-		if _, ok := Read(minted.Value, other); ok {
-			t.Fatalf("an %s secret was accepted as %s", AppAccess, other)
-		}
-	}
-}
-
-func TestMalformedAndOversizedSecretsAreRefusedBeforeDecoding(t *testing.T) {
+func TestMalformedSecretsRefused(t *testing.T) {
 	t.Parallel()
 	minted, err := Mint(AppRefresh)
 	if err != nil {

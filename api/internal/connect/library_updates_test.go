@@ -8,7 +8,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 )
 
-func TestLibrarySyncCarriesTheLatestPublishedVersionAndNotes(t *testing.T) {
+func TestLibrarySyncHasLatestVersion(t *testing.T) {
 	t.Parallel()
 	router, session, _ := harness.NewConnectRouter(t)
 	app := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{"library:sync"})
@@ -53,7 +53,7 @@ func TestLibrarySyncCarriesTheLatestPublishedVersionAndNotes(t *testing.T) {
 	}
 }
 
-func TestLibrarySyncHidesWorksTheReaderCanNoLongerOpen(t *testing.T) {
+func TestLibrarySyncHidesUnavailableWorks(t *testing.T) {
 	for _, state := range []string{"taken down", "deleted", "draft"} {
 		t.Run(state, func(t *testing.T) {
 			t.Parallel()
@@ -92,7 +92,7 @@ func TestLibrarySyncHidesWorksTheReaderCanNoLongerOpen(t *testing.T) {
 	}
 }
 
-func TestLibrarySyncReturnsOnlyThisInstallationsRemainingWorks(t *testing.T) {
+func TestLibrarySyncIsPerApp(t *testing.T) {
 	t.Parallel()
 	router, session, _ := harness.NewConnectRouter(t)
 	app := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{"library:sync"})

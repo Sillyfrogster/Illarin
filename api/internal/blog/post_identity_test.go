@@ -42,7 +42,7 @@ func (s blogStack) livePost(t *testing.T, session *http.Cookie, title string) bl
 	return s.published(t, session, draft.ID)
 }
 
-func TestOnlyAnAdminCorrectsAnAddressAndOnlyOnceItIsPublished(t *testing.T) {
+func TestOnlyAdminChangesPostAddress(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	writer := stack.contributor(t, "writer@example.com", "writer.dev")

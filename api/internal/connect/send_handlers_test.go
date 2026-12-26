@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
+	"github.com/Sillyfrogster/Illarin/api/internal/connect"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -20,12 +21,20 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func TestSendingAWorkReleasesItInTheFormatTheConnectedAppAccepts(t *testing.T) {
-	t.Parallel()
-	router, session, pool := harness.NewConnectRouter(t)
+func sendingApp(
+	t *testing.T, settings connect.Settings,
+) (*gin.Engine, *http.Cookie, *pgxpool.Pool, apitest.AppCredentials, string) {
+	t.Helper()
+	router, session, pool := harness.NewConnectRouterWith(t, settings)
 	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{apitest.ReceivePermission})
 	apitest.DeclareFormats(t, router, credentials.AccessToken, []string{"test_opaque"})
 	workID := apitest.PublishedCharacter(t, router, session)
+	return router, session, pool, credentials, workID
+}
+
+func TestSendArrivesInAcceptedFormat(t *testing.T) {
+	t.Parallel()
+	router, session, pool, credentials, workID := sendingApp(t, apitest.SendSettings())
 
 	queued := apitest.SendToApp(t, router, session, workID, credentials.ConnectedApp.ID)
 	if queued.Code != http.StatusAccepted {
@@ -34,6 +43,10 @@ func TestSendingAWorkReleasesItInTheFormatTheConnectedAppAccepts(t *testing.T) {
 	waiting := apitest.DecodeResponse[apitest.QueuedSend](t, queued)
 	if waiting.State != "queued" || waiting.WorkID != workID {
 		t.Fatalf("queued send = %+v, want a queued send for the work", waiting)
+	}
+	again := apitest.DecodeResponse[apitest.QueuedSend](t, apitest.SendToApp(t, router, session, workID, credentials.ConnectedApp.ID))
+	if again.ID != waiting.ID {
+		t.Fatalf("sending twice made two sends, %s and %s", waiting.ID, again.ID)
 	}
 
 	rec := apitest.Collect(t, router, credentials.AccessToken, nil)
@@ -72,7 +85,7 @@ func TestSendingAWorkReleasesItInTheFormatTheConnectedAppAccepts(t *testing.T) {
 	}
 }
 
-func TestQueueingRecordsNoDownloadAndFetchingTheCreatorsOwnFileRecordsOne(t *testing.T) {
+func TestFetchedSendCountsAsDownload(t *testing.T) {
 	t.Parallel()
 	router, session, works, pool := harness.NewVerifiedUploadRouterWithPool(t, format.NewRegistry())
 	workID := apitest.UploadVisibilityTestWork(t, router, session, works, work.VisibilityListed)
@@ -104,12 +117,9 @@ func TestQueueingRecordsNoDownloadAndFetchingTheCreatorsOwnFileRecordsOne(t *tes
 	}
 }
 
-func TestATamperedOrUnsignedSendAddressIsRefused(t *testing.T) {
+func TestSendAddressMustBeSigned(t *testing.T) {
 	t.Parallel()
-	router, session, _ := harness.NewConnectRouter(t)
-	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{apitest.ReceivePermission})
-	apitest.DeclareFormats(t, router, credentials.AccessToken, []string{"test_opaque"})
-	workID := apitest.PublishedCharacter(t, router, session)
+	router, session, _, credentials, workID := sendingApp(t, apitest.SendSettings())
 	apitest.SendToApp(t, router, session, workID, credentials.ConnectedApp.ID)
 	work := apitest.DecodeResponse[apitest.CollectedSends](t, apitest.Collect(t, router, credentials.AccessToken, nil)).Sends[0]
 
@@ -132,12 +142,9 @@ func TestATamperedOrUnsignedSendAddressIsRefused(t *testing.T) {
 	}
 }
 
-func TestAnAcknowledgedSendLeavesTheQueueAndStaysOnRecordAsDelivered(t *testing.T) {
+func TestDeliveredSendLeavesQueue(t *testing.T) {
 	t.Parallel()
-	router, session, _ := harness.NewConnectRouter(t)
-	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{apitest.ReceivePermission})
-	apitest.DeclareFormats(t, router, credentials.AccessToken, []string{"test_opaque"})
-	workID := apitest.PublishedCharacter(t, router, session)
+	router, session, _, credentials, workID := sendingApp(t, apitest.SendSettings())
 	apitest.SendToApp(t, router, session, workID, credentials.ConnectedApp.ID)
 	work := apitest.DecodeResponse[apitest.CollectedSends](t, apitest.Collect(t, router, credentials.AccessToken, nil)).Sends[0]
 
@@ -167,31 +174,9 @@ func TestAnAcknowledgedSendLeavesTheQueueAndStaysOnRecordAsDelivered(t *testing.
 	}
 }
 
-func TestSendingTheSameWorkTwiceQueuesItOnce(t *testing.T) {
+func TestTakenDownWorkNotDelivered(t *testing.T) {
 	t.Parallel()
-	router, session, _ := harness.NewConnectRouter(t)
-	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{apitest.ReceivePermission})
-	apitest.DeclareFormats(t, router, credentials.AccessToken, []string{"test_opaque"})
-	workID := apitest.PublishedCharacter(t, router, session)
-
-	first := apitest.DecodeResponse[apitest.QueuedSend](t, apitest.SendToApp(t, router, session, workID, credentials.ConnectedApp.ID))
-	second := apitest.DecodeResponse[apitest.QueuedSend](t, apitest.SendToApp(t, router, session, workID, credentials.ConnectedApp.ID))
-
-	if first.ID != second.ID {
-		t.Fatalf("two sends made two sends, %s and %s", first.ID, second.ID)
-	}
-	work := apitest.DecodeResponse[apitest.CollectedSends](t, apitest.Collect(t, router, credentials.AccessToken, nil))
-	if len(work.Sends) != 1 {
-		t.Fatalf("released %d sends, want 1", len(work.Sends))
-	}
-}
-
-func TestAnWorkWithdrawnAfterQueueingIsRefusedAtCollection(t *testing.T) {
-	t.Parallel()
-	router, session, pool := harness.NewConnectRouter(t)
-	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{apitest.ReceivePermission})
-	apitest.DeclareFormats(t, router, credentials.AccessToken, []string{"test_opaque"})
-	workID := apitest.PublishedCharacter(t, router, session)
+	router, session, pool, credentials, workID := sendingApp(t, apitest.SendSettings())
 	apitest.SendToApp(t, router, session, workID, credentials.ConnectedApp.ID)
 	if _, err := pool.Exec(context.Background(), `
 		update works work
@@ -219,7 +204,7 @@ func TestAnWorkWithdrawnAfterQueueingIsRefusedAtCollection(t *testing.T) {
 	}
 }
 
-func TestAConnectedAppThatAcceptsNoFormatWeCanWriteIsRefusedAtSend(t *testing.T) {
+func TestSendNeedsAcceptedFormat(t *testing.T) {
 	t.Parallel()
 	router, session, _ := harness.NewConnectRouter(t)
 	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{apitest.ReceivePermission})
@@ -233,24 +218,9 @@ func TestAConnectedAppThatAcceptsNoFormatWeCanWriteIsRefusedAtSend(t *testing.T)
 	}
 }
 
-func TestCollectingNeedsTheReceivePermission(t *testing.T) {
+func TestCannotSendToAnothersApp(t *testing.T) {
 	t.Parallel()
-	router, session, _ := harness.NewConnectRouter(t)
-	credentials := apitest.ConnectApp(t, router, session, "Reader", "desk", []string{"library:sync"})
-
-	rec := apitest.Collect(t, router, credentials.AccessToken, nil)
-
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("collect without the permission status = %d, want 403: %s", rec.Code, rec.Body.String())
-	}
-}
-
-func TestSendingNeedsAConnectedAppOfYourOwnThatCanReceive(t *testing.T) {
-	t.Parallel()
-	router, session, pool := harness.NewConnectRouter(t)
-	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{apitest.ReceivePermission})
-	apitest.DeclareFormats(t, router, credentials.AccessToken, []string{"test_opaque"})
-	workID := apitest.PublishedCharacter(t, router, session)
+	router, _, pool, credentials, workID := sendingApp(t, apitest.SendSettings())
 	stranger := apitest.AddVerifiedUser(t, router, pool, "stranger@example.com", "stranger.creator")
 
 	rec := apitest.SendToApp(t, router, stranger, workID, credentials.ConnectedApp.ID)
@@ -261,7 +231,7 @@ func TestSendingNeedsAConnectedAppOfYourOwnThatCanReceive(t *testing.T) {
 	}
 }
 
-func TestARevokedConnectedAppLosesItsQueueAndMirrorAndAnotherKeepsBoth(t *testing.T) {
+func TestUnlinkingClearsOnlyThatApp(t *testing.T) {
 	t.Parallel()
 	router, session, pool := harness.NewConnectRouter(t)
 	cut := apitest.ConnectApp(t, router, session, "Paper Lantern", "cut", []string{apitest.ReceivePermission, "library:sync"})
@@ -323,7 +293,7 @@ func syncLibrary(
 	return apitest.DecodeResponse[apitest.LibraryResult](t, rec)
 }
 
-func TestASnapshotReplacesTheWholeMirrorForThatConnectedApp(t *testing.T) {
+func TestSnapshotReplacesLibrary(t *testing.T) {
 	t.Parallel()
 	router, session, _ := harness.NewConnectRouter(t)
 	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{"library:sync"})
@@ -345,58 +315,31 @@ func TestASnapshotReplacesTheWholeMirrorForThatConnectedApp(t *testing.T) {
 	if gone.Items[0].InstalledVersion != nil {
 		t.Fatalf("the first work is still installed after a snapshot without it")
 	}
-}
 
-func TestASnapshotMayNotAlsoCarryRemovals(t *testing.T) {
-	t.Parallel()
-	router, session, _ := harness.NewConnectRouter(t)
-	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{"library:sync"})
-	workID := apitest.PublishedCharacter(t, router, session)
-
-	rec := apitest.Send(t, router, apitest.AsApp(t, http.MethodPost, "/v1/library/sync", credentials.AccessToken,
+	refused := apitest.Send(t, router, apitest.AsApp(t, http.MethodPost, "/v1/library/sync", credentials.AccessToken,
 		map[string]any{
 			"snapshot": true,
-			"entries":  []map[string]any{{"workId": workID}},
-			"removed":  []string{workID},
+			"entries":  []map[string]any{{"workId": second}},
+			"removed":  []string{second},
 		}))
-
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("contradictory snapshot status = %d, want 400: %s", rec.Code, rec.Body.String())
+	if refused.Code != http.StatusBadRequest {
+		t.Fatalf("a snapshot with removals = %d, want 400: %s", refused.Code, refused.Body.String())
 	}
 }
 
-func TestALeaseThatRanOutBringsTheSendBack(t *testing.T) {
-	t.Parallel()
-	settings := apitest.SendSettings()
-	settings.Lease = time.Millisecond
-	router, session, _ := harness.NewConnectRouterWith(t, settings)
-	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{apitest.ReceivePermission})
-	apitest.DeclareFormats(t, router, credentials.AccessToken, []string{"test_opaque"})
-	workID := apitest.PublishedCharacter(t, router, session)
-	apitest.SendToApp(t, router, session, workID, credentials.ConnectedApp.ID)
-	first := apitest.DecodeResponse[apitest.CollectedSends](t, apitest.Collect(t, router, credentials.AccessToken, nil))
-
-	time.Sleep(10 * time.Millisecond)
-	second := apitest.DecodeResponse[apitest.CollectedSends](t, apitest.Collect(t, router, credentials.AccessToken, nil))
-
-	if len(second.Sends) != 1 || second.Sends[0].ID != first.Sends[0].ID {
-		t.Fatalf("second collect = %+v, want the same send back", second.Sends)
-	}
-}
-
-func TestASendTakenTooManyTimesWithoutAcknowledgementStops(t *testing.T) {
+func TestUnconfirmedSendRetriesThenStops(t *testing.T) {
 	t.Parallel()
 	settings := apitest.SendSettings()
 	settings.Lease = time.Millisecond
 	settings.MaxAttempts = 2
-	router, session, pool := harness.NewConnectRouterWith(t, settings)
-	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{apitest.ReceivePermission})
-	apitest.DeclareFormats(t, router, credentials.AccessToken, []string{"test_opaque"})
-	workID := apitest.PublishedCharacter(t, router, session)
-	apitest.SendToApp(t, router, session, workID, credentials.ConnectedApp.ID)
+	router, session, pool, credentials, workID := sendingApp(t, settings)
+	sent := apitest.DecodeResponse[apitest.QueuedSend](t, apitest.SendToApp(t, router, session, workID, credentials.ConnectedApp.ID))
 
-	for attempt := 0; attempt < 3; attempt++ {
-		apitest.Collect(t, router, credentials.AccessToken, nil)
+	for range settings.MaxAttempts {
+		tried := apitest.DecodeResponse[apitest.CollectedSends](t, apitest.Collect(t, router, credentials.AccessToken, nil))
+		if len(tried.Sends) != 1 || tried.Sends[0].ID != sent.ID {
+			t.Fatalf("collect = %+v, want the same send again", tried.Sends)
+		}
 		time.Sleep(5 * time.Millisecond)
 	}
 	apitest.Collect(t, router, credentials.AccessToken, nil)
@@ -439,7 +382,7 @@ func changeTheWork(t *testing.T, r *gin.Engine, session *http.Cookie, workID str
 	}
 }
 
-func TestAConnectedAppThatLostTheReceivePermissionReleasesNothing(t *testing.T) {
+func TestNoSendsWithoutPermission(t *testing.T) {
 	t.Parallel()
 	router, session, pool := harness.NewConnectRouter(t)
 	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk",
@@ -460,12 +403,9 @@ func TestAConnectedAppThatLostTheReceivePermissionReleasesNothing(t *testing.T) 
 	}
 }
 
-func TestARevokedConnectedAppReleasesNothingEvenWithRowsLeftBehind(t *testing.T) {
+func TestNoSendsToUnlinkedApp(t *testing.T) {
 	t.Parallel()
-	router, session, pool := harness.NewConnectRouter(t)
-	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{apitest.ReceivePermission})
-	apitest.DeclareFormats(t, router, credentials.AccessToken, []string{"test_opaque"})
-	workID := apitest.PublishedCharacter(t, router, session)
+	router, session, pool, credentials, workID := sendingApp(t, apitest.SendSettings())
 	apitest.SendToApp(t, router, session, workID, credentials.ConnectedApp.ID)
 
 	if _, err := pool.Exec(context.Background(),

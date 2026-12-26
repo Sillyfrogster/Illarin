@@ -35,7 +35,7 @@ func documentedRequest(t *testing.T, path string) map[string]any {
 	return request
 }
 
-func TestPublishedProtocolExamples(t *testing.T) {
+func TestDocumentedExamplesWork(t *testing.T) {
 	t.Parallel()
 	router, session, _ := harness.NewConnectRouter(t)
 	start := documentedRequest(t, "/api/v1/connect/requests")

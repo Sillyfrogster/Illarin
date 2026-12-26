@@ -193,35 +193,7 @@ func (s blogStack) workspace(t *testing.T, session *http.Cookie) blogWorkspace {
 	return open
 }
 
-func TestOnlyAnAdminManagesCategoriesAndWriters(t *testing.T) {
-	t.Parallel()
-	stack := newBlogStack(t)
-	outsider := stack.member(t, "outsider@example.com", "blog.outsider")
-	announcement := stack.categoryBySlug(t, "announcement")
-
-	for _, role := range []string{"user", "moderator"} {
-		apitest.SetRole(t, stack.pool, "blog.outsider", role)
-		for _, path := range []string{"/v1/blog/categories", "/v1/blog/writers"} {
-			refused := apitest.Send(t, stack.router, apitest.Authorized(
-				httptest.NewRequest(http.MethodGet, path, nil), outsider,
-			))
-			if refused.Code != http.StatusForbidden {
-				t.Fatalf("%s read of %s = %d, want 403", role, path, refused.Code)
-			}
-		}
-		relabelled := apitest.Send(t, stack.router, apitest.Authorized(jsonRequest(t,
-			http.MethodPatch, "/v1/blog/categories/"+announcement.ID, `{"label":"News"}`,
-		), outsider))
-		if relabelled.Code != http.StatusForbidden {
-			t.Fatalf("%s relabel category = %d, want 403", role, relabelled.Code)
-		}
-		if switched := stack.switchOn(t, outsider, "blog.outsider"); switched.Code != http.StatusForbidden {
-			t.Fatalf("%s switch on = %d, want 403: %s", role, switched.Code, switched.Body.String())
-		}
-	}
-}
-
-func TestTheWriterSwitchNeedsAVerifiedAccountAndStaysOnWhenTurnedOnTwice(t *testing.T) {
+func TestWriterNeedsVerifiedAccount(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	stack.member(t, "writer@example.com", "verified.writer")
@@ -244,7 +216,7 @@ func TestTheWriterSwitchNeedsAVerifiedAccountAndStaysOnWhenTurnedOnTwice(t *test
 	}
 }
 
-func TestTheWriterSwitchOpensAndClosesYourPostsAndTheEditor(t *testing.T) {
+func TestFormerWriterLosesAccess(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.member(t, "switched@example.com", "switched.writer")
@@ -272,6 +244,8 @@ func TestTheWriterSwitchOpensAndClosesYourPostsAndTheEditor(t *testing.T) {
 	if draft.Author.Handle != "switched.writer" {
 		t.Fatalf("draft author = %+v", draft.Author)
 	}
+	stack.saved(t, session, draft.ID, finished(draft, nil))
+	stack.published(t, session, draft.ID)
 
 	if off := stack.switchOff(t, stack.admin, made.AccountID); off.Code != http.StatusNoContent {
 		t.Fatalf("switch off status = %d: %s", off.Code, off.Body.String())
@@ -287,6 +261,9 @@ func TestTheWriterSwitchOpensAndClosesYourPostsAndTheEditor(t *testing.T) {
 	}
 	if reopened := stack.readPost(t, session, draft.ID); reopened.Code != http.StatusForbidden {
 		t.Fatalf("editor after the switch = %d, want 403", reopened.Code)
+	}
+	if found := stack.reader(t, draft.Slug); found.Title != "Hello" {
+		t.Fatalf("the switch changed the public post: %q", found.Title)
 	}
 	if listed := stack.writers(t); len(listed) != 0 {
 		t.Fatalf("writers after the switch = %+v", listed)

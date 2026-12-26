@@ -62,7 +62,7 @@ func reviewAuthorization(t *testing.T, r http.Handler, session *http.Cookie, req
 	return apitest.Send(t, r, apitest.Authorized(req, session))
 }
 
-func TestLoopbackPKCEReviewApprovalAndOneUseExchange(t *testing.T) {
+func TestBrowserLinkCodeWorksOnce(t *testing.T) {
 	t.Parallel()
 	r, session, _ := harness.NewConnectRouter(t)
 	verifier := strings.Repeat("A", 43)
@@ -203,7 +203,7 @@ func TestLoopbackPKCEReviewApprovalAndOneUseExchange(t *testing.T) {
 	}
 }
 
-func TestBrowserAuthorizationReviewsAreReadOnlyAndTheFirstDecisionBindsTheUser(t *testing.T) {
+func TestFirstBrowserDecisionStands(t *testing.T) {
 	t.Parallel()
 	r, firstSession, pool := harness.NewConnectRouter(t)
 	secondSession := apitest.AddVerifiedUser(
@@ -259,7 +259,7 @@ func TestBrowserAuthorizationReviewsAreReadOnlyAndTheFirstDecisionBindsTheUser(t
 	}
 }
 
-func TestABrowserDecisionNeedsTheProofReviewedForThatRequestAndAccount(t *testing.T) {
+func TestBrowserDecisionNeedsItsProof(t *testing.T) {
 	t.Parallel()
 	r, session, pool := harness.NewConnectRouter(t)
 	other := apitest.AddVerifiedUser(t, r, pool, "other.browser@example.com", "other.browser")
@@ -303,31 +303,5 @@ func TestABrowserDecisionNeedsTheProofReviewedForThatRequestAndAccount(t *testin
 	}
 	if !undecided {
 		t.Fatal("a decision without proof changed the request")
-	}
-}
-
-func TestSameDeviceConnectingRejectsNonLoopbackRedirects(t *testing.T) {
-	t.Parallel()
-	r, _, _ := harness.NewConnectRouter(t)
-	verifier := strings.Repeat("A", 43)
-	digest := sha256.Sum256([]byte(verifier))
-	challenge := base64.RawURLEncoding.EncodeToString(digest[:])
-
-	for _, redirectURI := range []string{
-		"http://localhost:49152/illarin/callback",
-		"https://client.example/callback",
-		"http://127.0.0.1/illarin/callback",
-		"http://127.0.0.1:49152/illarin/callback?next=/admin",
-	} {
-		body := apitest.ConnectionStartBody("Example client", "studio workstation", []string{"work:receive"})
-		body["state"] = strings.Repeat("s", 43)
-		body["redirectUri"] = redirectURI
-		body["codeChallenge"] = challenge
-		body["codeChallengeMethod"] = "S256"
-		rec := apitest.SendJSON(t, r, http.MethodPost, "/v1/connect/authorizations", apitest.JSONText(t, body))
-		apitest.AssertNoStore(t, rec)
-		if rec.Code != http.StatusBadRequest {
-			t.Errorf("redirect %q status = %d, want 400. body: %s", redirectURI, rec.Code, rec.Body.String())
-		}
 	}
 }

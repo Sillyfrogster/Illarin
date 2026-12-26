@@ -30,7 +30,7 @@ func (s *discordStub) ExchangeProfile(context.Context, string) (account.DiscordP
 	return s.profile, nil
 }
 
-func TestDiscordSignUpSeedsAnAvailableHandleAndStartsASession(t *testing.T) {
+func TestDiscordSignUpPicksFreeHandle(t *testing.T) {
 	t.Parallel()
 	provider := &discordStub{profile: account.DiscordProfile{
 		Subject:       "discord-reader-1",
@@ -69,7 +69,7 @@ func TestDiscordSignUpSeedsAnAvailableHandleAndStartsASession(t *testing.T) {
 	}
 }
 
-func TestDiscordResyncRefusesAnAddressVerifiedOnAnotherAccount(t *testing.T) {
+func TestDiscordCannotTakeAnothersEmail(t *testing.T) {
 	t.Parallel()
 	provider := &discordStub{profile: account.DiscordProfile{
 		Subject:       "discord-owner",
@@ -109,7 +109,7 @@ func TestDiscordResyncRefusesAnAddressVerifiedOnAnotherAccount(t *testing.T) {
 	}
 }
 
-func TestDiscordOfAnAccountThatStaffClosedCannotSignUpAgain(t *testing.T) {
+func TestBarredDiscordCannotSignUp(t *testing.T) {
 	t.Parallel()
 	provider := &discordStub{profile: account.DiscordProfile{
 		Subject: "discord-closed", Username: "Closed", Email: "closed@example.com", EmailVerified: true,
@@ -143,7 +143,7 @@ func TestDiscordOfAnAccountThatStaffClosedCannotSignUpAgain(t *testing.T) {
 	}
 }
 
-func TestEmailSignUpRefusesAnAddressHeldByADiscordAccount(t *testing.T) {
+func TestSignUpRefusesDiscordEmail(t *testing.T) {
 	t.Parallel()
 	provider := &discordStub{profile: account.DiscordProfile{
 		Subject:       "discord-first",
@@ -171,7 +171,7 @@ func TestEmailSignUpRefusesAnAddressHeldByADiscordAccount(t *testing.T) {
 	}
 }
 
-func TestEmailAccountCanAttachDiscordWithoutReplacingItsAddress(t *testing.T) {
+func TestConnectingDiscordKeepsEmail(t *testing.T) {
 	t.Parallel()
 	provider := &discordStub{profile: account.DiscordProfile{
 		Subject:       "fresh-discord-link",
@@ -215,7 +215,7 @@ func TestEmailAccountCanAttachDiscordWithoutReplacingItsAddress(t *testing.T) {
 	}
 }
 
-func TestAttachingAnAlreadyClaimedDiscordIdentityRevealsNoAccount(t *testing.T) {
+func TestClaimedDiscordCannotBeConnected(t *testing.T) {
 	t.Parallel()
 	provider := &discordStub{profile: account.DiscordProfile{
 		Subject:       "already-claimed",
@@ -242,7 +242,7 @@ func TestAttachingAnAlreadyClaimedDiscordIdentityRevealsNoAccount(t *testing.T) 
 	}
 }
 
-func TestDiscordCanDetachOnlyAfterAVerifiedEmailHasAPassword(t *testing.T) {
+func TestRemovingDiscordNeedsPassword(t *testing.T) {
 	t.Parallel()
 	provider := &discordStub{profile: account.DiscordProfile{
 		Subject:       "detachable-discord",
@@ -319,7 +319,7 @@ func TestDiscordCanDetachOnlyAfterAVerifiedEmailHasAPassword(t *testing.T) {
 	}
 }
 
-func TestPasswordResetSetsTheFirstPasswordForADiscordAccount(t *testing.T) {
+func TestResetSetsFirstPassword(t *testing.T) {
 	t.Parallel()
 	provider := &discordStub{profile: account.DiscordProfile{
 		Subject:       "recovery-discord",
@@ -372,7 +372,7 @@ func TestPasswordResetSetsTheFirstPasswordForADiscordAccount(t *testing.T) {
 	}
 }
 
-func TestDiscordOAuthRequestsIdentifyAndEmailFromTheProvider(t *testing.T) {
+func TestDiscordOAuthExchange(t *testing.T) {
 	t.Parallel()
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
@@ -442,7 +442,7 @@ func TestDiscordOAuthRequestsIdentifyAndEmailFromTheProvider(t *testing.T) {
 	}
 }
 
-func TestDiscordCallbackBelongsToTheBrowserThatBeganSignIn(t *testing.T) {
+func TestDiscordCallbackNeedsSameBrowser(t *testing.T) {
 	t.Parallel()
 	provider := &discordStub{profile: account.DiscordProfile{
 		Subject:  "state-bound-discord",
@@ -483,7 +483,7 @@ func TestDiscordCallbackBelongsToTheBrowserThatBeganSignIn(t *testing.T) {
 	responseCookie(t, owned, api.SessionCookie)
 }
 
-func TestDiscordSignInReturnsToTheInternalPageThatStartedIt(t *testing.T) {
+func TestDiscordReturnsOnlyToOwnPages(t *testing.T) {
 	t.Parallel()
 	provider := &discordStub{profile: account.DiscordProfile{
 		Subject:  "returning-discord",

@@ -48,7 +48,7 @@ func connectedAppByID(t *testing.T, apps []apitest.ConnectedApp, id string) apit
 	return apitest.ConnectedApp{}
 }
 
-func TestADeviceConnectionNeedsManualReviewAndReturnsATokenPair(t *testing.T) {
+func TestDeviceLinkNeedsApproval(t *testing.T) {
 	t.Parallel()
 	r, session, _ := harness.NewConnectRouter(t)
 	started, raw := apitest.StartConnection(t, r,
@@ -118,7 +118,7 @@ func TestADeviceConnectionNeedsManualReviewAndReturnsATokenPair(t *testing.T) {
 	}
 }
 
-func TestDeviceReviewsAreReadOnlyAndApprovalProofsStayWithTheirUser(t *testing.T) {
+func TestDeviceApprovalIsPerPerson(t *testing.T) {
 	t.Parallel()
 	r, firstSession, pool := harness.NewConnectRouter(t)
 	secondSession := apitest.AddVerifiedUser(
@@ -173,7 +173,7 @@ func TestDeviceReviewsAreReadOnlyAndApprovalProofsStayWithTheirUser(t *testing.T
 	}
 }
 
-func TestDeviceDenialAndFastPollingReturnProtocolErrors(t *testing.T) {
+func TestDeviceDenialAndFastPolling(t *testing.T) {
 	t.Parallel()
 	t.Run("denial", func(t *testing.T) {
 		r, session, _ := harness.NewConnectRouter(t)
@@ -216,7 +216,7 @@ func TestDeviceDenialAndFastPollingReturnProtocolErrors(t *testing.T) {
 	})
 }
 
-func TestRefreshingRotatesTokensAndReuseRevokesTheConnectedApp(t *testing.T) {
+func TestReusedRefreshTokenUnlinksApp(t *testing.T) {
 	t.Parallel()
 	r, session, _ := harness.NewConnectRouter(t)
 	initial := apitest.ConnectApp(
@@ -254,7 +254,7 @@ func TestRefreshingRotatesTokensAndReuseRevokesTheConnectedApp(t *testing.T) {
 	}
 }
 
-func TestAnIdleRefreshFamilyExpiresAndRevokesItsConnectedApp(t *testing.T) {
+func TestIdleLinkExpires(t *testing.T) {
 	t.Parallel()
 	r, session, pool := harness.NewConnectRouter(t)
 	credentials := apitest.ConnectApp(
@@ -281,7 +281,7 @@ func TestAnIdleRefreshFamilyExpiresAndRevokesItsConnectedApp(t *testing.T) {
 	}
 }
 
-func TestConnectedAppsOfOneAppStayIndependentThroughUpdateAndRevocation(t *testing.T) {
+func TestLinkedAppsAreIndependent(t *testing.T) {
 	t.Parallel()
 	r, session, _ := harness.NewConnectRouter(t)
 	first := apitest.ConnectApp(
@@ -367,7 +367,7 @@ func TestConnectedAppsOfOneAppStayIndependentThroughUpdateAndRevocation(t *testi
 	}
 }
 
-func TestRemoveAllUnusedClearsAppsIdleForAMonthButNotOneJustLinked(t *testing.T) {
+func TestRemoveUnusedApps(t *testing.T) {
 	t.Parallel()
 	r, session, pool := harness.NewConnectRouter(t)
 	neverSeen := apitest.ConnectApp(t, r, session, "Lumiverse", "never-seen", []string{"work:receive"})
@@ -413,7 +413,7 @@ func TestRemoveAllUnusedClearsAppsIdleForAMonthButNotOneJustLinked(t *testing.T)
 	}
 }
 
-func TestConnectionSecretsAreHashedAndHumanCodesUseKeyedDigestsAtRest(t *testing.T) {
+func TestLinkSecretsStoredHashed(t *testing.T) {
 	t.Parallel()
 	r, session, pool := harness.NewConnectRouter(t)
 	started, _ := apitest.StartConnection(t, r,
@@ -472,7 +472,7 @@ func TestConnectionSecretsAreHashedAndHumanCodesUseKeyedDigestsAtRest(t *testing
 	}
 }
 
-func TestConnectBodiesStopAtFourKiBAndResponsesAreNotStored(t *testing.T) {
+func TestOversizedLinkRequestRefused(t *testing.T) {
 	t.Parallel()
 	r, _, _ := harness.NewConnectRouter(t)
 	body := `{"appName":"` + strings.Repeat("x", connect.MaxConnectBodyBytes) + `"}`
@@ -489,7 +489,7 @@ func TestConnectBodiesStopAtFourKiBAndResponsesAreNotStored(t *testing.T) {
 	}
 }
 
-func TestOnlyWrongCodesCountTowardTheLimit(t *testing.T) {
+func TestOnlyWrongCodesAreLimited(t *testing.T) {
 	t.Parallel()
 	r, session, _ := harness.NewConnectRouter(t)
 	started, _ := apitest.StartConnection(t, r,

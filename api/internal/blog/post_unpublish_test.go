@@ -65,7 +65,7 @@ func (s blogStack) gone(t *testing.T, slug string) (tombstone, string) {
 	return found, response.Body.String()
 }
 
-func TestWithdrawingAPostLeavesATombstoneAndKeepsEverythingElse(t *testing.T) {
+func TestUnpublishingKeepsPostPrivately(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
@@ -117,7 +117,7 @@ func TestWithdrawingAPostLeavesATombstoneAndKeepsEverythingElse(t *testing.T) {
 	}
 }
 
-func TestAWithdrawnPostLeavesEveryPlaceAReaderCouldFindIt(t *testing.T) {
+func TestUnpublishedPostNotListed(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
@@ -142,7 +142,7 @@ func TestAWithdrawnPostLeavesEveryPlaceAReaderCouldFindIt(t *testing.T) {
 	}
 }
 
-func TestWithdrawalKeepsThePrivateReasonApartFromWhatReadersSee(t *testing.T) {
+func TestUnpublishReasonStaysPrivate(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
@@ -173,7 +173,7 @@ func TestWithdrawalKeepsThePrivateReasonApartFromWhatReadersSee(t *testing.T) {
 	}
 }
 
-func TestOnlyThePostsOwnPeopleWithdrawItAndOnlyAtTheVersionTheyHold(t *testing.T) {
+func TestStrangerCannotUnpublish(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	writer := stack.contributor(t, "dev@example.com", "illarin.dev")
@@ -208,7 +208,7 @@ func TestOnlyThePostsOwnPeopleWithdrawItAndOnlyAtTheVersionTheyHold(t *testing.T
 	}
 }
 
-func TestWithdrawalStopsAnEditionThatWasWaitingToGoLive(t *testing.T) {
+func TestUnpublishingCancelsSchedule(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")

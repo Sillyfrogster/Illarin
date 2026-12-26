@@ -132,7 +132,7 @@ func postTitles(listed []blogPost) []string {
 	return names
 }
 
-func TestAContributorDeletesTheirOwnDraftAndGetsItBack(t *testing.T) {
+func TestDeletedDraftComesBack(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	writer := stack.contributor(t, "writer@example.com", "writer.dev")
@@ -189,7 +189,7 @@ func TestAContributorDeletesTheirOwnDraftAndGetsItBack(t *testing.T) {
 	}
 }
 
-func TestADeletedPostIsListedToItsOwnerAndToAnAdminAndNobodyElse(t *testing.T) {
+func TestDeletedPostListedToOwnerAndAdmin(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	writer := stack.contributor(t, "writer@example.com", "writer.dev")
@@ -212,7 +212,7 @@ func TestADeletedPostIsListedToItsOwnerAndToAnAdminAndNobodyElse(t *testing.T) {
 	}
 }
 
-func TestAnOwnerDeletesAPublishedPostAndRestoresItUnchanged(t *testing.T) {
+func TestDeletedPostHiddenUntilRestored(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	writer := stack.contributor(t, "writer@example.com", "writer.dev")
@@ -260,7 +260,7 @@ func TestAnOwnerDeletesAPublishedPostAndRestoresItUnchanged(t *testing.T) {
 	}
 }
 
-func TestDeletingAPostStopsTheEditionItHadWaiting(t *testing.T) {
+func TestDeletingPostCancelsSchedule(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
@@ -285,7 +285,7 @@ func TestDeletingAPostStopsTheEditionItHadWaiting(t *testing.T) {
 	}
 }
 
-func TestRecoveryEndsOnTheDeadlineAndTakesThePicturesWithIt(t *testing.T) {
+func TestExpiredPostLosesItsPictures(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
@@ -330,7 +330,7 @@ func TestRecoveryEndsOnTheDeadlineAndTakesThePicturesWithIt(t *testing.T) {
 	}
 }
 
-func TestCleanupLeavesBytesAnotherPostStillNeeds(t *testing.T) {
+func TestSharedPictureSurvivesCleanup(t *testing.T) {
 	t.Parallel()
 	stack := newBlogStack(t)
 	session := stack.siteAdmin(t, "editor@example.com", "illarin.editor")
