@@ -69,44 +69,54 @@ func TestOwnerChoosesPermissions(t *testing.T) {
 	}
 }
 
-func TestPermissionChangeEndsTokens(t *testing.T) {
+func TestPermissionOffKeepsLink(t *testing.T) {
 	t.Parallel()
 	r, session, pool := harness.NewConnectRouter(t)
 	app := apitest.ConnectApp(t, r, session, "Paper Lantern", "desk", bothPermissions)
 	workID := apitest.PublishedCharacter(t, r, session)
 	syncLibrary(t, r, app.AccessToken, false, []map[string]any{{"workId": workID}}, nil)
 
-	changed := setPermissions(t, r, session, app.ConnectedApp.ID, []string{})
-	if changed.Code != http.StatusOK {
+	if changed := setPermissions(t, r, session, app.ConnectedApp.ID, []string{}); changed.Code != http.StatusOK {
 		t.Fatalf("change status = %d, want 200: %s", changed.Code, changed.Body.String())
 	}
 	if got := rowCount(t, pool, `select count(*) from app_library_entries where connected_app_id = $1`, app.ConnectedApp.ID); got != 0 {
 		t.Errorf("the library mirror kept %d entries after sharing stopped", got)
 	}
-	libraryWrite := func(token string) int {
-		return apitest.Send(t, r, apitest.AsApp(t, http.MethodPost, "/v1/library/sync", token,
-			map[string]any{"snapshot": true, "entries": []any{}})).Code
+	if got := appStatus(t, r, app.AccessToken); got != http.StatusOK {
+		t.Errorf("app status with everything off = %d, want 200", got)
 	}
-	if code := libraryWrite(app.AccessToken); code != http.StatusUnauthorized {
-		t.Errorf("library write with a token issued before the change = %d, want 401", code)
+	if code := apitest.Collect(t, r, app.AccessToken, nil).Code; code != http.StatusForbidden {
+		t.Errorf("collect with deliveries off = %d, want 403", code)
 	}
+	if code := apitest.Send(t, r, apitest.AsApp(t, http.MethodPost, "/v1/library/sync", app.AccessToken,
+		map[string]any{"snapshot": true, "entries": []any{}})).Code; code != http.StatusForbidden {
+		t.Errorf("library write with the library off = %d, want 403", code)
+	}
+}
 
-	renewed := apitest.DecodeResponse[apitest.AppCredentials](t, apitest.SendJSON(t, r, http.MethodPost, "/v1/connect/refresh",
-		apitest.JSONText(t, map[string]string{"refreshToken": app.RefreshToken})))
-	apitest.DeclareFormats(t, r, renewed.AccessToken, []string{"test_opaque"})
-	refreshed := apitest.SendJSON(t, r, http.MethodPost, "/v1/connect/refresh",
-		apitest.JSONText(t, map[string]string{"refreshToken": renewed.RefreshToken}))
-	credentials := apitest.DecodeResponse[apitest.AppCredentials](t, refreshed)
-	if len(credentials.ConnectedApp.Permissions) != 0 {
-		t.Errorf("after an update and a refresh the app holds %v, want nothing", credentials.ConnectedApp.Permissions)
+func TestPermissionOnNeedsRenewal(t *testing.T) {
+	t.Parallel()
+	r, session, _ := harness.NewConnectRouter(t)
+	app := apitest.ConnectApp(t, r, session, "Paper Lantern", "desk", []string{"library:sync"})
+	if changed := setPermissions(t, r, session, app.ConnectedApp.ID, []string{apitest.ReceivePermission}); changed.Code != http.StatusOK {
+		t.Fatalf("change status = %d, want 200: %s", changed.Code, changed.Body.String())
 	}
-	if code := apitest.Collect(t, r, credentials.AccessToken, nil).Code; code != http.StatusForbidden {
-		t.Errorf("collect after refresh = %d, want 403", code)
+	if got := appStatus(t, r, app.AccessToken); got != http.StatusUnauthorized {
+		t.Errorf("old access token = %d, want 401 so that Lumiverse renews", got)
 	}
-	if code := libraryWrite(credentials.AccessToken); code != http.StatusForbidden {
-		t.Errorf("library write after refresh = %d, want 403", code)
+	renewed := refreshed(t, r, app.RefreshToken)
+	if !slices.Equal(renewed.ConnectedApp.Permissions, []string{apitest.ReceivePermission}) {
+		t.Errorf("renewed permissions = %v, want the ones now on", renewed.ConnectedApp.Permissions)
 	}
+	if code := apitest.Collect(t, r, renewed.AccessToken, nil).Code; code == http.StatusForbidden || code == http.StatusUnauthorized {
+		t.Errorf("collect after renewing = %d", code)
+	}
+}
 
+func TestPermissionChangeRefused(t *testing.T) {
+	t.Parallel()
+	r, session, pool := harness.NewConnectRouter(t)
+	app := apitest.ConnectApp(t, r, session, "Paper Lantern", "desk", bothPermissions)
 	if refused := setPermissions(t, r, session, app.ConnectedApp.ID, []string{"works:delete"}); refused.Code != http.StatusBadRequest {
 		t.Errorf("unknown permission status = %d, want 400", refused.Code)
 	}

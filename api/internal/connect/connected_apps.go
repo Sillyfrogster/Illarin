@@ -24,6 +24,10 @@ func (s *Apps) LiveByID(
 	if err != nil {
 		return ConnectedApp{}, fmt.Errorf("read a live connected app: %w", err)
 	}
+	return connectedAppFrom(row), nil
+}
+
+func connectedAppFrom(row db.LiveConnectedAppRow) ConnectedApp {
 	return ConnectedApp{
 		ID: uuid.UUID(row.ID.Bytes), UserID: uuid.UUID(row.UserID.Bytes),
 		AppName: row.AppName, Name: row.Name,
@@ -32,5 +36,5 @@ func (s *Apps) LiveByID(
 		),
 		Prefix: row.RefreshTokenPrefix, Permissions: permissionsFrom(row.Permissions),
 		ConnectedAt: row.ConnectedAt.Time, LastSeenAt: optionalTime(row.LastSeenAt),
-	}, nil
+	}
 }

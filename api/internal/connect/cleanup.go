@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func (s *Sends) RunCleanup(ctx context.Context, onError func(error)) {
@@ -29,7 +30,8 @@ func (s *Sends) Cleanup(ctx context.Context) (int64, error) {
 		return 0, fmt.Errorf("begin cleaning up expired sends: %w", err)
 	}
 	defer tx.Rollback(ctx)
-	expired, err := db.New(tx).DeleteExpiredSends(ctx, sendCleanupBatch)
+	queries := db.New(tx)
+	expired, err := queries.DeleteExpiredSends(ctx, sendCleanupBatch)
 	if err != nil {
 		return 0, fmt.Errorf("clean up expired sends: %w", err)
 	}
@@ -43,6 +45,12 @@ func (s *Sends) Cleanup(ctx context.Context) (int64, error) {
 		}); err != nil {
 			return 0, err
 		}
+	}
+	if _, err := revokeUnseen(ctx, queries, idleLinkLifetime, pgtype.UUID{}); err != nil {
+		return 0, err
+	}
+	if err := queries.DeleteOldAppTokenPairs(ctx, timestamptz(time.Now().Add(-retiredTokenLifetime))); err != nil {
+		return 0, fmt.Errorf("clean up replaced tokens: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return 0, fmt.Errorf("commit cleaning up expired sends: %w", err)

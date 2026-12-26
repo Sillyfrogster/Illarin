@@ -49,13 +49,6 @@ type AlertPost struct {
 	CreatedAt pgtype.Timestamptz
 }
 
-type AppAccessToken struct {
-	TokenHash      []byte
-	ConnectedAppID pgtype.UUID
-	CreatedAt      pgtype.Timestamptz
-	ExpiresAt      pgtype.Timestamptz
-}
-
 type AppLibraryEntry struct {
 	ConnectedAppID      pgtype.UUID
 	WorkID              pgtype.UUID
@@ -64,11 +57,12 @@ type AppLibraryEntry struct {
 	NotifiedTakenDownAt pgtype.Timestamptz
 }
 
-type AppRefreshHistory struct {
-	TokenHash       []byte
-	ConnectedAppID  pgtype.UUID
-	RotatedAt       pgtype.Timestamptz
-	DetectableUntil pgtype.Timestamptz
+type AppTokenPair struct {
+	ID               int64
+	ConnectedAppID   pgtype.UUID
+	AccessTokenHash  []byte
+	RefreshTokenHash []byte
+	RetiredAt        pgtype.Timestamptz
 }
 
 type BackupCode struct {
@@ -166,7 +160,6 @@ type ConnectedApp struct {
 	ConnectedAt        pgtype.Timestamptz
 	LastSeenAt         pgtype.Timestamptz
 	RevokedAt          pgtype.Timestamptz
-	RefreshTokenHash   []byte
 	AppName            string
 	AppVersion         pgtype.Text
 	ProtocolVersion    pgtype.Int4

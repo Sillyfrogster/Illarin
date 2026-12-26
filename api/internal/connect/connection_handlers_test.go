@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 	"github.com/Sillyfrogster/Illarin/api/internal/connect"
@@ -216,68 +217,106 @@ func TestDeviceDenialAndFastPolling(t *testing.T) {
 	})
 }
 
+func appStatus(t *testing.T, r *gin.Engine, accessToken string) int {
+	t.Helper()
+	return apitest.Send(t, r, apitest.AsApp(t, http.MethodGet, "/v1/connected-apps/me", accessToken, nil)).Code
+}
+
+func refresh(t *testing.T, r *gin.Engine, refreshToken string) *httptest.ResponseRecorder {
+	t.Helper()
+	rec := apitest.SendJSON(t, r, http.MethodPost, "/v1/connect/refresh",
+		apitest.JSONText(t, map[string]string{"refreshToken": refreshToken}))
+	apitest.AssertNoStore(t, rec)
+	return rec
+}
+
+func refreshed(t *testing.T, r *gin.Engine, refreshToken string) apitest.AppCredentials {
+	t.Helper()
+	rec := refresh(t, r, refreshToken)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("refresh = %d, want 200. body: %s", rec.Code, rec.Body.String())
+	}
+	return apitest.DecodeResponse[apitest.AppCredentials](t, rec)
+}
+
 func TestReusedRefreshTokenUnlinksApp(t *testing.T) {
 	t.Parallel()
 	r, session, _ := harness.NewConnectRouter(t)
-	initial := apitest.ConnectApp(
-		t, r, session, "Example client", "refresh test", []string{"work:receive"},
-	)
-
-	rotatedRec := apitest.SendJSON(t, r, http.MethodPost, "/v1/connect/refresh",
-		apitest.JSONText(t, map[string]string{"refreshToken": initial.RefreshToken}))
-	apitest.AssertNoStore(t, rotatedRec)
-	if rotatedRec.Code != http.StatusOK {
-		t.Fatalf("refresh status = %d, want 200. body: %s", rotatedRec.Code, rotatedRec.Body.String())
+	initial := apitest.ConnectApp(t, r, session, "Example client", "refresh test", []string{"work:receive"})
+	renewed := refreshed(t, r, initial.RefreshToken)
+	if got := appStatus(t, r, renewed.AccessToken); got != http.StatusOK {
+		t.Fatalf("new access token = %d, want 200", got)
 	}
-	rotated := apitest.DecodeResponse[apitest.AppCredentials](t, rotatedRec)
-	if rotated.RefreshToken == initial.RefreshToken || rotated.AccessToken == initial.AccessToken {
-		t.Error("refresh returned one of the old tokens")
-	}
-	if rec := apitest.Send(t, r, apitest.AsApp(t, http.MethodGet, "/v1/connected-apps/me", rotated.AccessToken, nil)); rec.Code != http.StatusOK {
-		t.Fatalf("rotated access token status = %d, want 200. body: %s", rec.Code, rec.Body.String())
+	if got := appStatus(t, r, initial.AccessToken); got != http.StatusUnauthorized {
+		t.Errorf("replaced access token after the new one was used = %d, want 401", got)
 	}
 
-	reused := apitest.SendJSON(t, r, http.MethodPost, "/v1/connect/refresh",
-		apitest.JSONText(t, map[string]string{"refreshToken": initial.RefreshToken}))
-	apitest.AssertNoStore(t, reused)
-	if reused.Code != http.StatusUnauthorized {
-		t.Fatalf("reused refresh token status = %d, want 401. body: %s", reused.Code, reused.Body.String())
+	if reused := refresh(t, r, initial.RefreshToken); reused.Code != http.StatusUnauthorized {
+		t.Fatalf("reused refresh token = %d, want 401. body: %s", reused.Code, reused.Body.String())
 	}
-	for _, access := range []string{initial.AccessToken, rotated.AccessToken} {
-		rec := apitest.Send(t, r, apitest.AsApp(t, http.MethodGet, "/v1/connected-apps/me", access, nil))
-		if rec.Code != http.StatusUnauthorized {
-			t.Errorf("access token still works after refresh reuse: status %d", rec.Code)
-		}
+	if got := appStatus(t, r, renewed.AccessToken); got != http.StatusUnauthorized {
+		t.Errorf("access token after refresh reuse = %d, want 401", got)
 	}
 	if len(listConnectedApps(t, r, session)) != 0 {
-		t.Error("refresh-token reuse left a revoked connected app in the list")
+		t.Error("the unlinked app is still listed")
 	}
 }
 
-func TestIdleLinkExpires(t *testing.T) {
+func TestLostRenewalKeepsLink(t *testing.T) {
+	t.Parallel()
+	r, session, _ := harness.NewConnectRouter(t)
+	saved := apitest.ConnectApp(t, r, session, "Example client", "lost reply", []string{"work:receive"})
+	refreshed(t, r, saved.RefreshToken)
+	if got := appStatus(t, r, saved.AccessToken); got != http.StatusOK {
+		t.Fatalf("saved access token after a lost renewal = %d, want 200", got)
+	}
+	again := refreshed(t, r, saved.RefreshToken)
+	if got := appStatus(t, r, again.AccessToken); got != http.StatusOK {
+		t.Fatalf("access token from the second renewal = %d, want 200", got)
+	}
+}
+
+func TestLinkEndsAfterQuietYear(t *testing.T) {
 	t.Parallel()
 	r, session, pool := harness.NewConnectRouter(t)
-	credentials := apitest.ConnectApp(
-		t, r, session, "Example client", "idle refresh test", []string{"work:receive"},
-	)
-	if _, err := pool.Exec(context.Background(),
-		`update connected_apps
-		    set connected_at = now() - interval '91 days', last_seen_at = null
-		  where id = $1`, credentials.ConnectedApp.ID); err != nil {
-		t.Fatalf("age linked connected app: %v", err)
+	kept := apitest.ConnectApp(t, r, session, "Example client", "eleven months", []string{"work:receive"})
+	gone := apitest.ConnectApp(t, r, session, "Example client", "thirteen months", []string{"work:receive"})
+	if kept.AccessTokenExpiresAt.Before(time.Now().AddDate(20, 0, 0)) {
+		t.Errorf("access token says it ends at %s, so an app would renew it", kept.AccessTokenExpiresAt)
 	}
+	for id, months := range map[string]int{kept.ConnectedApp.ID: 11, gone.ConnectedApp.ID: 13} {
+		if _, err := pool.Exec(t.Context(),
+			`update connected_apps
+			    set connected_at = now() - interval '3 years', last_seen_at = now() - make_interval(months => $2)
+			  where id = $1`, id, months); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := connect.NewSends(pool, nil, nil, connect.DefaultSettings()).Cleanup(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := appStatus(t, r, kept.AccessToken); got != http.StatusOK {
+		t.Errorf("app seen eleven months ago = %d, want 200", got)
+	}
+	if got := appStatus(t, r, gone.AccessToken); got != http.StatusUnauthorized {
+		t.Errorf("app seen thirteen months ago = %d, want 401", got)
+	}
+}
 
-	refresh := apitest.SendJSON(t, r, http.MethodPost, "/v1/connect/refresh",
-		apitest.JSONText(t, map[string]string{"refreshToken": credentials.RefreshToken}))
-	apitest.AssertNoStore(t, refresh)
-	if refresh.Code != http.StatusUnauthorized {
-		t.Fatalf("idle refresh status = %d, want 401. body: %s", refresh.Code, refresh.Body.String())
+func TestAppUnlinksItself(t *testing.T) {
+	t.Parallel()
+	r, session, _ := harness.NewConnectRouter(t)
+	app := apitest.ConnectApp(t, r, session, "Example client", "leaving", []string{})
+	other := apitest.ConnectApp(t, r, session, "Example client", "staying", []string{})
+	rec := apitest.Send(t, r, apitest.AsApp(t, http.MethodDelete, "/v1/connected-apps/me", app.AccessToken, nil))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("unlink = %d, want 204. body: %s", rec.Code, rec.Body.String())
 	}
-	if rec := apitest.Send(t, r, apitest.AsApp(t, http.MethodGet, "/v1/connected-apps/me", credentials.AccessToken, nil)); rec.Code != http.StatusUnauthorized {
-		t.Errorf("access token survived idle-family revocation: status %d", rec.Code)
+	if got := refresh(t, r, app.RefreshToken).Code; got != http.StatusUnauthorized {
+		t.Errorf("refresh after unlinking = %d, want 401", got)
 	}
-	if len(listConnectedApps(t, r, session)) != 0 {
-		t.Error("idle refresh family left a revoked connected app in the list")
+	if got := appStatus(t, r, other.AccessToken); got != http.StatusOK {
+		t.Errorf("the owner's other app = %d, want 200", got)
 	}
 }
 
@@ -451,7 +490,7 @@ func TestLinkSecretsStoredHashed(t *testing.T) {
 
 	var refreshHash []byte
 	if err := pool.QueryRow(context.Background(),
-		`select refresh_token_hash from connected_apps where id = $1`, result.ConnectedApp.ID,
+		`select refresh_token_hash from app_token_pairs where connected_app_id = $1`, result.ConnectedApp.ID,
 	).Scan(&refreshHash); err != nil {
 		t.Fatalf("read refresh-token hash: %v", err)
 	}
@@ -462,7 +501,7 @@ func TestLinkSecretsStoredHashed(t *testing.T) {
 
 	var accessHash []byte
 	if err := pool.QueryRow(context.Background(),
-		`select token_hash from app_access_tokens where connected_app_id = $1`, result.ConnectedApp.ID,
+		`select access_token_hash from app_token_pairs where connected_app_id = $1`, result.ConnectedApp.ID,
 	).Scan(&accessHash); err != nil {
 		t.Fatalf("read access-token hash: %v", err)
 	}

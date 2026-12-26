@@ -23,10 +23,9 @@ import (
 const (
 	requestLifetime       = 10 * time.Minute
 	authorizationLifetime = 5 * time.Minute
-	accessTokenLifetime   = 30 * 24 * time.Hour
-	refreshIdleLifetime   = 90 * 24 * time.Hour
-	refreshReuseWindow    = 90 * 24 * time.Hour
 	unusedAppLifetime     = 30 * 24 * time.Hour
+	idleLinkLifetime      = 365 * 24 * time.Hour
+	retiredTokenLifetime  = 90 * 24 * time.Hour
 
 	pollInterval = 5 * time.Second
 
@@ -35,6 +34,9 @@ const (
 
 	actionWrongCode = "user-code"
 )
+
+// older apps renew when this date is near
+var accessTokenEnd = time.Date(2100, time.January, 1, 0, 0, 0, 0, time.UTC)
 
 type PollDelayError struct {
 	After time.Duration
@@ -99,6 +101,7 @@ func (s *Apps) Start(ctx context.Context, source string, input StartInput) (Requ
 			AcceptedFormats: in.AcceptedFormats,
 			Permissions:     permissionStrings(in.Permissions),
 			ExpiresAt:       timestamptz(expiresAt),
+			ReplacesAppID:   optionalUUID(in.Replaces),
 		})
 		if err == nil {
 			return Request{
@@ -148,6 +151,7 @@ func (s *Apps) StartAuthorization(
 		ProtocolVersion: int32(in.ProtocolVersion),
 		Capabilities:    in.Declared, AcceptedFormats: in.AcceptedFormats,
 		Permissions: permissionStrings(in.Permissions), ExpiresAt: timestamptz(expiresAt),
+		ReplacesAppID: optionalUUID(in.Replaces),
 	}); err != nil {
 		return Authorization{}, fmt.Errorf("store browser authorization: %w", err)
 	}
@@ -185,7 +189,7 @@ func (s *Apps) Pending(ctx context.Context, userID uuid.UUID, rawCode string) (P
 		return Pending{}, fmt.Errorf("review device request: %w", err)
 	}
 	pending := pendingFromDeviceReview(row, s.approvalProof("device-approval", userID, code))
-	pending.Linked, err = s.linkedUnderTheSameName(ctx, userID, pending.StartInput)
+	pending.Linked, err = s.earlierLinks(ctx, userID, pending.StartInput, row.ReplacesAppID)
 	return pending, err
 }
 
@@ -272,17 +276,18 @@ func (s *Apps) PendingAuthorization(
 		ExpiresAt:     row.ExpiresAt.Time,
 		ApprovalToken: s.approvalProof("authorization-approval", userID, requestCode),
 	}
-	pending.Linked, err = s.linkedUnderTheSameName(ctx, userID, pending.StartInput)
+	pending.Linked, err = s.earlierLinks(ctx, userID, pending.StartInput, row.ReplacesAppID)
 	return pending, err
 }
 
-func (s *Apps) linkedUnderTheSameName(
+func (s *Apps) earlierLinks(
 	ctx context.Context,
 	userID uuid.UUID,
 	start StartInput,
+	named pgtype.UUID,
 ) ([]LinkedBefore, error) {
-	rows, err := db.New(s.pool).LinkedUnderTheSameName(ctx, db.LinkedUnderTheSameNameParams{
-		UserID: uuidValue(userID), AppName: start.AppName, Name: start.Name,
+	rows, err := db.New(s.pool).EarlierLinksOfApp(ctx, db.EarlierLinksOfAppParams{
+		NamedAppID: named, UserID: uuidValue(userID), AppName: start.AppName, Name: start.Name,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("find earlier links of the same app: %w", err)
@@ -291,7 +296,7 @@ func (s *Apps) linkedUnderTheSameName(
 	for _, row := range rows {
 		linked = append(linked, LinkedBefore{
 			ID: uuid.UUID(row.ID.Bytes), ConnectedAt: row.ConnectedAt.Time,
-			LastSeenAt: optionalTime(row.LastSeenAt),
+			LastSeenAt: optionalTime(row.LastSeenAt), NamedByApp: row.NamedByApp,
 		})
 	}
 	return linked, nil
@@ -513,28 +518,33 @@ func (s *Apps) List(ctx context.Context, userID uuid.UUID) ([]ConnectedApp, erro
 }
 
 func (s *Apps) Revoke(ctx context.Context, userID, appID uuid.UUID) error {
-	revoked, err := db.New(s.pool).RevokeConnectedApp(ctx, db.RevokeConnectedAppParams{
-		ConnectedAppID: uuidValue(appID), UserID: uuidValue(userID),
-	})
-	if err != nil {
-		return fmt.Errorf("revoke a connected app: %w", err)
+	if _, err := s.LiveByID(ctx, userID, appID); err != nil {
+		return err
 	}
-	if !revoked {
-		return ErrAppNotFound
+	if _, err := db.New(s.pool).RevokeConnectedApps(ctx, []pgtype.UUID{uuidValue(appID)}); err != nil {
+		return fmt.Errorf("revoke a connected app: %w", err)
 	}
 	return nil
 }
 
 // RevokeUnused revokes connected apps that have never checked in or have been idle for 30 days
 func (s *Apps) RevokeUnused(ctx context.Context, userID uuid.UUID) (int, error) {
-	removed, err := db.New(s.pool).RevokeUnusedConnectedApps(ctx, db.RevokeUnusedConnectedAppsParams{
-		UserID:      uuidValue(userID),
-		StaleBefore: timestamptz(time.Now().Add(-unusedAppLifetime)),
+	removed, err := revokeUnseen(ctx, db.New(s.pool), unusedAppLifetime, uuidValue(userID))
+	return int(removed), err
+}
+
+func revokeUnseen(ctx context.Context, queries *db.Queries, idle time.Duration, owner pgtype.UUID) (int64, error) {
+	unseen, err := queries.ConnectedAppsUnseenSince(ctx, db.ConnectedAppsUnseenSinceParams{
+		UnseenSince: timestamptz(time.Now().Add(-idle)), UserID: owner,
 	})
+	if err != nil {
+		return 0, fmt.Errorf("find unused connected apps: %w", err)
+	}
+	revoked, err := queries.RevokeConnectedApps(ctx, unseen)
 	if err != nil {
 		return 0, fmt.Errorf("revoke unused connected apps: %w", err)
 	}
-	return int(removed), nil
+	return revoked, nil
 }
 
 // SetPermissions replaces what one of the owner's connected apps may do; dropping library:sync forgets its library

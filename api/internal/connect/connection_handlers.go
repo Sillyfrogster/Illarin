@@ -23,7 +23,7 @@ func (h *Handlers) StartConnectionRequest(c *gin.Context) {
 		Capabilities: capabilitiesOf(
 			request.AppVersion, request.ProtocolVersion, request.Capabilities, request.AcceptedFormats,
 		),
-		Permissions: request.Permissions,
+		Permissions: request.Permissions, Replaces: request.Replaces,
 	})
 	if err != nil {
 		h.connectionError(c, err)
@@ -48,7 +48,7 @@ func (h *Handlers) StartConnectionAuthorization(c *gin.Context) {
 			Capabilities: capabilitiesOf(
 				request.AppVersion, request.ProtocolVersion, request.Capabilities, request.AcceptedFormats,
 			),
-			Permissions: request.Permissions,
+			Permissions: request.Permissions, Replaces: request.Replaces,
 		},
 		RedirectURI: request.RedirectUri, State: request.State,
 		CodeChallenge: request.CodeChallenge, CodeChallengeMethod: request.CodeChallengeMethod,
@@ -106,7 +106,7 @@ func (h *Handlers) showPendingCode(c *gin.Context, pending Pending) {
 	linked := make([]LinkedApp, 0, len(pending.Linked))
 	for _, one := range pending.Linked {
 		linked = append(linked, LinkedApp{
-			Id: one.ID, ConnectedAt: one.ConnectedAt, LastSeenAt: one.LastSeenAt,
+			Id: one.ID, ConnectedAt: one.ConnectedAt, LastSeenAt: one.LastSeenAt, NamedByApp: one.NamedByApp,
 		})
 	}
 	c.JSON(http.StatusOK, PendingCodeConnection{
@@ -349,6 +349,19 @@ func (h *Handlers) GetConnectedApp(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, toAPIConnectedApp(app))
+}
+
+func (h *Handlers) UnlinkItself(c *gin.Context) {
+	noStore(c)
+	app, ok := h.connectedApp(c, "")
+	if !ok {
+		return
+	}
+	if err := h.apps.Revoke(c.Request.Context(), app.UserID, app.ID); err != nil {
+		h.connectionError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 func (h *Handlers) UpdateCapabilities(c *gin.Context) {

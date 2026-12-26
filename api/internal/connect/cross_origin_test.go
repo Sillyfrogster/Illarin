@@ -76,7 +76,7 @@ func TestOnlyAppRoutesAllowCrossOrigin(t *testing.T) {
 		{"/v1/connect/authorizations", []string{"POST"}},
 		{"/v1/connect/token", []string{"POST"}},
 		{"/v1/connect/refresh", []string{"POST"}},
-		{"/v1/connected-apps/me", []string{"GET", "PUT"}},
+		{"/v1/connected-apps/me", []string{"GET", "PUT", "DELETE"}},
 		{"/v1/sends/collect", []string{"POST"}},
 		{"/v1/library/sync", []string{"POST"}},
 		{"/v1/works/00000000-0000-0000-0000-000000000001/receive", []string{"POST"}},

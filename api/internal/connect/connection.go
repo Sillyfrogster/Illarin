@@ -15,7 +15,6 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/credential"
 	"github.com/google/uuid"
 )
 
@@ -51,6 +50,7 @@ type StartInput struct {
 	Name    string
 	Capabilities
 	Permissions []Permission
+	Replaces    *uuid.UUID
 }
 
 type AuthorizationInput struct {
@@ -86,6 +86,7 @@ type LinkedBefore struct {
 	ID          uuid.UUID
 	ConnectedAt time.Time
 	LastSeenAt  *time.Time
+	NamedByApp  bool
 }
 
 type Redirect struct {
@@ -130,9 +131,6 @@ const (
 	secretBytes            = 32
 	opaqueCodeLength       = 43
 	maxUserCodeInputLength = 16
-
-	accessTokenType  = string(credential.AppAccess)
-	refreshTokenType = string(credential.AppRefresh)
 )
 
 var (
@@ -160,6 +158,7 @@ func validateStart(in StartInput) (StartInput, error) {
 	}
 	return StartInput{
 		AppName: app, Name: name, Capabilities: capabilities, Permissions: permissions,
+		Replaces: in.Replaces,
 	}, nil
 }
 
@@ -321,22 +320,6 @@ func opaqueCodeHash(code string) ([]byte, bool) {
 		return nil, false
 	}
 	return hashOf(code), true
-}
-
-func newCredential(secretType string) (token, prefix string, hash []byte, err error) {
-	minted, err := credential.Mint(credential.Type(secretType))
-	if err != nil {
-		return "", "", nil, err
-	}
-	return minted.Value, minted.Prefix, minted.Hash, nil
-}
-
-func credentialHash(token, secretType string) ([]byte, bool) {
-	read, ok := credential.Read(token, credential.Type(secretType))
-	if !ok {
-		return nil, false
-	}
-	return read.Hash, true
 }
 
 func validateAuthorization(in AuthorizationInput) (AuthorizationInput, error) {

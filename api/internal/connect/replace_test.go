@@ -67,3 +67,31 @@ func TestCannotReplaceAnothersApp(t *testing.T) {
 		t.Fatal("linking ended an app that belongs to someone else")
 	}
 }
+
+func TestAppNamesItsOldLink(t *testing.T) {
+	t.Parallel()
+	router, session, pool := harness.NewConnectRouter(t)
+	other := apitest.AddVerifiedUser(t, router, pool, "other@example.com", "other.reader")
+	mine := apitest.ConnectApp(t, router, session, "Paper Lantern", "old name", []string{})
+	theirs := apitest.ConnectApp(t, router, other, "Paper Lantern", "desk", []string{})
+
+	for _, test := range []struct {
+		name, id string
+		want     int
+	}{
+		{"its own", mine.ConnectedApp.ID, 1},
+		{"someone else's", theirs.ConnectedApp.ID, 0},
+		{"an unknown one", "00000000-0000-4000-8000-000000000001", 0},
+	} {
+		body := apitest.ConnectionStartBody("Paper Lantern", "new name", []string{})
+		body["replaces"] = test.id
+		started, _ := apitest.StartConnection(t, router, body)
+		_, pending := apitest.ReviewConnectionRequest(t, router, session, started.UserCode)
+		if len(pending.Linked) != test.want {
+			t.Fatalf("app naming %s offers %+v, want %d links", test.name, pending.Linked, test.want)
+		}
+		if test.want == 1 && (pending.Linked[0].ID != test.id || !pending.Linked[0].NamedByApp) {
+			t.Errorf("offered link = %+v, want the one the app named", pending.Linked[0])
+		}
+	}
+}

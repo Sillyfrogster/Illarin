@@ -27,7 +27,9 @@ export function LinkDecision({
   trouble?: Trouble;
 }) {
   const earlier = asked.linked[0];
+  const named = earlier?.namedByApp;
   const inUse =
+    !named &&
     earlier?.lastSeenAt &&
     Date.now() - new Date(earlier.lastSeenAt).getTime() < STILL_IN_USE_MS;
   const [granted, setGranted] = useState<Permission[]>(
@@ -43,7 +45,12 @@ export function LinkDecision({
           granted={granted}
           onChange={setGranted}
         />
-        {earlier ? (
+        {named ? (
+          <p className="text-meta text-mute">
+            This replaces the old link to {asked.appName}.{" "}
+            {usedAgo(earlier.lastSeenAt)}.
+          </p>
+        ) : earlier ? (
           <Switch
             checked={replace}
             disabled={Boolean(busy)}

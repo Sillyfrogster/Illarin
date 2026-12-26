@@ -21,6 +21,7 @@ type StartConnectionRequest struct {
 	Capabilities    []string     `json:"capabilities"`
 	AcceptedFormats []string     `json:"acceptedFormats"`
 	Permissions     []Permission `json:"permissions"`
+	Replaces        *uuid.UUID   `json:"replaces,omitempty"`
 }
 
 type ConnectionRequest struct {
@@ -43,6 +44,7 @@ type StartConnectionAuthorization struct {
 	State               string       `json:"state"`
 	CodeChallenge       string       `json:"codeChallenge"`
 	CodeChallengeMethod string       `json:"codeChallengeMethod" tstype:"'S256',required"`
+	Replaces            *uuid.UUID   `json:"replaces,omitempty"`
 }
 
 type ConnectionAuthorization struct {
@@ -95,6 +97,7 @@ type LinkedApp struct {
 	Id          uuid.UUID  `json:"id"`
 	ConnectedAt time.Time  `json:"connectedAt"`
 	LastSeenAt  *time.Time `json:"lastSeenAt"`
+	NamedByApp  bool       `json:"namedByApp"`
 }
 
 type ConnectionDecision struct {

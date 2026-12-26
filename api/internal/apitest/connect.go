@@ -37,6 +37,10 @@ type PendingConnection struct {
 	Permissions     []string  `json:"permissions"`
 	ExpiresAt       time.Time `json:"expiresAt"`
 	ApprovalToken   string    `json:"approvalToken"`
+	Linked          []struct {
+		ID         string `json:"id"`
+		NamedByApp bool   `json:"namedByApp"`
+	} `json:"linked"`
 }
 
 type PolledConnection struct {

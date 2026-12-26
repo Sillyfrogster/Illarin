@@ -630,24 +630,51 @@ func (q *Queries) CloseAccount(ctx context.Context, id pgtype.UUID) (pgtype.Time
 	return closing_since, err
 }
 
-const connectedAppForUsedRefreshToken = `-- name: ConnectedAppForUsedRefreshToken :one
-select history.connected_app_id, app.user_id
-  from app_refresh_history as history
-  join connected_apps as app on app.id = history.connected_app_id
- where history.token_hash = $1
-   and history.detectable_until > now()
+const connectedAppForRetiredRefreshToken = `-- name: ConnectedAppForRetiredRefreshToken :one
+select connected_app_id
+  from app_token_pairs
+ where refresh_token_hash = $1
+   and retired_at is not null
 `
 
-type ConnectedAppForUsedRefreshTokenRow struct {
-	ConnectedAppID pgtype.UUID
-	UserID         pgtype.UUID
+func (q *Queries) ConnectedAppForRetiredRefreshToken(ctx context.Context, refreshTokenHash []byte) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, connectedAppForRetiredRefreshToken, refreshTokenHash)
+	var connected_app_id pgtype.UUID
+	err := row.Scan(&connected_app_id)
+	return connected_app_id, err
 }
 
-func (q *Queries) ConnectedAppForUsedRefreshToken(ctx context.Context, refreshTokenHash []byte) (ConnectedAppForUsedRefreshTokenRow, error) {
-	row := q.db.QueryRow(ctx, connectedAppForUsedRefreshToken, refreshTokenHash)
-	var i ConnectedAppForUsedRefreshTokenRow
-	err := row.Scan(&i.ConnectedAppID, &i.UserID)
-	return i, err
+const connectedAppsUnseenSince = `-- name: ConnectedAppsUnseenSince :many
+select id
+  from connected_apps
+ where revoked_at is null
+   and coalesce(last_seen_at, connected_at) < $1
+   and ($2::uuid is null or user_id = $2)
+`
+
+type ConnectedAppsUnseenSinceParams struct {
+	UnseenSince pgtype.Timestamptz
+	UserID      pgtype.UUID
+}
+
+func (q *Queries) ConnectedAppsUnseenSince(ctx context.Context, arg ConnectedAppsUnseenSinceParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, connectedAppsUnseenSince, arg.UnseenSince, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const countLiveSends = `-- name: CountLiveSends :one
@@ -670,50 +697,6 @@ delete from backup_codes where user_id = $1
 func (q *Queries) DeleteBackupCodes(ctx context.Context, userID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, deleteBackupCodes, userID)
 	return err
-}
-
-const deleteExpiredAppAccessTokens = `-- name: DeleteExpiredAppAccessTokens :execrows
-with expired as (
-    select token_hash
-      from app_access_tokens
-     where expires_at <= now()
-     order by expires_at
-     limit $1
-     for update skip locked
-)
-delete from app_access_tokens as token
- using expired
- where token.token_hash = expired.token_hash
-`
-
-func (q *Queries) DeleteExpiredAppAccessTokens(ctx context.Context, batchSize int32) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteExpiredAppAccessTokens, batchSize)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const deleteExpiredAppRefreshHistory = `-- name: DeleteExpiredAppRefreshHistory :execrows
-with expired as (
-    select token_hash
-      from app_refresh_history
-     where detectable_until <= now()
-     order by detectable_until
-     limit $1
-     for update skip locked
-)
-delete from app_refresh_history as history
- using expired
- where history.token_hash = expired.token_hash
-`
-
-func (q *Queries) DeleteExpiredAppRefreshHistory(ctx context.Context, batchSize int32) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteExpiredAppRefreshHistory, batchSize)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const deleteExpiredConnectionAuthorizations = `-- name: DeleteExpiredConnectionAuthorizations :execrows
@@ -839,6 +822,15 @@ delete from oauth_identities
 
 func (q *Queries) DeleteOAuthIdentitiesForUser(ctx context.Context, userID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, deleteOAuthIdentitiesForUser, userID)
+	return err
+}
+
+const deleteOldAppTokenPairs = `-- name: DeleteOldAppTokenPairs :exec
+delete from app_token_pairs where retired_at < $1
+`
+
+func (q *Queries) DeleteOldAppTokenPairs(ctx context.Context, retiredBefore pgtype.Timestamptz) error {
+	_, err := q.db.Exec(ctx, deleteOldAppTokenPairs, retiredBefore)
 	return err
 }
 
@@ -1046,6 +1038,61 @@ func (q *Queries) DiscordSubjectsForUser(ctx context.Context, userID pgtype.UUID
 	return items, nil
 }
 
+const earlierLinksOfApp = `-- name: EarlierLinksOfApp :many
+select id, connected_at, last_seen_at,
+       coalesce(id = $1, false)::boolean as named_by_app
+  from connected_apps
+ where user_id = $2
+   and revoked_at is null
+   and (id = $1
+        or (app_name = $3 and name = $4))
+ order by named_by_app desc, coalesce(last_seen_at, connected_at) desc
+`
+
+type EarlierLinksOfAppParams struct {
+	NamedAppID pgtype.UUID
+	UserID     pgtype.UUID
+	AppName    string
+	Name       string
+}
+
+type EarlierLinksOfAppRow struct {
+	ID          pgtype.UUID
+	ConnectedAt pgtype.Timestamptz
+	LastSeenAt  pgtype.Timestamptz
+	NamedByApp  bool
+}
+
+func (q *Queries) EarlierLinksOfApp(ctx context.Context, arg EarlierLinksOfAppParams) ([]EarlierLinksOfAppRow, error) {
+	rows, err := q.db.Query(ctx, earlierLinksOfApp,
+		arg.NamedAppID,
+		arg.UserID,
+		arg.AppName,
+		arg.Name,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EarlierLinksOfAppRow
+	for rows.Next() {
+		var i EarlierLinksOfAppRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ConnectedAt,
+			&i.LastSeenAt,
+			&i.NamedByApp,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const failSend = `-- name: FailSend :exec
 update sends
    set state = 'failed', settled_at = now(),
@@ -1183,36 +1230,20 @@ func (q *Queries) HideWorksOfClosingAccount(ctx context.Context, arg HideWorksOf
 	return err
 }
 
-const insertAppAccessToken = `-- name: InsertAppAccessToken :one
-with live_app as (
-    select id
-      from connected_apps
-     where id = $2 and revoked_at is null
-     for update
-)
-insert into app_access_tokens (token_hash, connected_app_id, expires_at)
-select $1, $2, $3
-  from live_app
-returning token_hash, connected_app_id, expires_at
+const insertAppTokenPair = `-- name: InsertAppTokenPair :exec
+insert into app_token_pairs (connected_app_id, access_token_hash, refresh_token_hash)
+values ($1, $2, $3)
 `
 
-type InsertAppAccessTokenParams struct {
-	TokenHash      []byte
-	ConnectedAppID pgtype.UUID
-	ExpiresAt      pgtype.Timestamptz
+type InsertAppTokenPairParams struct {
+	ConnectedAppID   pgtype.UUID
+	AccessTokenHash  []byte
+	RefreshTokenHash []byte
 }
 
-type InsertAppAccessTokenRow struct {
-	TokenHash      []byte
-	ConnectedAppID pgtype.UUID
-	ExpiresAt      pgtype.Timestamptz
-}
-
-func (q *Queries) InsertAppAccessToken(ctx context.Context, arg InsertAppAccessTokenParams) (InsertAppAccessTokenRow, error) {
-	row := q.db.QueryRow(ctx, insertAppAccessToken, arg.TokenHash, arg.ConnectedAppID, arg.ExpiresAt)
-	var i InsertAppAccessTokenRow
-	err := row.Scan(&i.TokenHash, &i.ConnectedAppID, &i.ExpiresAt)
-	return i, err
+func (q *Queries) InsertAppTokenPair(ctx context.Context, arg InsertAppTokenPairParams) error {
+	_, err := q.db.Exec(ctx, insertAppTokenPair, arg.ConnectedAppID, arg.AccessTokenHash, arg.RefreshTokenHash)
+	return err
 }
 
 const insertBackupCodes = `-- name: InsertBackupCodes :exec
@@ -1234,14 +1265,14 @@ const insertConnectedApp = `-- name: InsertConnectedApp :one
 insert into connected_apps (
     id, user_id, app_name, name, app_version,
     protocol_version, capabilities, accepted_formats,
-    refresh_token_hash, refresh_token_prefix, permissions
+    refresh_token_prefix, permissions
 )
 values (
     $1, $2, $3,
     $4, $5,
     $6, $7,
-    $8, $9,
-    $10, $11
+    $8,
+    $9, $10
 )
 returning id, app_name, name, app_version,
           protocol_version, capabilities, accepted_formats,
@@ -1257,7 +1288,6 @@ type InsertConnectedAppParams struct {
 	ProtocolVersion    pgtype.Int4
 	Capabilities       []string
 	AcceptedFormats    []string
-	RefreshTokenHash   []byte
 	RefreshTokenPrefix string
 	Permissions        []string
 }
@@ -1287,7 +1317,6 @@ func (q *Queries) InsertConnectedApp(ctx context.Context, arg InsertConnectedApp
 		arg.ProtocolVersion,
 		arg.Capabilities,
 		arg.AcceptedFormats,
-		arg.RefreshTokenHash,
 		arg.RefreshTokenPrefix,
 		arg.Permissions,
 	)
@@ -1313,14 +1342,16 @@ const insertConnectionAuthorization = `-- name: InsertConnectionAuthorization :e
 insert into connection_authorizations (
     request_hash, redirect_uri, state, code_challenge,
     app_name, name, app_version, protocol_version,
-    capabilities, accepted_formats, permissions, expires_at
+    capabilities, accepted_formats, permissions, expires_at,
+    replaces_app_id
 )
 values (
     $1, $2, $3,
     $4, $5,
     $6, $7,
     $8, $9,
-    $10, $11, $12
+    $10, $11, $12,
+    (select id from connected_apps where id = $13)
 )
 `
 
@@ -1337,6 +1368,7 @@ type InsertConnectionAuthorizationParams struct {
 	AcceptedFormats []string
 	Permissions     []string
 	ExpiresAt       pgtype.Timestamptz
+	ReplacesAppID   pgtype.UUID
 }
 
 func (q *Queries) InsertConnectionAuthorization(ctx context.Context, arg InsertConnectionAuthorizationParams) error {
@@ -1353,6 +1385,7 @@ func (q *Queries) InsertConnectionAuthorization(ctx context.Context, arg InsertC
 		arg.AcceptedFormats,
 		arg.Permissions,
 		arg.ExpiresAt,
+		arg.ReplacesAppID,
 	)
 	return err
 }
@@ -1361,14 +1394,16 @@ const insertConnectionRequest = `-- name: InsertConnectionRequest :exec
 insert into connection_requests (
     device_code_hash, user_code_hash,
     app_name, name, app_version, protocol_version,
-    capabilities, accepted_formats, permissions, expires_at
+    capabilities, accepted_formats, permissions, expires_at,
+    replaces_app_id
 )
 values (
     $1, $2,
     $3, $4,
     $5, $6,
     $7, $8,
-    $9, $10
+    $9, $10,
+    (select id from connected_apps where id = $11)
 )
 `
 
@@ -1383,6 +1418,7 @@ type InsertConnectionRequestParams struct {
 	AcceptedFormats []string
 	Permissions     []string
 	ExpiresAt       pgtype.Timestamptz
+	ReplacesAppID   pgtype.UUID
 }
 
 func (q *Queries) InsertConnectionRequest(ctx context.Context, arg InsertConnectionRequestParams) error {
@@ -1397,6 +1433,7 @@ func (q *Queries) InsertConnectionRequest(ctx context.Context, arg InsertConnect
 		arg.AcceptedFormats,
 		arg.Permissions,
 		arg.ExpiresAt,
+		arg.ReplacesAppID,
 	)
 	return err
 }
@@ -1821,48 +1858,6 @@ func (q *Queries) LiftTakedown(ctx context.Context, id pgtype.UUID) (LiftTakedow
 	return i, err
 }
 
-const linkedUnderTheSameName = `-- name: LinkedUnderTheSameName :many
-select id, connected_at, last_seen_at
-  from connected_apps
- where user_id = $1
-   and app_name = $2
-   and name = $3
-   and revoked_at is null
- order by coalesce(last_seen_at, connected_at) desc
-`
-
-type LinkedUnderTheSameNameParams struct {
-	UserID  pgtype.UUID
-	AppName string
-	Name    string
-}
-
-type LinkedUnderTheSameNameRow struct {
-	ID          pgtype.UUID
-	ConnectedAt pgtype.Timestamptz
-	LastSeenAt  pgtype.Timestamptz
-}
-
-func (q *Queries) LinkedUnderTheSameName(ctx context.Context, arg LinkedUnderTheSameNameParams) ([]LinkedUnderTheSameNameRow, error) {
-	rows, err := q.db.Query(ctx, linkedUnderTheSameName, arg.UserID, arg.AppName, arg.Name)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []LinkedUnderTheSameNameRow
-	for rows.Next() {
-		var i LinkedUnderTheSameNameRow
-		if err := rows.Scan(&i.ID, &i.ConnectedAt, &i.LastSeenAt); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listConnectedApps = `-- name: ListConnectedApps :many
 select id, app_name, name, app_version,
        protocol_version, capabilities, accepted_formats,
@@ -2059,51 +2054,6 @@ func (q *Queries) LiveSendForWork(ctx context.Context, arg LiveSendForWorkParams
 		&i.SettledAt,
 		&i.ExpiresAt,
 		&i.UpdatesInstall,
-	)
-	return i, err
-}
-
-const lockConnectedAppByRefreshToken = `-- name: LockConnectedAppByRefreshToken :one
-select id, user_id, app_name, name, app_version,
-       protocol_version, capabilities, accepted_formats,
-       refresh_token_prefix, permissions, connected_at, last_seen_at
-  from connected_apps
- where refresh_token_hash = $1 and revoked_at is null
-   and not exists (select from active_locks held where held.user_id = connected_apps.user_id)
- for update
-`
-
-type LockConnectedAppByRefreshTokenRow struct {
-	ID                 pgtype.UUID
-	UserID             pgtype.UUID
-	AppName            string
-	Name               string
-	AppVersion         pgtype.Text
-	ProtocolVersion    pgtype.Int4
-	Capabilities       []string
-	AcceptedFormats    []string
-	RefreshTokenPrefix string
-	Permissions        []string
-	ConnectedAt        pgtype.Timestamptz
-	LastSeenAt         pgtype.Timestamptz
-}
-
-func (q *Queries) LockConnectedAppByRefreshToken(ctx context.Context, refreshTokenHash []byte) (LockConnectedAppByRefreshTokenRow, error) {
-	row := q.db.QueryRow(ctx, lockConnectedAppByRefreshToken, refreshTokenHash)
-	var i LockConnectedAppByRefreshTokenRow
-	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.AppName,
-		&i.Name,
-		&i.AppVersion,
-		&i.ProtocolVersion,
-		&i.Capabilities,
-		&i.AcceptedFormats,
-		&i.RefreshTokenPrefix,
-		&i.Permissions,
-		&i.ConnectedAt,
-		&i.LastSeenAt,
 	)
 	return i, err
 }
@@ -2817,7 +2767,7 @@ func (q *Queries) RestoreWorksOfKeptAccount(ctx context.Context, arg RestoreWork
 const reviewConnectionAuthorization = `-- name: ReviewConnectionAuthorization :one
 select redirect_uri, state, app_name, name,
        app_version, protocol_version, capabilities,
-       accepted_formats, permissions, expires_at
+       accepted_formats, permissions, expires_at, replaces_app_id
   from connection_authorizations
  where request_hash = $1
    and expires_at > now()
@@ -2843,6 +2793,7 @@ type ReviewConnectionAuthorizationRow struct {
 	AcceptedFormats []string
 	Permissions     []string
 	ExpiresAt       pgtype.Timestamptz
+	ReplacesAppID   pgtype.UUID
 }
 
 func (q *Queries) ReviewConnectionAuthorization(ctx context.Context, arg ReviewConnectionAuthorizationParams) (ReviewConnectionAuthorizationRow, error) {
@@ -2859,13 +2810,14 @@ func (q *Queries) ReviewConnectionAuthorization(ctx context.Context, arg ReviewC
 		&i.AcceptedFormats,
 		&i.Permissions,
 		&i.ExpiresAt,
+		&i.ReplacesAppID,
 	)
 	return i, err
 }
 
 const reviewConnectionRequest = `-- name: ReviewConnectionRequest :one
 select app_name, name, app_version, protocol_version,
-       capabilities, accepted_formats, permissions, expires_at
+       capabilities, accepted_formats, permissions, expires_at, replaces_app_id
   from connection_requests
  where user_code_hash = $1
    and expires_at > now()
@@ -2889,6 +2841,7 @@ type ReviewConnectionRequestRow struct {
 	AcceptedFormats []string
 	Permissions     []string
 	ExpiresAt       pgtype.Timestamptz
+	ReplacesAppID   pgtype.UUID
 }
 
 func (q *Queries) ReviewConnectionRequest(ctx context.Context, arg ReviewConnectionRequestParams) (ReviewConnectionRequestRow, error) {
@@ -2903,27 +2856,26 @@ func (q *Queries) ReviewConnectionRequest(ctx context.Context, arg ReviewConnect
 		&i.AcceptedFormats,
 		&i.Permissions,
 		&i.ExpiresAt,
+		&i.ReplacesAppID,
 	)
 	return i, err
 }
 
-const revokeConnectedApp = `-- name: RevokeConnectedApp :one
+const revokeConnectedApps = `-- name: RevokeConnectedApps :one
 with revoked as (
     update connected_apps as app
-       set refresh_token_hash = null,
-           app_version = null,
+       set app_version = null,
            library_app_version = null,
            protocol_version = null,
            capabilities = '{}',
            accepted_formats = '{}',
            revoked_at = now()
-     where app.id = $1
-       and app.user_id = $2
+     where app.id = any($1::uuid[])
        and app.revoked_at is null
     returning app.id
-), deleted_access as (
-    delete from app_access_tokens as token
-     where token.connected_app_id in (select revoked.id from revoked)
+), deleted_tokens as (
+    delete from app_token_pairs as pair
+     where pair.connected_app_id in (select revoked.id from revoked)
 ), deleted_sends as (
     delete from sends as send
      where send.connected_app_id in (select revoked.id from revoked)
@@ -2931,128 +2883,14 @@ with revoked as (
     delete from app_library_entries as entry
      where entry.connected_app_id in (select revoked.id from revoked)
 )
-select exists(select 1 from revoked) as revoked
+select count(*)::bigint as revoked from revoked
 `
 
-type RevokeConnectedAppParams struct {
-	ConnectedAppID pgtype.UUID
-	UserID         pgtype.UUID
-}
-
-func (q *Queries) RevokeConnectedApp(ctx context.Context, arg RevokeConnectedAppParams) (bool, error) {
-	row := q.db.QueryRow(ctx, revokeConnectedApp, arg.ConnectedAppID, arg.UserID)
-	var revoked bool
+func (q *Queries) RevokeConnectedApps(ctx context.Context, connectedAppIds []pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, revokeConnectedApps, connectedAppIds)
+	var revoked int64
 	err := row.Scan(&revoked)
 	return revoked, err
-}
-
-const revokeConnectedAppByID = `-- name: RevokeConnectedAppByID :one
-with revoked as (
-    update connected_apps as app
-       set refresh_token_hash = null,
-           app_version = null,
-           library_app_version = null,
-           protocol_version = null,
-           capabilities = '{}',
-           accepted_formats = '{}',
-           revoked_at = now()
-     where app.id = $1 and app.revoked_at is null
-    returning app.id
-), deleted_access as (
-    delete from app_access_tokens as token
-     where token.connected_app_id in (select revoked.id from revoked)
-), deleted_sends as (
-    delete from sends as send
-     where send.connected_app_id in (select revoked.id from revoked)
-), deleted_library as (
-    delete from app_library_entries as entry
-     where entry.connected_app_id in (select revoked.id from revoked)
-)
-select exists(select 1 from revoked) as revoked
-`
-
-func (q *Queries) RevokeConnectedAppByID(ctx context.Context, connectedAppID pgtype.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, revokeConnectedAppByID, connectedAppID)
-	var revoked bool
-	err := row.Scan(&revoked)
-	return revoked, err
-}
-
-const revokeUnusedConnectedApps = `-- name: RevokeUnusedConnectedApps :one
-with revoked as (
-    update connected_apps as app
-       set refresh_token_hash = null,
-           app_version = null,
-           library_app_version = null,
-           protocol_version = null,
-           capabilities = '{}',
-           accepted_formats = '{}',
-           revoked_at = now()
-     where app.user_id = $1
-       and app.revoked_at is null
-       and coalesce(app.last_seen_at, app.connected_at) < $2
-    returning app.id
-), deleted_access as (
-    delete from app_access_tokens as token
-     where token.connected_app_id in (select revoked.id from revoked)
-), deleted_sends as (
-    delete from sends as send
-     where send.connected_app_id in (select revoked.id from revoked)
-), deleted_library as (
-    delete from app_library_entries as entry
-     where entry.connected_app_id in (select revoked.id from revoked)
-)
-select count(*)::bigint as removed from revoked
-`
-
-type RevokeUnusedConnectedAppsParams struct {
-	UserID      pgtype.UUID
-	StaleBefore pgtype.Timestamptz
-}
-
-func (q *Queries) RevokeUnusedConnectedApps(ctx context.Context, arg RevokeUnusedConnectedAppsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, revokeUnusedConnectedApps, arg.UserID, arg.StaleBefore)
-	var removed int64
-	err := row.Scan(&removed)
-	return removed, err
-}
-
-const rotateAppRefreshToken = `-- name: RotateAppRefreshToken :one
-with rotated as (
-    update connected_apps
-       set refresh_token_hash = $3,
-           refresh_token_prefix = $4,
-           last_seen_at = now()
-     where id = $5
-       and refresh_token_hash = $1
-       and revoked_at is null
-    returning id
-)
-insert into app_refresh_history (token_hash, connected_app_id, detectable_until)
-select $1, id, $2
-  from rotated
-returning connected_app_id
-`
-
-type RotateAppRefreshTokenParams struct {
-	OldRefreshTokenHash   []byte
-	DetectableUntil       pgtype.Timestamptz
-	NewRefreshTokenHash   []byte
-	NewRefreshTokenPrefix string
-	ConnectedAppID        pgtype.UUID
-}
-
-func (q *Queries) RotateAppRefreshToken(ctx context.Context, arg RotateAppRefreshTokenParams) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, rotateAppRefreshToken,
-		arg.OldRefreshTokenHash,
-		arg.DetectableUntil,
-		arg.NewRefreshTokenHash,
-		arg.NewRefreshTokenPrefix,
-		arg.ConnectedAppID,
-	)
-	var connected_app_id pgtype.UUID
-	err := row.Scan(&connected_app_id)
-	return connected_app_id, err
 }
 
 const secondStepUser = `-- name: SecondStepUser :one
@@ -3161,6 +2999,22 @@ func (q *Queries) SetAppPreferenceBySessionHash(ctx context.Context, arg SetAppP
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setAppTokenPrefix = `-- name: SetAppTokenPrefix :exec
+update connected_apps
+   set refresh_token_prefix = $1
+ where id = $2
+`
+
+type SetAppTokenPrefixParams struct {
+	RefreshTokenPrefix string
+	ConnectedAppID     pgtype.UUID
+}
+
+func (q *Queries) SetAppTokenPrefix(ctx context.Context, arg SetAppTokenPrefixParams) error {
+	_, err := q.db.Exec(ctx, setAppTokenPrefix, arg.RefreshTokenPrefix, arg.ConnectedAppID)
+	return err
 }
 
 const setNSFWPreferenceBySessionHash = `-- name: SetNSFWPreferenceBySessionHash :execrows
@@ -3515,58 +3369,6 @@ func (q *Queries) TakeTakedownNotices(ctx context.Context, arg TakeTakedownNotic
 	return items, nil
 }
 
-const touchConnectedAppByAccessToken = `-- name: TouchConnectedAppByAccessToken :one
-update connected_apps as app
-   set last_seen_at = now()
-  from app_access_tokens as token
- where token.token_hash = $1
-   and token.expires_at > now()
-   and app.id = token.connected_app_id
-   and app.revoked_at is null
-   and not exists (select from active_locks held where held.user_id = app.user_id)
-returning app.id, app.user_id,
-          app.app_name, app.name,
-          app.app_version, app.protocol_version,
-          app.capabilities, app.accepted_formats,
-          app.refresh_token_prefix, app.permissions,
-          app.connected_at, app.last_seen_at
-`
-
-type TouchConnectedAppByAccessTokenRow struct {
-	ID                 pgtype.UUID
-	UserID             pgtype.UUID
-	AppName            string
-	Name               string
-	AppVersion         pgtype.Text
-	ProtocolVersion    pgtype.Int4
-	Capabilities       []string
-	AcceptedFormats    []string
-	RefreshTokenPrefix string
-	Permissions        []string
-	ConnectedAt        pgtype.Timestamptz
-	LastSeenAt         pgtype.Timestamptz
-}
-
-func (q *Queries) TouchConnectedAppByAccessToken(ctx context.Context, tokenHash []byte) (TouchConnectedAppByAccessTokenRow, error) {
-	row := q.db.QueryRow(ctx, touchConnectedAppByAccessToken, tokenHash)
-	var i TouchConnectedAppByAccessTokenRow
-	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.AppName,
-		&i.Name,
-		&i.AppVersion,
-		&i.ProtocolVersion,
-		&i.Capabilities,
-		&i.AcceptedFormats,
-		&i.RefreshTokenPrefix,
-		&i.Permissions,
-		&i.ConnectedAt,
-		&i.LastSeenAt,
-	)
-	return i, err
-}
-
 const turnOffTwoStep = `-- name: TurnOffTwoStep :exec
 update users set two_step_since = null, two_step_secret = null, two_step_last_step = 0, updated_at = now()
  where id = $1
@@ -3681,34 +3483,43 @@ func (q *Queries) UpdateConnectedAppCapabilities(ctx context.Context, arg Update
 }
 
 const updateConnectedAppPermissions = `-- name: UpdateConnectedAppPermissions :one
-with changed as (
-    update connected_apps
-       set permissions = $1
-     where id = $2
-       and user_id = $3
-       and revoked_at is null
-    returning id, permissions
+with before as (
+    select held.id, held.permissions
+      from connected_apps as held
+     where held.id = $1
+       and held.user_id = $2
+       and held.revoked_at is null
+       for update
+), changed as (
+    update connected_apps as app
+       set permissions = $3
+      from before
+     where app.id = before.id
+    returning app.id, app.permissions,
+              not (before.permissions @> app.permissions) as gained
 ), forgotten_library as (
     delete from app_library_entries as entry
      using changed
      where entry.connected_app_id = changed.id
        and not changed.permissions @> array['library:sync']
 ), ended_access as (
-    delete from app_access_tokens as token
-     using changed
-     where token.connected_app_id = changed.id
+    update app_token_pairs as pair
+       set access_token_hash = null
+      from changed
+     where pair.connected_app_id = changed.id
+       and changed.gained
 )
 select permissions from changed
 `
 
 type UpdateConnectedAppPermissionsParams struct {
-	Permissions    []string
 	ConnectedAppID pgtype.UUID
 	UserID         pgtype.UUID
+	Permissions    []string
 }
 
 func (q *Queries) UpdateConnectedAppPermissions(ctx context.Context, arg UpdateConnectedAppPermissionsParams) ([]string, error) {
-	row := q.db.QueryRow(ctx, updateConnectedAppPermissions, arg.Permissions, arg.ConnectedAppID, arg.UserID)
+	row := q.db.QueryRow(ctx, updateConnectedAppPermissions, arg.ConnectedAppID, arg.UserID, arg.Permissions)
 	var permissions []string
 	err := row.Scan(&permissions)
 	return permissions, err
@@ -3875,6 +3686,74 @@ func (q *Queries) UpsertBlob(ctx context.Context, arg UpsertBlobParams) (Blob, e
 		&i.Sha256,
 		&i.ByteSize,
 		&i.StorageKey,
+	)
+	return i, err
+}
+
+const useAppToken = `-- name: UseAppToken :one
+with used as (
+    select pair.id, pair.connected_app_id
+      from app_token_pairs as pair
+     where (pair.access_token_hash = $1 or pair.refresh_token_hash = $1)
+       and pair.retired_at is null
+), touched as (
+    update connected_apps as app
+       set last_seen_at = now()
+      from used
+     where app.id = used.connected_app_id
+       and app.revoked_at is null
+       and not exists (select from active_locks held where held.user_id = app.user_id)
+    returning app.id, app.user_id,
+              app.app_name, app.name,
+              app.app_version, app.protocol_version,
+              app.capabilities, app.accepted_formats,
+              app.refresh_token_prefix, app.permissions,
+              app.connected_at, app.last_seen_at, used.id as pair_id
+), retired as (
+    update app_token_pairs as earlier
+       set retired_at = now()
+      from touched
+     where earlier.connected_app_id = touched.id
+       and earlier.id < touched.pair_id
+       and earlier.retired_at is null
+)
+select id, user_id, app_name, name, app_version, protocol_version,
+       capabilities, accepted_formats, refresh_token_prefix, permissions,
+       connected_at, last_seen_at
+  from touched
+`
+
+type UseAppTokenRow struct {
+	ID                 pgtype.UUID
+	UserID             pgtype.UUID
+	AppName            string
+	Name               string
+	AppVersion         pgtype.Text
+	ProtocolVersion    pgtype.Int4
+	Capabilities       []string
+	AcceptedFormats    []string
+	RefreshTokenPrefix string
+	Permissions        []string
+	ConnectedAt        pgtype.Timestamptz
+	LastSeenAt         pgtype.Timestamptz
+}
+
+func (q *Queries) UseAppToken(ctx context.Context, tokenHash []byte) (UseAppTokenRow, error) {
+	row := q.db.QueryRow(ctx, useAppToken, tokenHash)
+	var i UseAppTokenRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.AppName,
+		&i.Name,
+		&i.AppVersion,
+		&i.ProtocolVersion,
+		&i.Capabilities,
+		&i.AcceptedFormats,
+		&i.RefreshTokenPrefix,
+		&i.Permissions,
+		&i.ConnectedAt,
+		&i.LastSeenAt,
 	)
 	return i, err
 }

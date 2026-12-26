@@ -37,8 +37,9 @@ func Register(routes api.Routes, h *Handlers) {
 	registerAppRoute(routes, "/v1/connect/refresh", d.JSON, map[string]gin.HandlerFunc{http.MethodPost: h.RefreshAppCredentials})
 	routes.Handle(http.MethodGet, "/v1/connected-apps", d.JSON, h.ListConnectedApps)
 	registerAppRoute(routes, "/v1/connected-apps/me", d.JSON, map[string]gin.HandlerFunc{
-		http.MethodGet: h.GetConnectedApp,
-		http.MethodPut: h.UpdateCapabilities,
+		http.MethodGet:    h.GetConnectedApp,
+		http.MethodPut:    h.UpdateCapabilities,
+		http.MethodDelete: h.UnlinkItself,
 	})
 	routes.Handle(http.MethodDelete, "/v1/connected-apps/unused", d.JSON, h.RevokeUnusedConnectedApps)
 	routes.Handle(http.MethodDelete, "/v1/connected-apps/:id", d.JSON, h.RevokeConnectedApp)

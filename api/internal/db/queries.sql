@@ -741,49 +741,28 @@ delete from connection_authorizations as request
  using expired
  where request.request_hash = expired.request_hash;
 
--- name: DeleteExpiredAppAccessTokens :execrows
-with expired as (
-    select token_hash
-      from app_access_tokens
-     where expires_at <= now()
-     order by expires_at
-     limit sqlc.arg('batch_size')
-     for update skip locked
-)
-delete from app_access_tokens as token
- using expired
- where token.token_hash = expired.token_hash;
-
--- name: DeleteExpiredAppRefreshHistory :execrows
-with expired as (
-    select token_hash
-      from app_refresh_history
-     where detectable_until <= now()
-     order by detectable_until
-     limit sqlc.arg('batch_size')
-     for update skip locked
-)
-delete from app_refresh_history as history
- using expired
- where history.token_hash = expired.token_hash;
+-- name: DeleteOldAppTokenPairs :exec
+delete from app_token_pairs where retired_at < sqlc.arg('retired_before');
 
 -- name: InsertConnectionRequest :exec
 insert into connection_requests (
     device_code_hash, user_code_hash,
     app_name, name, app_version, protocol_version,
-    capabilities, accepted_formats, permissions, expires_at
+    capabilities, accepted_formats, permissions, expires_at,
+    replaces_app_id
 )
 values (
     sqlc.arg('device_code_hash'), sqlc.arg('user_code_hash'),
     sqlc.arg('app_name'), sqlc.arg('name'),
     sqlc.narg('app_version'), sqlc.arg('protocol_version'),
     sqlc.arg('capabilities'), sqlc.arg('accepted_formats'),
-    sqlc.arg('permissions'), sqlc.arg('expires_at')
+    sqlc.arg('permissions'), sqlc.arg('expires_at'),
+    (select id from connected_apps where id = sqlc.narg('replaces_app_id'))
 );
 
 -- name: ReviewConnectionRequest :one
 select app_name, name, app_version, protocol_version,
-       capabilities, accepted_formats, permissions, expires_at
+       capabilities, accepted_formats, permissions, expires_at, replaces_app_id
   from connection_requests
  where user_code_hash = sqlc.arg('user_code_hash')
    and expires_at > now()
@@ -857,20 +836,22 @@ update connection_requests
 insert into connection_authorizations (
     request_hash, redirect_uri, state, code_challenge,
     app_name, name, app_version, protocol_version,
-    capabilities, accepted_formats, permissions, expires_at
+    capabilities, accepted_formats, permissions, expires_at,
+    replaces_app_id
 )
 values (
     sqlc.arg('request_hash'), sqlc.arg('redirect_uri'), sqlc.arg('state'),
     sqlc.arg('code_challenge'), sqlc.arg('app_name'),
     sqlc.arg('name'), sqlc.narg('app_version'),
     sqlc.arg('protocol_version'), sqlc.arg('capabilities'),
-    sqlc.arg('accepted_formats'), sqlc.arg('permissions'), sqlc.arg('expires_at')
+    sqlc.arg('accepted_formats'), sqlc.arg('permissions'), sqlc.arg('expires_at'),
+    (select id from connected_apps where id = sqlc.narg('replaces_app_id'))
 );
 
 -- name: ReviewConnectionAuthorization :one
 select redirect_uri, state, app_name, name,
        app_version, protocol_version, capabilities,
-       accepted_formats, permissions, expires_at
+       accepted_formats, permissions, expires_at, replaces_app_id
   from connection_authorizations
  where request_hash = sqlc.arg('request_hash')
    and expires_at > now()
@@ -930,27 +911,28 @@ update connection_authorizations
 insert into connected_apps (
     id, user_id, app_name, name, app_version,
     protocol_version, capabilities, accepted_formats,
-    refresh_token_hash, refresh_token_prefix, permissions
+    refresh_token_prefix, permissions
 )
 values (
     sqlc.arg('id'), sqlc.arg('user_id'), sqlc.arg('app_name'),
     sqlc.arg('name'), sqlc.narg('app_version'),
     sqlc.arg('protocol_version'), sqlc.arg('capabilities'),
-    sqlc.arg('accepted_formats'), sqlc.arg('refresh_token_hash'),
+    sqlc.arg('accepted_formats'),
     sqlc.arg('refresh_token_prefix'), sqlc.arg('permissions')
 )
 returning id, app_name, name, app_version,
           protocol_version, capabilities, accepted_formats,
           refresh_token_prefix, permissions, connected_at, last_seen_at, revoked_at;
 
--- name: LinkedUnderTheSameName :many
-select id, connected_at, last_seen_at
+-- name: EarlierLinksOfApp :many
+select id, connected_at, last_seen_at,
+       coalesce(id = sqlc.narg('named_app_id'), false)::boolean as named_by_app
   from connected_apps
  where user_id = sqlc.arg('user_id')
-   and app_name = sqlc.arg('app_name')
-   and name = sqlc.arg('name')
    and revoked_at is null
- order by coalesce(last_seen_at, connected_at) desc;
+   and (id = sqlc.narg('named_app_id')
+        or (app_name = sqlc.arg('app_name') and name = sqlc.arg('name')))
+ order by named_by_app desc, coalesce(last_seen_at, connected_at) desc;
 
 -- name: MoveSendsToApp :exec
 update sends
@@ -964,17 +946,9 @@ update app_library_entries
    set connected_app_id = sqlc.arg('new_app_id')
  where connected_app_id = sqlc.arg('old_app_id');
 
--- name: InsertAppAccessToken :one
-with live_app as (
-    select id
-      from connected_apps
-     where id = sqlc.arg('connected_app_id') and revoked_at is null
-     for update
-)
-insert into app_access_tokens (token_hash, connected_app_id, expires_at)
-select sqlc.arg('token_hash'), sqlc.arg('connected_app_id'), sqlc.arg('expires_at')
-  from live_app
-returning token_hash, connected_app_id, expires_at;
+-- name: InsertAppTokenPair :exec
+insert into app_token_pairs (connected_app_id, access_token_hash, refresh_token_hash)
+values (sqlc.arg('connected_app_id'), sqlc.arg('access_token_hash'), sqlc.arg('refresh_token_hash'));
 
 -- name: ListConnectedApps :many
 select id, app_name, name, app_version,
@@ -985,53 +959,48 @@ select id, app_name, name, app_version,
    and revoked_at is null
  order by coalesce(last_seen_at, connected_at) desc, connected_at desc;
 
--- name: TouchConnectedAppByAccessToken :one
-update connected_apps as app
-   set last_seen_at = now()
-  from app_access_tokens as token
- where token.token_hash = sqlc.arg('token_hash')
-   and token.expires_at > now()
-   and app.id = token.connected_app_id
-   and app.revoked_at is null
-   and not exists (select from active_locks held where held.user_id = app.user_id)
-returning app.id, app.user_id,
-          app.app_name, app.name,
-          app.app_version, app.protocol_version,
-          app.capabilities, app.accepted_formats,
-          app.refresh_token_prefix, app.permissions,
-          app.connected_at, app.last_seen_at;
-
--- name: LockConnectedAppByRefreshToken :one
-select id, user_id, app_name, name, app_version,
-       protocol_version, capabilities, accepted_formats,
-       refresh_token_prefix, permissions, connected_at, last_seen_at
-  from connected_apps
- where refresh_token_hash = sqlc.arg('refresh_token_hash') and revoked_at is null
-   and not exists (select from active_locks held where held.user_id = connected_apps.user_id)
- for update;
-
--- name: ConnectedAppForUsedRefreshToken :one
-select history.connected_app_id, app.user_id
-  from app_refresh_history as history
-  join connected_apps as app on app.id = history.connected_app_id
- where history.token_hash = sqlc.arg('refresh_token_hash')
-   and history.detectable_until > now();
-
--- name: RotateAppRefreshToken :one
-with rotated as (
-    update connected_apps
-       set refresh_token_hash = sqlc.arg('new_refresh_token_hash'),
-           refresh_token_prefix = sqlc.arg('new_refresh_token_prefix'),
-           last_seen_at = now()
-     where id = sqlc.arg('connected_app_id')
-       and refresh_token_hash = sqlc.arg('old_refresh_token_hash')
-       and revoked_at is null
-    returning id
+-- name: UseAppToken :one
+with used as (
+    select pair.id, pair.connected_app_id
+      from app_token_pairs as pair
+     where (pair.access_token_hash = sqlc.arg('token_hash') or pair.refresh_token_hash = sqlc.arg('token_hash'))
+       and pair.retired_at is null
+), touched as (
+    update connected_apps as app
+       set last_seen_at = now()
+      from used
+     where app.id = used.connected_app_id
+       and app.revoked_at is null
+       and not exists (select from active_locks held where held.user_id = app.user_id)
+    returning app.id, app.user_id,
+              app.app_name, app.name,
+              app.app_version, app.protocol_version,
+              app.capabilities, app.accepted_formats,
+              app.refresh_token_prefix, app.permissions,
+              app.connected_at, app.last_seen_at, used.id as pair_id
+), retired as (
+    update app_token_pairs as earlier
+       set retired_at = now()
+      from touched
+     where earlier.connected_app_id = touched.id
+       and earlier.id < touched.pair_id
+       and earlier.retired_at is null
 )
-insert into app_refresh_history (token_hash, connected_app_id, detectable_until)
-select sqlc.arg('old_refresh_token_hash'), id, sqlc.arg('detectable_until')
-  from rotated
-returning connected_app_id;
+select id, user_id, app_name, name, app_version, protocol_version,
+       capabilities, accepted_formats, refresh_token_prefix, permissions,
+       connected_at, last_seen_at
+  from touched;
+
+-- name: ConnectedAppForRetiredRefreshToken :one
+select connected_app_id
+  from app_token_pairs
+ where refresh_token_hash = sqlc.arg('refresh_token_hash')
+   and retired_at is not null;
+
+-- name: SetAppTokenPrefix :exec
+update connected_apps
+   set refresh_token_prefix = sqlc.arg('refresh_token_prefix')
+ where id = sqlc.arg('connected_app_id');
 
 -- name: UpdateConnectedAppCapabilities :one
 update connected_apps
@@ -1045,42 +1014,56 @@ returning id, app_name, name, app_version,
           refresh_token_prefix, permissions, connected_at, last_seen_at;
 
 -- name: UpdateConnectedAppPermissions :one
-with changed as (
-    update connected_apps
+with before as (
+    select held.id, held.permissions
+      from connected_apps as held
+     where held.id = sqlc.arg('connected_app_id')
+       and held.user_id = sqlc.arg('user_id')
+       and held.revoked_at is null
+       for update
+), changed as (
+    update connected_apps as app
        set permissions = sqlc.arg('permissions')
-     where id = sqlc.arg('connected_app_id')
-       and user_id = sqlc.arg('user_id')
-       and revoked_at is null
-    returning id, permissions
+      from before
+     where app.id = before.id
+    returning app.id, app.permissions,
+              not (before.permissions @> app.permissions) as gained
 ), forgotten_library as (
     delete from app_library_entries as entry
      using changed
      where entry.connected_app_id = changed.id
        and not changed.permissions @> array['library:sync']
 ), ended_access as (
-    delete from app_access_tokens as token
-     using changed
-     where token.connected_app_id = changed.id
+    update app_token_pairs as pair
+       set access_token_hash = null
+      from changed
+     where pair.connected_app_id = changed.id
+       and changed.gained
 )
 select permissions from changed;
 
--- name: RevokeConnectedApp :one
+-- name: ConnectedAppsUnseenSince :many
+select id
+  from connected_apps
+ where revoked_at is null
+   and coalesce(last_seen_at, connected_at) < sqlc.arg('unseen_since')
+   and (sqlc.narg('user_id')::uuid is null or user_id = sqlc.narg('user_id'));
+
+-- name: RevokeConnectedApps :one
 with revoked as (
     update connected_apps as app
-       set refresh_token_hash = null,
-           app_version = null,
+       set app_version = null,
            library_app_version = null,
            protocol_version = null,
            capabilities = '{}',
            accepted_formats = '{}',
            revoked_at = now()
-     where app.id = sqlc.arg('connected_app_id')
-       and app.user_id = sqlc.arg('user_id')
+     where app.id = any(sqlc.arg('connected_app_ids')::uuid[])
        and app.revoked_at is null
     returning app.id
-), deleted_access as (
-    delete from app_access_tokens as token
-     where token.connected_app_id in (select revoked.id from revoked)
+), deleted_tokens as (
+    delete from app_token_pairs as pair
+     where pair.connected_app_id in (select revoked.id from revoked)
 ), deleted_sends as (
     delete from sends as send
      where send.connected_app_id in (select revoked.id from revoked)
@@ -1088,57 +1071,7 @@ with revoked as (
     delete from app_library_entries as entry
      where entry.connected_app_id in (select revoked.id from revoked)
 )
-select exists(select 1 from revoked) as revoked;
-
--- name: RevokeUnusedConnectedApps :one
-with revoked as (
-    update connected_apps as app
-       set refresh_token_hash = null,
-           app_version = null,
-           library_app_version = null,
-           protocol_version = null,
-           capabilities = '{}',
-           accepted_formats = '{}',
-           revoked_at = now()
-     where app.user_id = sqlc.arg('user_id')
-       and app.revoked_at is null
-       and coalesce(app.last_seen_at, app.connected_at) < sqlc.arg('stale_before')
-    returning app.id
-), deleted_access as (
-    delete from app_access_tokens as token
-     where token.connected_app_id in (select revoked.id from revoked)
-), deleted_sends as (
-    delete from sends as send
-     where send.connected_app_id in (select revoked.id from revoked)
-), deleted_library as (
-    delete from app_library_entries as entry
-     where entry.connected_app_id in (select revoked.id from revoked)
-)
-select count(*)::bigint as removed from revoked;
-
--- name: RevokeConnectedAppByID :one
-with revoked as (
-    update connected_apps as app
-       set refresh_token_hash = null,
-           app_version = null,
-           library_app_version = null,
-           protocol_version = null,
-           capabilities = '{}',
-           accepted_formats = '{}',
-           revoked_at = now()
-     where app.id = sqlc.arg('connected_app_id') and app.revoked_at is null
-    returning app.id
-), deleted_access as (
-    delete from app_access_tokens as token
-     where token.connected_app_id in (select revoked.id from revoked)
-), deleted_sends as (
-    delete from sends as send
-     where send.connected_app_id in (select revoked.id from revoked)
-), deleted_library as (
-    delete from app_library_entries as entry
-     where entry.connected_app_id in (select revoked.id from revoked)
-)
-select exists(select 1 from revoked) as revoked;
+select count(*)::bigint as revoked from revoked;
 
 -- name: UpdateDiscordProfile :exec
 update users

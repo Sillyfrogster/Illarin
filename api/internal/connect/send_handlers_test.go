@@ -409,7 +409,7 @@ func TestNoSendsToUnlinkedApp(t *testing.T) {
 
 	if _, err := pool.Exec(context.Background(),
 		`update connected_apps
-		    set revoked_at = now(), refresh_token_hash = null,
+		    set revoked_at = now(),
 		        app_version = null, protocol_version = null,
 		        capabilities = '{}', accepted_formats = '{}'
 		  where id = $1`,
