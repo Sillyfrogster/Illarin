@@ -38,6 +38,9 @@ func Object(raw json.RawMessage) map[string]json.RawMessage {
 	if len(raw) > 0 {
 		_ = json.Unmarshal(raw, &object)
 	}
+	if object == nil {
+		return make(map[string]json.RawMessage)
+	}
 	return object
 }
 

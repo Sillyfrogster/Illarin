@@ -8,6 +8,7 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/format/script"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
@@ -150,53 +151,10 @@ func writeSillyTavernOrder(
 	return append(others, live)
 }
 
-func writeSillyTavernScripts(
-	work format.ExportWork,
-	held kept,
-) []map[string]json.RawMessage {
-	list := scripts(work)
-	written := make([]map[string]json.RawMessage, 0, len(list))
-	for _, script := range list {
-		fields := map[string]json.RawMessage{
-			stScriptFind:     keys.Must(script.Find),
-			stScriptReplace:  keys.Must(script.Replace),
-			stScriptDisabled: keys.Must(!script.Enabled),
-			stScriptTrim:     keys.Must(append([]string{}, script.Trim...)),
-		}
-		keys.WriteIfSet(fields, stScriptName, script.Name != "", script.Name)
-		keys.WriteIfSet(fields, stScriptOnEdit, script.RunOnEdit, script.RunOnEdit)
-		keys.WriteIfSet(fields, stScriptMinDepth, script.MinDepth != nil, script.MinDepth)
-		keys.WriteIfSet(fields, stScriptMaxDepth, script.MaxDepth != nil, script.MaxDepth)
-		keys.WriteIfSet(fields, stScriptOver, len(script.Targets) > 0,
-			numbersFor(script.Targets))
-		if len(script.Affects) > 0 {
-			fields[stScriptDisplay] = keys.Must(
-				slices.Contains(script.Affects, part.EffectDisplay) &&
-					!slices.Contains(script.Affects, part.EffectPrompt),
-			)
-			fields[stScriptPrompt] = keys.Must(
-				slices.Contains(script.Affects, part.EffectPrompt) &&
-					!slices.Contains(script.Affects, part.EffectDisplay),
-			)
-		}
-		keys.MergeAbsent(fields, held.item(sillyTavernScriptNamespace, script.ID))
-		written = append(written, fields)
-	}
-	return written
-}
-
-func numbersFor(targets []part.ScriptTarget) []float64 {
-	numbered := make([]float64, 0, len(targets))
-	for _, target := range targets {
-		for number, wording := range sillyTavernScriptTargets {
-			if wording == target {
-				numbered = append(numbered, number)
-				break
-			}
-		}
-	}
-	slices.Sort(numbered)
-	return numbered
+func writeSillyTavernScripts(work format.ExportWork, held kept) []map[string]json.RawMessage {
+	return script.Write(script.SillyTavern, scripts(work), func(id uuid.UUID) script.Kept {
+		return script.Kept{Layout: script.SillyTavern, Fields: held.item(sillyTavernScriptNamespace, id)}
+	})
 }
 
 func restoreSillyTavernPreserved(body map[string]json.RawMessage, held kept) {

@@ -80,32 +80,6 @@ const (
 	lvOptionValue    = "value"
 )
 
-const (
-	lvScriptName        = "name"
-	lvScriptDescription = "description"
-	lvScriptFind        = "find_regex"
-	lvScriptFlags       = "flags"
-	lvScriptReplace     = "replace_string"
-	lvScriptTrim        = "trim_strings"
-	lvScriptOver        = "placement"
-	lvScriptChanges     = "target"
-	lvScriptDisabled    = "disabled"
-	lvScriptMinDepth    = "min_depth"
-	lvScriptMaxDepth    = "max_depth"
-	lvScriptRunOnEdit   = "run_on_edit"
-)
-
-var (
-	lumiverseScriptTargets = map[string]part.ScriptTarget{
-		"user_input": part.TargetUserInput,
-		"ai_output":  part.TargetModelOutput,
-	}
-	lumiverseScriptEffects = map[string]part.ScriptEffect{
-		"display": part.EffectDisplay,
-		"prompt":  part.EffectPrompt,
-	}
-)
-
 type LumiverseModule struct{}
 
 func (LumiverseModule) ID() string { return LumiverseID }

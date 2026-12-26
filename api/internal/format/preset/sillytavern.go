@@ -46,33 +46,12 @@ const (
 	stEnabled    = "enabled"
 )
 
-const (
-	stScriptName     = "scriptName"
-	stScriptFind     = "findRegex"
-	stScriptReplace  = "replaceString"
-	stScriptTrim     = "trimStrings"
-	stScriptOver     = "placement"
-	stScriptDisabled = "disabled"
-	stScriptDisplay  = "markdownOnly"
-	stScriptPrompt   = "promptOnly"
-	stScriptOnEdit   = "runOnEdit"
-	stScriptMinDepth = "minDepth"
-	stScriptMaxDepth = "maxDepth"
-)
-
 const stLiveOrder = 100001
 
 const (
 	stInOrder   = 0
 	stInHistory = 1
 )
-
-var sillyTavernScriptTargets = map[float64]part.ScriptTarget{
-	1: part.TargetUserInput,
-	2: part.TargetModelOutput,
-	3: part.TargetSlashCommand,
-	5: part.TargetLorebook,
-}
 
 type SillyTavernModule struct{}
 

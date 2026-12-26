@@ -152,6 +152,7 @@ type ScriptListContentScriptsAffects string
 
 const (
 	ScriptListContentScriptsAffectsDisplay ScriptListContentScriptsAffects = "display"
+	ScriptListContentScriptsAffectsMessage ScriptListContentScriptsAffects = "message"
 	ScriptListContentScriptsAffectsPrompt  ScriptListContentScriptsAffects = "prompt"
 )
 
@@ -160,6 +161,7 @@ type ScriptListContentScriptsTargets string
 const (
 	ScriptListContentScriptsTargetsLorebook     ScriptListContentScriptsTargets = "lorebook"
 	ScriptListContentScriptsTargetsModelOutput  ScriptListContentScriptsTargets = "model_output"
+	ScriptListContentScriptsTargetsReasoning    ScriptListContentScriptsTargets = "reasoning"
 	ScriptListContentScriptsTargetsSlashCommand ScriptListContentScriptsTargets = "slash_command"
 	ScriptListContentScriptsTargetsUserInput    ScriptListContentScriptsTargets = "user_input"
 )

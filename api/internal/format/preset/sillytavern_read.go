@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/format/script"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
@@ -138,70 +139,5 @@ func readSillyTavernScripts(
 		source[stExtensions], _ = json.Marshal(extensions)
 	}
 
-	scripts := make([]part.Script, 0, len(listed))
-	fields := make(map[uuid.UUID]map[string]json.RawMessage, len(listed))
-	for _, raw := range listed {
-		script := keys.Object(raw)
-		if len(script) == 0 {
-			continue
-		}
-		read := part.Script{ID: part.NewItemID(), Enabled: true}
-		keys.Take(script, stScriptName, &read.Name)
-		keys.Take(script, stScriptFind, &read.Find)
-		keys.Take(script, stScriptReplace, &read.Replace)
-		keys.Take(script, stScriptTrim, &read.Trim)
-		keys.Take(script, stScriptOnEdit, &read.RunOnEdit)
-		var minDepth, maxDepth int
-		if keys.Take(script, stScriptMinDepth, &minDepth) {
-			read.MinDepth = &minDepth
-		}
-		if keys.Take(script, stScriptMaxDepth, &maxDepth) {
-			read.MaxDepth = &maxDepth
-		}
-		var disabled bool
-		if keys.Take(script, stScriptDisabled, &disabled) {
-			read.Enabled = !disabled
-		}
-		read.Targets = takeNumberedTargets(script)
-		read.Affects = takeSillyTavernEffects(script)
-		scripts = append(scripts, read)
-		if len(script) > 0 {
-			fields[read.ID] = script
-		}
-	}
-	return scripts, fields
-}
-
-func takeNumberedTargets(script map[string]json.RawMessage) []part.ScriptTarget {
-	var numbered []float64
-	if !keys.Take(script, stScriptOver, &numbered) {
-		return nil
-	}
-	targets := make([]part.ScriptTarget, 0, len(numbered))
-	for _, number := range numbered {
-		target, wording := sillyTavernScriptTargets[number]
-		if !wording {
-			script[stScriptOver] = keys.Must(numbered)
-			return nil
-		}
-		targets = append(targets, target)
-	}
-	return targets
-}
-
-func takeSillyTavernEffects(script map[string]json.RawMessage) []part.ScriptEffect {
-	var display, prompt bool
-	shown := keys.Take(script, stScriptDisplay, &display)
-	sent := keys.Take(script, stScriptPrompt, &prompt)
-	if !shown && !sent {
-		return nil
-	}
-	switch {
-	case display && !prompt:
-		return []part.ScriptEffect{part.EffectDisplay}
-	case prompt && !display:
-		return []part.ScriptEffect{part.EffectPrompt}
-	default:
-		return []part.ScriptEffect{part.EffectDisplay, part.EffectPrompt}
-	}
+	return script.Read(script.SillyTavern, listed)
 }

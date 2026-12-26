@@ -8,6 +8,7 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/format/script"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
@@ -242,46 +243,10 @@ func writeLumiverseNudges(work format.ExportWork, names []string) map[string]jso
 	return written
 }
 
-func writeLumiverseScripts(
-	work format.ExportWork,
-	held kept,
-) []map[string]json.RawMessage {
-	list := scripts(work)
-	written := make([]map[string]json.RawMessage, 0, len(list))
-	for _, script := range list {
-		fields := map[string]json.RawMessage{
-			lvScriptFind:     keys.Must(script.Find),
-			lvScriptReplace:  keys.Must(script.Replace),
-			lvScriptDisabled: keys.Must(!script.Enabled),
-		}
-		keys.WriteIfSet(fields, lvScriptName, script.Name != "", script.Name)
-		keys.WriteIfSet(fields, lvScriptDescription, script.Description != "", script.Description)
-		keys.WriteIfSet(fields, lvScriptFlags, script.Flags != "", script.Flags)
-		keys.WriteIfSet(fields, lvScriptTrim, script.Trim != nil, script.Trim)
-		keys.WriteIfSet(fields, lvScriptRunOnEdit, script.RunOnEdit, script.RunOnEdit)
-		keys.WriteIfSet(fields, lvScriptMinDepth, script.MinDepth != nil, script.MinDepth)
-		keys.WriteIfSet(fields, lvScriptMaxDepth, script.MaxDepth != nil, script.MaxDepth)
-		keys.WriteIfSet(fields, lvScriptOver, len(script.Targets) > 0,
-			namesFor(script.Targets, lumiverseScriptTargets))
-		keys.WriteIfSet(fields, lvScriptChanges, len(script.Affects) > 0,
-			namesFor(script.Affects, lumiverseScriptEffects))
-		keys.MergeAbsent(fields, held.item(lumiverseScriptNamespace, script.ID))
-		written = append(written, fields)
-	}
-	return written
-}
-
-func namesFor[T comparable](values []T, known map[string]T) []string {
-	names := make([]string, 0, len(values))
-	for _, value := range values {
-		for name, wording := range known {
-			if wording == value {
-				names = append(names, name)
-				break
-			}
-		}
-	}
-	return names
+func writeLumiverseScripts(work format.ExportWork, held kept) []map[string]json.RawMessage {
+	return script.Write(script.Lumiverse, scripts(work), func(id uuid.UUID) script.Kept {
+		return script.Kept{Layout: script.Lumiverse, Fields: held.item(lumiverseScriptNamespace, id)}
+	})
 }
 
 func writeFreeValue(value part.Value) json.RawMessage {

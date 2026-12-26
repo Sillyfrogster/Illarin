@@ -8,6 +8,7 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/format/script"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 )
@@ -356,40 +357,7 @@ func readLumiverseScripts(
 		return nil, nil
 	}
 
-	scripts := make([]part.Script, 0, len(listed))
-	fields := make(map[uuid.UUID]map[string]json.RawMessage, len(listed))
-	for _, raw := range listed {
-		script := keys.Object(raw)
-		if len(script) == 0 {
-			continue
-		}
-		read := part.Script{ID: part.NewItemID(), Enabled: true}
-		keys.Take(script, lvScriptName, &read.Name)
-		keys.Take(script, lvScriptDescription, &read.Description)
-		keys.Take(script, lvScriptFind, &read.Find)
-		keys.Take(script, lvScriptFlags, &read.Flags)
-		keys.Take(script, lvScriptReplace, &read.Replace)
-		keys.Take(script, lvScriptTrim, &read.Trim)
-		keys.Take(script, lvScriptRunOnEdit, &read.RunOnEdit)
-		var minDepth, maxDepth int
-		if keys.Take(script, lvScriptMinDepth, &minDepth) {
-			read.MinDepth = &minDepth
-		}
-		if keys.Take(script, lvScriptMaxDepth, &maxDepth) {
-			read.MaxDepth = &maxDepth
-		}
-		var disabled bool
-		if keys.Take(script, lvScriptDisabled, &disabled) {
-			read.Enabled = !disabled
-		}
-		read.Targets = takeScriptTargets(script, lvScriptOver, lumiverseScriptTargets)
-		read.Affects = takeScriptEffects(script, lvScriptChanges, lumiverseScriptEffects)
-		scripts = append(scripts, read)
-		if len(script) > 0 {
-			fields[read.ID] = script
-		}
-	}
-	return scripts, fields
+	return script.Read(script.Lumiverse, listed)
 }
 
 // takeLumiverseScriptList accepts both Lumiverse layouts. Older exports put
@@ -429,46 +397,4 @@ func writeLumiverseExtensions(
 		return
 	}
 	source[lvExtensions], _ = json.Marshal(extensions)
-}
-
-func takeScriptTargets(
-	script map[string]json.RawMessage,
-	key string,
-	known map[string]part.ScriptTarget,
-) []part.ScriptTarget {
-	var named []string
-	if !keys.Take(script, key, &named) {
-		return nil
-	}
-	targets := make([]part.ScriptTarget, 0, len(named))
-	for _, name := range named {
-		target, wording := known[name]
-		if !wording {
-			script[key] = keys.Must(named)
-			return nil
-		}
-		targets = append(targets, target)
-	}
-	return targets
-}
-
-func takeScriptEffects(
-	script map[string]json.RawMessage,
-	key string,
-	known map[string]part.ScriptEffect,
-) []part.ScriptEffect {
-	var named []string
-	if !keys.Take(script, key, &named) {
-		return nil
-	}
-	effects := make([]part.ScriptEffect, 0, len(named))
-	for _, name := range named {
-		effect, wording := known[name]
-		if !wording {
-			script[key] = keys.Must(named)
-			return nil
-		}
-		effects = append(effects, effect)
-	}
-	return effects
 }

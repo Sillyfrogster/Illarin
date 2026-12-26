@@ -219,11 +219,12 @@ const (
 	TargetModelOutput  ScriptTarget = "model_output"
 	TargetSlashCommand ScriptTarget = "slash_command"
 	TargetLorebook     ScriptTarget = "lorebook"
+	TargetReasoning    ScriptTarget = "reasoning"
 )
 
 func (t ScriptTarget) Known() bool {
 	switch t {
-	case TargetUserInput, TargetModelOutput, TargetSlashCommand, TargetLorebook:
+	case TargetUserInput, TargetModelOutput, TargetSlashCommand, TargetLorebook, TargetReasoning:
 		return true
 	default:
 		return false
@@ -231,7 +232,9 @@ func (t ScriptTarget) Known() bool {
 }
 
 func ScriptTargets() []ScriptTarget {
-	return []ScriptTarget{TargetUserInput, TargetModelOutput, TargetSlashCommand, TargetLorebook}
+	return []ScriptTarget{
+		TargetUserInput, TargetModelOutput, TargetSlashCommand, TargetLorebook, TargetReasoning,
+	}
 }
 
 type ScriptEffect string
@@ -239,10 +242,12 @@ type ScriptEffect string
 const (
 	EffectDisplay ScriptEffect = "display"
 	EffectPrompt  ScriptEffect = "prompt"
+	// EffectMessage changes the saved message, which the other two then show
+	EffectMessage ScriptEffect = "message"
 )
 
 func (e ScriptEffect) Known() bool {
-	return e == EffectDisplay || e == EffectPrompt
+	return e == EffectDisplay || e == EffectPrompt || e == EffectMessage
 }
 
 type Script struct {
@@ -477,7 +482,7 @@ func decodeScriptList(raw json.RawMessage) (Content, error) {
 			if !effect.Known() {
 				return nil, fmt.Errorf(
 					"script %d changes %q. Choose what a person is shown, "+
-						"what the model is sent, or both, before saving",
+						"what the AI is sent, or the message itself, before saving",
 					i+1, effect,
 				)
 			}
