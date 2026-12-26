@@ -4,22 +4,27 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/book"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/character"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
+	"github.com/Sillyfrogster/Illarin/api/internal/format/script"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-const pictureLink = "avatarUrl"
+const (
+	pictureLink  = "avatarUrl"
+	presetScript = "preset_lumiverse_script"
+)
 
 type Filled struct {
-	Versions, Names, Switches, Scripts, Pictures, Skipped int
+	Versions, Entries, Scripts, Pictures, Skipped int
 }
 
 type blankFiller struct {
@@ -80,7 +85,10 @@ func (f *blankFiller) fillWork(ctx context.Context, tx pgx.Tx) error {
 
 func (f *blankFiller) fillVersion(ctx context.Context, tx pgx.Tx, version work.FullVersion) error {
 	parts, kept := version.Parts, asRemainder(version.Preserved)
-	filled := f.fillEntries(parts, kept)
+	filled, err := f.fillItems(parts, kept)
+	if err != nil {
+		return err
+	}
 	pictures, unlinked, err := f.fillPictures(ctx, parts, kept)
 	if err != nil {
 		return err
@@ -107,40 +115,98 @@ func (f *blankFiller) fillVersion(ctx context.Context, tx pgx.Tx, version work.F
 	return saveInPlace(ctx, tx, f.workID, version.ID, parts, pictures)
 }
 
-func (f *blankFiller) fillEntries(parts []part.Part, kept []format.Remainder) bool {
-	held := make(map[uuid.UUID]json.RawMessage)
+func (f *blankFiller) fillItems(parts []part.Part, kept []format.Remainder) (bool, error) {
+	held := make(map[uuid.UUID]format.Remainder)
 	for _, row := range kept {
 		if row.Owner == format.OwnerItem {
-			held[row.OwnerID] = row.Payload
+			held[row.OwnerID] = row
 		}
 	}
-	names, switches := f.done.Names, f.done.Switches
+	filledAny := false
 	for _, one := range parts {
-		table, ok := one.Content.(part.EntryTable)
-		if !ok {
+		switch content := one.Content.(type) {
+		case part.EntryTable:
+			for at := range content.Entries {
+				entry := &content.Entries[at]
+				filled, err := fillBlank(entry, readEntry, held[entry.ID].Payload)
+				if err != nil {
+					return false, err
+				}
+				if filled {
+					filledAny = true
+					f.done.Entries++
+				}
+			}
+		case part.ScriptList:
+			for at := range content.Scripts {
+				one := &content.Scripts[at]
+				if held[one.ID].Namespace != presetScript {
+					continue
+				}
+				filled, err := fillBlank(one, readScript, held[one.ID].Payload)
+				if err != nil {
+					return false, err
+				}
+				if filled {
+					filledAny = true
+					f.done.Scripts++
+				}
+			}
+		}
+	}
+	return filledAny, nil
+}
+
+func readEntry(payload json.RawMessage) part.Entry {
+	read, _ := book.Read(book.Card, []json.RawMessage{payload})
+	return read[0]
+}
+
+func readScript(payload json.RawMessage) part.Script {
+	read, _ := script.Read(script.Lumiverse, []json.RawMessage{payload})
+	return read[0]
+}
+
+func fillBlank[T any](stored *T, read func(json.RawMessage) T, payload json.RawMessage) (bool, error) {
+	if payload == nil {
+		return false, nil
+	}
+	var fields [3]map[string]any
+	for at, one := range []T{*stored, read(payload), read(json.RawMessage(`{"empty":true}`))} {
+		written, err := json.Marshal(one)
+		if err != nil {
+			return false, err
+		}
+		if err := json.Unmarshal(written, &fields[at]); err != nil {
+			return false, err
+		}
+	}
+	delete(fields[1], "id")
+	if !fillFields(fields[0], fields[1], fields[2]) {
+		return false, nil
+	}
+	written, err := json.Marshal(fields[0])
+	if err != nil {
+		return false, err
+	}
+	return true, json.Unmarshal(written, stored)
+}
+
+// usual is what empty data reads as
+func fillFields(stored, read, usual map[string]any) bool {
+	filled := false
+	for name, value := range read {
+		if inner, nested := value.(map[string]any); nested {
+			held, _ := stored[name].(map[string]any)
+			plain, _ := usual[name].(map[string]any)
+			filled = held != nil && fillFields(held, inner, plain) || filled
 			continue
 		}
-		for at := range table.Entries {
-			entry := &table.Entries[at]
-			payload, has := held[entry.ID]
-			if !has {
-				continue
-			}
-			read, _ := book.Read(book.Card, []json.RawMessage{payload})
-			if entry.Name == "" && read[0].Name != "" {
-				entry.Name = read[0].Name
-				f.done.Names++
-			}
-			was := entry.Recursion
-			entry.Recursion.Exclude = was.Exclude || read[0].Recursion.Exclude
-			entry.Recursion.Prevent = was.Prevent || read[0].Recursion.Prevent
-			entry.Recursion.DelayUntil = was.DelayUntil || read[0].Recursion.DelayUntil
-			if entry.Recursion != was {
-				f.done.Switches++
-			}
+		if withoutEmpty(stored[name]) == nil && !reflect.DeepEqual(value, usual[name]) {
+			stored[name], filled = value, true
 		}
 	}
-	return f.done.Names > names || f.done.Switches > switches
+	return filled
 }
 
 // a work's versions share ids

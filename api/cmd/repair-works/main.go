@@ -53,8 +53,8 @@ func run(ctx context.Context, offline bool) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Filled blanks in %d versions of works without a file: %d entry names, %d entries' recursion switches, %d scripts and %d pictures. %d pictures stay links.\n",
-		filled.Versions, filled.Names, filled.Switches, filled.Scripts, filled.Pictures, filled.Skipped)
+	fmt.Printf("Filled blanks in %d versions of works without a file: %d lorebook entries, %d scripts and %d pictures. %d pictures stay links.\n",
+		filled.Versions, filled.Entries, filled.Scripts, filled.Pictures, filled.Skipped)
 	_, err = summary.RecomputeStaleFormats(ctx, pool, registry)
 	return err
 }

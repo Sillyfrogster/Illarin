@@ -258,17 +258,19 @@ func TestFillBlanksKeepsCreatorWords(t *testing.T) {
 	setStored(t, works, libraryCardBefore...)
 	setStored(t, works,
 		`update work_versions set original_format = 'v1', original_file_id = null`,
-		`update work_parts set content = jsonb_set(content, '{entries,0,name}', '"Lantern"') where role = 'lorebook_entries'`)
+		`update work_parts set content = jsonb_set(content, '{entries,0,name}', '"Lantern"') where role = 'lorebook_entries'`,
+		`update work_kept_data set payload = '{"comment":"lamp","extensions":{"depth":2,"position":1,"display_index":7}}'
+		  where payload::text like '%depth%'`)
 
 	filled, err := apitest.Uploads(works).FillBlanks(t.Context(), true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if filled != (upload.Filled{Versions: 1, Names: 1, Switches: 1, Scripts: 1}) {
-		t.Errorf("filled %+v, want one name, one switch and one script", filled)
+	if filled != (upload.Filled{Versions: 1, Entries: 2, Scripts: 1}) {
+		t.Errorf("filled %+v, want two entries and one script", filled)
 	}
 	file := downloaded(t, works, id, "chara_card_v2")
-	for _, held := range []string{`"Lantern"`, `"comment":"lamp"`, `"prevent_recursion":true`, `"findRegex":"/shout/gi"`} {
+	for _, held := range []string{`"Lantern"`, `"comment":"lamp"`, `"position":"after_char"`, `"prevent_recursion":true`, `"findRegex":"/shout/gi"`} {
 		if !strings.Contains(file, held) {
 			t.Errorf("download = %s, want %s", file, held)
 		}
@@ -297,5 +299,26 @@ func TestFillBlanksCopiesPictures(t *testing.T) {
 	file := downloaded(t, works, id, "pack_lumiverse")
 	if strings.Contains(file, "selene.png") || !strings.Contains(file, "gone.png") {
 		t.Errorf("download = %s, want the copy and the other link", file)
+	}
+}
+
+func TestFillBlanksFillsPresetScripts(t *testing.T) {
+	t.Parallel()
+	works, id := publishedFile(t, "dusk.json", `{"schemaVersion":1,"name":"Dusk","blocks":[{"id":"a","name":"Main","content":"Stay in the scene.","role":"system","enabled":true}],
+		"regex_scripts":[{"name":"Hush","find_regex":"shout","replace_string":"whisper","placement":["ai_output"],"target":["response"]}]}`)
+	setStored(t, works,
+		`update work_versions set original_format = 'v1', original_file_id = null`,
+		`update work_parts set content = content #- '{scripts,0,affects}' where role = 'regex_scripts'`,
+		`delete from work_kept_data where namespace = 'preset_lumiverse_script'`,
+		`insert into work_kept_data (version_id, owner_type, owner_id, namespace, payload)
+		 select version_id, 'item', (content #>> '{scripts,0,id}')::uuid, 'preset_lumiverse_script', '{"target":["response"]}'
+		   from work_parts where role = 'regex_scripts'`)
+
+	filled, err := apitest.Uploads(works).FillBlanks(t.Context(), true)
+	if err != nil || filled != (upload.Filled{Versions: 1, Scripts: 1}) {
+		t.Fatalf("filled %+v, %v; want one script", filled, err)
+	}
+	if file := downloaded(t, works, id, "preset_lumiverse"); !strings.Contains(file, `"response"`) {
+		t.Errorf("download = %s, want what the script changes", file)
 	}
 }
