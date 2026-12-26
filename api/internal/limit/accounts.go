@@ -35,7 +35,7 @@ func ruleFor(method, route string) (Rule, bool) {
 	}
 	last := route[strings.LastIndex(route, "/")+1:]
 	switch last {
-	case "follow", "watch":
+	case "follow":
 		return Follows, method != http.MethodDelete
 	case "reports":
 		return Reports, true
@@ -46,9 +46,9 @@ func ruleFor(method, route string) (Rule, bool) {
 	case "avatar", "banner", "copy":
 		return Pictures, true
 	}
-	isWork := strings.HasPrefix(route, "/v1/works") || strings.HasPrefix(route, "/v1/assets")
+	isWork := strings.HasPrefix(route, "/v1/works")
 	switch {
-	case isWork && method == http.MethodPost && (last == "works" || last == "assets" || last == "original-file" || last == "revisions"):
+	case isWork && method == http.MethodPost && (last == "works" || last == "original-file"):
 		return Uploads, true
 	case isWork && method == http.MethodPost && last == "media":
 		return Pictures, true

@@ -22,5 +22,4 @@ func Register(routes api.Routes, h *Handlers) {
 	routes.Handle(http.MethodPost, "/v1/works/:id/versions/:number/restore", d.JSON, h.RestoreWorkVersion)
 	routes.Handle(http.MethodPatch, "/v1/works/:id/versions/:number/notes", d.JSON, h.CorrectWorkVersionNotes)
 	routes.Handle(http.MethodPost, "/v1/works/:id/versions/:number/withdraw", d.JSON, h.WithdrawWorkVersion)
-	registerAliases(routes, h)
 }

@@ -286,7 +286,7 @@ func decodePromptList(raw json.RawMessage) (Content, error) {
 			Depth     *int            `json:"depth,omitempty"`
 		} `json:"fragments"`
 	}
-	if err := decodeContentJSON(aliasPromptFragments(raw), &incoming); err != nil {
+	if err := decodeContentJSON(raw, &incoming); err != nil {
 		return nil, err
 	}
 	if incoming.Groups == nil || incoming.Fragments == nil {

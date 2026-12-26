@@ -35,7 +35,6 @@ func Register(routes api.Routes, h *Handlers) {
 	routes.Handle(http.MethodGet, "/download/:id", d.Download, h.DownloadSource)
 	routes.Handle(http.MethodGet, "/download/:id/:format", d.Download, h.DownloadExport)
 	routes.Handle(http.MethodGet, "/v1/account/copy", d.Download, h.DownloadAccountCopy)
-	registerAliases(routes, h)
 }
 
 func (h *Handlers) DownloadSource(c *gin.Context) {
@@ -149,7 +148,6 @@ func (h *Handlers) HandOffExport(c *gin.Context, download Export) {
 	c.Header("Content-Disposition", `attachment; filename="`+download.Filename+`"`)
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("X-Illarin-Format", download.Format)
-	c.Header(oldFormatHeader, download.Format)
 	c.Data(http.StatusOK, download.MediaType, download.Body)
 }
 

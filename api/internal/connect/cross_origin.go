@@ -28,5 +28,5 @@ func registerAppRoute(routes api.Routes, path string, limit time.Duration, handl
 
 func allowAppOrigin(c *gin.Context) {
 	c.Header("Access-Control-Allow-Origin", "*")
-	c.Header("Access-Control-Expose-Headers", "Retry-After, Content-Disposition, X-Illarin-Format, X-Illarin-Export-Target")
+	c.Header("Access-Control-Expose-Headers", "Retry-After, Content-Disposition, X-Illarin-Format")
 }

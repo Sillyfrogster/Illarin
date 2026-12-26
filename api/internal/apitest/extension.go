@@ -18,7 +18,7 @@ type ExtensionPage struct {
 			ID      string `json:"id"`
 			Name    string `json:"name"`
 			Creator string `json:"creator"`
-		} `json:"assets"`
+		} `json:"works"`
 	} `json:"extensionDependencies"`
 	Parts map[string]StartedPart `json:"parts"`
 }

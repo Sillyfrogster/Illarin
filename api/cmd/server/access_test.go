@@ -16,18 +16,18 @@ import (
 
 // an address not listed here has to refuse anyone who is not signed in
 var openToEveryone = regexp.MustCompile(`^(GET /(healthz|readyz|protocol)` +
-	`|GET /(download|media|send|delivery)/.*` +
+	`|GET /(download|media|send)/.*` +
 	`|(GET|POST) /v1/auth/.*` +
 	`|GET /v1/(apps|suggestions|posts|posts/:slug|post-categories|profiles/:handle)` +
-	`|GET /v1/(works|assets)(/:id(/media|/(updates|versions)(/:number/downloads)?)?)?` +
+	`|GET /v1/works(/:id(/media|/versions(/:number/downloads)?)?)?` +
 	`|POST /v1/works/:id/views` +
 	`|POST /v1/(visits|failures)` +
-	`|POST /v1/(connect|link)/(requests|authorizations|poll|token))$`)
+	`|POST /v1/connect/(requests|authorizations|poll|token))$`)
 
 var (
-	staffOnly = regexp.MustCompile(`/v1/staff/|/(takedown|takedown/final|withhold|adult)$`)
+	staffOnly = regexp.MustCompile(`/v1/staff/|/(takedown|takedown/final|adult)$`)
 	adminOnly = regexp.MustCompile(`/v1/staff/(alerts|errors|health|team)|/v1/staff/people/:handle/|DELETE /v1/staff/works` +
-		`|/v1/(blog|publication)/(categories|writers)|GET /v1/(blog|publication)/posts$|/posts/:id/(address|byline)$` +
+		`|/v1/blog/(categories|writers)|GET /v1/blog/posts$|/posts/:id/(address|byline)$` +
 		`|/v1/profiles/:handle/restrict`)
 )
 
@@ -37,7 +37,6 @@ var typed = map[string]string{
 	"/v1/account/email":           `{"email":"new@example.com","password":"correct horse battery staple"}`,
 	"/v1/account/handle":          `{"handle":"new.handle"}`,
 	"/v1/account/nsfw-preference": `{"preference":"hidden"}`,
-	"/v1/account/nsfw-visibility": `{"visibility":"hidden"}`,
 	"/v1/account/password":        `{"password":"correct horse battery staple"}`,
 }
 
@@ -93,7 +92,7 @@ func TestOnlyOwnerReachesDraft(t *testing.T) {
 	member := apitest.VerifiedSignUp(t, router, outbox, "member@example.com", "member")
 	for _, route := range addresses(router) {
 		if !strings.Contains(route.Path, "/:id") || strings.HasSuffix(route.Path, "/views") ||
-			!regexp.MustCompile(`^(/v1/works|/v1/assets|/download)/`).MatchString(route.Path) {
+			!regexp.MustCompile(`^(/v1/works|/download)/`).MatchString(route.Path) {
 			continue
 		}
 		answer := call(router, route, draft.ID, member)

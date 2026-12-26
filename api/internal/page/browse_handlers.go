@@ -15,7 +15,6 @@ import (
 
 func (h *Handlers) ListWorks(c *gin.Context) {
 	q := api.ReadQuery(c)
-	aliasBrowseQuery(q)
 	params := ListWorksParams{
 		Id:          api.QueryList(q, "id"),
 		Type:        api.QueryText[ListWorksParamsType](q, "type"),

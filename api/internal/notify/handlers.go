@@ -26,5 +26,4 @@ func Register(routes api.Routes, h *Handlers) {
 	routes.Handle(http.MethodGet, "/v1/notifications/stopped", d.JSON, h.GetStoppedNotifications)
 	routes.Handle(http.MethodPut, "/v1/notifications/stopped/:type", d.JSON, h.StopNotifications)
 	routes.Handle(http.MethodDelete, "/v1/notifications/stopped/:type", d.JSON, h.StartNotifications)
-	registerAliases(routes, h)
 }

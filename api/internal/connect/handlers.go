@@ -50,5 +50,4 @@ func Register(routes api.Routes, h *Handlers) {
 	routes.Handle(http.MethodGet, "/v1/works/:id/connected-apps", d.JSON, h.GetWorkConnectedApps)
 	routes.Handle(http.MethodPost, "/v1/works/:id/sends", d.JSON, h.SendWork)
 	registerAppRoute(routes, sendPathStart+":id/export", d.Download, map[string]gin.HandlerFunc{http.MethodGet: h.DownloadSendFile})
-	registerAliases(routes, h)
 }

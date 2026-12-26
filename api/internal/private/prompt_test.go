@@ -105,7 +105,7 @@ func TestPrivatePresetHasNoDownloads(t *testing.T) {
 			t.Errorf("%s export refusal = %s", target.Format, response.Body.String())
 		}
 		for _, header := range []string{
-			"Content-Disposition", "X-Accel-Redirect", "X-Illarin-Export-Target",
+			"Content-Disposition", "X-Accel-Redirect", "X-Illarin-Format",
 		} {
 			if value := response.Header().Get(header); value != "" {
 				t.Errorf("%s export set %s to %q", target.Format, header, value)

@@ -281,9 +281,7 @@ func TestBrowserDecisionNeedsItsProof(t *testing.T) {
 		{"no proof", "/v1/connect/authorizations/" + requestCode + "/approve", ""},
 		{"another request's proof", "/v1/connect/authorizations/" + requestCode + "/approve", otherToken},
 		{"another account's proof", "/v1/connect/authorizations/" + requestCode + "/approve", otherAccountToken},
-		{"no proof on the old path", "/v1/link/authorizations/" + requestCode + "/approve", ""},
 		{"no proof to deny", "/v1/connect/authorizations/" + requestCode + "/deny", ""},
-		{"no proof to deny on the old path", "/v1/link/authorizations/" + requestCode + "/deny", ""},
 	} {
 		rec := apitest.Send(t, r, apitest.BrowserRequest(
 			t, http.MethodPost, test.path, map[string]string{"approvalToken": test.token}, session,

@@ -80,7 +80,7 @@ func (h *Handlers) PollConnectionRequest(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, ConnectedPoll{
-		Status: connectedStatus(c), AccessToken: issued.AccessToken,
+		Status: "connected", AccessToken: issued.AccessToken,
 		AccessTokenExpiresAt: issued.AccessTokenExpiresAt,
 		RefreshToken:         issued.RefreshToken,
 		ConnectedApp:         toAPIConnectedApp(issued.ConnectedApp),

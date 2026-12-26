@@ -74,10 +74,10 @@ func TestSpindleArchiveUnchanged(t *testing.T) {
 	}
 	assertSameBytes(t, "delivery", fetched.Body.Bytes(), upload)
 
-	if lumiverse := browsedIDs(t, r, "/v1/works?kind=extension&platform=lumiverse"); !strings.Contains(lumiverse, workID) {
+	if lumiverse := browsedIDs(t, r, "/v1/works?type=extension&app=lumiverse"); !strings.Contains(lumiverse, workID) {
 		t.Errorf("browsing Lumiverse extensions did not find the work: %s", lumiverse)
 	}
-	if tavern := browsedIDs(t, r, "/v1/works?kind=extension&platform=sillytavern"); strings.Contains(tavern, workID) {
+	if tavern := browsedIDs(t, r, "/v1/works?type=extension&app=sillytavern"); strings.Contains(tavern, workID) {
 		t.Errorf("browsing SillyTavern extensions found a Spindle extension: %s", tavern)
 	}
 	if number := apitest.VersionNumber(t, pool, workID); number != 1 {
@@ -136,10 +136,10 @@ func TestSillyTavernArchiveUnchanged(t *testing.T) {
 	}
 	assertSameBytes(t, "download", download.Body.Bytes(), upload)
 
-	if tavern := browsedIDs(t, r, "/v1/works?kind=extension&platform=sillytavern"); !strings.Contains(tavern, workID) {
+	if tavern := browsedIDs(t, r, "/v1/works?type=extension&app=sillytavern"); !strings.Contains(tavern, workID) {
 		t.Errorf("browsing SillyTavern extensions did not find the work: %s", tavern)
 	}
-	if lumiverse := browsedIDs(t, r, "/v1/works?kind=extension&platform=lumiverse"); strings.Contains(lumiverse, workID) {
+	if lumiverse := browsedIDs(t, r, "/v1/works?type=extension&app=lumiverse"); strings.Contains(lumiverse, workID) {
 		t.Errorf("browsing Lumiverse extensions found a SillyTavern extension: %s", lumiverse)
 	}
 }

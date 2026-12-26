@@ -41,5 +41,4 @@ func Register(routes api.Routes, h *Handlers) {
 	routes.Handle(http.MethodPost, "/v1/pictures/copy", d.Upload, h.CopyPicture)
 	routes.Handle(http.MethodGet, "/media/:media_id/:size/:image_size_version", d.Download, h.GetImageSize)
 	routes.Handle(http.MethodGet, "/media/files/:id", d.Download, h.GetFile)
-	registerAliases(routes, h)
 }

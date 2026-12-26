@@ -69,7 +69,6 @@ func (h *Handlers) GetWork(c *gin.Context) {
 		return
 	}
 	q := api.ReadQuery(c)
-	aliasPageQuery(q)
 	params := GetWorkParams{
 		DraftedChanges: api.QueryFlag(q, "draftedChanges"),
 		Nsfw:           api.QueryText[GetWorkParamsNsfw](q, "nsfw"),

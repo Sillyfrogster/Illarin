@@ -40,7 +40,7 @@ func TestStalledConnectionIsCutOff(t *testing.T) {
 	}
 	defer conn.Close()
 
-	if _, err := fmt.Fprint(conn, "GET /v1/assets HTTP/1.1\r\nHost: illarin.test\r\n"); err != nil {
+	if _, err := fmt.Fprint(conn, "GET /v1/works HTTP/1.1\r\nHost: illarin.test\r\n"); err != nil {
 		t.Fatalf("write: %v", err)
 	}
 	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
@@ -70,7 +70,7 @@ func TestSlowUploadFinishes(t *testing.T) {
 	}
 
 	body := &slowReader{rest: form, chunk: len(form)/5 + 1, pause: 200 * time.Millisecond}
-	req, err := http.NewRequest(http.MethodPost, base+"/v1/assets", body)
+	req, err := http.NewRequest(http.MethodPost, base+"/v1/works", body)
 	if err != nil {
 		t.Fatalf("build request: %v", err)
 	}

@@ -11,9 +11,8 @@ import (
 var (
 	noStoreStarts = []string{
 		"/v1/auth/", "/v1/account/", "/v1/connect/", "/v1/connected-apps", "/v1/sends", "/v1/library/sync",
-		"/v1/link/", "/v1/instances", "/v1/deliveries",
 	}
-	noStoreEnds = []string{"/connected-apps", "/sends", "/deliveries", "/instances"}
+	noStoreEnds = []string{"/connected-apps", "/sends"}
 )
 
 func NoStoreCredentialResponses() gin.HandlerFunc {

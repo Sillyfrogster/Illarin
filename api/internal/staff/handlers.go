@@ -64,7 +64,6 @@ func Register(routes api.Routes, h *Handlers) {
 	routes.Handle(http.MethodGet, "/v1/staff/record", d.JSON, h.GetRecord)
 	routes.Handle(http.MethodGet, "/v1/staff/report", d.JSON, h.GetReport)
 	routes.Handle(http.MethodPost, "/v1/visits", d.JSON, h.RecordVisit)
-	registerAliases(routes, h)
 }
 
 func (h *Handlers) GetReport(c *gin.Context) {

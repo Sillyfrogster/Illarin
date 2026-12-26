@@ -50,7 +50,6 @@ func Register(routes api.Routes, h *Handlers) {
 	routes.Handle(http.MethodGet, "/v1/post-categories", d.JSON, h.ListPostCategories)
 	routes.Handle(http.MethodGet, "/v1/posts", d.JSON, h.ListPublishedPosts)
 	routes.Handle(http.MethodGet, "/v1/posts/:slug", d.JSON, h.GetPublishedPost)
-	registerAliases(routes, h)
 }
 
 func refuseBlog(c *gin.Context, status int, code BlogErrorCode, message string) {

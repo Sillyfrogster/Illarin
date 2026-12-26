@@ -244,7 +244,7 @@ func TestDraftNotInBrowse(t *testing.T) {
 	r, session := harness.NewVerifiedRouter(t)
 	started := apitest.StartCharacter(t, r, session)
 
-	for _, path := range []string{"/v1/works", "/v1/works?kind=character", "/v1/works?q=character"} {
+	for _, path := range []string{"/v1/works", "/v1/works?type=character", "/v1/works?q=character"} {
 		listing := apitest.Send(t, r, apitest.Authorized(httptest.NewRequest(http.MethodGet, path, nil), session))
 		if listing.Code != http.StatusOK {
 			t.Fatalf("GET %s status = %d, want 200: %s", path, listing.Code, listing.Body.String())

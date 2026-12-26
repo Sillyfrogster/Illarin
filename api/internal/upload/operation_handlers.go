@@ -279,7 +279,7 @@ func toAPIUpload(operation Operation) gin.H {
 			"privatePrompts":  operation.Preview.PrivatePrompts,
 		}
 	}
-	return aliasUploadKeys(response)
+	return response
 }
 
 func nonNilStrings(values []string) []string {

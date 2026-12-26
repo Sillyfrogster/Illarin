@@ -19,7 +19,6 @@ func NewHandlers(preserved *Service) *Handlers {
 func Register(routes api.Routes, h *Handlers) {
 	d := routes.Deadlines
 	routes.Handle(http.MethodGet, "/v1/works/:id/preserved-prompts", d.JSON, h.ExportPreservedPrompts)
-	registerAliases(routes, h)
 }
 
 func (h *Handlers) ExportPreservedPrompts(c *gin.Context) {
