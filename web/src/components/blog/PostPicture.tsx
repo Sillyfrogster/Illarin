@@ -1,4 +1,5 @@
 import { type ReactNode, ViewTransition } from "react";
+import { PhoneCopy } from "@/components/media/PhoneCopy";
 import { cn } from "@/lib/cn";
 import type { Focus } from "@/lib/cover-focus";
 import { postPictureTransition } from "@/lib/view-transitions";
@@ -8,6 +9,7 @@ type Shown = {
   alt: string;
   focus?: Focus;
   height: number;
+  mediumUrl?: string;
   url: string;
   width: number;
 };
@@ -28,20 +30,22 @@ export function PostPicture({
   priority?: boolean;
 }) {
   const image = (
-    // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.
-    <img
-      alt={href ? "" : picture.alt}
-      fetchPriority={priority ? "high" : undefined}
-      height={picture.height}
-      loading={priority ? undefined : "lazy"}
-      src={picture.url}
-      style={{
-        objectPosition: picture.focus
-          ? `${picture.focus.x}% ${picture.focus.y}%`
-          : undefined,
-      }}
-      width={picture.width}
-    />
+    <PhoneCopy url={picture.mediumUrl}>
+      {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
+      <img
+        alt={href ? "" : picture.alt}
+        fetchPriority={priority ? "high" : undefined}
+        height={picture.height}
+        loading={priority ? undefined : "lazy"}
+        src={picture.url}
+        style={{
+          objectPosition: picture.focus
+            ? `${picture.focus.x}% ${picture.focus.y}%`
+            : undefined,
+        }}
+        width={picture.width}
+      />
+    </PhoneCopy>
   );
   return (
     <ViewTransition {...postPictureTransition(id)}>

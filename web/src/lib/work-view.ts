@@ -271,6 +271,8 @@ export function groups(list: (Entry | Fragment)[], first: string): Group[] {
 export type Picture = {
   id: string;
   url: string;
+  // a smaller copy for phones
+  medium?: string;
   thumb: string;
   width: number;
   height: number;
@@ -356,6 +358,7 @@ export function stageView(work: WorkDetail, tones: Tone[]): StageView {
   const pictures = picturesOf(work).map((one) => ({
     id: one.id,
     url: one.detailUrl,
+    medium: one.mediumUrl,
     thumb: one.thumbUrl,
     width: one.width,
     height: one.height,

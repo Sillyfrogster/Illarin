@@ -86,9 +86,9 @@ export function Screen({ eager, work }: { eager: boolean; work: BrowseWork }) {
           className="block aspect-[2160/1350] h-auto w-full rounded-control bg-inset object-cover object-top"
           height={1350}
           loading={eager ? "eager" : "lazy"}
-          sizes="(min-width: 64rem) 26rem, (min-width: 40rem) 50vw, 100vw"
+          sizes="(min-width: 64rem) 26rem, (min-width: 40rem) 50vw, 90vw"
           src={`${at}-desktop-dark.webp`}
-          srcSet={`${at}-desktop-dark.small.webp 420w, ${at}-desktop-dark.webp 2160w`}
+          srcSet={`${at}-desktop-dark.small.webp 420w, ${at}-desktop-dark.medium.webp 1080w, ${at}-desktop-dark.webp 2160w`}
           width={2160}
         />
         <span className="screen-phone">

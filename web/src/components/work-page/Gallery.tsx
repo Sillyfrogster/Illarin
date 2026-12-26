@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { PhoneCopy } from "@/components/media/PhoneCopy";
 import { Button } from "@/components/ui/button";
 import { ImageZoom } from "@/components/ui/image-zoom";
 import { cn, focusRing } from "@/lib/cn";
@@ -172,14 +173,16 @@ function Shot({
         detailSrc={source(picture.url)}
         plain
       >
-        {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
-        <img
-          alt={caption ?? ""}
-          className={cn("block max-w-none object-cover", className)}
-          loading="lazy"
-          src={source(picture.url)}
-          style={{ aspectRatio: ratio }}
-        />
+        <PhoneCopy url={picture.medium && source(picture.medium)}>
+          {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
+          <img
+            alt={caption ?? ""}
+            className={cn("block max-w-none object-cover", className)}
+            loading="lazy"
+            src={source(picture.url)}
+            style={{ aspectRatio: ratio }}
+          />
+        </PhoneCopy>
       </ImageZoom>
       {caption ? (
         <figcaption className="mt-2.5 w-0 min-w-full truncate text-ui text-mute first-letter:uppercase">
@@ -226,6 +229,7 @@ function Slides({ pictures }: { pictures: Picture[] }) {
           <img
             alt={caption ?? ""}
             className="mx-auto block h-[clamp(16rem,50cqw,38rem)] max-w-full object-contain"
+            loading="lazy"
             src={source(now.url)}
           />
         </ImageZoom>

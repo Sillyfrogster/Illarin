@@ -131,6 +131,7 @@ function Shot({ both, shot }: { both: boolean; shot: AppPicture }) {
         <img
           alt={alt}
           className="block size-full object-cover"
+          loading="lazy"
           src={shot.url}
         />
       </ImageZoom>

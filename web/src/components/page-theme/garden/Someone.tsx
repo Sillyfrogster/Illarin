@@ -8,6 +8,7 @@ import {
   useRef,
   ViewTransition,
 } from "react";
+import { PhoneCopy } from "@/components/media/PhoneCopy";
 import { Button } from "@/components/ui/button";
 import { ImageZoom } from "@/components/ui/image-zoom";
 import { usePage } from "@/components/work-page/page-context";
@@ -50,8 +51,14 @@ export function Someone({ cover }: { cover?: Picture }) {
             disabled={view.asksAge}
             revealOnHover
           >
-            {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
-            <img alt={view.name} src={source(cover.url)} />
+            <PhoneCopy url={cover.medium && source(cover.medium)}>
+              {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
+              <img
+                alt={view.name}
+                fetchPriority="high"
+                src={source(cover.url)}
+              />
+            </PhoneCopy>
           </ImageZoom>
           {clear || view.asksAge ? null : (
             <Button

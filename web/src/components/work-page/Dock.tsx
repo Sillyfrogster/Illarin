@@ -1,6 +1,7 @@
 "use client";
 
 import { type RefObject, useEffect, useRef } from "react";
+import { PhoneCopy } from "@/components/media/PhoneCopy";
 import { crop } from "./Art";
 import { usePage } from "./page-context";
 
@@ -80,13 +81,15 @@ export function Dock({ info }: { info: RefObject<HTMLDivElement | null> }) {
         ref={ghost}
       >
         <div className="top-art-picture" data-card-art="">
-          {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
-          <img
-            alt=""
-            className="size-full object-cover"
-            src={source(shown.url)}
-            style={crop(theme, view)}
-          />
+          <PhoneCopy url={shown.medium && source(shown.medium)}>
+            {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
+            <img
+              alt=""
+              className="size-full object-cover"
+              src={source(shown.url)}
+              style={crop(theme, view)}
+            />
+          </PhoneCopy>
         </div>
       </div>
     </div>

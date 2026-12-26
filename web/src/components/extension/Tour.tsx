@@ -71,6 +71,7 @@ function Shown({ pictures }: { pictures: Picture[] }) {
             <img
               alt={name(now)}
               className="block size-full object-contain object-top-left"
+              loading="lazy"
               src={source(now.url)}
             />
           </ImageZoom>

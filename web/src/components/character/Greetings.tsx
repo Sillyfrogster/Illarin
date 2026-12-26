@@ -254,6 +254,7 @@ function Inline({ beside = false, id }: { beside?: boolean; id?: string }) {
         "mb-6 block max-h-[30rem] w-full rounded-(--corner) object-cover object-[50%_20%]",
         beside && "lg:hidden",
       )}
+      loading="lazy"
       src={source(shown.url)}
     />
   );

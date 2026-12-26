@@ -9,6 +9,7 @@ import {
   useRef,
   ViewTransition,
 } from "react";
+import { PhoneCopy } from "@/components/media/PhoneCopy";
 import { Button } from "@/components/ui/button";
 import { ImageZoom } from "@/components/ui/image-zoom";
 import { cn } from "@/lib/cn";
@@ -70,13 +71,16 @@ export function Art({ shown }: { shown: Picture }) {
             disabled={view.asksAge}
             revealOnHover
           >
-            {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
-            <img
-              alt={view.name}
-              className="size-full object-cover"
-              src={source(shown.url)}
-              style={crop(theme, view)}
-            />
+            <PhoneCopy url={shown.medium && source(shown.medium)}>
+              {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
+              <img
+                alt={view.name}
+                className="size-full object-cover"
+                fetchPriority="high"
+                src={source(shown.url)}
+                style={crop(theme, view)}
+              />
+            </PhoneCopy>
           </ImageZoom>
           <AnimatePresence>
             {over ? (
