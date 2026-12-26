@@ -12,10 +12,10 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
-	"github.com/Sillyfrogster/Illarin/api/internal/summary"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // losses count once for each version with them
@@ -62,8 +62,7 @@ func (s *Service) Repair(ctx context.Context, offline bool) (Repaired, error) {
 			return done, fmt.Errorf("file %d of %d, oldest work first: %w", at+1, len(files), err)
 		}
 	}
-	_, err = summary.RecomputeStaleFormats(ctx, s.pool, s.reg)
-	return done, err
+	return done, nil
 }
 
 func (s *Service) repairFile(ctx context.Context, file uploadedFile, offline bool, done *Repaired) error {
@@ -84,15 +83,48 @@ func (s *Service) repairFile(ctx context.Context, file uploadedFile, offline boo
 		done.Skipped += linked
 		return nil
 	}
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	return inPlace(ctx, s.pool, file.WorkID, func(ctx context.Context, tx pgx.Tx) error {
+		return s.repairVersions(ctx, tx, file, now, lost, done)
+	})
+}
+
+func inPlace(
+	ctx context.Context, pool *pgxpool.Pool, workID uuid.UUID, change func(context.Context, pgx.Tx) error,
+) error {
+	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `set local illarin.updating_page = 'on'`); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `select from works where id = $1 for update`, file.WorkID); err != nil {
+		if _, err := tx.Exec(ctx, `select from works where id = $1 for update`, workID); err != nil {
 			return fmt.Errorf("lock the work: %w", err)
 		}
-		return s.repairVersions(ctx, tx, file, now, lost, done)
+		return change(ctx, tx)
 	})
+}
+
+func versionsWhere(ctx context.Context, tx pgx.Tx, workID uuid.UUID, which string, arg any) ([]work.FullVersion, error) {
+	rows, err := tx.Query(ctx, `
+		select coalesce(number, 0) from work_versions where work_id = $1 and `+which+` order by number nulls last
+	`, workID, arg)
+	if err != nil {
+		return nil, fmt.Errorf("list a work's versions: %w", err)
+	}
+	numbers, err := pgx.CollectRows(rows, pgx.RowTo[int])
+	if err != nil {
+		return nil, fmt.Errorf("list a work's versions: %w", err)
+	}
+	versions := make([]work.FullVersion, len(numbers))
+	for at, number := range numbers {
+		if number == 0 {
+			versions[at], err = work.ReadWorking(ctx, tx, workID)
+		} else {
+			versions[at], err = work.ReadVersion(ctx, tx, workID, number)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	return versions, nil
 }
 
 func (s *Service) readAgain(ctx context.Context, file uploadedFile) (preparedImport, []reading, error) {
@@ -140,26 +172,11 @@ func lossesIn(readings []reading, now preparedImport) ([]reading, error) {
 func (s *Service) repairVersions(
 	ctx context.Context, tx pgx.Tx, file uploadedFile, now preparedImport, lost []reading, done *Repaired,
 ) error {
-	rows, err := tx.Query(ctx, `
-		select coalesce(number, 0) from work_versions where original_file_id = $1 order by number nulls last
-	`, file.ID)
+	versions, err := versionsWhere(ctx, tx, file.WorkID, `original_file_id = $2`, file.ID)
 	if err != nil {
-		return fmt.Errorf("list the versions of a file: %w", err)
+		return err
 	}
-	numbers, err := pgx.CollectRows(rows, pgx.RowTo[int])
-	if err != nil {
-		return fmt.Errorf("list the versions of a file: %w", err)
-	}
-	for _, number := range numbers {
-		var version work.FullVersion
-		if number == 0 {
-			version, err = work.ReadWorking(ctx, tx, file.WorkID)
-		} else {
-			version, err = work.ReadVersion(ctx, tx, file.WorkID, number)
-		}
-		if err != nil {
-			return err
-		}
+	for _, version := range versions {
 		untouched, err := untouchedReadings(ctx, tx, version, lost)
 		if err != nil {
 			return err
@@ -242,13 +259,10 @@ func restore(
 			return err
 		}
 	}
-	if err := part.WriteParts(ctx, tx, "$1::uuid", version.ID, parts); err != nil {
+	if err := saveInPlace(ctx, tx, file.WorkID, version.ID, parts, now.Media); err != nil {
 		return err
 	}
-	if err := keepPictures(ctx, tx, file.WorkID, version.ID, now.Media); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(ctx, `update work_versions set original_format = $2, formats_stamp = '' where id = $1`,
+	if _, err := tx.Exec(ctx, `update work_versions set original_format = $2 where id = $1`,
 		version.ID, now.Parsed.Format); err != nil {
 		return fmt.Errorf("record what the file is: %w", err)
 	}
@@ -354,6 +368,21 @@ func replaceKept(ctx context.Context, tx pgx.Tx, workID, versionID uuid.UUID, be
 		`, versionID, string(row.Owner), row.OwnerID, row.Namespace, row.Payload); err != nil {
 			return fmt.Errorf("replace kept data: %w", err)
 		}
+	}
+	return nil
+}
+
+func saveInPlace(
+	ctx context.Context, tx pgx.Tx, workID, versionID uuid.UUID, parts []part.Part, pictures []work.PreparedMedia,
+) error {
+	if err := part.WriteParts(ctx, tx, "$1::uuid", versionID, parts); err != nil {
+		return err
+	}
+	if err := keepPictures(ctx, tx, workID, versionID, pictures); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `update work_versions set formats_stamp = '' where id = $1`, versionID); err != nil {
+		return fmt.Errorf("mark a version to be measured: %w", err)
 	}
 	return nil
 }

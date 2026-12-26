@@ -11,6 +11,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/outside"
 	"github.com/Sillyfrogster/Illarin/api/internal/postgres"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
+	"github.com/Sillyfrogster/Illarin/api/internal/summary"
 	"github.com/Sillyfrogster/Illarin/api/internal/upload"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 )
@@ -42,12 +43,20 @@ func run(ctx context.Context, offline bool) error {
 		return err
 	}
 	works := work.NewServiceForSite(pool, registry, store, cfg.ProbeLimits, cfg.SiteURL, 0)
-	done, err := upload.NewService(pool, works, outside.NewPictures().Read).Repair(ctx, offline)
+	uploads := upload.NewService(pool, works, outside.NewPictures().Read)
+	done, err := uploads.Repair(ctx, offline)
 	if err != nil {
 		return err
 	}
 	fmt.Println(report(done))
-	return nil
+	filled, err := uploads.FillBlanks(ctx, offline)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Filled blanks in %d versions of works without a file: %d entry names, %d entries' recursion switches, %d scripts and %d pictures. %d pictures stay links.\n",
+		filled.Versions, filled.Names, filled.Switches, filled.Scripts, filled.Pictures, filled.Skipped)
+	_, err = summary.RecomputeStaleFormats(ctx, pool, registry)
+	return err
 }
 
 func report(done upload.Repaired) string {

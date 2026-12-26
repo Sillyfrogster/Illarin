@@ -75,11 +75,11 @@ every download is unchanged. It also writes blog posts from the old format as
 Markdown, and copies the pictures that notes and biographies show from other
 sites. With `make move-works OFFLINE=1` it leaves those alone.
 
-`repair-works` runs once after it. It reads each uploaded file again and
-restores what the first reader lost, such as lorebook entry names and regex
-scripts. A part edited since its upload stays as it is, and so does a work with
-no uploaded file. `make repair-works OFFLINE=1` skips packs with
-pictures on other sites.
+`repair-works` runs once after it, before the site opens. It reads each uploaded
+file again and restores what the first reader lost, such as lorebook entry names
+and regex scripts. A part edited since its upload stays as it is. Works imported
+without a file have only their blanks filled, from the data kept beside them.
+`make repair-works OFFLINE=1` leaves pictures on other sites alone.
 
 ## Generated code
 

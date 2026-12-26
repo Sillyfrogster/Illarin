@@ -446,3 +446,22 @@ func olderCardLosses(rows []format.Remainder) []format.KeptLoss {
 	}
 	return losses
 }
+
+func StoredScripts(rows []format.Remainder) ([]part.Script, []format.Remainder) {
+	extensions := make(map[string]json.RawMessage)
+	for _, row := range rows {
+		if row.Owner == format.OwnerWork && (row.Namespace == scriptsKey || row.Namespace == modulesKey) {
+			extensions[row.Namespace] = row.Payload
+		}
+	}
+	held := card{
+		fields:  map[string]json.RawMessage{extensionsKey: keys.Must(extensions)},
+		modules: keys.Object(extensions[modulesKey]),
+	}
+	scripts, kept := held.readScripts()
+	held.dropScripts(extensions)
+	for namespace, payload := range extensions {
+		kept = append(kept, format.Remainder{Owner: format.OwnerWork, Namespace: namespace, Payload: payload})
+	}
+	return scripts, kept
+}

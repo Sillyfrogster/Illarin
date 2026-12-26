@@ -9,6 +9,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 	"github.com/Sillyfrogster/Illarin/api/internal/download"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/modules"
+	"github.com/Sillyfrogster/Illarin/api/internal/outside"
 	"github.com/Sillyfrogster/Illarin/api/internal/upload"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
@@ -248,5 +249,53 @@ func TestRepairCopiesPackPictures(t *testing.T) {
 	}
 	if file := downloaded(t, works, id, "pack_lumiverse"); strings.Contains(file, address) || !strings.Contains(file, "/media/") {
 		t.Errorf("download = %s, want the copy", file)
+	}
+}
+
+func TestFillBlanksKeepsCreatorWords(t *testing.T) {
+	t.Parallel()
+	works, id := publishedFile(t, "wren.json", libraryCard)
+	setStored(t, works, libraryCardBefore...)
+	setStored(t, works,
+		`update work_versions set original_format = 'v1', original_file_id = null`,
+		`update work_parts set content = jsonb_set(content, '{entries,0,name}', '"Lantern"') where role = 'lorebook_entries'`)
+
+	filled, err := apitest.Uploads(works).FillBlanks(t.Context(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filled != (upload.Filled{Versions: 1, Names: 1, Switches: 1, Scripts: 1}) {
+		t.Errorf("filled %+v, want one name, one switch and one script", filled)
+	}
+	file := downloaded(t, works, id, "chara_card_v2")
+	for _, held := range []string{`"Lantern"`, `"comment":"lamp"`, `"prevent_recursion":true`, `"findRegex":"/shout/gi"`} {
+		if !strings.Contains(file, held) {
+			t.Errorf("download = %s, want %s", file, held)
+		}
+	}
+	if strings.Contains(file, `"Lamp"`) {
+		t.Error("a name its creator wrote was replaced")
+	}
+}
+
+func TestFillBlanksCopiesPictures(t *testing.T) {
+	t.Parallel()
+	works, id := publishedFile(t, "night-shift.json", `{"packName":"Night shift","loomItems":[],"lumiaItems":[
+		{"lumiaName":"Selene","avatarUrl":"https://images.example/selene.png"},
+		{"lumiaName":"Ash","avatarUrl":"https://images.example/gone.png"}]}`)
+	setStored(t, works, `update work_versions set original_format = 'v1', original_file_id = null`)
+
+	uploads := upload.NewService(works.Pool(), works, func(_ context.Context, address string, _ int64) ([]byte, string, error) {
+		if strings.Contains(address, "gone") {
+			return nil, "", outside.ErrAddress
+		}
+		return apitest.PNG(t, 96, 96), "image/png", nil
+	})
+	if filled, err := uploads.FillBlanks(t.Context(), false); err != nil || filled.Pictures != 1 || filled.Skipped != 1 {
+		t.Fatalf("filled %+v, %v; want one picture and one link", filled, err)
+	}
+	file := downloaded(t, works, id, "pack_lumiverse")
+	if strings.Contains(file, "selene.png") || !strings.Contains(file, "gone.png") {
+		t.Errorf("download = %s, want the copy and the other link", file)
 	}
 }
