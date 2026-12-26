@@ -5,13 +5,13 @@ const apiUrl = process.env.API_URL ?? "http://localhost:8080";
 /** Leaves oversized-upload refusal to the API. */
 const uploadBodyCeiling = "52mb";
 
-/** Keeps account and connection credentials out of request logs, under the old paths too until their aliases go. */
+// these addresses carry account and connection secrets
 const privateRequestPaths = [
   /^\/(?:connect|link)(?:\?|$)/,
   /^\/(?:verify-email|reset-password)(?:\/|\?|$)/,
   /^\/(?:api\/)?v1\/auth\/discord\/callback(?:\/|\?|$)/,
-  /^\/api\/v1\/(?:connect|link)\/requests\/[^/]+/,
-  /^\/api\/v1\/(?:connect|link)\/authorizations\/[^/]+/,
+  /^\/api\/v1\/connect\/requests\/[^/]+/,
+  /^\/api\/v1\/connect\/authorizations\/[^/]+/,
 ];
 
 const nextConfig: NextConfig = {
