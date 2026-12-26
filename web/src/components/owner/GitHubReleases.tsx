@@ -10,7 +10,7 @@ import {
   ReleaseChoiceFields,
   releaseChoiceBody,
 } from "@/components/work/ReleaseChoiceFields";
-import { FIELD, Group } from "@/components/work-page/Customize";
+import { FIELD, Group } from "@/components/work-page/controls";
 import { api } from "@/lib/api/client";
 import { cn, focusRing } from "@/lib/cn";
 

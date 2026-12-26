@@ -4,10 +4,8 @@ import {
   Chakra_Petch,
   Cormorant_Upright,
   Grenze_Gotisch,
-  Mochiy_Pop_One,
   Onest,
   Pixelify_Sans,
-  Shippori_Mincho_B1,
   Viaoda_Libre,
   Young_Serif,
 } from "next/font/google";
@@ -48,18 +46,6 @@ const brush = Caveat_Brush({
   weight: "400",
   preload: false,
 });
-const mincho = Shippori_Mincho_B1({
-  variable: "--font-mincho",
-  subsets: ["latin"],
-  weight: ["400", "700"],
-  preload: false,
-});
-const pop = Mochiy_Pop_One({
-  variable: "--font-pop",
-  subsets: ["latin"],
-  weight: "400",
-  preload: false,
-});
 
 const garden = Viaoda_Libre({
   variable: "--font-garden",
@@ -83,8 +69,6 @@ export const FONT_VARIABLES = [
   machine,
   pixel,
   brush,
-  mincho,
-  pop,
   garden,
   book,
 ]

@@ -6,7 +6,7 @@ import { GitHubReleases } from "@/components/owner/GitHubReleases";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { TagField } from "@/components/ui/tag-field";
-import { FIELD, Group } from "@/components/work-page/Customize";
+import { FIELD, Group } from "@/components/work-page/controls";
 import { cn, focusRing } from "@/lib/cn";
 import { FileExtras } from "./FileExtras";
 import { BLURB_LIMIT, NAME_LIMIT } from "./limits";

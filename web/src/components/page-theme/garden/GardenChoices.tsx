@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
-import { Group } from "@/components/work-page/Customize";
+import { Group } from "@/components/work-page/controls";
 import { usePage } from "@/components/work-page/page-context";
 import { cn, focusRing } from "@/lib/cn";
 import { type Dyes, NO_COVER } from "@/lib/dyes";

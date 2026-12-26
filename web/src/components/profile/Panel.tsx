@@ -10,14 +10,9 @@ import {
   SortableItem,
   SortableItemHandle,
 } from "@/components/ui/sortable";
-import {
-  FIELD,
-  Group,
-  Pick,
-  ShortWriter,
-  Slide,
-} from "@/components/work-page/Customize";
+import { FIELD, Group, Pick, Slide } from "@/components/work-page/controls";
 import { usePage } from "@/components/work-page/page-context";
+import { ShortWriter } from "@/components/work-page/ShortWriter";
 import type { ProfilePictureKind } from "@/lib/api/profile";
 import { type BrowseWork, fetchWork, fetchWorks } from "@/lib/api/query";
 import { cn, focusRing } from "@/lib/cn";

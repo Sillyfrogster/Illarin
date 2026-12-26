@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Thumbs } from "@/components/work-page/Customize";
+import { Thumbs } from "@/components/work-page/controls";
 import { usePage } from "@/components/work-page/page-context";
 import { cn, focusRing } from "@/lib/cn";
 import { useCharacter } from "./character-context";

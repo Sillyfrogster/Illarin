@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import {
   type ComponentType,
   type CSSProperties,
@@ -10,8 +11,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { About } from "@/components/owner/About";
-import { Editor } from "@/components/owner/edit/Editor";
 import { editorOf, toolOf } from "@/components/owner/edit-contents";
 import { useMaybeOwner } from "@/components/owner/owner-context";
 import { THEMES } from "@/components/page-theme/themes";
@@ -34,8 +33,8 @@ import type { PageView } from "@/lib/page-view";
 import type { FrameView } from "@/lib/work-view";
 import { AddedSection } from "./AddedSection";
 import { Bar } from "./Bar";
-import { Customize } from "./Customize";
 import { Dock } from "./Dock";
+import { loadLiveText } from "./Editable";
 import { Effect } from "./Effect";
 import { glide } from "./glide";
 import { Piece } from "./Piece";
@@ -49,6 +48,19 @@ import {
 } from "./page-context";
 import { Reader } from "./Reader";
 import { type Fact, Top, type TopParts } from "./Top";
+
+// each loads only on a page that shows it
+const customize = () => import("./Customize");
+const Customize = dynamic(() => customize().then((all) => all.Customize));
+const Editor = dynamic(() =>
+  import("@/components/owner/edit/Editor").then((all) => all.Editor),
+);
+const JapaneseFonts = dynamic(() =>
+  import("./JapaneseFonts").then((all) => all.JapaneseFonts),
+);
+const About = dynamic(() =>
+  import("@/components/owner/About").then((all) => all.About),
+);
 
 const SAME_CHANGE = 900;
 const COOKIE_ROOM = 2400;
@@ -155,6 +167,13 @@ export function PageFrame({
     const kept = localStorage.getItem(key);
     if (kept) setTheme(readKept(kept));
   }, [address, key]);
+
+  const edits = Boolean(owner || onDone);
+  useEffect(() => {
+    if (!edits) return;
+    void customize();
+    void loadLiveText();
+  }, [edits]);
 
   const epoch = owner?.epoch ?? 0;
   const arriving = useRef(start);
@@ -384,6 +403,9 @@ export function PageFrame({
   };
 
   const backdrop = page.picture(style.backdrop);
+  const japanese = /--font-(mincho|pop)/.test(
+    Object.values(page.dressed).join(),
+  );
   return (
     <PageProvider value={page}>
       <div
@@ -402,6 +424,7 @@ export function PageFrame({
           } as CSSProperties
         }
       >
+        {japanese || editing ? <JapaneseFonts /> : null}
         <div aria-hidden="true" className="behind">
           <div>
             {backdrop ? (
@@ -473,21 +496,23 @@ export function PageFrame({
         </Bar>
         <Reader />
         {owner ? <Editor /> : null}
-        <Customize
-          canUndo={past.length > 0}
-          onDone={onDone}
-          onOpen={edit}
-          onReset={(from) => {
-            setPast((before) => [...before, theme]);
-            setPicked(undefined);
-            glide("paint", () => keep(() => usual), from);
-          }}
-          onUndo={() => {
-            const before = past.at(-1);
-            if (before) glide("move", () => keep(() => before));
-            setPast(past.slice(0, -1));
-          }}
-        />
+        {editing ? (
+          <Customize
+            canUndo={past.length > 0}
+            onDone={onDone}
+            onOpen={edit}
+            onReset={(from) => {
+              setPast((before) => [...before, theme]);
+              setPicked(undefined);
+              glide("paint", () => keep(() => usual), from);
+            }}
+            onUndo={() => {
+              const before = past.at(-1);
+              if (before) glide("move", () => keep(() => before));
+              setPast(past.slice(0, -1));
+            }}
+          />
+        ) : null}
       </div>
     </PageProvider>
   );

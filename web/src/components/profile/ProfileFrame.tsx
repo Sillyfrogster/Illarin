@@ -1,6 +1,7 @@
 "use client";
 
 import { Flag, Link2, MoreHorizontal, Paintbrush } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -41,7 +42,6 @@ import type { SetupCardView } from "@/lib/setups";
 import type { FrameView } from "@/lib/work-view";
 import { FollowButton } from "./FollowButton";
 import { Opening } from "./Opening";
-import { Choices, Details, Layouts } from "./Panel";
 import {
   type ProfilePage,
   ProfileProvider,
@@ -52,6 +52,11 @@ import { ReportProfile } from "./ReportProfile";
 import { RestrictedControl } from "./RestrictedControl";
 import { Setups } from "./Setups";
 import { Works } from "./Works";
+
+const panel = () => import("./Panel");
+const Choices = dynamic(() => panel().then((all) => all.Choices));
+const Details = dynamic(() => panel().then((all) => all.Details));
+const Layouts = dynamic(() => panel().then((all) => all.Layouts));
 
 const wordsOf = (profile: Profile): SaveProfileRequest => ({
   biography: profile.biography,
@@ -270,7 +275,7 @@ export function ProfileFrame({
         Layouts={Layouts}
         LeadOptions={Choices}
         more={null}
-        onDone={save}
+        onDone={initial.isOwner ? save : undefined}
         Opening={Opening}
         parts={{ title: "", all: [] }}
         start={start ?? usual}

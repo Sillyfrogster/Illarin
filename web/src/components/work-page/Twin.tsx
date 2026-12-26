@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { cn, focusRing } from "@/lib/cn";
-import { FIELD, Group } from "./Customize";
+import { FIELD, Group } from "./controls";
 import { usePage } from "./page-context";
 
 export type Twin = { app: string; id: string; name: string };

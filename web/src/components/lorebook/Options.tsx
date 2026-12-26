@@ -1,6 +1,6 @@
 "use client";
 
-import { EntryFinder, Thumbs } from "@/components/work-page/Customize";
+import { EntryFinder, Thumbs } from "@/components/work-page/controls";
 import { usePage } from "@/components/work-page/page-context";
 import { cn, focusRing } from "@/lib/cn";
 import { useBook, usePassage } from "./book-context";

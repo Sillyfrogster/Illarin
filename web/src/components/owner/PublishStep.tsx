@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { InputCopy } from "@/components/ui/input-copy";
 import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
-import { FIELD } from "@/components/work-page/Customize";
+import { FIELD } from "@/components/work-page/controls";
 import {
   compareDraftedChanges,
   publishWork,

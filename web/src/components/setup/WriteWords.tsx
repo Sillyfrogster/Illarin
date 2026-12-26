@@ -1,9 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { RichText } from "@/components/ui/RichText";
-import { Writer } from "@/components/ui/writer/Writer";
 import { cn, focusRing } from "@/lib/cn";
+
+const Writer = lazy(() =>
+  import("@/components/ui/writer/Writer").then((all) => ({
+    default: all.Writer,
+  })),
+);
 
 const BOX = "setup-reading rounded-control bg-inset p-4 text-ink/90";
 
@@ -55,17 +60,25 @@ export function WriteWords({
       onBlur={leave}
       ref={box}
     >
-      <Writer
-        autoFocus
-        className={cn(BOX, "[--writer-height:3lh]")}
-        kit="page"
-        label={label}
-        onDone={() => setWriting(false)}
-        onText={onText}
-        placeholder={placeholder}
-        start={{ at: value.length }}
-        value={value}
-      />
+      <Suspense
+        fallback={
+          <div className={cn(BOX, "min-h-24")}>
+            <RichText text={value} />
+          </div>
+        }
+      >
+        <Writer
+          autoFocus
+          className={cn(BOX, "[--writer-height:3lh]")}
+          kit="page"
+          label={label}
+          onDone={() => setWriting(false)}
+          onText={onText}
+          placeholder={placeholder}
+          start={{ at: value.length }}
+          value={value}
+        />
+      </Suspense>
     </div>
   );
 }

@@ -164,6 +164,9 @@
 :root {
   color-scheme: light dark;
 
+  --font-mincho: serif;
+  --font-pop: sans-serif;
+
   --v-field: light-dark(#ffffff, #090909);
   --v-plane: light-dark(#ffffff, #171717);
   --v-deep: light-dark(#f0f0f0, #262626);

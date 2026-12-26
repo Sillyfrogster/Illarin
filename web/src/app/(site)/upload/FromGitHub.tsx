@@ -10,7 +10,7 @@ import {
   ReleaseChoiceFields,
   releaseChoiceBody,
 } from "@/components/work/ReleaseChoiceFields";
-import { FIELD } from "@/components/work-page/Customize";
+import { FIELD } from "@/components/work-page/controls";
 import { api } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { workHref } from "@/lib/work-url";

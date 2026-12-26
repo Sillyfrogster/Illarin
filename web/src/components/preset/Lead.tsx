@@ -1,6 +1,6 @@
 "use client";
 
-import { FIELD, Group } from "@/components/work-page/Customize";
+import { FIELD, Group } from "@/components/work-page/controls";
 import { usePage } from "@/components/work-page/page-context";
 import { TwinLink, TwinOption, useTwin } from "@/components/work-page/Twin";
 import { usePreset } from "./preset-context";
