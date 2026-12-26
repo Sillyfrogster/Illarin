@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { Beacon } from "@/components/layout/Beacon";
 import { DiscordCard } from "@/components/layout/DiscordCard";
 import { heldBy, missingFrom } from "@/components/owner/edit-contents";
 import { OwnerProvider } from "@/components/owner/owner-context";
@@ -105,6 +106,9 @@ export default async function WorkPage({
       <DiscordCard page={`/a/${work.id}`} />
       {facts ? <script type="application/ld+json">{facts}</script> : null}
       <Page {...parts} asked={asked} />
+      {work.isOwner || asksAge ? null : (
+        <Beacon path={`/v1/works/${work.id}/views`} />
+      )}
     </>
   );
   if (!work.isOwner) return page;

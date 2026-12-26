@@ -391,7 +391,7 @@ export function stageView(work: WorkDetail, tones: Tone[]): StageView {
       0,
       8,
     ),
-    downloads: work.downloadCount + work.sendCount,
+    downloads: work.downloadCount,
     tones,
   };
 }

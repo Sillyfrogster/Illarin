@@ -151,10 +151,16 @@ export async function WorkPageParts({
                       : [
                           {
                             label: "Downloads",
-                            value: COMPACT.format(
-                              work.downloadCount + work.sendCount,
-                            ),
+                            value: COMPACT.format(work.downloadCount),
                           },
+                          ...(work.isOwner
+                            ? [
+                                {
+                                  label: "Views, only you see this",
+                                  value: COMPACT.format(work.viewCount),
+                                },
+                              ]
+                            : []),
                         ]),
                     ...facts,
                     { label: "Updated", value: DAY.format(updated) },

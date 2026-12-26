@@ -1,11 +1,11 @@
+import { Beacon } from "@/components/layout/Beacon";
 import { SiteChrome } from "@/components/layout/SiteChrome";
-import { VisitBeacon } from "@/components/layout/VisitBeacon";
 import { SiteProviders } from "./site-providers";
 
 export default function SiteLayout({ children }: LayoutProps<"/">) {
   return (
     <SiteProviders>
-      <VisitBeacon />
+      <Beacon path="/v1/visits" />
       <SiteChrome>{children}</SiteChrome>
     </SiteProviders>
   );
