@@ -78,6 +78,31 @@ func TestSpindleManifestIsRead(t *testing.T) {
 	}
 }
 
+func TestSpindleNeedsNoHomepage(t *testing.T) {
+	t.Parallel()
+	parsed := parseSpindle(t, spindleZip(t, withManifest(`"homepage": "https://example.com/quiet-toolbox",`, "")))
+	links := elementOf(t, parsed, part.RoleExtensionLinks).Content.(part.LinkList)
+	if len(links.Links) != 1 || links.Links[0].Label != "Repository" {
+		t.Errorf("links = %+v, want the repository alone", links.Links)
+	}
+}
+
+func TestRiskyPermissionsNeedAnAdmin(t *testing.T) {
+	t.Parallel()
+	parsed := parseSpindle(t, spindleZip(t, withManifest(
+		`"ui_panels", "generation", "chats", "a_future_permission"`,
+		`"native_execution", "screen_capture", "screen_recording", "system_audio"`,
+	)))
+	for _, asked := range textsOf(t, parsed, part.RoleExtensionGrantedPermissions) {
+		t.Errorf("%s is listed as granted without an admin", asked.Name)
+	}
+	for _, asked := range textsOf(t, parsed, part.RoleExtensionApprovedPermissions) {
+		if asked.Text == undescribedPermission {
+			t.Errorf("%s has no words", asked.Name)
+		}
+	}
+}
+
 func TestBadSpindleArchiveRefused(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -99,11 +124,6 @@ func TestBadSpindleArchiveRefused(t *testing.T) {
 			name:    "missing github",
 			files:   withManifest(`"github": "https://github.com/example/quiet_toolbox",`, ""),
 			mention: "github",
-		},
-		{
-			name:    "missing homepage",
-			files:   withManifest(`"homepage": "https://example.com/quiet-toolbox",`, ""),
-			mention: "homepage",
 		},
 		{
 			name: "permissions that are not a list",

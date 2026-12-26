@@ -126,7 +126,7 @@ func readSpindleManifest(root map[string]json.RawMessage) (spindleManifestFields
 	}{
 		{"version", &manifest.Version}, {"name", &manifest.Name},
 		{"identifier", &manifest.Identifier}, {"author", &manifest.Author},
-		{"github", &manifest.GitHub}, {"homepage", &manifest.Homepage},
+		{"github", &manifest.GitHub},
 	}
 	for _, field := range required {
 		if json.Unmarshal(root[field.key], field.target) != nil || strings.TrimSpace(*field.target) == "" {
@@ -143,6 +143,7 @@ func readSpindleManifest(root map[string]json.RawMessage) (spindleManifestFields
 	if !present || json.Unmarshal(raw, &manifest.Permissions) != nil || manifest.Permissions == nil {
 		return spindleManifestFields{}, refuse("%s permissions must be a list of permission names", spindleManifest)
 	}
+	_ = json.Unmarshal(root["homepage"], &manifest.Homepage)
 	_ = json.Unmarshal(root["description"], &manifest.Description)
 	_ = json.Unmarshal(root["minimum_lumiverse_version"], &manifest.MinimumVersion)
 	return manifest, nil
@@ -262,7 +263,7 @@ func spindleParts(manifest spindleManifestFields) []part.Part {
 	links := part.LinkList{Links: []part.LinkItem{
 		{ID: part.NewItemID(), Label: "Repository", URL: manifest.GitHub},
 	}}
-	if manifest.Homepage != manifest.GitHub {
+	if home := strings.TrimSpace(manifest.Homepage); home != "" && home != manifest.GitHub {
 		links.Links = append(links.Links, part.LinkItem{
 			ID: part.NewItemID(), Label: "Homepage", URL: manifest.Homepage,
 		})

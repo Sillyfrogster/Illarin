@@ -9,7 +9,8 @@ var approvedByAdmin = map[string]bool{
 	"push_notification": true, "image_gen": true, "images": true, "web_search": true,
 	"unsafe_eval": true, "providers.embedding.register": true, "providers.tts.register": true,
 	"providers.stt.register": true, "providers.sidecar.register": true, "mcp_servers": true,
-	"mcp_servers.create": true,
+	"mcp_servers.create": true, "native_execution": true, "screen_capture": true,
+	"screen_recording": true, "system_audio": true,
 }
 
 var permissionWords = map[string]string{
@@ -39,6 +40,10 @@ var permissionWords = map[string]string{
 	"ui_panels":                  "Open floating widgets and docked panels.",
 	"oauth":                      "Receive sign-in redirects from other services.",
 	"media":                      "Convert and combine audio and video.",
+	"native_execution":           "Run programs on the computer your Lumiverse server is on.",
+	"screen_capture":             "Take screenshots of your screen or a window.",
+	"screen_recording":           "Record short clips of your screen.",
+	"system_audio":               "Follow how loud and how high the sound your device plays is.",
 }
 
 const undescribedPermission = "Illarin has no description of this permission."
