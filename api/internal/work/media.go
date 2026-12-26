@@ -353,7 +353,7 @@ func (s *Service) ImageSize(ctx context.Context, in MediaRequest) (MediaDownload
 	}
 	var blobID uuid.UUID
 	var digestBytes []byte
-	var private, owner, draft bool
+	var private, owner, draft, removed bool
 	err := s.pool.QueryRow(ctx, `
 		select media.blob_id, blob.sha256,
 		       work.lifecycle = 'draft' or not exists (
@@ -363,13 +363,14 @@ func (s *Service) ImageSize(ctx context.Context, in MediaRequest) (MediaDownload
 		             and version.withdrawn_at is null
 		       ) and not exists (
 		           select 1 from work_public.work_media shown where shown.id = media.id
-		       ), coalesce(work.owner_id = $2, false), work.lifecycle = 'draft'
+		       ), coalesce(work.owner_id = $2, false), work.lifecycle = 'draft',
+		       work.taken_down_at is not null or work.deleted_at is not null
 		  from work_media media
 		  join works work on work.id = media.work_id
 		  join blobs blob on blob.id = media.blob_id
 		 where media.id = $1
 		   and (work.deleted_at is null and (work.taken_down_at is null or work.owner_id = $2) or reads_taken_down($2))
-	`, in.MediaID, in.ViewerID).Scan(&blobID, &digestBytes, &private, &owner, &draft)
+	`, in.MediaID, in.ViewerID).Scan(&blobID, &digestBytes, &private, &owner, &draft, &removed)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return MediaDownload{}, ErrMediaNotFound
 	}
@@ -394,7 +395,7 @@ func (s *Service) ImageSize(ctx context.Context, in MediaRequest) (MediaDownload
 	return MediaDownload{
 		InternalRedirect: redirect,
 		MediaType:        mediaType,
-		Private:          private,
+		Private:          private || removed,
 	}, nil
 }
 

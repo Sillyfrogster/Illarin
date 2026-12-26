@@ -118,6 +118,23 @@ func TestCreatorAddsMediaAndAnyoneFetchesAnImmutableImageSize(t *testing.T) {
 	if recorded != 0 {
 		t.Fatalf("media handoffs wrote %d download records", recorded)
 	}
+
+	if _, err := pool.Exec(context.Background(), `
+		update works
+		   set taken_down_at = now(), taken_down_by = owner_id, taken_down_reason = 'Review'
+		 where id = $1
+	`, workID); err != nil {
+		t.Fatalf("take down work: %v", err)
+	}
+	if got := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, sizeURL, nil)); got.Code != http.StatusNotFound {
+		t.Fatalf("taken-down media status = %d, want 404", got.Code)
+	}
+	request := httptest.NewRequest(http.MethodGet, sizeURL, nil)
+	request.AddCookie(session)
+	kept := apitest.Send(t, r, request)
+	if got := kept.Header().Get("Cache-Control"); kept.Code != http.StatusOK || got != "private, no-store" {
+		t.Fatalf("owner's taken-down media = %d, Cache-Control %q", kept.Code, got)
+	}
 }
 
 func TestMediaRouteRefusesArbitrarySizesAndVersions(t *testing.T) {
