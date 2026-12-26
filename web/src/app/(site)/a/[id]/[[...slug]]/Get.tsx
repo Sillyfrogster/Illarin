@@ -339,13 +339,13 @@ export function SendButton({
   size?: "compact" | "default";
   variant?: "primary" | "secondary";
 }) {
-  const { arrived, busy, connectedApps, got, send, work } = useGet();
+  const { arrived, busy, connectedApps, got, send } = useGet();
   const button = useRef<HTMLButtonElement>(null);
   const small = size === "compact";
   const called = appCalled(app, connectedApps);
   const pending = isWaiting(app.send);
   const landed = arrived === app.connectedAppId;
-  const words = sendActionLabel(app, called, work.latestVersion?.recordedAt);
+  const words = sendActionLabel(app, called);
   const label = small ? words.replace(` to ${called}`, "") : words;
   return (
     <Button
@@ -358,7 +358,7 @@ export function SendButton({
       }}
       ref={button}
       size={size}
-      variant={variant ?? quiet(app, work)}
+      variant={variant ?? quiet(app)}
     >
       <Roll
         id={landed ? "landed" : pending ? "sent" : "send"}
@@ -382,10 +382,8 @@ export function SendButton({
   );
 }
 
-const quiet = (app: WorkConnectedApp, work: Work) =>
-  hasLatest(app, work.latestVersion?.recordedAt) && !isWaiting(app.send)
-    ? "secondary"
-    : "primary";
+const quiet = (app: WorkConnectedApp) =>
+  hasLatest(app) && !isWaiting(app.send) ? "secondary" : "primary";
 
 function MainButton({ small = false }: { small?: boolean }) {
   const { done, enableReceive, enablingApp, got, link, linkable, main, work } =
@@ -475,6 +473,7 @@ function useSwitchedOff() {
 
 function useSendLine(app: WorkConnectedApp): string {
   const { arrived, connectedApps, late, target, turnedOn, work } = useGet();
+  const edited = Boolean(useMaybeOwner()?.waiting);
   const called = appCalled(app, connectedApps);
   if (isWaiting(app.send))
     return late || app !== target
@@ -483,9 +482,10 @@ function useSendLine(app: WorkConnectedApp): string {
       : "";
   if (arrived === app.connectedAppId) return `${work.name} is in ${called}.`;
   if (app.send?.state === "failed")
-    return sendFailureLine(app.send.reason, work.name, called);
+    return sendFailureLine(app.send, work.name, called);
   if (app.updateAvailable) return `${called} has an older version.`;
-  if (app.installedVersion !== null) return `${called} has the latest version.`;
+  if (app.installedVersion !== null && !edited)
+    return `${called} has the latest version.`;
   if (app.send?.state === "delivered" && app.send.settledAt)
     return `Sent on ${DAY.format(new Date(app.send.settledAt))}.`;
   return "";
@@ -506,7 +506,6 @@ function AppRow({
     enablingApp,
     got,
     send,
-    work,
   } = useGet();
   const row = useRef<HTMLButtonElement>(null);
   const said = useSendLine(app);
@@ -553,7 +552,7 @@ function AppRow({
           <span className="text-meta font-semibold text-accent">
             {app.updateAvailable
               ? "Send update"
-              : hasLatest(app, work.latestVersion?.recordedAt)
+              : hasLatest(app)
                 ? "Send again"
                 : "Send"}
           </span>
@@ -596,7 +595,7 @@ function Ways({ small = false }: { small?: boolean }) {
     useGet();
   const [open, setOpen] = useState(false);
   const heading = "px-3 pb-1 text-meta font-semibold text-mute";
-  const variant = main?.kind === "send" ? quiet(main.app, work) : "primary";
+  const variant = main?.kind === "send" ? quiet(main.app) : "primary";
   const sends = connectedApps.length > 0 || linkable.length > 0;
   return (
     <Popover onOpenChange={setOpen} open={open}>

@@ -77,7 +77,7 @@ export function useSetupSending(items: ShownItem[]) {
     if (own.send?.state === "delivered" && sent.includes(work.id))
       return "arrived";
     if (own.updateAvailable) return "older";
-    return hasLatest(own, work.latestVersion?.recordedAt) ? "has" : "missing";
+    return hasLatest(own) ? "has" : "missing";
   };
   const goes = (work: Getting) => {
     const now = standing(work);

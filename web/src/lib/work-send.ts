@@ -79,34 +79,26 @@ export function appCalled(
     : app.appName;
 }
 
-export function sendActionLabel(
-  app: WorkConnectedApp,
-  called: string,
-  published?: string,
-): string {
+export function sendActionLabel(app: WorkConnectedApp, called: string): string {
   if (isWaiting(app.send)) return `Sending to ${called}`;
   if (app.updateAvailable) return "Send update";
-  return hasLatest(app, published) ? "Send again" : `Send to ${called}`;
+  return hasLatest(app) ? "Send again" : `Send to ${called}`;
 }
 
-// without a library report, the last delivery decides
-export function hasLatest(app: WorkConnectedApp, published?: string): boolean {
-  if (app.updateAvailable) return false;
-  if (app.installedVersion !== null) return true;
-  const arrived = app.send?.state === "delivered" && app.send.settledAt;
-  return Boolean(
-    arrived && (!published || Date.parse(arrived) >= Date.parse(published)),
-  );
+export function hasLatest(app: WorkConnectedApp): boolean {
+  return app.installedVersion !== null && !app.updateAvailable;
 }
 
 export function sendFailureLine(
-  reason: string | null | undefined,
+  send: QueuedSend,
   name: string,
   called: string,
 ): string {
-  if (reason === "withdrawn") return `${name} was removed before it arrived.`;
-  if (reason === "unsupported") return `${called} can't open ${name}.`;
-  return `${name} didn't reach ${called}.`;
+  if (send.reason === "withdrawn")
+    return `${name} was removed before it arrived.`;
+  if (send.reason === "unsupported") return `${called} can't open ${name}.`;
+  const missed = `${name} didn't reach ${called}.`;
+  return send.appSaid ? `${missed} It says: “${send.appSaid}”` : missed;
 }
 
 export function leftOut(format: DownloadFormat): string {

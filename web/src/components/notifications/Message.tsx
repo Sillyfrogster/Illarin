@@ -72,7 +72,7 @@ const called = (person?: Person) =>
 
 const MISSED: Record<string, string> = {
   abandoned: "couldn’t install it.",
-  expired: "wasn’t opened in time to get it.",
+  expired: "wasn’t opened for 30 days.",
   unsupported: "can’t open it.",
 };
 
@@ -141,7 +141,9 @@ function said(entry: Notification, count: number): Said {
       };
     case "delivery_failed":
       return {
-        detail: `${entry.appName} ${MISSED[entry.reason ?? ""] ?? MISSED.abandoned}`,
+        detail: entry.appSaid
+          ? `${entry.appName} says: “${entry.appSaid}”`
+          : `${entry.appName} ${MISSED[entry.reason ?? ""] ?? MISSED.abandoned}`,
         href: page,
         icon: Unplug,
         says: (

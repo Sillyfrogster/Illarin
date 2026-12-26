@@ -34,7 +34,6 @@ export type Work = Pick<
   | "allowedApps"
   | "installedAppVersions"
   | "media"
-  | "latestVersion"
 >;
 
 export function useGetWork({
