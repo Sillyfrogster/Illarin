@@ -67,6 +67,8 @@ const About = dynamic(() =>
 
 const SAME_CHANGE = 900;
 const COOKIE_ROOM = 2400;
+// marks a history step made by opening an entry, which closing steps back over
+const OPENED = "openedEntry";
 const SHELVES: Record<string, string> = {
   pack: "items",
   preset: "prompts",
@@ -212,12 +214,13 @@ export function PageFrame({
       const inside = placed() !== undefined;
       setEntry(next);
       const { pathname, search } = location;
-      if (next === undefined) history.replaceState(null, "", pathname + search);
-      else {
+      if (next !== undefined) {
         const hash = `#${shelf}/${encodeURIComponent(next)}`;
-        if (inside) history.replaceState(null, "", hash);
-        else history.pushState(null, "", hash);
-      }
+        if (inside)
+          history.replaceState({ [OPENED]: history.state?.[OPENED] }, "", hash);
+        else history.pushState({ [OPENED]: true }, "", hash);
+      } else if (history.state?.[OPENED]) history.back();
+      else history.replaceState(null, "", pathname + search);
     },
     [shelf],
   );
