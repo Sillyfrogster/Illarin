@@ -21,7 +21,7 @@ const LOOM: Record<LoomKind, { code?: string; what: string }> = {
     what: "They change or add to what is already in the prompt.",
   },
   Tools: {
-    what: "The council members you give them to use them before each reply.",
+    what: "Your council uses them before each reply, once you give them to a member.",
   },
 };
 

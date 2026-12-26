@@ -16,6 +16,11 @@ var preservedLabels = map[string]string{
 	"lorebook_sillytavern_entry":  "Extra entry details",
 	"lorebook_lumiverse_entry":    "Extra entry details",
 	"preset_sillytavern_unlisted": "Prompts left out of the order",
+	"preset_sillytavern":          "Other preset details",
+	"preset_lumiverse":            "Other preset details",
+	"theme_sillytavern":           "Other theme details",
+	"theme_lumiverse":             "Other theme details",
+	"pack_lumiverse":              "Other pack details",
 	"mes_example":                 "Spacing in the example chats",
 	"alternate_fields":            "Other versions of the character's text",
 }
