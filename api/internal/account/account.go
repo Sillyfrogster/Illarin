@@ -38,8 +38,6 @@ type SignUpInput struct {
 	Email    string
 	Password string
 	Handle   string
-	App      string
-	NSFW     NSFWPreference
 	Adult    bool
 	Device   string
 }

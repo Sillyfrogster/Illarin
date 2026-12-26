@@ -1525,18 +1525,16 @@ func (q *Queries) InsertOAuthIdentity(ctx context.Context, arg InsertOAuthIdenti
 }
 
 const insertOAuthState = `-- name: InsertOAuthState :exec
-insert into oauth_states (token_hash, intent, user_id, expires_at, app_preference, nsfw_preference, adult)
-values ($1, $2, $3, $4, $5, $6, $7)
+insert into oauth_states (token_hash, intent, user_id, expires_at, adult)
+values ($1, $2, $3, $4, $5)
 `
 
 type InsertOAuthStateParams struct {
-	TokenHash      []byte
-	Intent         string
-	UserID         pgtype.UUID
-	ExpiresAt      pgtype.Timestamptz
-	AppPreference  pgtype.Text
-	NsfwPreference pgtype.Text
-	Adult          bool
+	TokenHash []byte
+	Intent    string
+	UserID    pgtype.UUID
+	ExpiresAt pgtype.Timestamptz
+	Adult     bool
 }
 
 func (q *Queries) InsertOAuthState(ctx context.Context, arg InsertOAuthStateParams) error {
@@ -1545,8 +1543,6 @@ func (q *Queries) InsertOAuthState(ctx context.Context, arg InsertOAuthStatePara
 		arg.Intent,
 		arg.UserID,
 		arg.ExpiresAt,
-		arg.AppPreference,
-		arg.NsfwPreference,
 		arg.Adult,
 	)
 	return err
@@ -3219,24 +3215,6 @@ func (q *Queries) SetNSFWPreferenceBySessionHash(ctx context.Context, arg SetNSF
 	return result.RowsAffected(), nil
 }
 
-const setNewAccountPreferences = `-- name: SetNewAccountPreferences :exec
-update users
-   set app_preference = $1::text,
-       nsfw_preference = coalesce($2::text, nsfw_preference)
- where id = $3
-`
-
-type SetNewAccountPreferencesParams struct {
-	AppPreference  pgtype.Text
-	NsfwPreference pgtype.Text
-	ID             pgtype.UUID
-}
-
-func (q *Queries) SetNewAccountPreferences(ctx context.Context, arg SetNewAccountPreferencesParams) error {
-	_, err := q.db.Exec(ctx, setNewAccountPreferences, arg.AppPreference, arg.NsfwPreference, arg.ID)
-	return err
-}
-
 const setOriginalFile = `-- name: SetOriginalFile :exec
 update works set original_file_id = $2, updated_at = now() where id = $1
 `
@@ -3496,27 +3474,19 @@ func (q *Queries) TakeDownWork(ctx context.Context, arg TakeDownWorkParams) (Tak
 const takeOAuthState = `-- name: TakeOAuthState :one
 delete from oauth_states
  where token_hash = $1 and expires_at > now()
-returning intent, user_id, app_preference, nsfw_preference, adult
+returning intent, user_id, adult
 `
 
 type TakeOAuthStateRow struct {
-	Intent         string
-	UserID         pgtype.UUID
-	AppPreference  pgtype.Text
-	NsfwPreference pgtype.Text
-	Adult          bool
+	Intent string
+	UserID pgtype.UUID
+	Adult  bool
 }
 
 func (q *Queries) TakeOAuthState(ctx context.Context, tokenHash []byte) (TakeOAuthStateRow, error) {
 	row := q.db.QueryRow(ctx, takeOAuthState, tokenHash)
 	var i TakeOAuthStateRow
-	err := row.Scan(
-		&i.Intent,
-		&i.UserID,
-		&i.AppPreference,
-		&i.NsfwPreference,
-		&i.Adult,
-	)
+	err := row.Scan(&i.Intent, &i.UserID, &i.Adult)
 	return i, err
 }
 

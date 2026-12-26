@@ -123,12 +123,6 @@ func (s *Service) SignUp(ctx context.Context, in SignUpInput) (api.Account, stri
 	if err := validatePassword(in.Password); err != nil {
 		return api.Account{}, "", time.Time{}, err
 	}
-	if in.App != "" && !ValidApp(in.App) {
-		return api.Account{}, "", time.Time{}, FieldError{Field: "app", Message: "Choose one of the apps listed, or any."}
-	}
-	if in.NSFW != "" && !in.NSFW.valid() {
-		return api.Account{}, "", time.Time{}, FieldError{Field: "nsfwPreference", Message: "Choose hidden, blurred or shown."}
-	}
 
 	passwordHash, err := hashPassword(in.Password, s.passwordCost)
 	if err != nil {
@@ -187,9 +181,6 @@ func (s *Service) SignUp(ctx context.Context, in SignUpInput) (api.Account, stri
 	})
 	if err != nil {
 		return api.Account{}, "", time.Time{}, fmt.Errorf("create account: %w", err)
-	}
-	if err := queries.SetNewAccountPreferences(ctx, newAccountPreferences(row.ID, in.App, in.NSFW)); err != nil {
-		return api.Account{}, "", time.Time{}, fmt.Errorf("save preferences: %w", err)
 	}
 	if in.Adult {
 		if err := queries.SetAdult(ctx, row.ID); err != nil {
@@ -337,14 +328,6 @@ func (s *Service) SetAppPreference(ctx context.Context, token string, app string
 		return ErrUnauthorized
 	}
 	return nil
-}
-
-func newAccountPreferences(id pgtype.UUID, app string, nsfw NSFWPreference) db.SetNewAccountPreferencesParams {
-	return db.SetNewAccountPreferencesParams{
-		ID:             id,
-		AppPreference:  pgtype.Text{String: app, Valid: app != ""},
-		NsfwPreference: pgtype.Text{String: string(nsfw), Valid: nsfw != ""},
-	}
 }
 
 func (s *Service) VerifyEmail(ctx context.Context, token string) (api.Account, error) {

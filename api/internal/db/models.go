@@ -412,13 +412,11 @@ type OauthIdentity struct {
 }
 
 type OauthState struct {
-	TokenHash      []byte
-	Intent         string
-	UserID         pgtype.UUID
-	ExpiresAt      pgtype.Timestamptz
-	AppPreference  pgtype.Text
-	NsfwPreference pgtype.Text
-	Adult          bool
+	TokenHash []byte
+	Intent    string
+	UserID    pgtype.UUID
+	ExpiresAt pgtype.Timestamptz
+	Adult     bool
 }
 
 type PasswordResetToken struct {

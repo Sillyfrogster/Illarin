@@ -480,12 +480,6 @@ update users u
  where session.user_id = u.id and session.token_hash = $2
    and session.expires_at > now();
 
--- name: SetNewAccountPreferences :exec
-update users
-   set app_preference = sqlc.narg('app_preference')::text,
-       nsfw_preference = coalesce(sqlc.narg('nsfw_preference')::text, nsfw_preference)
- where id = sqlc.arg('id');
-
 -- name: SetAdult :exec
 update users set adult_since = coalesce(adult_since, now()) where id = $1;
 
@@ -671,13 +665,13 @@ update users
 returning id, username, email, email_verified_at;
 
 -- name: InsertOAuthState :exec
-insert into oauth_states (token_hash, intent, user_id, expires_at, app_preference, nsfw_preference, adult)
-values ($1, $2, $3, $4, $5, $6, $7);
+insert into oauth_states (token_hash, intent, user_id, expires_at, adult)
+values ($1, $2, $3, $4, $5);
 
 -- name: TakeOAuthState :one
 delete from oauth_states
  where token_hash = $1 and expires_at > now()
-returning intent, user_id, app_preference, nsfw_preference, adult;
+returning intent, user_id, adult;
 
 -- name: LockOAuthIdentity :one
 select 1 from pg_advisory_xact_lock(

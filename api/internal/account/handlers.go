@@ -40,12 +40,6 @@ func (h *Handlers) SignUp(c *gin.Context) {
 	}
 
 	input := SignUpInput{Email: request.Email, Password: request.Password, Handle: request.Handle, Adult: request.Adult, Device: device(c)}
-	if request.App != nil {
-		input.App = *request.App
-	}
-	if request.NsfwPreference != nil {
-		input.NSFW = NSFWPreference(*request.NsfwPreference)
-	}
 	created, token, expires, err := h.accounts.SignUp(c.Request.Context(), input)
 	if err != nil {
 		h.accountError(c, err)
@@ -166,8 +160,6 @@ func (h *Handlers) BeginDiscord(c *gin.Context) {
 	params := BeginDiscordParams{
 		Intent:   api.QueryText[BeginDiscordParamsIntent](q, "intent"),
 		ReturnTo: api.QueryText[string](q, "returnTo"),
-		App:      api.QueryText[string](q, "app"),
-		Nsfw:     api.QueryText[string](q, "nsfw"),
 		Adult:    api.QueryFlag(q, "adult"),
 	}
 	if q.Refused(c) {
@@ -180,20 +172,8 @@ func (h *Handlers) BeginDiscord(c *gin.Context) {
 		}
 		intent = DiscordAttach
 	}
-	app, nsfw := "", NSFWPreference("")
-	if params.App != nil {
-		app = *params.App
-	}
-	if params.Nsfw != nil {
-		nsfw = NSFWPreference(*params.Nsfw)
-	}
 	token := api.SessionToken(c)
-	authorization, err := h.accounts.BeginDiscord(c.Request.Context(), token, intent, app, nsfw, params.Adult != nil && *params.Adult)
-	var field FieldError
-	if errors.As(err, &field) {
-		api.Refuse(c, http.StatusBadRequest, field.Message)
-		return
-	}
+	authorization, err := h.accounts.BeginDiscord(c.Request.Context(), token, intent, params.Adult != nil && *params.Adult)
 	if errors.Is(err, ErrDiscordUnavailable) {
 		api.Refuse(c, http.StatusServiceUnavailable, "Discord sign-in isn't available right now.")
 		return

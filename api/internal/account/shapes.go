@@ -140,12 +140,10 @@ type SignInRequest struct {
 }
 
 type SignUpRequest struct {
-	Email          string  `json:"email"`
-	Handle         string  `json:"handle"`
-	Password       string  `json:"password"`
-	Adult          bool    `json:"adult,omitempty"`
-	App            *string `json:"app,omitempty"`
-	NsfwPreference *string `json:"nsfwPreference,omitempty"`
+	Email    string `json:"email"`
+	Handle   string `json:"handle"`
+	Password string `json:"password"`
+	Adult    bool   `json:"adult,omitempty"`
 }
 
 type AppPreferenceRequest struct {
@@ -165,8 +163,6 @@ type VerifyEmailRequest struct {
 type BeginDiscordParams struct {
 	Intent   *BeginDiscordParamsIntent `json:"intent,omitempty"`
 	ReturnTo *string                   `json:"returnTo,omitempty"`
-	App      *string                   `json:"app,omitempty"`
-	Nsfw     *string                   `json:"nsfw,omitempty"`
 	Adult    *bool                     `json:"adult,omitempty"`
 }
 
