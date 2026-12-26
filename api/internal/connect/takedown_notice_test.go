@@ -76,6 +76,9 @@ func TestTakedownStopsWaitingSends(t *testing.T) {
 	if stopped == nil || stopped.State != "failed" || stopped.Reason == nil || *stopped.Reason != "withdrawn" {
 		t.Fatalf("send = %+v, want it stopped as withdrawn when the extension was taken down", stopped)
 	}
+	if told := timesTold(t, pool, workID); told != 1 {
+		t.Fatalf("the sender is told %d times, want once", told)
+	}
 	if rec := apitest.Collect(t, r, install.AccessToken, nil); rec.Code != http.StatusNoContent {
 		t.Fatalf("collect = %d, want nothing released: %s", rec.Code, rec.Body.String())
 	}

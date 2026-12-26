@@ -39,6 +39,19 @@ func recordFailedDelivery(ctx context.Context, tx pgx.Tx, failed connect.FailedD
 	})
 }
 
+func StopDeliveries(ctx context.Context, tx pgx.Tx, work uuid.UUID) error {
+	stopped, err := connect.StopSends(ctx, tx, work)
+	if err != nil {
+		return err
+	}
+	for _, failed := range stopped {
+		if err := recordFailedDelivery(ctx, tx, failed); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func nameOf(ctx context.Context, tx pgx.Tx, work uuid.UUID) (string, error) {
 	var name string
 	if err := tx.QueryRow(ctx, `select name from shown_works where id = $1`, work).Scan(&name); err != nil {

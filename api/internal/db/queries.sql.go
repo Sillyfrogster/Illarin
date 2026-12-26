@@ -2728,7 +2728,7 @@ const reportLibraryEntries = `-- name: ReportLibraryEntries :execrows
 insert into app_library_entries
     (connected_app_id, work_id, version_number, reported_at)
 select $1, work.id,
-       coalesce(nullif(reported.version_number, 0), version.number), now()
+       coalesce(nullif(reported.version_number, 0), greatest(delivered.version_number, 1), version.number), now()
   from (
       select unnest($2::uuid[]) as work_id,
              unnest($3::integer[]) as version_number
@@ -2738,6 +2738,8 @@ select $1, work.id,
    and work.deleted_at is null
    and work.lifecycle = 'published'
   join work_versions as version on version.id = work.published_version_id
+  left join delivered_works as delivered
+    on delivered.work_id = work.id and delivered.connected_app_id = $1
 on conflict (connected_app_id, work_id) do update
    set version_number = excluded.version_number,
        reported_at = excluded.reported_at
@@ -3203,6 +3205,42 @@ func (q *Queries) SomethingForApp(ctx context.Context, arg SomethingForAppParams
 	return waiting, err
 }
 
+const stopSendsOfWork = `-- name: StopSendsOfWork :many
+update sends as send
+   set state = 'failed', settled_at = now(), settled_reason = 'withdrawn', try_after = null
+  from connected_apps as app
+ where send.work_id = $1
+   and send.state = 'queued'
+   and app.id = send.connected_app_id
+returning app.user_id, app.id as app_id, app.app_name
+`
+
+type StopSendsOfWorkRow struct {
+	UserID  pgtype.UUID
+	AppID   pgtype.UUID
+	AppName string
+}
+
+func (q *Queries) StopSendsOfWork(ctx context.Context, workID pgtype.UUID) ([]StopSendsOfWorkRow, error) {
+	rows, err := q.db.Query(ctx, stopSendsOfWork, workID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StopSendsOfWorkRow
+	for rows.Next() {
+		var i StopSendsOfWorkRow
+		if err := rows.Scan(&i.UserID, &i.AppID, &i.AppName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const suggestCreators = `-- name: SuggestCreators :many
 select owner.username, coalesce(profile.display_name, '')::text as display_name,
        avatar.id as avatar_id, avatar.width as avatar_width, avatar.height as avatar_height,
@@ -3314,11 +3352,6 @@ with taken_down as (
      where work.id = $1 and work.lifecycle = 'published'
        and work.taken_down_at is null
     returning work.id, work.owner_id
-), stopped as (
-    update sends as send
-       set state = 'failed', settled_at = now(), settled_reason = 'withdrawn'
-     where send.work_id in (select taken_down.id from taken_down)
-       and send.state = 'queued'
 )
 select taken_down.owner_id, shown.name as public_name
   from taken_down

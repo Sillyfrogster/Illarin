@@ -10,7 +10,7 @@ export function isUnusedApp(
 }
 
 export function holding(app: ManagedConnectedApp): string {
-  if (!app.permissions.includes("library:sync") || !app.installed) return "";
+  if (!app.installed) return "";
   const works = `${app.installed} ${app.installed === 1 ? "work" : "works"}`;
   return app.updatesAvailable
     ? `${works}, ${app.updatesAvailable} with an update`

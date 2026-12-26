@@ -225,7 +225,7 @@ func (h *Handlers) sendError(c *gin.Context, err error) {
 	case errors.Is(err, ErrLibraryVersion):
 		api.Refuse(c, http.StatusBadRequest, "The app version must be printable text of at most 64 characters.")
 	case errors.Is(err, ErrAcknowledgement):
-		api.Refuse(c, http.StatusBadRequest, "Report at most 32 sends in one request.")
+		api.Refuse(c, http.StatusBadRequest, "Report at most 32 deliveries in one request.")
 	default:
 		api.Fail(c, err, "Could not complete the request.")
 	}

@@ -70,11 +70,13 @@ type Person = NonNullable<Notification["by"]>;
 const called = (person?: Person) =>
   person ? person.name || `@${person.handle}` : "Someone";
 
-const MISSED: Record<string, string> = {
-  abandoned: "couldn’t install it.",
-  expired: "wasn’t opened for 30 days.",
-  unsupported: "can’t open it.",
-};
+function missed({ appName, appSaid, reason }: Notification): string {
+  if (appSaid) return `${appName} says: “${appSaid}”`;
+  if (reason === "expired") return `${appName} wasn’t opened for 30 days.`;
+  if (reason === "unsupported") return `${appName} can’t open it.`;
+  if (reason === "withdrawn") return "It was removed before it arrived.";
+  return "Several tries failed.";
+}
 
 // a staff decision reads as Illarin staff and never as the person who made it
 function said(entry: Notification, count: number): Said {
@@ -141,10 +143,8 @@ function said(entry: Notification, count: number): Said {
       };
     case "delivery_failed":
       return {
-        detail: entry.appSaid
-          ? `${entry.appName} says: “${entry.appSaid}”`
-          : `${entry.appName} ${MISSED[entry.reason ?? ""] ?? MISSED.abandoned}`,
-        href: page,
+        detail: missed(entry),
+        href: entry.reason === "withdrawn" ? undefined : page,
         icon: Unplug,
         says: (
           <>

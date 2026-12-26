@@ -23,7 +23,7 @@ type triedSend struct {
 	unopened int32
 }
 
-// both apps confirm what they installed on their next check
+// an app confirms what it installed on its next check
 func (s *Sends) settle(ctx context.Context, app ConnectedApp, report CollectReport) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -46,7 +46,7 @@ func (s *Sends) settle(ctx context.Context, app ConnectedApp, report CollectRepo
 		tried := triedSend{id: row.ID, workID: row.WorkID, attempts: row.Attempts, unopened: row.Unopened}
 		said, reported := report.Failed[row.ID.Bytes]
 		if reported || row.Opened {
-			err = s.countFailure(ctx, tx, app, tried, said, 0)
+			err = s.countFailure(ctx, tx, app, tried, said)
 		} else {
 			err = s.countUnopened(ctx, tx, app, tried)
 		}
@@ -60,15 +60,16 @@ func (s *Sends) settle(ctx context.Context, app ConnectedApp, report CollectRepo
 	return nil
 }
 
+// the wait keeps a failure reported twice from counting twice
 func (s *Sends) countFailure(
-	ctx context.Context, tx pgx.Tx, app ConnectedApp, tried triedSend, said string, wait time.Duration,
+	ctx context.Context, tx pgx.Tx, app ConnectedApp, tried triedSend, said string,
 ) error {
 	tried.attempts++
 	tried.unopened = 0
 	if tried.attempts >= int32(s.settings.MaxAttempts) {
 		return s.giveUp(ctx, tx, app, tried, ReasonAbandoned, said)
 	}
-	return s.retry(ctx, tx, tried, wait)
+	return s.retry(ctx, tx, tried, s.settings.RetryWait)
 }
 
 // an app that never opened the file may have missed the reply
@@ -101,23 +102,34 @@ func (s *Sends) giveUp(
 	}); err != nil {
 		return fmt.Errorf("stop a send: %w", err)
 	}
-	if reason == ReasonWithdrawn {
-		return nil
-	}
 	return s.tellFailed(ctx, tx, FailedDelivery{
 		UserID: app.UserID, ConnectedAppID: app.ID, AppName: app.AppName,
 		WorkID: tried.workID.Bytes, Reason: reason, AppSaid: said,
 	})
 }
 
+func StopSends(ctx context.Context, tx pgx.Tx, workID uuid.UUID) ([]FailedDelivery, error) {
+	rows, err := db.New(tx).StopSendsOfWork(ctx, uuidValue(workID))
+	if err != nil {
+		return nil, fmt.Errorf("stop the sends of a work: %w", err)
+	}
+	stopped := make([]FailedDelivery, 0, len(rows))
+	for _, row := range rows {
+		stopped = append(stopped, FailedDelivery{
+			UserID: row.UserID.Bytes, ConnectedAppID: row.AppID.Bytes, AppName: row.AppName,
+			WorkID: workID, Reason: ReasonWithdrawn,
+		})
+	}
+	return stopped, nil
+}
+
 func (s *Sends) couldNotPrepare(ctx context.Context, app ConnectedApp, tried triedSend, cause error) error {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		return s.countFailure(ctx, tx, app, tried, "", s.settings.RetryWait)
+		return s.countFailure(ctx, tx, app, tried, "")
 	})
 	return errors.Join(fmt.Errorf("prepare work %s to send: %w", uuid.UUID(tried.workID.Bytes), cause), err)
 }
 
-// an app's words are shown to its owner as they are
 func shortReason(said string) string {
 	printable := strings.Map(func(r rune) rune {
 		if unicode.IsPrint(r) {

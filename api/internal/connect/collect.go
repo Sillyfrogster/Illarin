@@ -80,7 +80,7 @@ func (s *Sends) hold(ctx context.Context) time.Duration {
 	return wait
 }
 
-// a work is claimed before it is prepared to keep a broken one moving
+// claiming first means a work that breaks is not tried again at once
 func (s *Sends) handOver(ctx context.Context, app ConnectedApp) (Collected, error) {
 	queries := db.New(s.pool)
 	waiting, err := queries.SomethingForApp(ctx, db.SomethingForAppParams{

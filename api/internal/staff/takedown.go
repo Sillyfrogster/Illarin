@@ -35,7 +35,10 @@ func (s *Service) TakeDown(ctx context.Context, actor api.Account, id uuid.UUID,
 			row, err := db.New(tx).TakeDownWork(ctx, db.TakeDownWorkParams{
 				ID: uuidToPgtype(id), TakenDownBy: uuidToPgtype(actor.ID), TakenDownReason: textToPgtype(reason),
 			})
-			return row.OwnerID, row.PublicName, err
+			if err != nil {
+				return row.OwnerID, row.PublicName, err
+			}
+			return row.OwnerID, row.PublicName, notify.StopDeliveries(ctx, tx, id)
 		},
 	})
 }

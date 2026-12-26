@@ -25,12 +25,11 @@ type SendPicture struct {
 
 // a draft that was never published has the number 0
 type Sendable struct {
-	Type            string
-	Name            string
-	PublishedNumber int
-	Formats         []SendFormat
-	HasOriginal     bool
-	Pictures        []SendPicture
-	// InstallCapabilities lists what a connected app must declare, any one of them, before the work is sent to it.
+	Type                string
+	Name                string
+	PublishedNumber     int
+	Formats             []SendFormat
+	HasOriginal         bool
+	Pictures            []SendPicture
 	InstallCapabilities []string
 }

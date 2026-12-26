@@ -300,11 +300,6 @@ with taken_down as (
      where work.id = $1 and work.lifecycle = 'published'
        and work.taken_down_at is null
     returning work.id, work.owner_id
-), stopped as (
-    update sends as send
-       set state = 'failed', settled_at = now(), settled_reason = 'withdrawn'
-     where send.work_id in (select taken_down.id from taken_down)
-       and send.state = 'queued'
 )
 select taken_down.owner_id, shown.name as public_name
   from taken_down
@@ -1206,6 +1201,15 @@ on conflict (connected_app_id, work_id) do update
    set version_number = greatest(held.version_number, excluded.version_number),
        delivered_at = excluded.delivered_at;
 
+-- name: StopSendsOfWork :many
+update sends as send
+   set state = 'failed', settled_at = now(), settled_reason = 'withdrawn', try_after = null
+  from connected_apps as app
+ where send.work_id = sqlc.arg('work_id')
+   and send.state = 'queued'
+   and app.id = send.connected_app_id
+returning app.user_id, app.id as app_id, app.app_name;
+
 -- name: DiscardSend :execrows
 delete from sends as send
  using connected_apps as app
@@ -1302,7 +1306,7 @@ select entry.work_id, version.number, version.notes
 insert into app_library_entries
     (connected_app_id, work_id, version_number, reported_at)
 select sqlc.arg('connected_app_id'), work.id,
-       coalesce(nullif(reported.version_number, 0), version.number), now()
+       coalesce(nullif(reported.version_number, 0), greatest(delivered.version_number, 1), version.number), now()
   from (
       select unnest(sqlc.arg('work_ids')::uuid[]) as work_id,
              unnest(sqlc.arg('version_numbers')::integer[]) as version_number
@@ -1312,6 +1316,8 @@ select sqlc.arg('connected_app_id'), work.id,
    and work.deleted_at is null
    and work.lifecycle = 'published'
   join work_versions as version on version.id = work.published_version_id
+  left join delivered_works as delivered
+    on delivered.work_id = work.id and delivered.connected_app_id = sqlc.arg('connected_app_id')
 on conflict (connected_app_id, work_id) do update
    set version_number = excluded.version_number,
        reported_at = excluded.reported_at;

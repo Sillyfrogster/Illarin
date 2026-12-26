@@ -3,6 +3,7 @@ package connect_test
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -89,16 +90,15 @@ func TestBrokenWorkHoldsUpNoOthers(t *testing.T) {
 
 func TestFailedInstallTriedThreeTimes(t *testing.T) {
 	t.Parallel()
-	r, session, pool, app, workID := sendingApp(t, apitest.SendSettings())
+	settings := apitest.SendSettings()
+	settings.RetryWait = 0
+	r, session, pool, app, workID := sendingApp(t, settings)
 	apitest.SendToApp(t, r, session, workID, app.ConnectedApp.ID)
 
 	openFile(t, r, onlySend(t, r, app.AccessToken))
 	openFile(t, r, onlySend(t, r, app.AccessToken))
 	tried := onlySend(t, r, app.AccessToken)
-	last := apitest.Send(t, r, apitest.AsApp(t, http.MethodPost, "/v1/sends/collect", app.AccessToken, map[string]any{
-		"acknowledge": []string{},
-		"failed":      []map[string]string{{"id": tried.ID, "reason": "The disk\n is full."}},
-	}))
+	last := reportFailure(t, r, app.AccessToken, tried.ID)
 	if last.Code != http.StatusNoContent {
 		t.Fatalf("collect after three failures = %d, want 204: %s", last.Code, last.Body.String())
 	}
@@ -114,6 +114,28 @@ func TestFailedInstallTriedThreeTimes(t *testing.T) {
 	apitest.Collect(t, r, app.AccessToken, []string{tried.ID})
 	if late := apitest.WorkConnectedApps(t, r, session, workID).Items[0]; late.Send.State != "delivered" || late.InstalledVersion == nil {
 		t.Errorf("send = %+v, want a late confirmation believed", late.Send)
+	}
+}
+
+func reportFailure(t *testing.T, r *gin.Engine, token, sendID string) *httptest.ResponseRecorder {
+	t.Helper()
+	return apitest.Send(t, r, apitest.AsApp(t, http.MethodPost, "/v1/sends/collect", token, map[string]any{
+		"acknowledge": []string{},
+		"failed":      []map[string]string{{"id": sendID, "reason": "The disk\n is full."}},
+	}))
+}
+
+func TestRepeatedReportCountsOnce(t *testing.T) {
+	t.Parallel()
+	r, session, pool, app, workID := sendingApp(t, apitest.SendSettings())
+	apitest.SendToApp(t, r, session, workID, app.ConnectedApp.ID)
+	tried := onlySend(t, r, app.AccessToken)
+
+	reportFailure(t, r, app.AccessToken, tried.ID)
+	reportFailure(t, r, app.AccessToken, tried.ID)
+
+	if failures := rowCount(t, pool, `select attempts from sends where work_id = $1`, workID); failures != 1 {
+		t.Fatalf("one failure reported twice counts as %d", failures)
 	}
 }
 
@@ -188,9 +210,10 @@ func TestDeliveryRemembersItsVersion(t *testing.T) {
 	publishChange(t, r, session, workID)
 
 	syncLibrary(t, r, app.AccessToken, true, nil, nil)
+	apitest.ReportLibrary(t, r, app.AccessToken, "", workID)
 	if state := apitest.WorkConnectedApps(t, r, session, workID).Items[0]; state.InstalledVersion == nil ||
 		*state.InstalledVersion != 1 || !state.UpdateAvailable {
-		t.Fatalf("state = %+v, want version 1 with an update, though the app reports nothing", state)
+		t.Fatalf("state = %+v, want version 1 with an update, though the app names no version", state)
 	}
 
 	syncLibrary(t, r, app.AccessToken, false, nil, []string{workID})
