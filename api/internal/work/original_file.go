@@ -60,7 +60,7 @@ type OriginalFileLocation struct {
 	VersionNumber  *int
 }
 
-// LocateOriginalFile finds the original file a download of the work hands over
+// a preset's file may contain text that was marked private later
 func LocateOriginalFile(
 	ctx context.Context,
 	q db.DBTX,

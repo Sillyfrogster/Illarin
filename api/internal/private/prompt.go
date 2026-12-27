@@ -166,19 +166,6 @@ func KeepsPrompts(ctx context.Context, q db.DBTX, workID uuid.UUID) (bool, error
 	return keeps, nil
 }
 
-// a kept upload outlives the private mark on its prompts
-func UploadsHoldPrompts(ctx context.Context, q db.DBTX, workID uuid.UUID) (bool, error) {
-	var hold bool
-	if err := q.QueryRow(ctx, `
-		select exists (
-			select from work_private_prompts secret join work_versions version on version.id = secret.version_id
-			 where version.work_id = $1 and (version.number is not null or version.id = shown_of($1)))
-	`, workID).Scan(&hold); err != nil {
-		return false, fmt.Errorf("read whether a work ever had private prompts: %w", err)
-	}
-	return hold, nil
-}
-
 func SyncPromptFragments(
 	ctx context.Context,
 	tx pgx.Tx,

@@ -119,7 +119,7 @@ func TestPromptsLeaveAfterRecoveryEnds(t *testing.T) {
 	owner := apitest.FetchStartedWork(t, router, session, started.ID)
 	if !strings.Contains(string(owner.Parts["prompt_fragments"].Content), privateText) ||
 		!owner.HasPrivatePrompts {
-		t.Fatalf("restored work with private prompts lost its prompt or policy: %+v", owner)
+		t.Fatalf("restored work with private prompts lost its private prompt: %+v", owner)
 	}
 
 	deleteWork()

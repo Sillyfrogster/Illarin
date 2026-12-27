@@ -1,79 +1,13 @@
 package private_test
 
 import (
-	"context"
 	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/modules"
-	"github.com/gin-gonic/gin"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-const ordinaryPreset = `{
-	"schemaVersion": 1,
-	"name": "Ordinary preset",
-	"blocks": [
-		{"id":"public","name":"Public","role":"system","content":"Visible prompt.","enabled":true}
-	]
-}`
-
-func settledSend(t *testing.T, pool *pgxpool.Pool, workID string) (string, string) {
-	t.Helper()
-	var state, reason string
-	if err := pool.QueryRow(context.Background(),
-		`select state, coalesce(settled_reason, '') from sends where work_id = $1`,
-		workID,
-	).Scan(&state, &reason); err != nil {
-		t.Fatalf("read the send: %v", err)
-	}
-	return state, reason
-}
-
-// newOrdinarySend queues a preset with no private prompts and returns a way to make them private
-func newOrdinarySend(t *testing.T) (r *gin.Engine, token string, pool *pgxpool.Pool, workID string, makePrivate func()) {
-	t.Helper()
-	router, session, works, pool := harness.NewVerifiedUploadRouterWithPool(t, apitest.Registry(t))
-	metadata := apitest.ExampleMetadata("Ordinary preset")
-	metadata["filename"] = "ordinary.json"
-	workID = apitest.WorkIDFromUpload(
-		t, apitest.UploadAndFinish(t, router, session, works, metadata, []byte(ordinaryPreset)),
-	)
-	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{apitest.ReceivePermission})
-	apitest.DeclareFormats(t, router, credentials.AccessToken, []string{"invented_by_the_client"})
-	if queued := apitest.SendToApp(t, router, session, workID, credentials.ConnectedApp.ID); queued.Code != http.StatusAccepted {
-		t.Fatalf("queue status = %d, want 202: %s", queued.Code, queued.Body.String())
-	}
-	return router, credentials.AccessToken, pool, workID, func() {
-		t.Helper()
-		prompts := apitest.FetchStartedWork(t, router, session, workID).Parts["prompt_fragments"]
-		private := apitest.MakeEveryFragmentPrivate(t, prompts.Content)
-		if got := apitest.SavePartWith(t, router, session, workID, "prompt_fragments", private); got.Code != http.StatusOK {
-			t.Fatalf("make the prompt private status = %d, want 200: %s", got.Code, got.Body.String())
-		}
-		if got := apitest.PublishWorkVersion(t, router, session, workID, `{}`); got.Code != http.StatusOK {
-			t.Fatalf("publish the private prompt status = %d, want 200: %s", got.Code, got.Body.String())
-		}
-	}
-}
-
-func TestPrivatePromptStopsWaitingSend(t *testing.T) {
-	t.Parallel()
-	router, token, pool, workID, makePrivate := newOrdinarySend(t)
-	makePrivate()
-
-	if rec := apitest.Collect(t, router, token, nil); rec.Code != http.StatusNoContent {
-		t.Fatalf("collect status = %d, want 204: %s", rec.Code, rec.Body.String())
-	}
-	if state, reason := settledSend(t, pool, workID); state != "failed" || reason != "unsupported" {
-		t.Fatalf("send = %s/%s, want failed/unsupported", state, reason)
-	}
-	if got := apitest.DownloadRecordCount(t, pool, "app"); got != 0 {
-		t.Fatalf("a stopped send recorded %d downloads, want 0", got)
-	}
-}
 
 func TestAppNameGrantsNoPrivatePrompts(t *testing.T) {
 	t.Parallel()

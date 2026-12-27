@@ -8,8 +8,8 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/connect"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/format/preset"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
-	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/summary"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -62,11 +62,7 @@ func (s *Service) SendableWork(
 	if err != nil {
 		return connect.Sendable{}, err
 	}
-	holdPrompts, err := private.UploadsHoldPrompts(ctx, q, workID)
-	if err != nil {
-		return connect.Sendable{}, err
-	}
-	found.HasOriginal = originalFileID != nil && published && !holdPrompts
+	found.HasOriginal = originalFileID != nil && published && found.Type != preset.Type
 	found.Pictures, err = s.sendPictures(ctx, q, versionID, coverID, parts)
 	if err != nil {
 		return connect.Sendable{}, err

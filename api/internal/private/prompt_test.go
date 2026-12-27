@@ -122,45 +122,30 @@ func TestPrivatePresetHasNoDownloads(t *testing.T) {
 	}
 }
 
-func TestPrivateOriginalIsRefused(t *testing.T) {
+func TestPresetUploadIsNeverDownloaded(t *testing.T) {
 	t.Parallel()
-	router, ownerSession, works, pool := harness.NewVerifiedUploadRouterWithPool(
-		t, apitest.LumiverseRegistry(t),
-	)
+	router, owner, works, pool := harness.NewVerifiedUploadRouterWithPool(t, apitest.LumiverseRegistry(t))
 	metadata := apitest.ExampleMetadata("Private original")
 	metadata["filename"] = "private-original.json"
-	finished := apitest.UploadAndFinish(t, router, ownerSession, works, metadata, []byte(apitest.KeyedPrivatePreset))
-	workID := apitest.WorkIDFromUpload(t, finished)
-	readerSession := apitest.SignUp(t, router, "original-reader@example.com", "original.reader")
-
-	for name, request := range map[string]*http.Request{
-		"signed out": httptest.NewRequest(http.MethodGet, "/download/"+workID, nil),
-		"non-owner": apitest.Authorized(
-			httptest.NewRequest(http.MethodGet, "/download/"+workID, nil), readerSession,
-		),
-		"owner": apitest.Authorized(
-			httptest.NewRequest(http.MethodGet, "/download/"+workID, nil), ownerSession,
-		),
-	} {
-		response := apitest.Send(t, router, request)
-		if response.Code != http.StatusNotFound || response.Header().Get("X-Accel-Redirect") != "" ||
-			strings.Contains(response.Body.String(), "Exact private prompt.") {
-			t.Errorf("%s source response = %d, headers %v, body %s",
-				name, response.Code, response.Header(), response.Body.String())
-		}
-	}
-
+	metadata["_keepDraft"] = true
+	workID := apitest.WorkIDFromUpload(t, apitest.UploadAndFinish(
+		t, router, owner, works, metadata, []byte(apitest.KeyedPrivatePreset),
+	))
 	removed := apitest.PartSave{Content: json.RawMessage(
 		`{"groups":[],"fragments":[{"name":"Public","role":"system","text":"All that is left.","enabled":true}]}`)}
-	if got := apitest.SavePartWith(t, router, ownerSession, workID, "prompt_fragments", removed); got.Code != http.StatusOK {
+	if got := apitest.SavePartWith(t, router, owner, workID, "prompt_fragments", removed); got.Code != http.StatusOK {
 		t.Fatalf("remove the private prompt: %d %s", got.Code, got.Body.String())
 	}
-	if got := apitest.PublishWorkVersion(t, router, ownerSession, workID, `{}`); got.Code != http.StatusOK {
-		t.Fatalf("publish without it: %d %s", got.Code, got.Body.String())
-	}
-	after := apitest.Send(t, router, httptest.NewRequest(http.MethodGet, "/download/"+workID, nil))
-	if after.Code != http.StatusNotFound || after.Header().Get("X-Accel-Redirect") != "" {
-		t.Fatalf("the file that still holds a removed private prompt = %d %v", after.Code, after.Header())
+	apitest.PublishWork(t, router, owner, workID)
+
+	visitor := httptest.NewRequest(http.MethodGet, "/download/"+workID, nil)
+	for name, request := range map[string]*http.Request{
+		"visitor": visitor, "owner": apitest.Authorized(visitor.Clone(t.Context()), owner),
+	} {
+		got := apitest.Send(t, router, request)
+		if got.Code != http.StatusNotFound || got.Header().Get("X-Accel-Redirect") != "" {
+			t.Errorf("%s got the uploaded file: %d %v", name, got.Code, got.Header())
+		}
 	}
 	if events := apitest.DownloadRecordCount(t, pool, "owner"); events != 0 {
 		t.Fatalf("refused files recorded %d downloads, want 0", events)

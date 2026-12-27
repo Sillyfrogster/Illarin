@@ -42,8 +42,8 @@ func (h *Handlers) SavePart(c *gin.Context) {
 	var exposure private.ExposureRefusal
 	if errors.As(err, &exposure) {
 		c.JSON(http.StatusConflict, PromptsMadePublicRefusal{
-			Error: "Saving this makes " + joinNames(exposure.Prompts) +
-				" readable by anyone, and puts ordinary downloads back on the work.",
+			Error: "This makes " + joinNames(exposure.Prompts) +
+				" public once you publish. Confirm that visitors may read it.",
 			Code:    PromptsMadePublicRefusalCodePromptsMadePublic,
 			Prompts: exposure.Prompts,
 		})

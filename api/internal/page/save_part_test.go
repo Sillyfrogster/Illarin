@@ -18,8 +18,8 @@ func TestPrivatePromptsCanBecomePublic(t *testing.T) {
 	started := apitest.StartPreset(t, r, session)
 	core := apitest.PartSave{Content: started.Parts["prompt_fragments"].Content}
 	const publicText = "Readers can use this instruction."
-	const firstSecret = "Only allowed applications receive this first instruction."
-	const secondSecret = "Only allowed applications receive this second instruction."
+	const firstSecret = "Only linked apps receive this first instruction."
+	const secondSecret = "Only linked apps receive this second instruction."
 	groupID := uuid.NewString()
 	core.Content = json.RawMessage(`{
 		"groups":[{"id":"` + groupID + `","name":"Private guidance"}],
@@ -161,8 +161,8 @@ func TestRemovedPromptsLeaveNothing(t *testing.T) {
 	core := apitest.PartSave{Content: started.Parts["prompt_fragments"].Content}
 	core.Content = json.RawMessage(`{"groups":[],"fragments":[
 		{"name":"Visible","role":"system","text":"Readers keep this one.","enabled":true},
-		{"name":"First private","role":"system","text":"Only allowed applications receive this first instruction.","private":true,"enabled":true},
-		{"name":"Second private","role":"system","text":"Only allowed applications receive this second instruction.","private":true,"enabled":true}
+		{"name":"First private","role":"system","text":"Only linked apps receive this first instruction.","private":true,"enabled":true},
+		{"name":"Second private","role":"system","text":"Only linked apps receive this second instruction.","private":true,"enabled":true}
 	]}`)
 	if got := apitest.SavePartWith(t, r, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("make two prompts private status = %d, want 200: %s", got.Code, got.Body.String())

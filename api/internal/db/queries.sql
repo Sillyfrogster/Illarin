@@ -267,6 +267,7 @@ select a.id as work_id, r.id as original_file_id, r.blob_id, r.media_type, r.fil
   from shown_works a
   join work_original_files r on r.id = a.original_file_id
  where a.id = $1
+   and a.type <> 'preset'
    and r.blob_id is not null
    and (exists (select from linked_works linked where linked.id = a.id)
         or (a.lifecycle = 'published' and a.deleted_at is null and a.owner_id = sqlc.narg('viewer_id')::uuid));
