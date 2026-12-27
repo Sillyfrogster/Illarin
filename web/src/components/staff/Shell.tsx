@@ -5,6 +5,7 @@ import {
   Activity,
   Bug,
   Flag,
+  HeartHandshake,
   History,
   LayoutGrid,
   type LucideIcon,
@@ -44,6 +45,7 @@ import { useOpenCases } from "./reports-table";
 
 type Place = {
   admin?: boolean;
+  owner?: boolean;
   href: string;
   icon: LucideIcon;
   label: string;
@@ -74,12 +76,18 @@ const PLACES: { name: string; places: Place[] }[] = [
         icon: UserRoundCog,
         label: "Team and alerts",
       },
+      {
+        href: "/staff/support",
+        icon: HeartHandshake,
+        label: "Support",
+        owner: true,
+      },
     ],
   },
 ];
 
 export function StaffShell({ children }: { children: ReactNode }) {
-  const { account, twoStep } = useAuth();
+  const { account, owner, twoStep } = useAuth();
   if (account === undefined)
     return <PageWaiting>Checking your account…</PageWaiting>;
   if (account?.role !== "admin" && account?.role !== "moderator")
@@ -87,7 +95,9 @@ export function StaffShell({ children }: { children: ReactNode }) {
   if (!twoStep) return <NeedsTwoStep />;
   return (
     <HeldProvider>
-      <Frame isAdmin={account.role === "admin"}>{children}</Frame>
+      <Frame isAdmin={account.role === "admin"} isOwner={owner}>
+        {children}
+      </Frame>
     </HeldProvider>
   );
 }
@@ -95,16 +105,20 @@ export function StaffShell({ children }: { children: ReactNode }) {
 function Frame({
   children,
   isAdmin,
+  isOwner,
 }: {
   children: ReactNode;
   isAdmin: boolean;
+  isOwner: boolean;
 }) {
   const pathname = usePathname();
   const [menu, setMenu] = useState(false);
   const [finding, setFinding] = useState(false);
   const groups = PLACES.map((group) => ({
     ...group,
-    places: group.places.filter((one) => !one.admin || isAdmin),
+    places: group.places.filter(
+      (one) => (!one.admin || isAdmin) && (!one.owner || isOwner),
+    ),
   }));
   const places = groups.flatMap((one) => one.places);
   const here =

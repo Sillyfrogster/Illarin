@@ -1,16 +1,17 @@
 import { Shell } from "@/components/layout/Shell";
 import { Benefits } from "@/components/support/Benefits";
-import { Donors, Supporters } from "@/components/support/People";
+import { Supporters } from "@/components/support/People";
 import { SupportButterfly } from "@/components/support/SupportButterfly";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { pageMetadata } from "@/lib/site-metadata";
 import {
-  BILL,
-  type Level,
+  fetchSupporters,
+  inDollars,
+  monthOf,
   PRICE,
   SUPPORT_PAGE,
-  supportAt,
+  sharePaid,
 } from "@/lib/support";
 
 export const metadata = pageMetadata(
@@ -18,28 +19,33 @@ export const metadata = pageMetadata(
   "What Illarin costs to run and who pays for it.",
 );
 
-const LEVELS: Level[] = ["nobody", "some", "many"];
 const HEADING =
   "text-center text-display font-semibold tracking-[-0.03em] text-balance text-ink";
 
-export default async function SupportPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ level?: string }>;
-}) {
-  const { level: asked } = await searchParams;
-  const level = LEVELS.find((one) => one === asked) ?? "some";
-  const { ahead, alsoGave, donors, month, paid, share, supporters } =
-    supportAt(level);
+export default async function SupportPage() {
+  const { bill, people, unnamed } = await fetchSupporters();
+  const month = monthOf(bill);
+  const share = sharePaid(bill);
+  const ahead = Array.from({ length: bill.ahead }, (_, at) =>
+    monthOf(bill, at + 1),
+  );
+  const also = [
+    bill.leftOver && bill.cameIn < bill.cents
+      ? `$${inDollars(bill.leftOver)} was left over from earlier months.`
+      : "",
+    ahead.length
+      ? `${new Intl.ListFormat("en-US").format(ahead)} ${ahead.length === 1 ? "is" : "are"} paid for too.`
+      : "",
+  ].filter(Boolean);
   return (
     <>
       <Shell as="section" className="support-opening">
         <div className="support-bill">
-          <Sum amount={paid} side="paid">
+          <Sum amount={inDollars(bill.cameIn)} side="paid">
             came in, after fees
           </Sum>
           <SupportButterfly fill={share} size="large" />
-          <Sum amount={BILL} side="bill">
+          <Sum amount={inDollars(bill.cents)} side="bill">
             for the server and domain
           </Sum>
         </div>
@@ -51,22 +57,15 @@ export default async function SupportPage({
               : `${month} is paid for`}
         </h1>
         <p className="mt-3 text-lede text-pretty text-ink/80">
-          {ahead.length
-            ? `So are ${new Intl.ListFormat("en-US").format(ahead)}.`
-            : "Everything on Illarin stays free either way."}
+          {also.join(" ") || "Everything on Illarin stays free either way."}
         </p>
-        <div className="mt-7 flex flex-wrap justify-center gap-3">
-          <Button
-            render={<a href={SUPPORT_PAGE} />}
-            className="h-12 px-7"
-            variant="primary"
-          >
-            Support for ${PRICE} a month
-          </Button>
-          <Button render={<a href={SUPPORT_PAGE} />} className="h-12 px-7">
-            Donate once
-          </Button>
-        </div>
+        <Button
+          render={<a href={SUPPORT_PAGE} />}
+          className="mt-7 h-12 px-7"
+          variant="primary"
+        >
+          Support for ${PRICE} a month
+        </Button>
       </Shell>
 
       <Shell as="section" className="max-w-[72rem] pt-24 lg:pt-32">
@@ -77,17 +76,10 @@ export default async function SupportPage({
         <Benefits />
       </Shell>
 
-      {donors.length ? (
-        <Shell as="section" className="max-w-[72rem] pt-28 lg:pt-36">
-          <h2 className={cn(HEADING, "mb-12")}>Donors</h2>
-          <Donors alsoGave={alsoGave} donors={donors} />
-        </Shell>
-      ) : null}
-
-      {supporters.length ? (
+      {people.length || unnamed ? (
         <Shell as="section" className="max-w-[72rem] pt-28 lg:pt-36">
           <h2 className={cn(HEADING, "mb-12")}>Supporters</h2>
-          <Supporters people={supporters} />
+          <Supporters people={people} unnamed={unnamed} />
         </Shell>
       ) : null}
 

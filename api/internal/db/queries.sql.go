@@ -299,6 +299,7 @@ with ranking as (
                     (select max(day) from work_rankings)) as day
 )
 select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
+       coalesce((select name_style from supporters where supporters.user_id = a.owner_id), '')::text as creator_style,
        a.type, a.is_nsfw, a.tags, ranked.published_at, ranked.activity, ranking.day::date as ranked_on, a.lifecycle,
        cover.id as cover_id, cover.width as cover_width, cover.height as cover_height,
        a.visibility, a.taken_down_at, a.taken_down_reason,
@@ -391,6 +392,7 @@ type BrowseWorksRow struct {
 	Name            string
 	Blurb           string
 	Creator         string
+	CreatorStyle    string
 	Type            string
 	IsNsfw          pgtype.Bool
 	Tags            []string
@@ -440,6 +442,7 @@ func (q *Queries) BrowseWorks(ctx context.Context, arg BrowseWorksParams) ([]Bro
 			&i.Name,
 			&i.Blurb,
 			&i.Creator,
+			&i.CreatorStyle,
 			&i.Type,
 			&i.IsNsfw,
 			&i.Tags,
@@ -1071,6 +1074,7 @@ func (q *Queries) FailSend(ctx context.Context, arg FailSendParams) error {
 
 const featuredWorks = `-- name: FeaturedWorks :many
 select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
+       coalesce((select name_style from supporters where supporters.user_id = a.owner_id), '')::text as creator_style,
        a.type, a.is_nsfw, a.tags, a.created_at::timestamptz as published_at, 0::int as activity, null::date as ranked_on, a.lifecycle,
        cover.id as cover_id, cover.width as cover_width, cover.height as cover_height,
        a.visibility, a.taken_down_at, a.taken_down_reason,
@@ -1101,6 +1105,7 @@ type FeaturedWorksRow struct {
 	Name            string
 	Blurb           string
 	Creator         string
+	CreatorStyle    string
 	Type            string
 	IsNsfw          pgtype.Bool
 	Tags            []string
@@ -1132,6 +1137,7 @@ func (q *Queries) FeaturedWorks(ctx context.Context, arg FeaturedWorksParams) ([
 			&i.Name,
 			&i.Blurb,
 			&i.Creator,
+			&i.CreatorStyle,
 			&i.Type,
 			&i.IsNsfw,
 			&i.Tags,
@@ -2509,6 +2515,7 @@ func (q *Queries) QueueSend(ctx context.Context, arg QueueSendParams) (QueueSend
 
 const recommendedWorks = `-- name: RecommendedWorks :many
 select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
+       coalesce((select name_style from supporters where supporters.user_id = a.owner_id), '')::text as creator_style,
        a.type, a.is_nsfw, a.tags, a.created_at::timestamptz as published_at, 0::int as activity, null::date as ranked_on, a.lifecycle,
        cover.id as cover_id, cover.width as cover_width, cover.height as cover_height,
        a.visibility, a.taken_down_at, a.taken_down_reason,
@@ -2533,6 +2540,7 @@ type RecommendedWorksRow struct {
 	Name            string
 	Blurb           string
 	Creator         string
+	CreatorStyle    string
 	Type            string
 	IsNsfw          pgtype.Bool
 	Tags            []string
@@ -2564,6 +2572,7 @@ func (q *Queries) RecommendedWorks(ctx context.Context, creatorID pgtype.UUID) (
 			&i.Name,
 			&i.Blurb,
 			&i.Creator,
+			&i.CreatorStyle,
 			&i.Type,
 			&i.IsNsfw,
 			&i.Tags,

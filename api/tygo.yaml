@@ -18,11 +18,13 @@ packages:
     enum_style: "union"
     preserve_comments: "none"
     frontmatter: |
+      import type { Standing } from "./support";
       import type { BrowseWork } from "./work";
     type_mappings:
       time.Time: "string"
       uuid.UUID: "string"
       page.BrowseWork: "BrowseWork"
+      support.Standing: "Standing"
     include_files:
       - "shapes.go"
   - path: "github.com/Sillyfrogster/Illarin/api/internal/notify"
@@ -68,6 +70,7 @@ packages:
         WorkPart,
       } from "./part";
       import type { WorkFollow } from "./notify";
+      import type { NameStyle } from "./support";
     type_mappings:
       time.Time: "string"
       uuid.UUID: "string"
@@ -75,6 +78,7 @@ packages:
       part.WorkPart: "WorkPart"
       part.PartType: "PartType"
       notify.WorkFollow: "WorkFollow"
+      support.NameStyle: "NameStyle"
     include_files:
       - "shapes.go"
   - path: "github.com/Sillyfrogster/Illarin/api/internal/version"
@@ -223,6 +227,12 @@ packages:
       page.WorkTakedown: "WorkTakedown"
     include_files:
       - "shapes.go"
+  - path: "github.com/Sillyfrogster/Illarin/api/internal/support"
+    output_path: "../web/src/lib/api/shapes/support.ts"
+    enum_style: "union"
+    preserve_comments: "none"
+    include_files:
+      - "shapes.go"
   - path: "github.com/Sillyfrogster/Illarin/api/internal/image"
     output_path: "../web/src/lib/api/shapes.ts"
     enum_style: "union"
@@ -239,6 +249,7 @@ packages:
       export * from "./shapes/profile";
       export * from "./shapes/setup";
       export * from "./shapes/staff";
+      export * from "./shapes/support";
       export * from "./shapes/upload";
       export * from "./shapes/version";
       export * from "./shapes/work";

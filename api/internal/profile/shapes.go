@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
+	"github.com/Sillyfrogster/Illarin/api/internal/support"
 	"github.com/google/uuid"
 )
 
@@ -51,6 +52,7 @@ type Profile struct {
 	Restricted          bool                 `json:"restricted"`
 	Reviews             map[uuid.UUID]string `json:"reviews" tstype:"{ [workId: string]: string }"`
 	Status              string               `json:"status"`
+	Support             *support.Standing    `json:"support,omitempty"`
 	Tint                string               `json:"tint"`
 	Works               int                  `json:"works"`
 }

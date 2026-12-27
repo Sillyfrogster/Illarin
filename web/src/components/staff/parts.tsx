@@ -49,6 +49,14 @@ export function ago(when: string): string {
 export const since = (when: string) =>
   ago(when).replace(/^\d+[mhd]$/, "$& ago");
 export const onDate = (at: string) => DATE.format(Date.parse(at));
+const DAY = new Intl.DateTimeFormat("en-US", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+  year: "numeric",
+});
+// the server keeps these days in UTC
+export const onDay = (day: string) => DAY.format(Date.parse(day));
 export const atTime = (at: string) => TIME.format(Date.parse(at));
 function useFace(handle: string) {
   return useQuery({
@@ -555,7 +563,9 @@ const SAYS: { [action in RecordEntry["action"]]: [string, string?] } = {
   remove_moderator: ["took the moderator role from"],
   close_account: ["closed the account of"],
   erase_work: ["erased", "for good"],
+  end_support: ["ended the support of"],
   end_suspension: ["ended the suspension of"],
+  give_support: ["gave"],
   reopen_account: ["reopened the account of"],
   suspend: ["suspended"],
   clear: ["found nothing wrong with"],
@@ -586,7 +596,12 @@ const WHAT = "font-medium text-ink underline-offset-4 hover:underline";
 
 export function Did({ one }: { one: RecordEntry }) {
   const [before, always] = SAYS[one.action];
-  const after = one.action === "suspend" ? howLong(one) : always;
+  const after =
+    one.action === "suspend"
+      ? howLong(one)
+      : one.action === "give_support"
+        ? `support until ${one.until ? onDay(one.until) : "it’s ended"}`
+        : always;
   const work = Boolean(one.workName);
   const name = work ? one.workName : one.handle && `@${one.handle}`;
   const href = work

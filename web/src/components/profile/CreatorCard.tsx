@@ -9,8 +9,8 @@ import { SupportButterfly } from "@/components/support/SupportButterfly";
 import { SupporterName } from "@/components/support/SupporterName";
 import { PreviewCard } from "@/components/ui/preview-card";
 import { fetchProfile, fetchWorks, type Profile } from "@/lib/api/query";
+import type { Standing } from "@/lib/api/shapes";
 import { cn } from "@/lib/cn";
-import { type Supporter, supporter } from "@/lib/support";
 import { workDisplayName } from "@/lib/work-name";
 import { workHref } from "@/lib/work-url";
 import { FollowButton } from "./FollowButton";
@@ -48,7 +48,7 @@ export function CreatorCard({
   example?: boolean;
   handle: string;
   start?: Profile;
-  wears?: Pick<Supporter, "months" | "name">;
+  wears?: Omit<Standing, "active">;
 }) {
   const [changed, setChanged] = useState<Partial<Profile>>({});
   const { data } = useQuery({
@@ -66,7 +66,7 @@ export function CreatorCard({
     staleTime: FRESH,
   });
   const profile = data ? { ...data, ...changed } : null;
-  const supports = wears ?? supporter(handle);
+  const supports = wears ?? profile?.support;
   const covers = [
     ...new Map(
       [...(profile?.featured ?? []), ...(works.data ?? [])].map((one) => [
@@ -132,7 +132,7 @@ export function CreatorCard({
           className="mt-3 block truncate text-article font-semibold text-ink hover:text-accent"
           href={`/@${handle}`}
         >
-          <SupporterName style={supports?.name}>
+          <SupporterName style={supports?.nameStyle}>
             {profile?.displayName || handle}
           </SupporterName>
         </Link>

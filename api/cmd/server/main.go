@@ -36,6 +36,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/staff"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/summary"
+	"github.com/Sillyfrogster/Illarin/api/internal/support"
 	"github.com/Sillyfrogster/Illarin/api/internal/upload"
 	"github.com/Sillyfrogster/Illarin/api/internal/version"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -244,6 +245,7 @@ func run() error {
 		Notifications:  notifications,
 		Setups:         setups,
 		Staff:          staffing,
+		Support:        support.NewService(pool),
 		MaxUploadBytes: cfg.MaxUploadBytes,
 	}
 	ready := func(ctx context.Context) error {

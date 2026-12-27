@@ -21,6 +21,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/profile"
 	"github.com/Sillyfrogster/Illarin/api/internal/setup"
 	"github.com/Sillyfrogster/Illarin/api/internal/staff"
+	"github.com/Sillyfrogster/Illarin/api/internal/support"
 	"github.com/Sillyfrogster/Illarin/api/internal/upload"
 	"github.com/Sillyfrogster/Illarin/api/internal/version"
 	"github.com/gin-gonic/gin"
@@ -64,6 +65,7 @@ func Register(r *gin.Engine, s apitest.Services, d api.Deadlines) error {
 	staff.Register(routes, staff.NewHandlers(s.Staff, s.Accounts, s.Alerts, s.Limits))
 	failure.Register(routes, failure.NewHandlers(s.Failures, s.Limits))
 	health.Register(routes, s.Health)
+	support.Register(routes, s.Support)
 	return nil
 }
 

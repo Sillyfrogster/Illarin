@@ -25,6 +25,7 @@ with ranking as (
                     (select max(day) from work_rankings)) as day
 )
 select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
+       coalesce((select name_style from supporters where supporters.user_id = a.owner_id), '')::text as creator_style,
        a.type, a.is_nsfw, a.tags, ranked.published_at, ranked.activity, ranking.day::date as ranked_on, a.lifecycle,
        cover.id as cover_id, cover.width as cover_width, cover.height as cover_height,
        a.visibility, a.taken_down_at, a.taken_down_reason,
@@ -93,6 +94,7 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
 
 -- name: FeaturedWorks :many
 select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
+       coalesce((select name_style from supporters where supporters.user_id = a.owner_id), '')::text as creator_style,
        a.type, a.is_nsfw, a.tags, a.created_at::timestamptz as published_at, 0::int as activity, null::date as ranked_on, a.lifecycle,
        cover.id as cover_id, cover.width as cover_width, cover.height as cover_height,
        a.visibility, a.taken_down_at, a.taken_down_reason,
@@ -114,6 +116,7 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
 
 -- name: RecommendedWorks :many
 select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
+       coalesce((select name_style from supporters where supporters.user_id = a.owner_id), '')::text as creator_style,
        a.type, a.is_nsfw, a.tags, a.created_at::timestamptz as published_at, 0::int as activity, null::date as ranked_on, a.lifecycle,
        cover.id as cover_id, cover.width as cover_width, cover.height as cover_height,
        a.visibility, a.taken_down_at, a.taken_down_reason,

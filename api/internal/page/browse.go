@@ -12,6 +12,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/media"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
+	"github.com/Sillyfrogster/Illarin/api/internal/support"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -63,6 +64,7 @@ type BrowseItem struct {
 	Name       string
 	Blurb      string
 	Creator    string
+	NameStyle  support.NameStyle
 	Type       string
 	IsNSFW     *bool
 	Tags       []DetailTag
@@ -319,7 +321,8 @@ func (s *Service) browseItem(row db.BrowseWorksRow, ownProfile bool, preference 
 	draft := work.Lifecycle(row.Lifecycle) == work.LifecycleDraft
 	item := BrowseItem{
 		ID: uuidFromPgtype(row.ID), Name: row.Name, Blurb: row.Blurb, Creator: row.Creator,
-		Type: row.Type, IsNSFW: boolFromPgtype(row.IsNsfw),
+		NameStyle: support.NameStyle(row.CreatorStyle),
+		Type:      row.Type, IsNSFW: boolFromPgtype(row.IsNsfw),
 		Tags:      detailTags(row.Tags),
 		Apps:      format.AppsReading(row.Formats),
 		Downloads: int(row.DownloadCount),

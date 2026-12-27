@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { CreatorHover } from "@/components/profile/CreatorCard";
+import { SupporterName } from "@/components/support/SupporterName";
 import type { Profile } from "@/lib/api/query";
 import { cn, focusRing } from "@/lib/cn";
 
@@ -43,7 +44,9 @@ export function CreatorLine({
         </span>
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-ui font-medium text-ink group-hover/creator:text-accent">
-            {name}
+            <SupporterName still style={profile?.support?.nameStyle}>
+              {name}
+            </SupporterName>
           </span>
           <span className="truncate text-meta text-mute">
             @{handle}

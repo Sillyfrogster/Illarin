@@ -13,6 +13,7 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
+	"github.com/Sillyfrogster/Illarin/api/internal/support"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -88,6 +89,7 @@ type PublicProfile struct {
 	Look                           json.RawMessage
 	ShowNSFWContributionsOnProfile bool
 	Restricted                     bool
+	Support                        *support.Standing
 }
 
 // a missing look or review keeps what is saved
@@ -116,7 +118,9 @@ func (s *Service) PublicProfile(ctx context.Context, handle string) (PublicProfi
 		       array(select work_id from profile_featured_works
 		              where user_id = account.id order by position),
 		       (select coalesce(jsonb_object_agg(work_id, review), '{}') from profile_recommendations
-		         where user_id = account.id and review <> '')
+		         where user_id = account.id and review <> ''),
+		       (select jsonb_build_object('active', active, 'months', months, 'nameStyle', coalesce(name_style, 'plain'))
+		          from supporters where user_id = account.id)
 		  from users account
 		  left join restricted_profiles restricted on restricted.user_id = account.id
 		  left join public_profiles profile on profile.user_id = account.id
@@ -130,7 +134,7 @@ func (s *Service) PublicProfile(ctx context.Context, handle string) (PublicProfi
 		&found.DisplayName, &found.Biography, &found.ContactEmail, &found.Status, &found.Look, &tint,
 		&avatar.id, &avatar.width, &avatar.height,
 		&banner.id, &banner.width, &banner.height,
-		&found.Works, &found.FeaturedWorkIDs, &found.Reviews,
+		&found.Works, &found.FeaturedWorkIDs, &found.Reviews, &found.Support,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return PublicProfile{}, ErrProfileNotFound
@@ -148,6 +152,7 @@ func (s *Service) PublicProfile(ctx context.Context, handle string) (PublicProfi
 			Works:                          found.Works,
 			Look:                           json.RawMessage("{}"),
 			Restricted:                     true,
+			Support:                        found.Support,
 		}, nil
 	}
 	found.Avatar = avatar.picture()

@@ -15,7 +15,6 @@ import { SupporterName } from "@/components/support/SupporterName";
 import type { BrowseWork, NsfwPreference, WorkDetail } from "@/lib/api/query";
 import { appOnly } from "@/lib/apps";
 import { cn } from "@/lib/cn";
-import { supporter } from "@/lib/support";
 import { workDisplayName } from "@/lib/work-name";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
@@ -169,7 +168,7 @@ export function BrowseCard({
                 href={`/@${work.creator}`}
                 prefetch={false}
               >
-                <SupporterName still style={supporter(work.creator)?.name}>
+                <SupporterName still style={work.creatorStyle}>
                   {work.creator}
                 </SupporterName>
               </Link>

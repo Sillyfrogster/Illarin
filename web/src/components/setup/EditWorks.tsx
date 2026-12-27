@@ -74,7 +74,8 @@ function Head({ item }: { item: ShownItem }) {
       </h2>
       <p className="mt-1 flex flex-wrap gap-x-3 text-ui text-mute">
         <span>
-          {TYPE_LABELS[shown.type]} by <Maker handle={shown.creator} />
+          {TYPE_LABELS[shown.type]} by{" "}
+          <Maker handle={shown.creator} style={shown.creatorStyle} />
         </span>
         {updated ? <span>Updated {DAY.format(new Date(updated))}</span> : null}
       </p>

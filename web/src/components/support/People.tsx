@@ -2,72 +2,47 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { AGES, ageAt, type Donor, type Supporter } from "@/lib/support";
+import type { Supporter } from "@/lib/api/shapes";
+import { AGES, ageAt } from "@/lib/support";
 import { SupportButterfly } from "./SupportButterfly";
 import { SupporterName } from "./SupporterName";
 
 const FIRST_SHOWN = 36;
 const FEW = 24;
 
-export function Donors({
-  alsoGave,
-  donors,
+export function Supporters({
+  people,
+  unnamed,
 }: {
-  alsoGave: string[];
-  donors: Donor[];
+  people: Supporter[];
+  unnamed: number;
 }) {
+  const few = people.length <= FEW;
   return (
     <>
-      <ul className="m-0 flex list-none flex-wrap justify-center gap-x-14 gap-y-10 p-0">
-        {donors.map((one) => (
-          <li
-            className="grid max-w-full min-w-0 content-start justify-items-center text-center"
-            key={one.handle}
-          >
-            <p className="max-w-full text-name-l font-semibold tracking-[-0.02em] text-ink [overflow-wrap:anywhere]">
-              {one.handle}
-            </p>
-            <p className="mt-1 text-article text-ink/80">
-              {one.months === 12
-                ? "Paid for a whole year"
-                : `Paid for ${one.months} ${one.months === 1 ? "month" : "months"}`}
-            </p>
-            <span className="mt-3 flex max-w-52 flex-wrap justify-center gap-1.5">
-              {Array.from({ length: Math.min(12, one.months) }, (_, at) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: They are all the same picture.
-                <SupportButterfly className="w-7" key={at} />
-              ))}
-            </span>
-          </li>
+      <div
+        className={
+          few ? "flex flex-wrap justify-center gap-x-6 gap-y-12" : undefined
+        }
+      >
+        {AGES.toReversed().map((age) => (
+          <Together
+            few={few}
+            key={age.months}
+            label={age.label}
+            months={age.months}
+            people={people.filter((one) => ageAt(one.months) === age.months)}
+          />
         ))}
-      </ul>
-      {alsoGave.length ? (
-        <p className="mx-auto mt-10 max-w-[46rem] text-center text-article text-pretty text-mute">
-          {new Intl.ListFormat("en-US").format(alsoGave)} donated too.
+      </div>
+      {unnamed ? (
+        <p className="mt-10 text-center text-article text-mute first:mt-0">
+          {people.length ? "And " : ""}
+          {unnamed} {unnamed === 1 ? "person" : "people"} who chose not to be
+          named.
         </p>
       ) : null}
     </>
-  );
-}
-
-export function Supporters({ people }: { people: Supporter[] }) {
-  const few = people.length <= FEW;
-  return (
-    <div
-      className={
-        few ? "flex flex-wrap justify-center gap-x-6 gap-y-12" : undefined
-      }
-    >
-      {AGES.toReversed().map((age) => (
-        <Together
-          few={few}
-          key={age.months}
-          label={age.label}
-          months={age.months}
-          people={people.filter((one) => ageAt(one.months) === age.months)}
-        />
-      ))}
-    </div>
   );
 }
 
@@ -95,7 +70,7 @@ function Together({
               className="truncate text-lede font-medium text-ink"
               key={one.handle}
             >
-              <SupporterName still style={one.name}>
+              <SupporterName still style={one.nameStyle}>
                 {one.handle}
               </SupporterName>
             </li>
@@ -117,7 +92,7 @@ function Together({
               className="max-w-full truncate text-lede font-medium text-ink"
               key={one.handle}
             >
-              <SupporterName still style={one.name}>
+              <SupporterName still style={one.nameStyle}>
                 {one.handle}
               </SupporterName>
             </li>

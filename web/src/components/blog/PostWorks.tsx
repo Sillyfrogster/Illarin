@@ -7,7 +7,6 @@ import { useOpening } from "@/components/browse/use-opening";
 import { SupporterName } from "@/components/support/SupporterName";
 import type { BrowseWork } from "@/lib/api/query";
 import type { PostWorks as Held } from "@/lib/post-works";
-import { supporter } from "@/lib/support";
 import { workDisplayName } from "@/lib/work-name";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
@@ -82,7 +81,7 @@ function Single({ work }: { work: BrowseWork }) {
             href={`/@${work.creator}`}
             prefetch={false}
           >
-            <SupporterName still style={supporter(work.creator)?.name}>
+            <SupporterName still style={work.creatorStyle}>
               {work.creator}
             </SupporterName>
           </Link>

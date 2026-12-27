@@ -1,5 +1,5 @@
+import type { NameStyle } from "@/lib/api/shapes";
 import { cn } from "@/lib/cn";
-import type { NameStyle } from "@/lib/support";
 
 export function SupporterName({
   children,

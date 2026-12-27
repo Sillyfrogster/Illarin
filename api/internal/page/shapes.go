@@ -6,6 +6,7 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
+	"github.com/Sillyfrogster/Illarin/api/internal/support"
 	"github.com/google/uuid"
 )
 
@@ -240,6 +241,7 @@ type BrowseWork struct {
 	Cover         *BrowseCover          `json:"cover" tstype:"BrowseCover | null,required"`
 	Blurb         string                `json:"blurb"`
 	Creator       string                `json:"creator"`
+	CreatorStyle  support.NameStyle     `json:"creatorStyle,omitempty"`
 	Id            uuid.UUID             `json:"id"`
 	IsNsfw        *bool                 `json:"isNsfw" tstype:"boolean | null,required"`
 	Type          BrowseWorkType        `json:"type"`

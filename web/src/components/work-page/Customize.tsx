@@ -50,7 +50,6 @@ import {
   WORN,
   type Worn,
 } from "@/lib/page-theme";
-import { supporter } from "@/lib/support";
 import { framed } from "./Art";
 import {
   CHOICE,
@@ -134,7 +133,7 @@ export function Customize({
           onValueChange={show}
           options={[
             ...(Details ? [{ value: "details" as const, label: "About" }] : []),
-            ...(view.supports
+            ...(view.supportedMonths
               ? [{ value: "theme" as const, label: <ThemeTab /> }]
               : []),
             ...TABS,
@@ -281,7 +280,7 @@ function ThemeTab() {
     <span className="flex items-center gap-1.5">
       <SupportButterfly
         className="w-5 max-[22rem]:hidden"
-        months={supporter(view.creator)?.months}
+        months={view.supportedMonths}
       />
       Theme
     </span>

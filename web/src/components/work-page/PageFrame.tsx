@@ -290,7 +290,8 @@ export function PageFrame({
     };
   }, [change, guide]);
 
-  const wears: Worn = Opening === Top && view.supports ? theme.worn : "none";
+  const wears: Worn =
+    Opening === Top && view.supportedMonths ? theme.worn : "none";
   const worn = wears === "none" ? undefined : THEMES[wears];
   const style = worn
     ? { ...FIRST.style, accent: theme.style.accent }

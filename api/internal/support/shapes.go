@@ -1,0 +1,52 @@
+package support
+
+type NameStyle string
+
+const (
+	NameStylePlain  NameStyle = "plain"
+	NameStyleViolet NameStyle = "violet"
+	NameStyleDusk   NameStyle = "dusk"
+	NameStyleRose   NameStyle = "rose"
+	NameStyleEmber  NameStyle = "ember"
+	NameStyleGold   NameStyle = "gold"
+	NameStyleMint   NameStyle = "mint"
+	NameStyleFrost  NameStyle = "frost"
+	NameStyleSilver NameStyle = "silver"
+)
+
+type Standing struct {
+	Active    bool      `json:"active"`
+	Months    int       `json:"months"`
+	NameStyle NameStyle `json:"nameStyle"`
+}
+
+type OwnSupport struct {
+	Standing `tstype:",extends"`
+	Named    bool `json:"named"`
+}
+
+type SaveSupportRequest struct {
+	NameStyle NameStyle `json:"nameStyle"`
+	Named     bool      `json:"named"`
+}
+
+// Ahead counts the later months already paid for
+type Bill struct {
+	Month    string `json:"month"`
+	Cents    int    `json:"cents"`
+	CameIn   int    `json:"cameIn"`
+	LeftOver int    `json:"leftOver"`
+	Ahead    int    `json:"ahead"`
+}
+
+type Supporter struct {
+	Handle    string    `json:"handle"`
+	Months    int       `json:"months"`
+	NameStyle NameStyle `json:"nameStyle"`
+}
+
+type Supporters struct {
+	Bill    Bill        `json:"bill"`
+	People  []Supporter `json:"people"`
+	Unnamed int         `json:"unnamed"`
+}

@@ -1,9 +1,15 @@
 import Link from "next/link";
 import { CreatorHover } from "@/components/profile/CreatorCard";
 import { SupporterName } from "@/components/support/SupporterName";
-import { supporter } from "@/lib/support";
+import type { NameStyle } from "@/lib/api/shapes";
 
-export function Maker({ handle }: { handle: string }) {
+export function Maker({
+  handle,
+  style,
+}: {
+  handle: string;
+  style?: NameStyle;
+}) {
   return (
     <CreatorHover handle={handle}>
       <Link
@@ -11,7 +17,7 @@ export function Maker({ handle }: { handle: string }) {
         href={`/@${handle}`}
         prefetch={false}
       >
-        <SupporterName still style={supporter(handle)?.name}>
+        <SupporterName still style={style}>
           {handle}
         </SupporterName>
       </Link>

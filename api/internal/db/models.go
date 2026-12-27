@@ -344,6 +344,13 @@ type FailureCode struct {
 	At        pgtype.Timestamptz
 }
 
+type GivenSupport struct {
+	ID       pgtype.UUID
+	UserID   pgtype.UUID
+	StartsOn pgtype.Date
+	EndsOn   pgtype.Date
+}
+
 type Health struct {
 	Name   string
 	GoodAt pgtype.Timestamptz
@@ -534,10 +541,24 @@ type OauthState struct {
 	Adult     bool
 }
 
+type PaidMonth struct {
+	PatreonID string
+	Begins    pgtype.Date
+	Ends      pgtype.Date
+	Counts    bool
+	CameIn    int32
+}
+
 type PasswordResetToken struct {
 	TokenHash []byte
 	UserID    pgtype.UUID
 	ExpiresAt pgtype.Timestamptz
+}
+
+type PatreonAccount struct {
+	ID             string
+	UserID         pgtype.UUID
+	DisconnectedOn pgtype.Date
 }
 
 type Post struct {
@@ -889,6 +910,26 @@ type StoppedNotification struct {
 	Type      string
 }
 
+type SupportPayment struct {
+	ID            string
+	PatreonID     string
+	StartsOn      pgtype.Date
+	Months        int32
+	Cents         int32
+	RefundedOn    pgtype.Date
+	RefundedCents int32
+}
+
+type Supporter struct {
+	UserID    interface{}
+	Months    interface{}
+	Paid      interface{}
+	Given     interface{}
+	Active    pgtype.Bool
+	NameStyle string
+	Named     bool
+}
+
 type TakedownEmail struct {
 	ID      pgtype.UUID
 	Request int32
@@ -1006,6 +1047,8 @@ type User struct {
 	StaffSince                     pgtype.Timestamptz
 	AdultSince                     pgtype.Timestamptz
 	IsOwner                        bool
+	NameStyle                      string
+	NamedAsSupporter               bool
 }
 
 type Work struct {

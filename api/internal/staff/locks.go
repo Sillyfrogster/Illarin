@@ -195,6 +195,7 @@ func (h *Handlers) CloseAccount(c *gin.Context) {
 		return
 	}
 	h.accounts.TellClosed(c.Request.Context(), subject, request.Reason, erased, !request.NoCopy)
+	h.tellOwnerIfPaying(c, subject)
 	c.Status(http.StatusNoContent)
 }
 

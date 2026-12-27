@@ -4,7 +4,6 @@ import { shellClasses } from "@/components/layout/Shell";
 import { BLOG_HOME } from "@/lib/blog-paths";
 import { cn, navLink } from "@/lib/cn";
 import { DISCORD_INVITE } from "@/lib/contact";
-import { supportAt } from "@/lib/support";
 import { LEGAL } from "@/lib/written-pages";
 import { FooterAppearance } from "./FooterAppearance";
 import { FooterBill } from "./FooterBill";
@@ -19,12 +18,11 @@ const QUIET =
   "flex min-h-control items-center text-meta text-mute hover:text-ink";
 
 export function SiteFooter() {
-  const { month, share } = supportAt("some");
   return (
     <footer className="mt-chapter bg-field pb-8">
       <div className={shellClasses}>
         <div className="flex flex-wrap items-center justify-between gap-x-14 gap-y-8">
-          <FooterBill month={month} share={share} />
+          <FooterBill />
           <nav aria-label="Site">
             <ul className="-my-1 flex list-none flex-wrap gap-x-7">
               {PLACES.map(({ href, label }) => (

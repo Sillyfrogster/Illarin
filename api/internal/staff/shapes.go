@@ -38,6 +38,8 @@ const (
 	ActionPassRequest     Action = "pass_request"
 	ActionAcceptCourtCase Action = "accept_court_case"
 	ActionRefuseCourtCase Action = "refuse_court_case"
+	ActionGiveSupport     Action = "give_support"
+	ActionEndSupport      Action = "end_support"
 )
 
 // RecordEntry leaves By or Handle empty when that account is gone
@@ -132,6 +134,33 @@ type Member struct {
 	Owner       bool       `json:"owner"`
 	TwoStep     bool       `json:"twoStep"`
 	Since       *time.Time `json:"since,omitempty"`
+}
+
+// Until is empty when given support has no end
+type SupportedPerson struct {
+	Handle      string `json:"handle"`
+	DisplayName string `json:"displayName"`
+	AvatarURL   string `json:"avatarUrl,omitempty"`
+	Months      int    `json:"months"`
+	Paid        bool   `json:"paid"`
+	Given       bool   `json:"given"`
+	Until       string `json:"until,omitempty"`
+	Named       bool   `json:"named"`
+	Closed      bool   `json:"closed"`
+	Suspended   bool   `json:"suspended"`
+}
+
+type SupportList struct {
+	People []SupportedPerson `json:"people"`
+}
+
+type GiveSupportRequest struct {
+	Months int    `json:"months"`
+	Reason string `json:"reason"`
+}
+
+type EndSupportRequest struct {
+	Reason string `json:"reason"`
 }
 
 type AlertKind string

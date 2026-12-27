@@ -5,9 +5,10 @@ import { Flower2, HardDrive, ImagePlay } from "lucide-react";
 import { useState } from "react";
 import { CreatorCard } from "@/components/profile/CreatorCard";
 import type { Profile } from "@/lib/api/query";
+import type { NameStyle } from "@/lib/api/shapes";
 import { useAuth } from "@/lib/auth";
 import { cn, focusRing } from "@/lib/cn";
-import { AGES, type NameStyle } from "@/lib/support";
+import { AGES } from "@/lib/support";
 import { COLORS, ColorChoice, NameChoice, useSiteColor } from "./Choices";
 import { SupportButterfly } from "./SupportButterfly";
 
@@ -84,7 +85,7 @@ export function Benefits() {
             handle={account?.handle ?? EXAMPLE.handle}
             key={`${account?.handle} ${months}`}
             start={account ? undefined : EXAMPLE}
-            wears={{ months, name }}
+            wears={{ months, nameStyle: name }}
           />
         </div>
         <div className="grid gap-9">

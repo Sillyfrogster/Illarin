@@ -23,6 +23,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/setup"
 	"github.com/Sillyfrogster/Illarin/api/internal/staff"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
+	"github.com/Sillyfrogster/Illarin/api/internal/support"
 	"github.com/Sillyfrogster/Illarin/api/internal/testdb"
 	"github.com/Sillyfrogster/Illarin/api/internal/upload"
 	"github.com/Sillyfrogster/Illarin/api/internal/version"
@@ -54,6 +55,7 @@ type Services struct {
 	Notifications  *notify.Service
 	Setups         *setup.Service
 	Staff          *staff.Service
+	Support        *support.Service
 	MaxUploadBytes int64
 }
 
@@ -171,6 +173,7 @@ func NewServicesWithSends(
 		Notifications:  notify.NewService(pool, works, accounts, sends),
 		Setups:         setup.NewService(pool, pages, sends),
 		Staff:          staff.NewService(works, ProofKey, sender),
+		Support:        support.NewService(pool),
 		MaxUploadBytes: maxUploadBytes,
 	}
 }
@@ -207,6 +210,7 @@ func NewServicesOver(
 		Notifications:  notify.NewService(pool, works, accounts, sends),
 		Setups:         setup.NewService(pool, pages, sends),
 		Staff:          staff.NewService(works, ProofKey, sender),
+		Support:        support.NewService(pool),
 		MaxUploadBytes: 1 << 20,
 	}
 }

@@ -61,6 +61,12 @@ const accountDetails = `
 					from setup_items where setup_id = made.id and live = page.live)) order by made.created_at, page.live)
 			from setups made join setup_pages page on page.setup_id = made.id
 			 where made.maker_id = person.id and (not page.live or setup_has_edits(made.id))),
+		'support', jsonb_build_object('nameStyle', person.name_style, 'named', person.named_as_supporter,
+			'given', (select jsonb_agg(jsonb_build_object('from', starts_on, 'until', ends_on) order by starts_on)
+				from given_support where user_id = person.id),
+			'paid', (select jsonb_agg(jsonb_build_object('patreonAccount', payment.patreon_id, 'from', payment.starts_on, 'months', payment.months,
+					'cents', payment.cents, 'refundedOn', payment.refunded_on, 'refundedCents', payment.refunded_cents) order by payment.starts_on)
+				from support_payments payment join patreon_accounts payer on payer.id = payment.patreon_id where payer.user_id = person.id)),
 		'reportsSent', (select jsonb_agg(jsonb_build_object('reason', reason, 'note', note, 'at', created_at) order by created_at)
 			from reports where reporter_id = person.id),
 		'disputesSent', (select jsonb_agg(jsonb_build_object('work', work_name, 'name', dispute_name, 'address', dispute_address,

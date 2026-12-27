@@ -12,7 +12,6 @@ import { Fold } from "@/components/work-page/Section";
 import { EditName, type TopParts } from "@/components/work-page/Top";
 import { useAuth } from "@/lib/auth";
 import { cn, focusRing } from "@/lib/cn";
-import { supporter } from "@/lib/support";
 import { Desk } from "./Desk";
 import { Links } from "./Links";
 import { Numbers } from "./Numbers";
@@ -126,7 +125,7 @@ function Who({ children }: { children: ReactNode }) {
   const { all, profile } = useProfile();
   const { account } = useAuth();
   const status = profile.status.trim();
-  const supports = supporter(profile.handle);
+  const supports = profile.support;
   const whole = all && !all.nextCursor;
   const downloads = whole
     ? all.items
@@ -167,7 +166,7 @@ function Who({ children }: { children: ReactNode }) {
           className="dress-name text-ink [overflow-wrap:anywhere]"
           style={{ "--grow": theme.titleSize / 100 } as CSSProperties}
         >
-          <SupporterName style={supports?.name}>
+          <SupporterName style={supports?.nameStyle}>
             {profile.displayName.trim() || profile.handle}
           </SupporterName>
         </h1>

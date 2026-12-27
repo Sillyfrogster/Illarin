@@ -266,6 +266,7 @@ func toAPIProfile(found account.PublicProfile) Profile {
 		RecentVersions:  []RecentVersion{},
 		Reviews:         map[uuid.UUID]string{},
 		Status:          found.Status,
+		Support:         found.Support,
 		Works:           found.Works,
 		Restricted:      found.Restricted,
 	}

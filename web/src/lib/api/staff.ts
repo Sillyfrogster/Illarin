@@ -20,6 +20,8 @@ import type {
   RestrictedProfile,
   SharedFile,
   Record as StaffRecord,
+  SupportedPerson,
+  SupportList,
   Takedown,
   Takedowns,
   Team,
@@ -41,6 +43,7 @@ export type {
   Report,
   ReportDay,
   SharedFile,
+  SupportedPerson,
 };
 
 export type PeopleSearch = {
@@ -111,6 +114,9 @@ export const readHealth = (signal?: AbortSignal) =>
 export const readTeam = (signal?: AbortSignal) =>
   read<Team>("/staff/team", undefined, signal);
 
+export const readSupport = (signal?: AbortSignal) =>
+  read<SupportList>("/staff/support", undefined, signal);
+
 export const readFile = (id: string, signal?: AbortSignal) =>
   read<WorkFile>(`/staff/works/${id}/file`, undefined, signal);
 
@@ -153,6 +159,11 @@ export const sendRole = (handle: string, role: StaffRole) =>
   change("PUT", person(handle, role));
 export const sendRoleRemoved = (handle: string, role: StaffRole) =>
   change("DELETE", person(handle, role));
+
+export const sendSupport = (handle: string, reason: string, months: number) =>
+  change("PUT", person(handle, "support"), reason, { months });
+export const sendSupportEnded = (handle: string, reason: string) =>
+  change("DELETE", person(handle, "support"), reason);
 
 export type AlertVia = "discord" | "email";
 export const sendAlertAddress = (

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
+import type { NameStyle } from "@/lib/api/shapes";
 import { cn, focusRing } from "@/lib/cn";
-import { NAME_STYLES, type NameStyle } from "@/lib/support";
+import { NAME_STYLES } from "@/lib/support";
 import { SupporterName } from "./SupporterName";
 
 const color = (

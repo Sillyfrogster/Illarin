@@ -19,7 +19,7 @@ import (
 var openToEveryone = regexp.MustCompile(`^(GET /(healthz|readyz|protocol)` +
 	`|GET /(download|media|send)/.*` +
 	`|(GET|POST) /v1/auth/.*` +
-	`|GET /v1/(apps|suggestions|posts|posts/:slug|post-categories|profiles/:handle|profiles/:handle/setups|setups|setups/:id)` +
+	`|GET /v1/(apps|support|support/bill|suggestions|posts|posts/:slug|post-categories|profiles/:handle|profiles/:handle/setups|setups|setups/:id)` +
 	`|GET /v1/works(/:id(/media|/setups|/versions(/:number/downloads)?)?)?` +
 	`|POST /v1/works/:id/views` +
 	`|POST /v1/(visits|failures)` +
@@ -28,10 +28,10 @@ var openToEveryone = regexp.MustCompile(`^(GET /(healthz|readyz|protocol)` +
 
 var (
 	staffOnly = regexp.MustCompile(`/v1/staff/|/(takedown|takedown/final|adult)$`)
-	adminOnly = regexp.MustCompile(`/v1/staff/(alerts|errors|health|team)|/v1/staff/people/:handle/|DELETE /v1/staff/works` +
+	adminOnly = regexp.MustCompile(`/v1/staff/(alerts|errors|health|support|team)|/v1/staff/people/:handle/|DELETE /v1/staff/works` +
 		`|/v1/blog/(categories|writers)|GET /v1/blog/posts$|/posts/:id/(address|byline)$` +
 		`|/v1/profiles/:handle/restrict`)
-	ownerOnly = regexp.MustCompile(`/v1/staff/people/:handle/admin$`)
+	ownerOnly = regexp.MustCompile(`/v1/staff/(people/:handle/(admin|support)|support)$`)
 )
 
 // these settings read what was typed before they look for the account

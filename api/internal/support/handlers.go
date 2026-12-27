@@ -1,0 +1,74 @@
+package support
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/Sillyfrogster/Illarin/api/internal/api"
+	"github.com/gin-gonic/gin"
+)
+
+type Handlers struct {
+	support *Service
+}
+
+func Register(routes api.Routes, support *Service) {
+	h := &Handlers{support: support}
+	d := routes.Deadlines
+	routes.Handle(http.MethodGet, "/v1/support", d.JSON, h.GetSupporters)
+	routes.Handle(http.MethodGet, "/v1/support/bill", d.JSON, h.GetBill)
+	routes.Handle(http.MethodGet, "/v1/account/support", d.JSON, h.GetOwn)
+	routes.Handle(http.MethodPut, "/v1/account/support", d.JSON, h.SaveOwn)
+}
+
+func (h *Handlers) GetSupporters(c *gin.Context) {
+	found, err := h.support.Supporters(c.Request.Context())
+	if err != nil {
+		api.Fail(c, err, "Could not read who supports Illarin.")
+		return
+	}
+	c.JSON(http.StatusOK, found)
+}
+
+func (h *Handlers) GetBill(c *gin.Context) {
+	bill, err := h.support.Bill(c.Request.Context())
+	if err != nil {
+		api.Fail(c, err, "Could not read the bill.")
+		return
+	}
+	c.JSON(http.StatusOK, bill)
+}
+
+func (h *Handlers) GetOwn(c *gin.Context) {
+	current, ok := api.SignedIn(c, "seeing your support")
+	if !ok {
+		return
+	}
+	own, err := h.support.Own(c.Request.Context(), current.ID)
+	if err != nil {
+		api.Fail(c, err, "Could not read your support.")
+		return
+	}
+	c.JSON(http.StatusOK, own)
+}
+
+func (h *Handlers) SaveOwn(c *gin.Context) {
+	current, ok := api.SignedIn(c, "changing how you're shown")
+	if !ok {
+		return
+	}
+	var request SaveSupportRequest
+	if err := api.DecodeOneJSON(c.Request.Body, &request); err != nil {
+		api.Refuse(c, http.StatusBadRequest, "Send your choices as JSON.")
+		return
+	}
+	err := h.support.Save(c.Request.Context(), current.ID, request)
+	switch {
+	case errors.Is(err, ErrNameStyle):
+		api.RefuseField(c, http.StatusBadRequest, "nameStyle", "Choose one of the listed styles.")
+	case err != nil:
+		api.Fail(c, err, "That wasn't saved. Try again.")
+	default:
+		c.Status(http.StatusNoContent)
+	}
+}

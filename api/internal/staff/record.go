@@ -47,6 +47,8 @@ type RecordSearch struct {
 	After   *uuid.UUID
 }
 
+var ownerActions = []Action{ActionGiveSupport, ActionEndSupport}
+
 // hides requests about a moderator from that moderator
 func (s *Service) Record(ctx context.Context, reader api.Account, search RecordSearch) (Record, error) {
 	var before *time.Time
@@ -71,9 +73,10 @@ func (s *Service) Record(ctx context.Context, reader api.Account, search RecordS
 		   and ($4::timestamptz is null or (entry.recorded_at, entry.id) < ($4, $5::uuid))
 		   and ($6::uuid is null or coalesce(entry.work_id, entry.setup_id) = $6)
 		   and ($7 or not $8 = any(entry.request_about))
+		   and ($10 or entry.action <> all($11))
 		 order by entry.recorded_at desc, entry.id desc limit $9
 	`, search.By, search.Find, search.Account, before, search.After, search.Work,
-		reader.Role == api.RoleAdmin, reader.ID, recordPage+1)
+		reader.Role == api.RoleAdmin, reader.ID, recordPage+1, reader.Owner, ownerActions)
 	if err != nil {
 		return Record{}, fmt.Errorf("read the staff record: %w", err)
 	}
@@ -93,12 +96,13 @@ func (s *Service) Record(ctx context.Context, reader api.Account, search RecordS
 	return page, nil
 }
 
-func (s *Service) recordActors(ctx context.Context) ([]RecordActor, error) {
+func (s *Service) recordActors(ctx context.Context, reader api.Account) ([]RecordActor, error) {
 	rows, err := s.pool.Query(ctx, `
 		select actor.username, count(*)::int from staff_record entry
 		  join users actor on actor.id = entry.actor_id
+		 where $1 or entry.action <> all($2)
 		 group by actor.username order by count(*) desc, actor.username
-	`)
+	`, reader.Owner, ownerActions)
 	if err != nil {
 		return nil, fmt.Errorf("count the staff record: %w", err)
 	}
@@ -137,7 +141,7 @@ func (h *Handlers) GetRecord(c *gin.Context) {
 		return
 	}
 	if err == nil {
-		page.Actors, err = h.staff.recordActors(c.Request.Context())
+		page.Actors, err = h.staff.recordActors(c.Request.Context(), reader)
 	}
 	if err != nil {
 		api.Fail(c, err, "Could not read the staff record.")

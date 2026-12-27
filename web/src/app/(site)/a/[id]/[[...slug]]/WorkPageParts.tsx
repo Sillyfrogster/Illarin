@@ -26,7 +26,6 @@ import { BRAND_TONE } from "@/lib/dress";
 import { installedVersionsLine } from "@/lib/installed-app-versions";
 import { type Asked, startingTheme } from "@/lib/page-theme";
 import type { SetupsWith } from "@/lib/setups";
-import { supporter } from "@/lib/support";
 import { isFrozen } from "@/lib/takedown";
 import { readClaim } from "@/lib/takedown-read";
 import { canSendWork } from "@/lib/work-send";
@@ -79,9 +78,10 @@ export async function WorkPageParts({
     ? await readCover(cover.thumbUrl)
     : { focus: undefined, tones: [BRAND_TONE] };
   const start = startingTheme(asked, work.look);
-  const supports =
-    process.env.NODE_ENV === "development" || Boolean(supporter(work.creator));
-  const dressed = supports && (work.isOwner || start.worn !== "none");
+  const supportedMonths = creator?.support?.active
+    ? creator.support.months
+    : undefined;
+  const dressed = supportedMonths && (work.isOwner || start.worn !== "none");
   const dyes = dressed ? await coverDyes(cover?.thumbUrl) : undefined;
   const creatorName = creator?.displayName || work.creator;
   const updated = new Date(work.latestVersion?.recordedAt ?? work.createdAt);
@@ -228,7 +228,7 @@ export async function WorkPageParts({
                 asksAge,
                 dyes,
                 focus,
-                supports,
+                supportedMonths,
               },
             })}
           </WrittenPictures>
