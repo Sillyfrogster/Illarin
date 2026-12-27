@@ -195,6 +195,34 @@ packages:
     include_files:
       - "shapes.go"
       - "request_shapes.go"
+  - path: "github.com/Sillyfrogster/Illarin/api/internal/setup"
+    output_path: "../web/src/lib/api/shapes/setup.ts"
+    enum_style: "union"
+    preserve_comments: "none"
+    frontmatter: |
+      import type { WorkConnectedApp } from "./connect";
+      import type {
+        AppFormat,
+        BrowseWork,
+        BrowseWorkType,
+        DownloadFormat,
+        RecordedVersion,
+        WorkDetailType,
+        WorkTakedown,
+      } from "./work";
+    type_mappings:
+      time.Time: "string"
+      uuid.UUID: "string"
+      connect.WorkConnectedApp: "WorkConnectedApp"
+      page.AppFormat: "AppFormat"
+      page.BrowseWork: "BrowseWork"
+      page.BrowseWorkType: "BrowseWorkType"
+      page.DownloadFormat: "DownloadFormat"
+      page.RecordedVersion: "RecordedVersion"
+      page.WorkDetailType: "WorkDetailType"
+      page.WorkTakedown: "WorkTakedown"
+    include_files:
+      - "shapes.go"
   - path: "github.com/Sillyfrogster/Illarin/api/internal/image"
     output_path: "../web/src/lib/api/shapes.ts"
     enum_style: "union"
@@ -209,6 +237,7 @@ packages:
       export * from "./shapes/health";
       export * from "./shapes/notify";
       export * from "./shapes/profile";
+      export * from "./shapes/setup";
       export * from "./shapes/staff";
       export * from "./shapes/upload";
       export * from "./shapes/version";

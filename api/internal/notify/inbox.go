@@ -26,6 +26,7 @@ type Entry struct {
 	Work      *uuid.UUID
 	WorkType  string
 	Post      *Post
+	Setup     *Setup
 	Cover     string
 	By        *Person
 	Review    string
@@ -39,6 +40,11 @@ type Post struct {
 	Slug    string
 	Title   string
 	Picture string
+}
+
+type Setup struct {
+	ID   uuid.UUID
+	Name string
 }
 
 type Person struct {
@@ -80,7 +86,8 @@ func (s *Service) Inbox(
 		select entry.id, entry.type, entry.work_id, entry.words, entry.update_count, entry.created_at, entry.read_at,
 		       coalesce(subject.type, ''), cover.id, coalesce(subject.is_nsfw, false),
 		       coalesce(person.username, ''), coalesce(profile.display_name, ''), portrait.id,
-		       coalesce(recommendation.review, ''), coalesce(post.slug, ''), coalesce(edition.title, ''), header.id
+		       coalesce(recommendation.review, ''), coalesce(post.slug, ''), coalesce(edition.title, ''), header.id,
+		       entry.setup_id, coalesce(setup.name, '')
 		  from `+shownEntries+`
 		  left join work_media cover on cover.id = subject.cover_media_id and cover.blob_id is not null
 		  left join users person on person.id = coalesce(entry.by_id, case when entry.type = 'work_published' then subject.owner_id end)
@@ -89,6 +96,7 @@ func (s *Service) Inbox(
 		  left join posts post on post.id = entry.post_id
 		  left join post_revisions edition on edition.id = post.public_revision_id
 		  left join post_media header on header.id = edition.header_media_id and header.blob_id is not null
+		  left join setup_pages setup on setup.setup_id = entry.setup_id and setup.live
 		  left join profile_recommendations recommendation
 		         on recommendation.user_id = entry.by_id and recommendation.work_id = entry.work_id
 		 where entry.account_id = $1 and `+allowsAdult+`
@@ -107,10 +115,12 @@ func (s *Service) Inbox(
 		var post Post
 		var cover, portrait, header *uuid.UUID
 		var adult bool
+		var setup *uuid.UUID
+		var setupName string
 		if err := rows.Scan(
 			&entry.ID, &entry.Type, &entry.Work, &entry.Words, &entry.Count, &entry.CreatedAt, &entry.ReadAt,
 			&entry.WorkType, &cover, &adult, &person.Handle, &person.Name, &portrait, &entry.Review,
-			&post.Slug, &post.Title, &header,
+			&post.Slug, &post.Title, &header, &setup, &setupName,
 		); err != nil {
 			return Page{}, fmt.Errorf("read an inbox entry: %w", err)
 		}
@@ -125,6 +135,9 @@ func (s *Service) Inbox(
 		}
 		if post.Slug != "" {
 			entry.Post = &post
+		}
+		if setup != nil {
+			entry.Setup = &Setup{ID: *setup, Name: setupName}
 		}
 		if person.Handle != "" {
 			entry.By = &person
@@ -142,11 +155,11 @@ func (s *Service) Inbox(
 	return page, nil
 }
 
-// everything one creator published counts once, as the inbox shows it
+// one creator's new works count once, one setup's works count once
 func (s *Service) Unread(ctx context.Context, reader uuid.UUID, preference work.NSFWPreference) (int, error) {
 	var count int
 	if err := s.pool.QueryRow(ctx, `
-		select count(distinct case when entry.type = 'work_published' then subject.owner_id else entry.id end)
+		select count(distinct case entry.type when 'work_published' then subject.owner_id when 'work_in_setup' then entry.setup_id else entry.id end)
 		  from `+shownEntries+`
 		 where entry.account_id = $1 and entry.read_at is null and `+allowsAdult+`
 	`, reader, preference).Scan(&count); err != nil {

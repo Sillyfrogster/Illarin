@@ -30,6 +30,10 @@ const (
 	WorkRecommended   Type = "work_recommended"
 	DeliveryFailed    Type = "delivery_failed"
 	PostPublished     Type = "post_published"
+	WorkInSetup       Type = "work_in_setup"
+	SetupTakenDown    Type = "setup_taken_down"
+	SetupRestored     Type = "setup_restored"
+	SetupKeptDown     Type = "setup_kept_down"
 )
 
 // text kept as it read when the change happened
@@ -54,6 +58,7 @@ type Event struct {
 	Account *uuid.UUID
 	Work    *uuid.UUID
 	Post    *uuid.UUID
+	Setup   *uuid.UUID
 	By      *uuid.UUID
 	Wait    time.Duration
 	Words   Words
@@ -66,9 +71,9 @@ func Record(ctx context.Context, tx pgx.Tx, event Event) error {
 		return fmt.Errorf("encode the notification's words: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `
-		insert into notification_events (id, type, account_id, work_id, words, by_id, recorded_at, post_id)
-		values ($1, $2, $3, $4, $5, $6, now() + $7::interval, $8)
-	`, uuid.New(), event.Type, event.Account, event.Work, words, event.By, event.Wait, event.Post); err != nil {
+		insert into notification_events (id, type, account_id, work_id, words, by_id, recorded_at, post_id, setup_id)
+		values ($1, $2, $3, $4, $5, $6, now() + $7::interval, $8, $9)
+	`, uuid.New(), event.Type, event.Account, event.Work, words, event.By, event.Wait, event.Post, event.Setup); err != nil {
 		return fmt.Errorf("record a notification event: %w", err)
 	}
 	return nil

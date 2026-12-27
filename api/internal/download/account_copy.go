@@ -55,6 +55,12 @@ const accountDetails = `
 			from creator_follows followed join users creator on creator.id = followed.creator_id where followed.account_id = person.id),
 		'followedWorks', (select jsonb_agg(jsonb_build_object('name', made.name, 'state', followed.state, 'since', followed.set_at) order by followed.set_at)
 			from work_follows followed join shown_works made on made.id = followed.work_id where followed.account_id = person.id),
+		'setups', (select jsonb_agg(jsonb_build_object('name', page.name, 'note', page.note, 'place', made.place, 'published', page.live,
+				'createdAt', made.created_at, 'deletedAt', made.deleted_at,
+				'works', (select jsonb_agg(jsonb_build_object('name', work_name, 'words', words) order by position)
+					from setup_items where setup_id = made.id and live = page.live)) order by made.created_at, page.live)
+			from setups made join setup_pages page on page.setup_id = made.id
+			 where made.maker_id = person.id and (not page.live or setup_has_edits(made.id))),
 		'reportsSent', (select jsonb_agg(jsonb_build_object('reason', reason, 'note', note, 'at', created_at) order by created_at)
 			from reports where reporter_id = person.id),
 		'disputesSent', (select jsonb_agg(jsonb_build_object('work', work_name, 'name', dispute_name, 'address', dispute_address,

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
@@ -165,7 +164,7 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 		found.Takedown = &Takedown{
 			Reason: row.TakenDownReason.String,
 			At:     row.TakenDownAt.Time,
-			Step:   takedownStep(row.TakedownAskedAt.Valid, row.TakedownFinal),
+			Step:   StepOf(row.TakedownAskedAt.Valid, row.TakedownFinal),
 		}
 	}
 
@@ -209,11 +208,7 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 	}
 	found.HasPrivatePrompts = private.HasPromptFragments(found.Parts)
 	found.InstallCapabilities = format.InstallCapabilities(found.Type, format.OfferedIDs(found.Downloads))
-	found.AppFormats = format.AppFormats(found.Downloads, s.reg)
-	if found.HasPrivatePrompts {
-		found.Downloads = []format.Offered{}
-		found.AppFormats = slices.DeleteFunc(found.AppFormats, func(one format.AppFormat) bool { return one.FileOnly })
-	}
+	found.Downloads, found.AppFormats = s.ways(found.Downloads, found.HasPrivatePrompts)
 	if draft || working {
 		return found, nil
 	}

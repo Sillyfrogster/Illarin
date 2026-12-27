@@ -229,6 +229,9 @@ func toAPINotification(
 			Slug: entry.Post.Slug, Title: entry.Post.Title, Picture: optional(entry.Post.Picture),
 		}
 	}
+	if entry.Setup != nil {
+		shown.Setup = &NotificationSetup{Id: entry.Setup.ID, Name: entry.Setup.Name}
+	}
 	if entry.Type == WorkErased {
 		shown.ErasedName = &entry.Words.WorkName
 	}

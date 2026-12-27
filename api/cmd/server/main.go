@@ -32,6 +32,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/Sillyfrogster/Illarin/api/internal/postgres"
 	"github.com/Sillyfrogster/Illarin/api/internal/secrets"
+	"github.com/Sillyfrogster/Illarin/api/internal/setup"
 	"github.com/Sillyfrogster/Illarin/api/internal/staff"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/summary"
@@ -173,8 +174,13 @@ func run() error {
 	apps := connect.NewApps(pool, cfg.SiteURL, cfg.LinkingHMACKey, limits)
 	sends := connect.NewSends(pool, svc, apps, connect.DefaultSettings())
 	notifications := notify.NewService(pool, svc, accounts, sends)
+	setups := setup.NewService(pool, pages, sends)
 	staffing := staff.NewService(svc, cfg.LinkingHMACKey, verificationSender)
-	background.Add(7)
+	background.Add(8)
+	go func() {
+		defer background.Done()
+		setups.RunCleanup(runtimeContext, failures.Job("Erasing deleted setups failed."))
+	}()
 	go func() {
 		defer background.Done()
 		staffing.RunRollup(runtimeContext, failures.Job("Adding up the daily totals failed."))
@@ -236,6 +242,7 @@ func run() error {
 		Health:         running,
 		Limits:         limits,
 		Notifications:  notifications,
+		Setups:         setups,
 		Staff:          staffing,
 		MaxUploadBytes: cfg.MaxUploadBytes,
 	}

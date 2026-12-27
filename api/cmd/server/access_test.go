@@ -18,8 +18,8 @@ import (
 var openToEveryone = regexp.MustCompile(`^(GET /(healthz|readyz|protocol)` +
 	`|GET /(download|media|send)/.*` +
 	`|(GET|POST) /v1/auth/.*` +
-	`|GET /v1/(apps|suggestions|posts|posts/:slug|post-categories|profiles/:handle)` +
-	`|GET /v1/works(/:id(/media|/versions(/:number/downloads)?)?)?` +
+	`|GET /v1/(apps|suggestions|posts|posts/:slug|post-categories|profiles/:handle|profiles/:handle/setups|setups|setups/:id)` +
+	`|GET /v1/works(/:id(/media|/setups|/versions(/:number/downloads)?)?)?` +
 	`|POST /v1/works/:id/views` +
 	`|POST /v1/(visits|failures)` +
 	`|(GET|POST|DELETE) /v1/takedowns(/.*)?` +

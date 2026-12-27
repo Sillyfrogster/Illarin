@@ -149,6 +149,7 @@ type Case struct {
 	Outcome    pgtype.Text
 	ClosedBy   pgtype.UUID
 	ClosedAt   pgtype.Timestamptz
+	SetupID    pgtype.UUID
 }
 
 type ConnectedApp struct {
@@ -361,6 +362,7 @@ type InboxEntry struct {
 	UpdateCount int32
 	ByID        pgtype.UUID
 	PostID      pgtype.UUID
+	SetupID     pgtype.UUID
 }
 
 type LimitCount struct {
@@ -375,6 +377,16 @@ type LimitWait struct {
 	Action string
 	Hits   int32
 	Until  pgtype.Timestamptz
+}
+
+type LinkedSetup struct {
+	ID          pgtype.UUID
+	MakerID     pgtype.UUID
+	Place       string
+	CreatedAt   pgtype.Timestamptz
+	PublishedAt pgtype.Timestamptz
+	Name        string
+	Note        string
 }
 
 type LinkedWork struct {
@@ -490,6 +502,7 @@ type Notification struct {
 	UpdateCount int32
 	ByID        pgtype.UUID
 	PostID      pgtype.UUID
+	SetupID     pgtype.UUID
 }
 
 type NotificationEvent struct {
@@ -501,6 +514,7 @@ type NotificationEvent struct {
 	RecordedAt pgtype.Timestamptz
 	ByID       pgtype.UUID
 	PostID     pgtype.UUID
+	SetupID    pgtype.UUID
 }
 
 type OauthIdentity struct {
@@ -756,6 +770,47 @@ type Session struct {
 	LastUsedAt pgtype.Timestamptz
 }
 
+type Setup struct {
+	ID              pgtype.UUID
+	MakerID         pgtype.UUID
+	Place           string
+	CreatedAt       pgtype.Timestamptz
+	PublishedAt     pgtype.Timestamptz
+	DeletedAt       pgtype.Timestamptz
+	TakenDownAt     pgtype.Timestamptz
+	TakenDownBy     pgtype.UUID
+	TakenDownReason pgtype.Text
+	TakedownAskedAt pgtype.Timestamptz
+	TakedownFinal   bool
+}
+
+type SetupItem struct {
+	SetupID  pgtype.UUID
+	Live     bool
+	Position int32
+	WorkID   pgtype.UUID
+	WorkName string
+	WorkType string
+	Words    string
+}
+
+type SetupPage struct {
+	SetupID pgtype.UUID
+	Live    bool
+	Name    string
+	Note    string
+}
+
+type SetupWorksTold struct {
+	SetupID pgtype.UUID
+	WorkID  pgtype.UUID
+}
+
+type SetupsHiddenOnWork struct {
+	SetupID pgtype.UUID
+	WorkID  pgtype.UUID
+}
+
 type ShownWork struct {
 	ID                 pgtype.UUID
 	Type               string
@@ -807,6 +862,25 @@ type StaffRecord struct {
 	RecordedAt   pgtype.Timestamptz
 	Until        pgtype.Timestamptz
 	RequestAbout []pgtype.UUID
+	SetupID      pgtype.UUID
+}
+
+type StaffSubject struct {
+	ID              pgtype.UUID
+	Name            string
+	Type            string
+	OwnerID         pgtype.UUID
+	CoverMediaID    pgtype.UUID
+	IsNsfw          pgtype.Bool
+	Lifecycle       string
+	CreatedAt       pgtype.Timestamptz
+	DeletedAt       pgtype.Timestamptz
+	TakenDownAt     pgtype.Timestamptz
+	TakenDownBy     pgtype.UUID
+	TakenDownReason pgtype.Text
+	TakedownAskedAt pgtype.Timestamptz
+	TakedownFinal   bool
+	AdultByStaff    bool
 }
 
 type StoppedNotification struct {
@@ -1155,4 +1229,8 @@ type WorkVersionPromptMatch struct {
 type WorkVersionSummary struct {
 	VersionID pgtype.UUID
 	Summary   []byte
+}
+
+type WorksWithoutSetup struct {
+	WorkID pgtype.UUID
 }

@@ -218,7 +218,7 @@ const (
 	TakedownFinal TakedownStep = "final"
 )
 
-func takedownStep(asked, final bool) TakedownStep {
+func StepOf(asked, final bool) TakedownStep {
 	switch {
 	case final:
 		return TakedownFinal

@@ -9,6 +9,7 @@ import (
 type Notification struct {
 	Work       *NotificationWork      `json:"work,omitempty"`
 	Post       *NotificationPost      `json:"post,omitempty"`
+	Setup      *NotificationSetup     `json:"setup,omitempty"`
 	ErasedName *string                `json:"erasedName,omitempty"`
 	By         *NotificationPerson    `json:"by,omitempty"`
 	AppName    *string                `json:"appName,omitempty"`
@@ -36,6 +37,11 @@ type NotificationPost struct {
 	Slug    string  `json:"slug"`
 	Title   string  `json:"title"`
 	Picture *string `json:"picture,omitempty"`
+}
+
+type NotificationSetup struct {
+	Id   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
 }
 
 type NotificationPerson struct {
@@ -80,6 +86,10 @@ const (
 	NotificationTypeWorkRecommended   NotificationType = "work_recommended"
 	NotificationTypeDeliveryFailed    NotificationType = "delivery_failed"
 	NotificationTypePostPublished     NotificationType = "post_published"
+	NotificationTypeWorkInSetup       NotificationType = "work_in_setup"
+	NotificationTypeSetupTakenDown    NotificationType = "setup_taken_down"
+	NotificationTypeSetupRestored     NotificationType = "setup_restored"
+	NotificationTypeSetupKeptDown     NotificationType = "setup_kept_down"
 )
 
 type NotificationUpdate struct {

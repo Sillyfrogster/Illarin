@@ -52,7 +52,7 @@ func ruleFor(method, route string) (Rule, bool) {
 		return Uploads, true
 	case isWork && method == http.MethodPost && last == "media":
 		return Pictures, true
-	case isWork, strings.HasPrefix(route, "/v1/account/profile"):
+	case isWork, strings.HasPrefix(route, "/v1/setups"), strings.HasPrefix(route, "/v1/account/profile"):
 		return Saves, true
 	}
 	return Rule{}, false
