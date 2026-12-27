@@ -114,7 +114,7 @@ func ReplacementMakesPublic(
 		}
 	}
 	rows, err := q.Query(ctx, `
-		select prompt_id, coalesce(source_key, '') from work_private_prompts where version_id = draft_of($1)
+		select prompt_id, coalesce(source_key, prompt_id::text) from work_private_prompts where version_id = draft_of($1)
 	`, workID)
 	if err != nil {
 		return nil, fmt.Errorf("read the replacement's private prompts: %w", err)

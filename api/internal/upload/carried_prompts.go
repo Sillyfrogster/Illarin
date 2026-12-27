@@ -6,6 +6,7 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
+	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -41,9 +42,15 @@ func carriedPromptText(
 	ctx context.Context,
 	tx pgx.Tx,
 	workID uuid.UUID,
-	existing []part.Part,
 	incoming []format.Remainder,
 ) (map[uuid.UUID]string, error) {
+	existing, err := part.ReadWorking(ctx, tx, workID)
+	if err != nil {
+		return nil, err
+	}
+	if err := private.RestoreWorkingPrompts(ctx, tx, workID, existing); err != nil {
+		return nil, err
+	}
 	held, err := readSourceIdentities(ctx, tx, workID)
 	if err != nil {
 		return nil, err

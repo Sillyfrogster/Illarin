@@ -312,6 +312,9 @@ func TestLumiverseExportKeepsPrivateText(t *testing.T) {
 	}
 	for _, block := range exported["blocks"].([]any) {
 		fields := block.(map[string]any)
+		if fields["name"] == "Private" {
+			fields["sealedKey"] = "dialogue.frame"
+		}
 		fields["content"] = "{{presetBlock::" + fields["sealedKey"].(string) + "}}"
 	}
 	file, err := json.Marshal(exported)

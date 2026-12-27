@@ -95,7 +95,7 @@ func (s *Service) replacementPreview(ctx context.Context, tx pgx.Tx, workID uuid
 		return Preview{}, err
 	}
 	incoming := suppliedParts(prepared.Parts, prepared.SuppliedRoles)
-	carried, err := carriedPromptText(ctx, tx, workID, working, prepared.Remainder)
+	carried, err := carriedPromptText(ctx, tx, workID, prepared.Remainder)
 	if err != nil {
 		return Preview{}, err
 	}
