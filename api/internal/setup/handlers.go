@@ -143,7 +143,7 @@ func (h *Handlers) Create(c *gin.Context) {
 }
 
 func (h *Handlers) Save(c *gin.Context) {
-	var sent SetupPage
+	var sent SaveSetupRequest
 	h.change(c, &sent, func(ctx context.Context, maker, id uuid.UUID) error {
 		return h.setups.Save(ctx, maker, id, sent)
 	})
@@ -224,6 +224,8 @@ func refuse(c *gin.Context, err error) {
 		api.RefuseField(c, http.StatusBadRequest, field.field, field.message)
 	case errors.Is(err, ErrNotFound):
 		api.Refuse(c, http.StatusNotFound, "No such setup.")
+	case errors.Is(err, ErrFrozen):
+		api.Refuse(c, http.StatusConflict, "Illarin staff took this setup down, so it can't be changed.")
 	case errors.Is(err, ErrFull):
 		api.Refuse(c, http.StatusConflict, "A setup holds up to 20 works.")
 	case errors.Is(err, ErrWorkNotThere):

@@ -20,7 +20,7 @@ create index setups_maker_idx on setups (maker_id, created_at desc);
 create index setups_deleted_idx on setups (deleted_at) where deleted_at is not null;
 create index setups_taken_down_idx on setups (taken_down_at desc) where taken_down_at is not null;
 
--- a published setup has two pages: the live one readers see, and the one its maker edits
+-- a published setup has a live page and an edited one
 create table setup_pages (
     setup_id uuid not null references setups (id) on delete cascade,
     live     boolean not null,
@@ -29,7 +29,7 @@ create table setup_pages (
     primary key (setup_id, live)
 );
 
--- work_id has no foreign key, because a place outlives its work and the maker still reads what was there
+-- a place outlives its work
 create table setup_items (
     setup_id  uuid not null,
     live      boolean not null,

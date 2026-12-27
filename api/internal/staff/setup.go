@@ -6,6 +6,7 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
+	"github.com/Sillyfrogster/Illarin/api/internal/setup"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -40,8 +41,14 @@ func (s *Service) TakeDownSetup(ctx context.Context, actor api.Account, id uuid.
 func (s *Service) LiftSetupTakedown(ctx context.Context, actor api.Account, id uuid.UUID) error {
 	return s.decide(ctx, actor, id, "", decision{
 		setup: true, action: ActionRestoreWork, outcome: OutcomeRestored, notice: notify.SetupRestored,
-		change: changeSetup(`set taken_down_at = null, taken_down_by = null, taken_down_reason = null,
-			takedown_asked_at = null, takedown_final = false where id = $1 and taken_down_at is not null`, id),
+		change: func(ctx context.Context, tx pgx.Tx) (pgtype.UUID, string, error) {
+			maker, name, err := changeSetup(`set taken_down_at = null, taken_down_by = null, taken_down_reason = null,
+				takedown_asked_at = null, takedown_final = false where id = $1 and taken_down_at is not null`, id)(ctx, tx)
+			if err != nil {
+				return maker, name, err
+			}
+			return maker, name, setup.TellCreators(ctx, tx, maker.Bytes, id)
+		},
 	})
 }
 

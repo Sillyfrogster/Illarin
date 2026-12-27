@@ -61,6 +61,7 @@ export function changeSetup(id: string, change: SetupChange) {
         items: items.map(({ words, work }) => ({ words, work })),
         name,
         note,
+        removed: change.removed,
       });
     }
     case "add":
@@ -83,12 +84,19 @@ export function changeSetup(id: string, change: SetupChange) {
 }
 
 // a late refresh can carry older words
-const keepWritten = (now: ShownSetup, read: ShownSetup): ShownSetup => ({
+const keepWritten = (
+  now: ShownSetup,
+  read: ShownSetup,
+  seen: Set<string | undefined>,
+): ShownSetup => ({
   ...read,
-  items: now.items.map((one) => ({
-    ...(read.items.find(({ work }) => work === one.work) ?? one),
-    words: one.words,
-  })),
+  items: [
+    ...now.items.map((one) => ({
+      ...(read.items.find(({ work }) => work === one.work) ?? one),
+      words: one.words,
+    })),
+    ...read.items.filter(({ work }) => !seen.has(work)),
+  ],
   name: now.name,
   note: now.note,
 });
@@ -113,21 +121,40 @@ export function SetupProvider({
   const unsaved = useRef(false);
   const writing = useRef(editing);
   const saves = useRef(Promise.resolve(true));
+  const seen = useRef(new Set(initial.items.map((one) => one.work)));
 
   useEffect(() => {
     if (unsaved.current) return;
     newest.current = writing.current
-      ? keepWritten(newest.current, initial)
+      ? keepWritten(newest.current, initial, seen.current)
       : initial;
+    for (const { work } of initial.items) seen.current.add(work);
     setSetup(newest.current);
   }, [initial]);
+
+  useEffect(() => {
+    if (!editing) return;
+    const look = () => {
+      if (!document.hidden && !unsaved.current) router.refresh();
+    };
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, [editing, router]);
 
   function save(): Promise<boolean> {
     clearTimeout(timer.current);
     saves.current = saves.current.then(async () => {
       if (!unsaved.current) return true;
       const page = newest.current;
-      const { error } = await changeSetup(page.id, { act: "save", page });
+      const kept = new Set(page.items.map((one) => one.work));
+      const removed = [...seen.current].flatMap((one) =>
+        one && !kept.has(one) ? [one] : [],
+      );
+      const { error } = await changeSetup(page.id, {
+        act: "save",
+        page,
+        removed,
+      });
       if (error) toast.error(`${SAVED_LATE} ${error}`, { id: "setup-save" });
       else if (newest.current === page) unsaved.current = false;
       setSaving(unsaved.current);
@@ -143,6 +170,7 @@ export function SetupProvider({
       waiting: newest.current.place !== "draft",
     };
     newest.current = next;
+    for (const { work } of next.items) seen.current.add(work);
     setSetup(next);
     unsaved.current = true;
     setSaving(true);

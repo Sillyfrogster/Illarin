@@ -71,7 +71,7 @@ func (s *Service) Create(ctx context.Context, maker uuid.UUID, sent SetupPage) (
 	if _, err := tx.Exec(ctx, `insert into setup_pages (setup_id, live) values ($1, false)`, id); err != nil {
 		return uuid.Nil, fmt.Errorf("start a setup's page: %w", err)
 	}
-	if err := writePage(ctx, tx, id, written); err != nil {
+	if err := writePage(ctx, tx, id, written, nil); err != nil {
 		return uuid.Nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -80,16 +80,16 @@ func (s *Service) Create(ctx context.Context, maker uuid.UUID, sent SetupPage) (
 	return id, nil
 }
 
-func (s *Service) Save(ctx context.Context, maker, id uuid.UUID, sent SetupPage) error {
-	written, err := cleanPage(sent)
+func (s *Service) Save(ctx context.Context, maker, id uuid.UUID, sent SaveSetupRequest) error {
+	written, err := cleanPage(sent.SetupPage)
 	if err != nil {
 		return err
 	}
-	return s.change(ctx, maker, id, func(tx pgx.Tx) error { return writePage(ctx, tx, id, written) })
+	return s.change(ctx, maker, id, func(tx pgx.Tx) error { return writePage(ctx, tx, id, written, sent.Removed) })
 }
 
-// a work that isn't public can stay but can't be added
-func writePage(ctx context.Context, tx pgx.Tx, id uuid.UUID, written SetupPage) error {
+// keeps works that another tab added
+func writePage(ctx context.Context, tx pgx.Tx, id uuid.UUID, written SetupPage, removed []uuid.UUID) error {
 	works, words := make([]uuid.UUID, len(written.Items)), make([]string, len(written.Items))
 	for at, item := range written.Items {
 		works[at], words[at] = item.Work, item.Words
@@ -123,9 +123,21 @@ func writePage(ctx context.Context, tx pgx.Tx, id uuid.UUID, written SetupPage) 
 		return ErrWorkNotThere
 	}
 	if _, err := tx.Exec(ctx, `
-		delete from setup_items where setup_id = $1 and not live and work_id <> all($2)
-	`, id, works); err != nil {
+		delete from setup_items where setup_id = $1 and not live and work_id = any($2) and work_id <> all($3)
+	`, id, removed, works); err != nil {
 		return fmt.Errorf("take works out of a setup: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		update setup_items set position = position + $3 where setup_id = $1 and not live and work_id <> all($2)
+	`, id, works, len(works)); err != nil {
+		return fmt.Errorf("keep the works added elsewhere: %w", err)
+	}
+	var held int
+	if err := tx.QueryRow(ctx, `select count(*) from setup_items where setup_id = $1 and not live`, id).Scan(&held); err != nil {
+		return fmt.Errorf("count the works of a setup: %w", err)
+	}
+	if held > mostWorks {
+		return ErrFull
 	}
 	return nil
 }
@@ -162,8 +174,8 @@ func (s *Service) Add(ctx context.Context, maker, id, work uuid.UUID) error {
 
 // only the first publish needs two public works
 func (s *Service) Publish(ctx context.Context, maker, id uuid.UUID, place SetupPlace) error {
-	if place != SetupPlaceUnlisted {
-		place = SetupPlaceListed
+	if err := checkPlace(place); err != nil {
+		return err
 	}
 	return s.change(ctx, maker, id, func(tx pgx.Tx) error {
 		published, err := tx.Exec(ctx, `
@@ -182,13 +194,20 @@ func (s *Service) Publish(ctx context.Context, maker, id uuid.UUID, place SetupP
 		if err := copyPage(ctx, tx, id, true); err != nil {
 			return err
 		}
-		return tellCreators(ctx, tx, maker, id)
+		return TellCreators(ctx, tx, maker, id)
 	})
 }
 
-func (s *Service) SetPlace(ctx context.Context, maker, id uuid.UUID, place SetupPlace) error {
+func checkPlace(place SetupPlace) error {
 	if place != SetupPlaceListed && place != SetupPlaceUnlisted {
 		return fieldError{"place", "Choose public or unlisted."}
+	}
+	return nil
+}
+
+func (s *Service) SetPlace(ctx context.Context, maker, id uuid.UUID, place SetupPlace) error {
+	if err := checkPlace(place); err != nil {
+		return err
 	}
 	return s.change(ctx, maker, id, func(tx pgx.Tx) error {
 		moved, err := tx.Exec(ctx, `update setups set place = $2 where id = $1 and place <> 'draft'`, id, place)
@@ -198,7 +217,7 @@ func (s *Service) SetPlace(ctx context.Context, maker, id uuid.UUID, place Setup
 		if moved.RowsAffected() == 0 {
 			return ErrNotFound
 		}
-		return tellCreators(ctx, tx, maker, id)
+		return TellCreators(ctx, tx, maker, id)
 	})
 }
 
@@ -231,7 +250,7 @@ func copyPage(ctx context.Context, tx pgx.Tx, id uuid.UUID, live bool) error {
 	return nil
 }
 
-func tellCreators(ctx context.Context, tx pgx.Tx, maker, id uuid.UUID) error {
+func TellCreators(ctx context.Context, tx pgx.Tx, maker, id uuid.UUID) error {
 	rows, err := tx.Query(ctx, `
 		with told as (
 			insert into setup_works_told (setup_id, work_id)
@@ -269,8 +288,12 @@ func tellCreators(ctx context.Context, tx pgx.Tx, maker, id uuid.UUID) error {
 
 func (s *Service) Delete(ctx context.Context, maker, id uuid.UUID) error {
 	return s.change(ctx, maker, id, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `update setups set deleted_at = $2 where id = $1`, id, s.now()); err != nil {
+		deleted, err := tx.Exec(ctx, `update setups set deleted_at = $2 where id = $1 and taken_down_at is null`, id, s.now())
+		if err != nil {
 			return fmt.Errorf("delete a setup: %w", err)
+		}
+		if deleted.RowsAffected() == 0 {
+			return ErrFrozen
 		}
 		return nil
 	})

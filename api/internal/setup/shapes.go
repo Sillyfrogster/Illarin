@@ -108,6 +108,11 @@ type SetupPage struct {
 	Items []SetupPicking `json:"items"`
 }
 
+type SaveSetupRequest struct {
+	SetupPage `tstype:",extends"`
+	Removed   []uuid.UUID `json:"removed"`
+}
+
 type SetupPicking struct {
 	Work  uuid.UUID `json:"work"`
 	Words string    `json:"words"`

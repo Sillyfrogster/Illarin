@@ -121,7 +121,9 @@ function EditRow({
   const remove = () => {
     write({ items: without(items, item.work) });
     toast(`${name} removed`, {
-      action: { label: "Undo", onClick: () => write({ items }) },
+      action: item.shown
+        ? { label: "Undo", onClick: () => write({ items }) }
+        : undefined,
     });
   };
   return (

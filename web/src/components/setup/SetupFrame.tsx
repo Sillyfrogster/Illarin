@@ -133,17 +133,13 @@ function Actions() {
           subject={{ ...setup, type: "setup" }}
           waiting={setup.waiting}
         />
-        {setup.isOwner ? (
+        {setup.isOwner && !isFrozen(setup) ? (
           <div className="flex items-center gap-2">
-            {isFrozen(setup) ? null : (
-              <>
-                <Button className="flex-1" onClick={() => edit(true)}>
-                  <PenLine aria-hidden="true" /> Edit
-                </Button>
-                <PublishSetup shown={setup.waiting} />
-              </>
-            )}
-            <SetupMenu />
+            <Button className="flex-1" onClick={() => edit(true)}>
+              <PenLine aria-hidden="true" /> Edit
+            </Button>
+            <PublishSetup shown={setup.waiting} />
+            {setup.waiting ? <SetupMenu /> : null}
           </div>
         ) : null}
       </>

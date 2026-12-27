@@ -98,12 +98,14 @@ export function SetupMenu() {
                   <Undo2 aria-hidden="true" /> Discard changes
                 </DropdownMenuItem>
               ) : null}
-              <DropdownMenuItem
-                className="text-stop"
-                onClick={() => setOpen("delete")}
-              >
-                <Trash2 aria-hidden="true" /> Delete
-              </DropdownMenuItem>
+              {setup.takedown ? null : (
+                <DropdownMenuItem
+                  className="text-stop"
+                  onClick={() => setOpen("delete")}
+                >
+                  <Trash2 aria-hidden="true" /> Delete
+                </DropdownMenuItem>
+              )}
             </>
           ) : (
             <DropdownMenuItem onClick={() => setOpen("report")}>

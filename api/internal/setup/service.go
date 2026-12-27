@@ -26,6 +26,7 @@ var (
 	ErrNotFound     = errors.New("no such setup")
 	ErrFull         = errors.New("the setup has as many works as it can hold")
 	ErrTooFew       = errors.New("the setup needs a name and two public works")
+	ErrFrozen       = errors.New("the setup is taken down")
 	ErrWorkNotThere = errors.New("one of the works is not public")
 )
 
@@ -68,15 +69,18 @@ func (s *Service) change(ctx context.Context, maker, id uuid.UUID, edit func(tx 
 		return fmt.Errorf("begin changing a setup: %w", err)
 	}
 	defer tx.Rollback(ctx)
-	var found bool
+	var frozen bool
 	err = tx.QueryRow(ctx, `
-		select true from setups where id = $1 and maker_id = $2 and deleted_at is null for update
-	`, id, maker).Scan(&found)
+		select takedown_final from setups where id = $1 and maker_id = $2 and deleted_at is null for update
+	`, id, maker).Scan(&frozen)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
 	if err != nil {
 		return fmt.Errorf("lock a setup: %w", err)
+	}
+	if frozen {
+		return ErrFrozen
 	}
 	if err := edit(tx); err != nil {
 		return err

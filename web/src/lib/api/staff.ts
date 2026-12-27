@@ -1,3 +1,4 @@
+import { takedownPath } from "@/lib/takedown";
 import { type Answer, ask } from "./request";
 import type {
   AlertChannel,
@@ -162,15 +163,13 @@ export const sendAlertTest = (kind: AlertChannel["kind"], via: AlertVia) =>
   ask("POST", `/staff/alerts/${kind}/${via}/test`);
 
 type Subject = Pick<CaseWork, "id" | "type">;
-const takedown = ({ id, type }: Subject) =>
-  `/${type === "setup" ? "setups" : "works"}/${id}/takedown`;
 
 export const sendTakedown = (work: Subject, reason: string) =>
-  change("PUT", takedown(work), reason);
+  change("PUT", takedownPath(work), reason);
 export const sendRestoredWork = (work: Subject) =>
-  change("DELETE", takedown(work));
+  change("DELETE", takedownPath(work));
 export const sendKeptDown = (work: Subject, reason: string) =>
-  change("PUT", `${takedown(work)}/final`, reason);
+  change("PUT", `${takedownPath(work)}/final`, reason);
 export const readSharedFiles = (id: string, signal?: AbortSignal) =>
   read<SharedFile[]>(`/staff/works/${id}/shared`, undefined, signal);
 export const sendErased = (id: string, name: string, reason: string) =>

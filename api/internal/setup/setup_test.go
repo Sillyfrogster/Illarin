@@ -132,6 +132,31 @@ func TestGoneWorkHiddenFromVisitors(t *testing.T) {
 	}
 }
 
+func TestWorkAddedElsewhereSurvivesSave(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	first, second, added := s.work(t, "First"), s.work(t, "Second"), s.work(t, "Added")
+	id := s.draft(t, pageOf("Evenings", first, second))
+	s.call(t, s.maker, http.MethodPost, "/setups/"+id+"/works", setup.AddToSetupRequest{Work: added}, http.StatusNoContent)
+	open := setup.SaveSetupRequest{SetupPage: pageOf("Evenings", second), Removed: []uuid.UUID{first}}
+	s.call(t, s.maker, http.MethodPut, "/setups/"+id, open, http.StatusNoContent)
+	if held := s.read(t, s.maker, id).Items; len(held) != 2 || *held[0].Work != second || *held[1].Work != added {
+		t.Errorf("the setup has %d works after the save: %+v", len(held), held)
+	}
+}
+
+func TestSetupFrozenByFinalTakedown(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	written := pageOf("Evenings", s.work(t, "First"), s.work(t, "Second"))
+	id := s.published(t, written)
+	s.change(t, `update setups set taken_down_at = now(), taken_down_reason = 'Spam.' where id = $1`, id)
+	s.call(t, s.maker, http.MethodPut, "/setups/"+id, setup.SaveSetupRequest{SetupPage: written}, http.StatusNoContent)
+	s.call(t, s.maker, http.MethodDelete, "/setups/"+id, nil, http.StatusConflict)
+	s.change(t, `update setups set takedown_final = true where id = $1`, id)
+	s.call(t, s.maker, http.MethodPut, "/setups/"+id, setup.SaveSetupRequest{SetupPage: written}, http.StatusConflict)
+}
+
 func TestOnlyMakerReachesDraftSetup(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
@@ -142,7 +167,7 @@ func TestOnlyMakerReachesDraftSetup(t *testing.T) {
 	s.call(t, s.creator, http.MethodGet, path, nil, http.StatusNotFound)
 	s.call(t, s.creator, http.MethodPut, path, pageOf("Mine now", one), http.StatusNotFound)
 	s.call(t, s.creator, http.MethodPost, path+"/works", setup.AddToSetupRequest{Work: one}, http.StatusNotFound)
-	s.call(t, s.creator, http.MethodPost, path+"/publish", setup.SetupPlaceRequest{}, http.StatusNotFound)
+	s.call(t, s.creator, http.MethodPost, path+"/publish", setup.SetupPlaceRequest{Place: setup.SetupPlaceListed}, http.StatusNotFound)
 	s.call(t, s.creator, http.MethodDelete, path, nil, http.StatusNotFound)
 	listed := s.call(t, s.creator, http.MethodGet, "/profiles/maker/setups", nil, http.StatusOK).Body.String() +
 		s.call(t, nil, http.MethodGet, "/works/"+one.String()+"/setups", nil, http.StatusOK).Body.String()
@@ -166,7 +191,7 @@ func TestSetupEditsWaitForPublish(t *testing.T) {
 	if own := s.read(t, s.maker, id); !own.Waiting || own.Name != "Mornings" || *own.Items[0].Work != three {
 		t.Fatalf("the maker reads %+v", own)
 	}
-	s.call(t, s.maker, http.MethodPost, "/setups/"+id+"/publish", setup.SetupPlaceRequest{}, http.StatusNoContent)
+	s.call(t, s.maker, http.MethodPost, "/setups/"+id+"/publish", setup.SetupPlaceRequest{Place: setup.SetupPlaceListed}, http.StatusNoContent)
 	if seen := s.read(t, nil, id); seen.Name != "Mornings" || len(seen.Items) != 3 {
 		t.Fatalf("a visitor reads %+v after publishing", seen)
 	}
@@ -211,7 +236,7 @@ func TestCreatorToldOnceAboutSetup(t *testing.T) {
 	publish := func(works ...uuid.UUID) {
 		t.Helper()
 		s.call(t, s.maker, http.MethodPut, "/setups/"+id, pageOf("Evenings", works...), http.StatusNoContent)
-		s.call(t, s.maker, http.MethodPost, "/setups/"+id+"/publish", setup.SetupPlaceRequest{}, http.StatusNoContent)
+		s.call(t, s.maker, http.MethodPost, "/setups/"+id+"/publish", setup.SetupPlaceRequest{Place: setup.SetupPlaceListed}, http.StatusNoContent)
 	}
 	publish(one, two, three)
 	publish(two, three)

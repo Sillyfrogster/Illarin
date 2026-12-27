@@ -14,7 +14,6 @@ export type { SetupGet, SetupPlace } from "./api/shapes";
 export const LEAST_WORKS = 2;
 export const MOST_WORKS = 20;
 export const SETUP_NAME = 80;
-export const SETUP_WORDS = 5000;
 
 export type SetupWork = BrowseWork & { focus?: Focus };
 export type ShownItem = Omit<SetupItem, "shown"> & { shown?: SetupWork };
@@ -25,12 +24,19 @@ export type SetupsWith = Omit<SetupsWithWork, "setups"> & {
 };
 
 export type SetupChange =
-  | { act: "save"; page: Pick<ShownSetup, "items" | "name" | "note"> }
+  | {
+      act: "save";
+      page: Pick<ShownSetup, "items" | "name" | "note">;
+      removed: string[];
+    }
   | { act: "publish"; place?: SetupPlace }
   | { act: "place"; place: SetupPlace }
   | { act: "add"; work: string }
   | { act: "hide"; hidden: boolean; work: string }
   | { act: "discard" | "delete" | "restore" };
+
+export const isAdult = ({ items }: Pick<ShownSetup, "items">) =>
+  items.some((one) => one.shown?.isNsfw);
 
 export const setupName = (name: string) => name.trim() || "Untitled setup";
 

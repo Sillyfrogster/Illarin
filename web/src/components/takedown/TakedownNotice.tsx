@@ -12,6 +12,7 @@ import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/input";
 import type { BrowseType, WorkDetail } from "@/lib/api/query";
 import { ask } from "@/lib/api/request";
+import { takedownPath } from "@/lib/takedown";
 import { CLAIMS_ALLOWED, type Claim } from "@/lib/takedowns";
 import { TYPE_LABELS } from "@/lib/work-types";
 
@@ -38,7 +39,7 @@ export function TakedownNotice({
   const kind = type === "setup" ? type : TYPE_LABELS[type].toLowerCase();
   const again = (
     <AskAgain
-      at={`/${type === "setup" ? "setups" : "works"}/${id}/takedown/again`}
+      at={`${takedownPath(subject)}/again`}
       claimed={Boolean(claim)}
       kind={kind}
       waiting={waiting}
