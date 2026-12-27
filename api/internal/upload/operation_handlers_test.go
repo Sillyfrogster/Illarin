@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -22,7 +23,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"golang.org/x/sys/unix"
 )
 
 type typedParseFailureModule struct {
@@ -44,24 +44,10 @@ func (m typedParseFailureModule) Parse(context.Context, format.Inspection, forma
 }
 func TestFullDiskRefusesUpload(t *testing.T) {
 	t.Parallel()
-	root := t.TempDir()
-	var filesystem unix.Statfs_t
-	if err := unix.Statfs(root, &filesystem); err != nil {
-		t.Fatalf("read free space: %v", err)
-	}
-	available := int64(filesystem.Bavail) * filesystem.Bsize
-	const headroom = int64(8 << 20)
-	if available <= headroom {
-		t.Skip("test filesystem has less than 8 MB free")
-	}
-
 	r, session, _, pool := harness.NewVerifiedUploadRouterWithStoreFactory(
 		t, format.NewRegistry(), work.DefaultUploadSettings(),
 		func(pool *pgxpool.Pool) (storage.Store, error) {
-			return storage.NewStoreWithCapacity(pool, root, storage.Capacity{
-				FreeSpaceReserveBytes: available - headroom,
-				MaximumBlobWriteBytes: 32 << 20,
-			})
+			return storage.NewStoreWithCapacity(pool, t.TempDir(), storage.Capacity{MaximumBlobWriteBytes: math.MaxInt64})
 		},
 	)
 
