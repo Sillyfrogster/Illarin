@@ -152,7 +152,6 @@ func (LumiverseModule) Declaration() format.Declaration {
 		},
 		TestedOriginalFormats:    []string{LumiverseID, format.OriginalFormatIllarin, format.OriginalFormatV1},
 		PreservesOriginalFormats: []string{format.OriginalFormatV1},
-		KeepsPrivatePrompts:      true,
 	}
 }
 

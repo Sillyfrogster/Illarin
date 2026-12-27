@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
@@ -51,8 +52,6 @@ type Detail struct {
 	Readiness             []work.ReadinessItem
 	PreservedPrompts      int
 	HasPrivatePrompts     bool
-	AllowedApps           []string
-	EligibleApps          []string
 	InstallCapabilities   []string
 	Takedown              *Takedown
 	ViewCount             *int
@@ -162,11 +161,6 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 		}
 		found.Drafted = &drafted
 	}
-	if !working && !found.IsOwner {
-		if err := private.ApplyPublishedPolicy(ctx, tx, id, found.Parts); err != nil {
-			return Detail{}, err
-		}
-	}
 	if row.TakenDownAt.Valid {
 		found.Takedown = &Takedown{
 			Reason: row.TakenDownReason.String,
@@ -213,18 +207,12 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 			found.PreservedPrompts = preserved
 		}
 	}
-	found.AllowedApps, err = private.Apps(ctx, tx, id)
-	if err != nil {
-		return Detail{}, err
-	}
-	found.HasPrivatePrompts = len(found.AllowedApps) > 0 || private.HasPromptFragments(found.Parts)
-	offered := format.OfferedIDs(found.Downloads)
-	found.EligibleApps = private.EligibleApps(s.reg, offered)
-	found.InstallCapabilities = format.InstallCapabilities(found.Type, offered)
+	found.HasPrivatePrompts = private.HasPromptFragments(found.Parts)
+	found.InstallCapabilities = format.InstallCapabilities(found.Type, format.OfferedIDs(found.Downloads))
 	found.AppFormats = format.AppFormats(found.Downloads, s.reg)
 	if found.HasPrivatePrompts {
 		found.Downloads = []format.Offered{}
-		found.AppFormats = []format.AppFormat{}
+		found.AppFormats = slices.DeleteFunc(found.AppFormats, func(one format.AppFormat) bool { return one.FileOnly })
 	}
 	if draft || working {
 		return found, nil

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useOwner } from "@/components/owner/owner-context";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -57,10 +56,8 @@ export function PromptForm({
   onRemove: () => void;
   section: Section;
 }) {
-  const { work } = useOwner();
   const [asking, setAsking] = useState(false);
   const filled = Boolean(item.marker) && !item.text;
-  const hideable = !item.marker && work.eligibleApps.length > 0;
   return (
     <>
       <Sheet
@@ -106,16 +103,16 @@ export function PromptForm({
                     />
                   </Field>
                 ) : null}
-                {hideable ? (
+                {item.marker ? null : (
                   <Switch
                     checked={item.private ?? false}
-                    hint="Visitors see its name and a lock."
+                    hint="Visitors see its name and a lock. Anyone who sends the preset to their app can read it there."
                     label="Private"
                     onCheckedChange={(on) =>
                       on ? onChange({ private: true }) : setAsking(true)
                     }
                   />
-                ) : null}
+                )}
               </>
             )}
             <RemoveButton onClick={onRemove}>Remove prompt</RemoveButton>

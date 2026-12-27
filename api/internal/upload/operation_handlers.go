@@ -186,7 +186,7 @@ func (h *Handlers) AcceptWorkOriginalFile(c *gin.Context) {
 	var exposure private.ExposureRefusal
 	if errors.As(err, &exposure) {
 		c.JSON(http.StatusConflict, page.PromptsMadePublicRefusal{
-			Error:   "This replacement makes private prompts public. Confirm that text in this work and its recorded versions may become public immediately.",
+			Error:   "This file makes private prompts public once you publish. Confirm that visitors may read them.",
 			Code:    page.PromptsMadePublicRefusalCodePromptsMadePublic,
 			Prompts: exposure.Prompts,
 		})

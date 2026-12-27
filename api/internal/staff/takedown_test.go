@@ -259,8 +259,6 @@ func TestFinalTakedownLocksPrompts(t *testing.T) {
 	core.Content = json.RawMessage(`{"groups":[],"fragments":[
 		{"name":"Frozen","role":"system","text":"` + privateText + `","private":true,"enabled":true}
 	]}`)
-	apps := []string{"lumiverse"}
-	core.AllowedApps = &apps
 	if response := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); response.Code != http.StatusOK {
 		t.Fatalf("save private prompt: %d %s", response.Code, response.Body.String())
 	}
@@ -283,13 +281,9 @@ func TestFinalTakedownLocksPrompts(t *testing.T) {
 	stateChange.Content = json.RawMessage(strings.Replace(
 		string(core.Content), `,"private":true`, "", 1,
 	))
-	stateChange.AllowedApps = &[]string{}
-	policyChange := apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
-	policyChange.AllowedApps = &[]string{}
 	mutations := map[string]apitest.PartSave{
 		"private text": textChange,
 		"privacy":      stateChange,
-		"allowed apps": policyChange,
 	}
 
 	for name, mutation := range mutations {
@@ -310,8 +304,8 @@ func TestFinalTakedownLocksPrompts(t *testing.T) {
 	if storedText != privateText {
 		t.Fatalf("private prompt after refused saves = %q, want %q", storedText, privateText)
 	}
-	if payloads, policies := apitest.PrivatePromptCounts(t, pool, started.ID); payloads != 1 || policies != 1 {
-		t.Fatalf("after refused saves: %d payloads and %d policy rows, want 1 and 1", payloads, policies)
+	if payloads := apitest.PrivatePromptCount(t, pool, started.ID); payloads != 1 {
+		t.Fatalf("after refused saves: %d private prompts, want 1", payloads)
 	}
 }
 

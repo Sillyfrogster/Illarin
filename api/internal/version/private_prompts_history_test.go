@@ -46,7 +46,6 @@ func TestOldVersionsHidePrivatePrompts(t *testing.T) {
 	core := apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
 	core.Content = apitest.PrivatePresetPrompts(publicID, privateID,
 		"Answer plainly and briefly.", secondSecret)
-	core.AllowedApps = &[]string{"lumiverse"}
 	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("edit the prompts: %d %s", got.Code, got.Body.String())
 	}
@@ -78,7 +77,6 @@ func TestOldVersionsHidePrivatePrompts(t *testing.T) {
 	core = apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
 	core.Content = json.RawMessage(strings.ReplaceAll(
 		string(core.Content), `"private":true`, `"private":false`))
-	core.AllowedApps = &[]string{}
 	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); got.Code != http.StatusConflict {
 		t.Fatalf("make public without confirming = %d, want 409: %s", got.Code, got.Body.String())
 	}
@@ -102,7 +100,7 @@ func TestOldVersionsHidePrivatePrompts(t *testing.T) {
 	}
 }
 
-func TestUnmatchedOldPromptsStayHidden(t *testing.T) {
+func TestDraftedPrivatePromptHidesNothing(t *testing.T) {
 	t.Parallel()
 	router, session := harness.NewVerifiedRouter(t)
 	publicID, privateID := uuid.New(), uuid.New()
@@ -110,48 +108,17 @@ func TestUnmatchedOldPromptsStayHidden(t *testing.T) {
 	const houseRule = "Answer plainly."
 	started := apitest.PublishTwoPromptPreset(t, router, session, publicID, privateID, houseRule, secret)
 
-	owner := apitest.FetchStartedWork(t, router, session, started.ID)
-	core := apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
-	core.Content = apitest.PrivatePresetPrompts(publicID, privateID, houseRule+" And briefly.", secret)
-	core.AllowedApps = &[]string{"lumiverse"}
-	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
-		t.Fatalf("edit the house rule: %d %s", got.Code, got.Body.String())
-	}
-	if got := apitest.PublishWorkVersion(t, router, session, started.ID,
-		`{"summary":"Tightened the house rule"}`); got.Code != http.StatusOK {
-		t.Fatalf("publish the update: %d %s", got.Code, got.Body.String())
-	}
-
-	reimportedPublic, reimportedPrivate := uuid.New(), uuid.New()
-	owner = apitest.FetchStartedWork(t, router, session, started.ID)
-	core = apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
-	core.Content = apitest.PrivatePresetPrompts(
-		reimportedPublic, reimportedPrivate, houseRule+" And briefly.", secret)
-	core.AllowedApps = &[]string{"lumiverse"}
-	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
-		t.Fatalf("reimport the prompts under new ids: %d %s", got.Code, got.Body.String())
+	added := apitest.PartSave{Content: apitest.PrivatePresetPrompts(uuid.New(), uuid.New(), houseRule, "Another hidden line.")}
+	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", added); got.Code != http.StatusOK {
+		t.Fatalf("draft a new private prompt: %d %s", got.Code, got.Body.String())
 	}
 
 	page := publicPage(t, router, started.ID)
-	for _, held := range []string{secret, houseRule} {
-		if strings.Contains(page, held) {
-			t.Fatalf("an unmatched recorded prompt was shown: %q", held)
-		}
-	}
-	source := apitest.Send(t, router, httptest.NewRequest(http.MethodGet, "/download/"+started.ID, nil))
-	if source.Code != http.StatusNotFound {
-		t.Fatalf("public source download = %d, want 404", source.Code)
-	}
-
-	if got := apitest.PublishWorkVersion(t, router, session, started.ID, `{}`); got.Code != http.StatusOK {
-		t.Fatalf("publish the reimported prompts: %d %s", got.Code, got.Body.String())
-	}
-	page = publicPage(t, router, started.ID)
 	if !strings.Contains(page, houseRule) {
-		t.Fatal("publishing the new prompts still hid the ordinary one")
+		t.Fatal("a private prompt in the draft hid a published prompt")
 	}
-	if strings.Contains(page+recordedPage(t, router, started.ID, 2), secret) {
-		t.Fatal("publishing the new prompts showed the private one")
+	if strings.Contains(page, secret) || strings.Contains(page, "Another hidden line.") {
+		t.Fatal("a reader was shown a private prompt")
 	}
 }
 

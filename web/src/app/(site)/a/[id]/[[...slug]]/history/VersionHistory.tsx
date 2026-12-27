@@ -213,7 +213,7 @@ function PrivateNote({
   typeName: string;
 }) {
   const note = current
-    ? `This ${typeName} has private prompts, so it can’t be downloaded.`
+    ? `This ${typeName} has private prompts, so it can only be sent to a linked app.`
     : isOwner
       ? `Visitors can’t download older versions while this ${typeName} has private prompts.`
       : `Older versions can’t be downloaded while this ${typeName} has private prompts.`;

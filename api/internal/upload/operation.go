@@ -579,7 +579,6 @@ func (s *Service) finalizeUpload(ctx context.Context, job uploadJob, prepared pr
 	return nil
 }
 
-// importPrivatePrompts stores the file's private prompts for the apps that keep them private in its format
 func (s *Service) importPrivatePrompts(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -591,9 +590,8 @@ func (s *Service) importPrivatePrompts(
 	if len(prepared.PrivatePrompts) == 0 {
 		return nil
 	}
-	apps := private.EligibleApps(s.reg, []string{prepared.Format})
 	if err := private.ImportPromptFragments(
-		ctx, tx, workID, parts, carried, prepared.PrivatePrompts, apps,
+		ctx, tx, workID, parts, carried, prepared.PrivatePrompts,
 	); err != nil {
 		return fmt.Errorf("import private prompts: %w", err)
 	}
@@ -723,7 +721,7 @@ func (s *Service) replaceContent(
 			return err
 		}
 	} else if err := private.SyncPromptFragments(
-		ctx, tx, job.Target.WorkID, parts, nil,
+		ctx, tx, job.Target.WorkID, parts,
 	); err != nil {
 		return fmt.Errorf("reconcile private prompts: %w", err)
 	}

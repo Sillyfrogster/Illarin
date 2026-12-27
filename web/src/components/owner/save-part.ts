@@ -64,9 +64,6 @@ export function notesIn(work: WorkDetail): string | null {
   return notes && ((notes as { text?: string }).text ?? "");
 }
 
-const keepsPrivate = (content: PartContent) =>
-  "fragments" in content && content.fragments.some((one) => one.private);
-
 export async function savePart(
   candidate: Candidate,
   work: WorkDetail,
@@ -75,9 +72,6 @@ export async function savePart(
   reveals = false,
 ) {
   await saveWorkPart(candidate, work.id, role, {
-    allowedApps: keepsPrivate(content)
-      ? work.eligibleApps.map((app) => app.id)
-      : undefined,
     content,
     makePromptsPublic: reveals || undefined,
   });

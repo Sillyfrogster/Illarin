@@ -160,6 +160,10 @@ func writeLumiverseFragment(
 		}
 		written[lvBlockVars] = keys.Must(defined)
 	}
+	if fragment.Private {
+		written[lvPrivateFlag] = keys.Must(true)
+		written[lvPrivateKey] = keys.Must(fragment.PrivateKey)
+	}
 	keys.MergeAbsent(written, held.item(lumiverseBlockNamespace, fragment.ID))
 	if _, placed := written[lvBlockGroup]; !placed {
 		written[lvBlockGroup] = keys.Must(nil)

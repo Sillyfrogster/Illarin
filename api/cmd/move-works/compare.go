@@ -67,9 +67,12 @@ func readMoved(ctx context.Context, tx pgx.Tx, workID uuid.UUID, number int) (wo
 }
 
 func (from old) whole() work.FullVersion {
-	texts := map[uuid.UUID]string{}
+	texts, promptKeys := map[uuid.UUID]string{}, map[uuid.UUID]string{}
 	for _, prompt := range from.prompts {
-		texts[prompt.OwnerID] = prompt.Payload.Text
+		texts[prompt.OwnerID], promptKeys[prompt.OwnerID] = prompt.Payload.Text, prompt.OwnerID.String()
+		if prompt.SourceKey != nil {
+			promptKeys[prompt.OwnerID] = *prompt.SourceKey
+		}
 	}
 	whole := work.FullVersion{
 		Version: work.Version{ID: from.id, Number: from.number}, Type: from.workType,
@@ -83,6 +86,7 @@ func (from old) whole() work.FullVersion {
 				for at, fragment := range prompts.Fragments {
 					if fragment.Private {
 						prompts.Fragments[at].Text = texts[fragment.ID]
+						prompts.Fragments[at].PrivateKey = promptKeys[fragment.ID]
 					}
 				}
 				element.Content = prompts

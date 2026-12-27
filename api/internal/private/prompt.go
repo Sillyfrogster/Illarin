@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
@@ -13,8 +12,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-var ErrPolicyRequired = errors.New("choose at least one allowed app before making a prompt private")
-
 func ImportPromptFragments(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -22,7 +19,6 @@ func ImportPromptFragments(
 	parts []part.Part,
 	carried map[uuid.UUID]string,
 	imports []format.PrivatePrompt,
-	initialApps []string,
 ) error {
 	owners := make(map[uuid.UUID]bool, len(imports))
 	for _, element := range parts {
@@ -40,27 +36,6 @@ func ImportPromptFragments(
 		return format.MalformedInput(errors.New(
 			"private prompt metadata does not match the imported prompt fragments",
 		))
-	}
-
-	apps, err := policy(ctx, tx, workID, nil)
-	if err != nil {
-		return err
-	}
-	if len(apps) == 0 {
-		apps, err = policy(ctx, tx, workID, &initialApps)
-		if err != nil {
-			return err
-		}
-		if len(apps) == 0 {
-			return ErrPolicyRequired
-		}
-		for _, app := range apps {
-			if _, err := tx.Exec(ctx, `
-				insert into private_prompt_apps (work_id, app) values ($1, $2)
-			`, workID, app); err != nil {
-				return fmt.Errorf("save imported allowed apps: %w", err)
-			}
-		}
 	}
 
 	values := make(map[uuid.UUID]promptValue, len(imports))
@@ -145,7 +120,7 @@ func promptTextBySourceKey(
 ) (string, bool, error) {
 	rows, err := tx.Query(ctx, `
 		select text from work_private_prompts
-		 where version_id = working_of($1) and source_key = $2
+		 where version_id = working_of($1) and coalesce(source_key, prompt_id::text) = $2
 		 for update
 	`, workID, sourceKey)
 	if err != nil {
@@ -166,26 +141,6 @@ func promptTextBySourceKey(
 	return texts[0], true, nil
 }
 
-// AllowsFormat says whether any of the apps keeps private prompts private in the format
-func AllowsFormat(reg *format.Registry, apps []string, formatID string) bool {
-	return slices.ContainsFunc(apps, func(app string) bool {
-		return slices.Contains(reg.PrivatePromptFormats(app), formatID)
-	})
-}
-
-// EligibleApps lists the apps that keep private prompts private in one of the offered formats
-func EligibleApps(reg *format.Registry, offered []string) []string {
-	apps := []string{}
-	for _, app := range format.Apps() {
-		if slices.ContainsFunc(offered, func(formatID string) bool {
-			return AllowsFormat(reg, []string{app.ID}, formatID)
-		}) {
-			apps = append(apps, app.ID)
-		}
-	}
-	return apps
-}
-
 func HasPromptFragments(parts []part.Part) bool {
 	for _, element := range parts {
 		list, ok := element.Content.(part.PromptList)
@@ -201,15 +156,27 @@ func HasPromptFragments(parts []part.Part) bool {
 	return false
 }
 
-// KeepsPrompts says whether a work has private prompts, published or not
 func KeepsPrompts(ctx context.Context, q db.DBTX, workID uuid.UUID) (bool, error) {
 	var keeps bool
 	if err := q.QueryRow(ctx, `
-		select exists (select from work_private_prompts where version_id in (working_of($1), shown_of($1)))
+		select exists (select from work_private_prompts where version_id = shown_of($1))
 	`, workID).Scan(&keeps); err != nil {
 		return false, fmt.Errorf("read whether a work has private prompts: %w", err)
 	}
 	return keeps, nil
+}
+
+// a kept upload outlives the private mark on its prompts
+func UploadsHoldPrompts(ctx context.Context, q db.DBTX, workID uuid.UUID) (bool, error) {
+	var hold bool
+	if err := q.QueryRow(ctx, `
+		select exists (
+			select from work_private_prompts secret join work_versions version on version.id = secret.version_id
+			 where version.work_id = $1 and (version.number is not null or version.id = shown_of($1)))
+	`, workID).Scan(&hold); err != nil {
+		return false, fmt.Errorf("read whether a work ever had private prompts: %w", err)
+	}
+	return hold, nil
 }
 
 func SyncPromptFragments(
@@ -217,7 +184,6 @@ func SyncPromptFragments(
 	tx pgx.Tx,
 	workID uuid.UUID,
 	parts []part.Part,
-	allowedApps *[]string,
 ) error {
 	privateValues := make(map[uuid.UUID]promptValue)
 	for index := range parts {
@@ -234,7 +200,7 @@ func SyncPromptFragments(
 			if fragment.Marker != "" {
 				return fmt.Errorf("a prompt marker cannot be private")
 			}
-			privateValues[fragment.ID] = promptValue{text: fragment.Text}
+			privateValues[fragment.ID] = promptValue{text: fragment.Text, sourceKey: fragment.PrivateKey}
 			fragment.Text = ""
 		}
 		element.Content = list
@@ -244,28 +210,7 @@ func SyncPromptFragments(
 		if _, err := tx.Exec(ctx, `delete from work_private_prompts where version_id = draft_of($1)`, workID); err != nil {
 			return fmt.Errorf("remove private prompts: %w", err)
 		}
-		if _, err := tx.Exec(ctx, `delete from private_prompt_apps where work_id = $1`, workID); err != nil {
-			return fmt.Errorf("remove allowed apps: %w", err)
-		}
 		return nil
-	}
-
-	apps, err := policy(ctx, tx, workID, allowedApps)
-	if err != nil {
-		return err
-	}
-	if len(apps) == 0 {
-		return ErrPolicyRequired
-	}
-	if allowedApps != nil {
-		if _, err := tx.Exec(ctx, `delete from private_prompt_apps where work_id = $1`, workID); err != nil {
-			return fmt.Errorf("replace allowed apps: %w", err)
-		}
-		for _, app := range apps {
-			if _, err := tx.Exec(ctx, `insert into private_prompt_apps (work_id, app) values ($1, $2)`, workID, app); err != nil {
-				return fmt.Errorf("save allowed apps: %w", err)
-			}
-		}
 	}
 
 	return replacePromptPayloads(ctx, tx, workID, privateValues)
@@ -306,35 +251,6 @@ func replacePromptPayloads(
 	return nil
 }
 
-func policy(ctx context.Context, tx pgx.Tx, workID uuid.UUID, supplied *[]string) ([]string, error) {
-	if supplied != nil {
-		seen := map[string]bool{}
-		apps := make([]string, 0, len(*supplied))
-		for _, app := range *supplied {
-			if seen[app] {
-				return nil, fmt.Errorf("%q is listed twice", app)
-			}
-			seen[app] = true
-			apps = append(apps, app)
-		}
-		return apps, nil
-	}
-	rows, err := tx.Query(ctx, `select app from private_prompt_apps where work_id = $1 order by app`, workID)
-	if err != nil {
-		return nil, fmt.Errorf("read allowed apps: %w", err)
-	}
-	defer rows.Close()
-	var apps []string
-	for rows.Next() {
-		var app string
-		if err := rows.Scan(&app); err != nil {
-			return nil, err
-		}
-		apps = append(apps, app)
-	}
-	return apps, rows.Err()
-}
-
 // RestorePrompts puts the text of a version's private prompts back into its parts
 func RestorePrompts(ctx context.Context, q db.DBTX, versionID uuid.UUID, parts []part.Part) error {
 	return restorePrompts(ctx, q, "$1", versionID, parts)
@@ -345,15 +261,17 @@ func RestoreWorkingPrompts(ctx context.Context, q db.DBTX, workID uuid.UUID, par
 }
 
 func restorePrompts(ctx context.Context, q db.DBTX, find string, of uuid.UUID, parts []part.Part) error {
-	rows, err := q.Query(ctx, `select prompt_id, text from work_private_prompts where version_id = `+find, of)
+	rows, err := q.Query(ctx, `
+		select prompt_id, text, coalesce(source_key, prompt_id::text)
+		  from work_private_prompts where version_id = `+find, of)
 	if err != nil {
 		return fmt.Errorf("read private prompts: %w", err)
 	}
-	texts := map[uuid.UUID]string{}
+	texts := map[uuid.UUID]promptValue{}
 	var id uuid.UUID
-	var text string
-	if _, err := pgx.ForEachRow(rows, []any{&id, &text}, func() error {
-		texts[id] = text
+	var text, key string
+	if _, err := pgx.ForEachRow(rows, []any{&id, &text, &key}, func() error {
+		texts[id] = promptValue{text: text, sourceKey: key}
 		return nil
 	}); err != nil {
 		return fmt.Errorf("read private prompts: %w", err)
@@ -367,40 +285,9 @@ func restorePrompts(ctx context.Context, q db.DBTX, find string, of uuid.UUID, p
 		if !found {
 			missing = fmt.Errorf("private prompt %s has no text", fragment.ID)
 		}
-		fragment.Text = held
+		fragment.Text, fragment.PrivateKey = held.text, held.sourceKey
 	})
 	return missing
-}
-
-func Apps(ctx context.Context, q db.DBTX, workID uuid.UUID) ([]string, error) {
-	rows, err := q.Query(ctx, `select app from private_prompt_apps where work_id = $1 order by app`, workID)
-	if err != nil {
-		return nil, fmt.Errorf("read allowed apps: %w", err)
-	}
-	defer rows.Close()
-	apps := []string{}
-	for rows.Next() {
-		var app string
-		if err := rows.Scan(&app); err != nil {
-			return nil, err
-		}
-		apps = append(apps, app)
-	}
-	return apps, rows.Err()
-}
-
-// MatchApps gives a work apps to open its private prompts, or none when it has no such prompts
-func MatchApps(ctx context.Context, tx pgx.Tx, workID uuid.UUID, eligible []string) error {
-	if _, err := tx.Exec(ctx, `
-		with held as (select exists (select from work_private_prompts where version_id = working_of($1)) as prompts),
-		removed as (delete from private_prompt_apps where work_id = $1 and not (select prompts from held))
-		insert into private_prompt_apps (work_id, app)
-		select $1, app from unnest($2::text[]) app
-		 where (select prompts from held) and not exists (select from private_prompt_apps where work_id = $1)
-	`, workID, eligible); err != nil {
-		return fmt.Errorf("match the allowed apps to the private prompts: %w", err)
-	}
-	return nil
 }
 
 func promptIDs(values map[uuid.UUID]promptValue) []uuid.UUID {

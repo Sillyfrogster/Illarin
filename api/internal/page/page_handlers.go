@@ -164,8 +164,6 @@ func ToPage(found Detail, preference work.NSFWPreference) (WorkDetail, error) {
 		Lifecycle:             WorkDetailLifecycle(found.Lifecycle),
 		IsOwner:               found.IsOwner,
 		HasPrivatePrompts:     found.HasPrivatePrompts,
-		AllowedApps:           AppNames(found.AllowedApps),
-		EligibleApps:          AppNames(found.EligibleApps),
 		Downloads:             ToDownloads(found.Downloads),
 		AppFormats:            ToAppFormats(found.AppFormats),
 		Original:              toAPIOriginalUpload(found.Original),

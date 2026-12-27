@@ -62,22 +62,6 @@ func landsBetter(candidate, holder Offered, app App, r *Registry) bool {
 	return false
 }
 
-// PrivatePromptFormats lists the formats the app reads that keep a work's private prompts private.
-func (r *Registry) PrivatePromptFormats(app string) []string {
-	formats := []string{}
-	for _, known := range Apps() {
-		if known.ID != app {
-			continue
-		}
-		for _, id := range known.Reads {
-			if declaration, ok := r.Declaration(id); ok && declaration.KeepsPrivatePrompts {
-				formats = append(formats, id)
-			}
-		}
-	}
-	return formats
-}
-
 // OfferedIDs lists the format ids of the offered formats.
 func OfferedIDs(offered []Offered) []string {
 	ids := make([]string, len(offered))

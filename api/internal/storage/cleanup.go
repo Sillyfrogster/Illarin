@@ -95,10 +95,6 @@ func (s *Cleanup) deleteExpiredVersions(ctx context.Context) error {
 		where prompt.work_id = a.id and a.deleted_at is not null and a.recoverable_until <= now()`); err != nil {
 		return fmt.Errorf("remove expired private prompts from the old table: %w", err)
 	}
-	if _, err := tx.Exec(ctx, `delete from private_prompt_apps app using works a
-		where app.work_id = a.id and a.deleted_at is not null and a.recoverable_until <= now()`); err != nil {
-		return fmt.Errorf("remove expired allowed apps: %w", err)
-	}
 	if _, err := tx.Exec(ctx, `delete from work_versions s using works a
 		where s.work_id = a.id and a.deleted_at is not null and a.recoverable_until <= now()`); err != nil {
 		return fmt.Errorf("remove expired history: %w", err)

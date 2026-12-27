@@ -22,7 +22,6 @@ func (privatePromptModule) ID() string { return "preset_lumiverse" }
 
 func (privatePromptModule) Declaration() format.Declaration {
 	declaration := testReaderDeclaration("preset_lumiverse", "preset")
-	declaration.KeepsPrivatePrompts = true
 	declaration.Label = "Private prompt format"
 	declaration.Direction.Write = true
 	declaration.Header = []format.HeaderField{format.HeaderName}

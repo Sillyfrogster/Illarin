@@ -185,8 +185,7 @@ func TestVersionCannotBeRewritten(t *testing.T) {
 	opaque := `{ "z": 1, "a":2, "z": 3 }`
 	versionExec(t, pool, `insert into work_kept_data (version_id, owner_type, owner_id, namespace, payload)
 		values (draft_of($1), 'asset', $1, 'test.opaque', $2::json)`, id, opaque)
-	versionExec(t, pool, `with policy as (insert into private_prompt_apps (work_id, app) values ($1, 'lumiverse'))
-		insert into work_private_prompts (version_id, prompt_id, text, source_key)
+	versionExec(t, pool, `insert into work_private_prompts (version_id, prompt_id, text, source_key)
 		values (draft_of($1), $2, 'Private original', 'original-key')`, id, promptID)
 	versionExec(t, pool, `select publish_draft($1, null, null, null)`, id)
 	versionExec(t, pool, `select start_draft($1)`, id)
@@ -194,8 +193,7 @@ func TestVersionCannotBeRewritten(t *testing.T) {
 		where id = draft_of($1)`, id)
 	versionExec(t, pool, `delete from work_parts where version_id = draft_of($1)`, id)
 	versionExec(t, pool, `delete from work_kept_data where version_id = draft_of($1)`, id)
-	versionExec(t, pool, `with policy as (delete from private_prompt_apps where work_id = $1)
-		delete from work_private_prompts where version_id = draft_of($1)`, id)
+	versionExec(t, pool, `delete from work_private_prompts where version_id = draft_of($1)`, id)
 	var retained bool
 	err := pool.QueryRow(context.Background(), `select
 		name = 'Recorded' and blurb = 'Original blurb' and tags = '{one,two}' and not is_nsfw

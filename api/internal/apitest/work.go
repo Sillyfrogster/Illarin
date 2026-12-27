@@ -39,8 +39,6 @@ type StartedWork struct {
 	Downloads         []DownloadFormat       `json:"downloads"`
 	AppFormats        []AppFormat            `json:"appFormats"`
 	HasPrivatePrompts bool                   `json:"hasPrivatePrompts"`
-	AllowedApps       []AppName              `json:"allowedApps"`
-	EligibleApps      []AppName              `json:"eligibleApps"`
 	Original          *OriginalUpload        `json:"original"`
 }
 
@@ -59,11 +57,6 @@ type DownloadFormat struct {
 	Label       string        `json:"label"`
 	Recommended bool          `json:"recommended"`
 	Roles       []RoleVerdict `json:"roles"`
-}
-
-type AppName struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
 }
 
 type AppFormat struct {
@@ -117,7 +110,6 @@ func startDraft(t *testing.T, r http.Handler, session *http.Cookie, workType str
 
 type PartSave struct {
 	Content           json.RawMessage `json:"content,omitempty"`
-	AllowedApps       *[]string       `json:"allowedApps,omitempty"`
 	MakePromptsPublic *bool           `json:"makePromptsPublic,omitempty"`
 }
 

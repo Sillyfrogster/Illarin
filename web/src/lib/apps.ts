@@ -31,12 +31,8 @@ export const wakeLine = (appName: string) =>
     : "";
 
 export function linkableFor(work: {
-  allowedApps: { id: string }[];
   appFormats: { fileOnly?: boolean; id: string }[];
-  hasPrivatePrompts: boolean;
 }): LinkableApp[] {
-  const opens = work.hasPrivatePrompts
-    ? work.allowedApps
-    : work.appFormats.filter((one) => !one.fileOnly);
+  const opens = work.appFormats.filter((one) => !one.fileOnly);
   return EVERY_APP.filter((app) => opens.some((one) => one.id === app));
 }

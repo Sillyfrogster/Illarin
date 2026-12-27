@@ -69,7 +69,6 @@ func PublishPrivatePromptPreset(
 		Content: json.RawMessage(
 			`{"groups":[],"fragments":[{"name":"Private instructions","role":"system","text":"` +
 				privateText + `","private":true,"enabled":true}]}`),
-		AllowedApps: &[]string{"lumiverse"},
 	}); got.Code != http.StatusOK {
 		t.Fatalf("save private prompt status = %d, want 200: %s", got.Code, got.Body.String())
 	}
@@ -104,8 +103,7 @@ func PublishTwoPromptPreset(
 	t.Helper()
 	started := StartPreset(t, router, session)
 	if got := SavePartWith(t, router, session, started.ID, "prompt_fragments", PartSave{
-		Content:     PrivatePresetPrompts(publicID, privateID, publicText, privateText),
-		AllowedApps: &[]string{"lumiverse"},
+		Content: PrivatePresetPrompts(publicID, privateID, publicText, privateText),
 	}); got.Code != http.StatusOK {
 		t.Fatalf("save the private prompts: %d %s", got.Code, got.Body.String())
 	}
@@ -158,7 +156,7 @@ func AcceptReplacementPreview(t *testing.T, r *gin.Engine, session *http.Cookie,
 	}
 }
 
-func MakeEveryFragmentPrivate(t *testing.T, content json.RawMessage, apps []string) PartSave {
+func MakeEveryFragmentPrivate(t *testing.T, content json.RawMessage) PartSave {
 	t.Helper()
 	var list struct {
 		Groups    []json.RawMessage            `json:"groups"`
@@ -174,7 +172,7 @@ func MakeEveryFragmentPrivate(t *testing.T, content json.RawMessage, apps []stri
 	if err != nil {
 		t.Fatalf("write the private prompt list: %v", err)
 	}
-	return PartSave{Content: encoded, AllowedApps: &apps}
+	return PartSave{Content: encoded}
 }
 
 // NeverMatchesModule is a format that recognises no file

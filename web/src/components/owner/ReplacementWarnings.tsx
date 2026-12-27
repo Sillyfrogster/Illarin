@@ -17,8 +17,8 @@ export function ReplacementWarnings({
       {preview.privatePrompts > 0 ? (
         <p className="rounded-control bg-accent-wash p-3 text-meta text-ink">
           This file has {preview.privatePrompts} private prompt
-          {preview.privatePrompts === 1 ? "" : "s"}. Applying it means readers
-          can only install it through an app you allow.
+          {preview.privatePrompts === 1 ? "" : "s"}. Once you publish, this
+          preset can only be sent to a linked app.
         </p>
       ) : null}
       {missingWording.length > 0 ? (

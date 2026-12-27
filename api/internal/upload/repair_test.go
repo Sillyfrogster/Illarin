@@ -216,7 +216,6 @@ func TestRepairKeepsPromptsPrivate(t *testing.T) {
 	],"prompt_order":[{"character_id":100001,"order":[{"identifier":"main","enabled":true}]}]}`)
 	setStored(t, works,
 		`delete from work_kept_data where namespace = 'preset_sillytavern_unlisted'`,
-		`insert into private_prompt_apps (work_id, app) select id, 'sillytavern' from works`,
 		`insert into work_private_prompts (version_id, prompt_id, text)
 		 select version_id, (content #>> '{fragments,0,id}')::uuid, content #>> '{fragments,0,text}'
 		   from work_parts where role = 'prompt_fragments'`,

@@ -7,10 +7,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
-	"github.com/Sillyfrogster/Illarin/api/internal/summary"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -82,9 +80,6 @@ func (s *Service) RestoreVersion(ctx context.Context, ownerID, workID uuid.UUID,
 	if err := s.writeSummary(ctx, tx, workID); err != nil {
 		return err
 	}
-	if err := s.matchApps(ctx, tx, workID); err != nil {
-		return err
-	}
 	return candidate.Commit(ctx, tx, workID)
 }
 
@@ -126,22 +121,7 @@ func (s *Service) DiscardChanges(ctx context.Context, ownerID, workID uuid.UUID,
 	if _, err := tx.Exec(ctx, `delete from work_versions where id = draft_of($1)`, workID); err != nil {
 		return fmt.Errorf("discard the draft: %w", err)
 	}
-	if err := s.matchApps(ctx, tx, workID); err != nil {
-		return err
-	}
 	return candidate.Commit(ctx, tx, workID)
-}
-
-func (s *Service) matchApps(ctx context.Context, tx pgx.Tx, workID uuid.UUID) error {
-	var stored []byte
-	if err := tx.QueryRow(ctx, `select formats from drafted_works where id = $1`, workID).Scan(&stored); err != nil {
-		return fmt.Errorf("read the formats of a work: %w", err)
-	}
-	offered, err := summary.Offered(stored)
-	if err != nil {
-		return err
-	}
-	return private.MatchApps(ctx, tx, workID, private.EligibleApps(s.reg, format.OfferedIDs(offered)))
 }
 
 func (s *Service) CorrectVersionNotes(ctx context.Context, ownerID, workID uuid.UUID, number int, summary, notes string) error {

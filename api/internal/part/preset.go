@@ -28,6 +28,8 @@ type PromptFragment struct {
 	Enabled   bool            `json:"enabled"`
 	Placement PromptPlacement `json:"placement,omitempty"`
 	Depth     *int            `json:"depth,omitempty"`
+
+	PrivateKey string `json:"-"`
 }
 
 type PromptRole string

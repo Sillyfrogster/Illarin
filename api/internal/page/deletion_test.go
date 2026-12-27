@@ -92,8 +92,6 @@ func TestPromptsLeaveAfterRecoveryEnds(t *testing.T) {
 	core.Content = json.RawMessage(`{"groups":[],"fragments":[
 		{"name":"Recoverable","role":"system","text":"` + privateText + `","private":true,"enabled":true}
 	]}`)
-	apps := []string{"lumiverse"}
-	core.AllowedApps = &apps
 	if response := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); response.Code != http.StatusOK {
 		t.Fatalf("save private prompt: %d %s", response.Code, response.Body.String())
 	}
@@ -108,8 +106,8 @@ func TestPromptsLeaveAfterRecoveryEnds(t *testing.T) {
 		}
 	}
 	deleteWork()
-	if payloads, policies := apitest.PrivatePromptCounts(t, pool, started.ID); payloads != 1 || policies != 1 {
-		t.Fatalf("during recovery: %d payloads and %d policy rows, want 1 and 1", payloads, policies)
+	if payloads := apitest.PrivatePromptCount(t, pool, started.ID); payloads != 1 {
+		t.Fatalf("during recovery: %d private prompts, want 1", payloads)
 	}
 
 	restored := apitest.Send(t, router, apitest.Authorized(
@@ -120,7 +118,7 @@ func TestPromptsLeaveAfterRecoveryEnds(t *testing.T) {
 	}
 	owner := apitest.FetchStartedWork(t, router, session, started.ID)
 	if !strings.Contains(string(owner.Parts["prompt_fragments"].Content), privateText) ||
-		!owner.HasPrivatePrompts || len(owner.AllowedApps) != 1 || owner.AllowedApps[0].ID != "lumiverse" {
+		!owner.HasPrivatePrompts {
 		t.Fatalf("restored work with private prompts lost its prompt or policy: %+v", owner)
 	}
 
@@ -139,8 +137,8 @@ func TestPromptsLeaveAfterRecoveryEnds(t *testing.T) {
 	if response.Code != http.StatusNotFound {
 		t.Fatalf("restore after cleanup = %d, want 404", response.Code)
 	}
-	if payloads, policies := apitest.PrivatePromptCounts(t, pool, started.ID); payloads != 0 || policies != 0 {
-		t.Fatalf("after recovery expired: %d payloads and %d policy rows, want none", payloads, policies)
+	if payloads := apitest.PrivatePromptCount(t, pool, started.ID); payloads != 0 {
+		t.Fatalf("after recovery expired: %d private prompts, want none", payloads)
 	}
 }
 

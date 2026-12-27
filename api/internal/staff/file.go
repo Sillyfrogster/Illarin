@@ -10,7 +10,6 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
-	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -37,9 +36,6 @@ func (s *Service) File(ctx context.Context, id uuid.UUID) (File, error) {
 	}
 	parts, err := part.Read(ctx, tx, version)
 	if err != nil {
-		return File{}, err
-	}
-	if err := private.ApplyPublishedPolicy(ctx, tx, id, parts); err != nil {
 		return File{}, err
 	}
 	if file.Parts, err = part.ServeParts(kind, parts); err != nil {

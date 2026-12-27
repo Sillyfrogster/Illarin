@@ -646,11 +646,6 @@ type PrivatePrompt struct {
 	Digest      []byte
 }
 
-type PrivatePromptApp struct {
-	WorkID pgtype.UUID
-	App    string
-}
-
 type ProfileFeaturedWork struct {
 	UserID   pgtype.UUID
 	Position int32

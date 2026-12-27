@@ -54,7 +54,6 @@ async function getting(id: string, cookie: string) {
   ]);
   if (!work) return undefined;
   const get: Getting = {
-    allowedApps: work.allowedApps,
     appFormats: work.appFormats,
     apps,
     downloads: work.downloads,

@@ -219,7 +219,6 @@ func TestOldVersionsKeepPromptsPrivate(t *testing.T) {
 	owner := apitest.FetchStartedWork(t, router, session, started.ID)
 	core := apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
 	core.Content = apitest.PrivatePresetPrompts(publicID, privateID, "Answer plainly.", secondSecret)
-	core.AllowedApps = &[]string{"lumiverse"}
 	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("edit the private prompt: %d %s", got.Code, got.Body.String())
 	}
@@ -245,7 +244,6 @@ func TestOldVersionsKeepPromptsPrivate(t *testing.T) {
 	core.Content = apitest.PrivatePresetPrompts(publicID, privateID, "Answer plainly.", secondSecret)
 	core.Content = json.RawMessage(strings.ReplaceAll(
 		string(core.Content), `"private":true`, `"private":false`))
-	core.AllowedApps = &[]string{}
 	confirmed := true
 	core.MakePromptsPublic = &confirmed
 	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
@@ -295,7 +293,7 @@ func TestOnlyOwnerGetsOldPresets(t *testing.T) {
 	if got := apitest.PublishWork(t, router, session, started.ID); got.Code != http.StatusOK {
 		t.Fatalf("publish: %d %s", got.Code, got.Body.String())
 	}
-	hidden := apitest.MakeEveryFragmentPrivate(t, prompts("Hidden words."), []string{"lumiverse"})
+	hidden := apitest.MakeEveryFragmentPrivate(t, prompts("Hidden words."))
 	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", hidden); got.Code != http.StatusOK {
 		t.Fatalf("make the prompt private: %d %s", got.Code, got.Body.String())
 	}
@@ -325,7 +323,6 @@ func TestRemovedPromptStaysPrivate(t *testing.T) {
 	core := apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
 	core.Content = json.RawMessage(`{"groups":[],"fragments":[` +
 		`{"id":"` + publicID.String() + `","name":"House rule","role":"system","text":"Answer plainly.","enabled":true}]}`)
-	core.AllowedApps = &[]string{}
 	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("remove the private prompt: %d %s", got.Code, got.Body.String())
 	}

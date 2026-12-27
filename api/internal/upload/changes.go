@@ -211,7 +211,7 @@ func carriedItems(list []json.RawMessage, text string, names ...string) []versio
 
 func privacyNote(fragment part.PromptFragment) string {
 	if fragment.Private {
-		return "private, for allowed apps"
+		return "private"
 	}
 	return ""
 }

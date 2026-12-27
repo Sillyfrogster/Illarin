@@ -33,7 +33,7 @@ func (h *Handlers) SavePart(c *gin.Context) {
 	}
 	candidate := &work.Candidate{Version: version}
 	saved, err := h.works.SavePart(c.Request.Context(), owner.ID, id, part.Role(c.Param("role")), PartUpdate{
-		Content: request.Content, AllowedApps: request.AllowedApps,
+		Content:           request.Content,
 		MakePromptsPublic: request.MakePromptsPublic != nil && *request.MakePromptsPublic,
 	}, candidate)
 	if CandidateResult(c, candidate, err) {

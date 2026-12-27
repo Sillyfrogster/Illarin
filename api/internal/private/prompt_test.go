@@ -26,8 +26,6 @@ func TestPublicPresetHidesPrivateText(t *testing.T) {
 			{"name":"Private shape","role":"assistant","placement":"post_history","text":"` + privateText + `","private":true,"enabled":false,"groupId":"` + groupID + `"}
 		]
 	}`)
-	apps := []string{"lumiverse"}
-	core.AllowedApps = &apps
 	if got := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("save private prompt status = %d, want 200: %s", got.Code, got.Body.String())
 	}
@@ -47,7 +45,7 @@ func TestPublicPresetHidesPrivateText(t *testing.T) {
 		t.Fatal("the complete reader response contains private text")
 	}
 	for _, visible := range []string{
-		`"hasPrivatePrompts":true`, `"allowedApps":[{"id":"lumiverse","label":"Lumiverse"}]`,
+		`"hasPrivatePrompts":true`,
 		`"name":"Private shape"`, `"role":"assistant"`,
 		`"placement":"post_history"`, `"private":true`,
 		`"enabled":false`, `"groupId":"` + groupID + `"`, `"text":""`,
@@ -124,7 +122,7 @@ func TestPrivatePresetHasNoDownloads(t *testing.T) {
 	}
 }
 
-func TestOnlyOwnerGetsPrivateOriginal(t *testing.T) {
+func TestPrivateOriginalIsRefused(t *testing.T) {
 	t.Parallel()
 	router, ownerSession, works, pool := harness.NewVerifiedUploadRouterWithPool(
 		t, apitest.LumiverseRegistry(t),
@@ -140,6 +138,9 @@ func TestOnlyOwnerGetsPrivateOriginal(t *testing.T) {
 		"non-owner": apitest.Authorized(
 			httptest.NewRequest(http.MethodGet, "/download/"+workID, nil), readerSession,
 		),
+		"owner": apitest.Authorized(
+			httptest.NewRequest(http.MethodGet, "/download/"+workID, nil), ownerSession,
+		),
 	} {
 		response := apitest.Send(t, router, request)
 		if response.Code != http.StatusNotFound || response.Header().Get("X-Accel-Redirect") != "" ||
@@ -149,24 +150,20 @@ func TestOnlyOwnerGetsPrivateOriginal(t *testing.T) {
 		}
 	}
 
-	owner := apitest.Send(t, router, apitest.Authorized(
-		httptest.NewRequest(http.MethodGet, "/download/"+workID, nil), ownerSession,
-	))
-	if owner.Code != http.StatusOK || owner.Header().Get("X-Accel-Redirect") == "" || owner.Body.Len() != 0 {
-		t.Fatalf("owner recovery response = %d, headers %v, body %s",
-			owner.Code, owner.Header(), owner.Body.String())
+	removed := apitest.PartSave{Content: json.RawMessage(
+		`{"groups":[],"fragments":[{"name":"Public","role":"system","text":"All that is left.","enabled":true}]}`)}
+	if got := apitest.SavePartWith(t, router, ownerSession, workID, "prompt_fragments", removed); got.Code != http.StatusOK {
+		t.Fatalf("remove the private prompt: %d %s", got.Code, got.Body.String())
 	}
-
-	var events int
-	var class string
-	if err := pool.QueryRow(t.Context(), `
-		select count(*), coalesce(max(access), '')
-		  from download_records where work_id = $1
-	`, workID).Scan(&events, &class); err != nil {
-		t.Fatalf("read private prompt source events: %v", err)
+	if got := apitest.PublishWorkVersion(t, router, ownerSession, workID, `{}`); got.Code != http.StatusOK {
+		t.Fatalf("publish without it: %d %s", got.Code, got.Body.String())
 	}
-	if events != 1 || class != "owner" {
-		t.Fatalf("private prompt source events = %d with class %q, want one owner recovery", events, class)
+	after := apitest.Send(t, router, httptest.NewRequest(http.MethodGet, "/download/"+workID, nil))
+	if after.Code != http.StatusNotFound || after.Header().Get("X-Accel-Redirect") != "" {
+		t.Fatalf("the file that still holds a removed private prompt = %d %v", after.Code, after.Header())
+	}
+	if events := apitest.DownloadRecordCount(t, pool, "owner"); events != 0 {
+		t.Fatalf("refused files recorded %d downloads, want 0", events)
 	}
 }
 
@@ -178,8 +175,6 @@ func TestReplacementDropsPrivatePrompts(t *testing.T) {
 	core.Content = json.RawMessage(`{"groups":[],"fragments":[
 		{"name":"Old private prompt","role":"system","text":"Private text with an old owner.","private":true,"enabled":true}
 	]}`)
-	apps := []string{"lumiverse"}
-	core.AllowedApps = &apps
 	if response := apitest.SavePartWith(t, router, session, started.ID, "prompt_fragments", core); response.Code != http.StatusOK {
 		t.Fatalf("save private prompt: %d %s", response.Code, response.Body.String())
 	}
@@ -205,12 +200,11 @@ func TestReplacementDropsPrivatePrompts(t *testing.T) {
 	if updated.ID != started.ID {
 		t.Fatalf("replacement work = %s, want %s", updated.ID, started.ID)
 	}
-	if payloads, policies := apitest.PrivatePromptCounts(t, pool, started.ID); payloads != 0 || policies != 0 {
-		t.Fatalf("after replacement: %d payloads and %d policy rows, want none", payloads, policies)
+	if payloads := apitest.PrivatePromptCount(t, pool, started.ID); payloads != 0 {
+		t.Fatalf("after replacement: %d private prompts, want none", payloads)
 	}
 	owner := apitest.FetchStartedWork(t, router, session, started.ID)
-	if owner.HasPrivatePrompts || len(owner.AllowedApps) != 0 {
-		t.Fatalf("replacement kept allowed apps: has private prompts %t, apps %v",
-			owner.HasPrivatePrompts, owner.AllowedApps)
+	if owner.HasPrivatePrompts {
+		t.Fatal("the replaced preset still says it has private prompts")
 	}
 }

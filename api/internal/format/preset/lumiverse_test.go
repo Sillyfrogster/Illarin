@@ -12,7 +12,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
-	"github.com/Sillyfrogster/Illarin/api/internal/private"
 )
 
 func TestPresetVersionsRecognized(t *testing.T) {
@@ -248,29 +247,6 @@ func TestBundledScriptsAreRead(t *testing.T) {
 	}
 }
 
-func TestPrivateMarkIsNotWritten(t *testing.T) {
-	t.Parallel()
-	parsed := parse(t, lumiversePreset)
-	list := promptList(t, parsed.Parts)
-	const restored = "Sent only to an allowed app."
-	list.Fragments[0].Text = restored
-	list.Fragments[0].Private = true
-	for index := range parsed.Parts {
-		if parsed.Parts[index].Role == part.RolePromptFragments {
-			parsed.Parts[index].Content = list
-			break
-		}
-	}
-
-	written := write(t, LumiverseModule{}, parsed)
-	if !strings.Contains(string(written.Body), restored) {
-		t.Fatal("the writer did not receive the restored prompt text")
-	}
-	if strings.Contains(string(written.Body), `"private"`) {
-		t.Fatal("the artifact contained Illarin's private prompt marker")
-	}
-}
-
 func TestPrivatePromptTextIsSeparated(t *testing.T) {
 	t.Parallel()
 	const privateText = "Private publisher prompt\nwith exact whitespace. "
@@ -317,29 +293,24 @@ func TestPrivatePromptTextIsSeparated(t *testing.T) {
 		t.Errorf("private prompt = %+v", private)
 	}
 
-	list.Fragments[1].Text = private.Text
+}
+
+func TestPrivatePromptIsWrittenSealed(t *testing.T) {
+	t.Parallel()
+	parsed := parse(t, lumiversePreset)
+	list := promptList(t, parsed.Parts)
+	list.Fragments[0].Text, list.Fragments[0].Private = "Kept out of exports.", true
+	list.Fragments[0].PrivateKey = "dialogue.frame"
 	for index := range parsed.Parts {
 		if parsed.Parts[index].Role == part.RolePromptFragments {
 			parsed.Parts[index].Content = list
-			break
 		}
 	}
-	written := write(t, LumiverseModule{}, parsed)
-	var ordinary struct {
-		Blocks []struct {
-			Content string `json:"content"`
-		} `json:"blocks"`
-	}
-	if err := json.Unmarshal(written.Body, &ordinary); err != nil {
-		t.Fatalf("read the ordinary preset: %v", err)
-	}
-	if len(ordinary.Blocks) != 2 || ordinary.Blocks[1].Content != privateText {
-		t.Errorf("written blocks = %+v, want the exact restored private text", ordinary.Blocks)
-	}
-	for _, privateMarker := range []string{"presetBlock", `"sealed"`, "sealedKey", "sealed_key"} {
-		if strings.Contains(string(written.Body), privateMarker) {
-			t.Errorf("the ordinary artifact retained %q", privateMarker)
-		}
+
+	again := parse(t, string(write(t, LumiverseModule{}, parsed).Body))
+	if len(again.PrivatePrompts) != 1 || again.PrivatePrompts[0].Text != "Kept out of exports." ||
+		again.PrivatePrompts[0].SourceKey != "dialogue.frame" {
+		t.Fatalf("private prompts read back = %+v", again.PrivatePrompts)
 	}
 }
 
@@ -420,17 +391,6 @@ func TestBadPrivatePromptRefused(t *testing.T) {
 				t.Errorf("parse error = %v, want useful private prompt detail", err)
 			}
 		})
-	}
-}
-
-func TestSillyTavernGetsNoPrivatePrompts(t *testing.T) {
-	t.Parallel()
-	parsed := parse(t, sillyTavernPreset)
-	offered := testRegistry(t).OfferedFormats(format.CapabilitySubject{
-		Type: Type, OriginalFormat: SillyTavernID, Parts: parsed.Parts,
-	})
-	if apps := private.EligibleApps(testRegistry(t), format.OfferedIDs(offered)); len(apps) != 0 {
-		t.Fatalf("apps allowed private prompts from a SillyTavern original format = %v, want none", apps)
 	}
 }
 

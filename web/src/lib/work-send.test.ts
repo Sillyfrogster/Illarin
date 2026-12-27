@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { canSendWork } from "@/lib/work-send";
+import type { WorkConnectedApp } from "@/lib/api/query";
+import { canSendWork, mainAction } from "@/lib/work-send";
 
 test("taken-down works and others' drafts cannot be sent", () => {
   const takedown = {
@@ -13,4 +14,24 @@ test("taken-down works and others' drafts cannot be sent", () => {
   );
   expect(canSendWork({ isOwner: false, lifecycle: "draft" })).toBe(false);
   expect(canSendWork({ isOwner: true, lifecycle: "draft" })).toBe(true);
+});
+
+test("a work with no downloads is sent to the linked app", () => {
+  const app = {
+    appName: "Lumiverse",
+    canReceive: true,
+  } as WorkConnectedApp;
+  const forApp = {
+    format: "preset_lumiverse",
+    id: "lumiverse",
+    label: "Lumiverse",
+  };
+  expect(
+    mainAction({
+      connected: [app],
+      downloads: [],
+      forApp,
+      readerApp: "sillytavern",
+    }),
+  ).toEqual({ kind: "send", app });
 });

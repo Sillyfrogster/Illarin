@@ -85,14 +85,7 @@ func (s *Service) OpenExport(
 		return Export{}, err
 	}
 	subject.gallery = gallery
-	if err := private.ApplyPublishedPolicy(ctx, tx, workID, subject.parts); err != nil {
-		return Export{}, err
-	}
-	apps, err := private.Apps(ctx, tx, workID)
-	if err != nil {
-		return Export{}, err
-	}
-	if len(apps) > 0 || private.HasPromptFragments(subject.parts) {
+	if private.HasPromptFragments(subject.parts) {
 		return Export{}, ErrPrivatePrompts
 	}
 	offered := s.reg.OfferedFormats(subject.capability())
@@ -169,21 +162,6 @@ func (s *Service) OpenExportForSend(
 	}
 	if !isPublishedAs(subject.versionNumber, published) {
 		return Export{}, work.ErrNotFound
-	}
-	apps, err := private.Apps(ctx, tx, workID)
-	if err != nil {
-		return Export{}, err
-	}
-	if len(apps) > 0 && !private.AllowsFormat(s.reg, apps, formatID) {
-		return Export{}, ErrFormatNotOffered
-	}
-	if len(apps) == 0 && !owned {
-		if err := private.ApplyPublishedPolicy(ctx, tx, workID, subject.parts); err != nil {
-			return Export{}, err
-		}
-		if private.HasPromptFragments(subject.parts) {
-			return Export{}, ErrPrivatePrompts
-		}
 	}
 	if err := private.RestorePrompts(ctx, tx, subject.version.ID, subject.parts); err != nil {
 		return Export{}, err

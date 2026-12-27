@@ -355,9 +355,7 @@ type Declaration struct {
 	KeepsUpload              bool
 	// WritesCover says the written file carries the work's cover, so a new cover waits for Publish.
 	WritesCover bool
-	// KeepsPrivatePrompts says an app reading this format keeps a work's private prompts out of sight.
-	KeepsPrivatePrompts bool
-	KeptLosses          func([]Remainder) []KeptLoss
+	KeptLosses  func([]Remainder) []KeptLoss
 }
 
 type KeptLoss struct {

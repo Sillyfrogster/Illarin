@@ -86,7 +86,7 @@ func TestDiscardBringsBackPrivatePrompts(t *testing.T) {
 	r, session, _, pool := harness.NewVerifiedUploadRouterWithPool(t, apitest.LumiverseRegistry(t))
 	publicID := uuid.New()
 	started := apitest.PublishTwoPromptPreset(t, r, session, publicID, uuid.New(), "Answer plainly.", "Keep this hidden.")
-	removed := apitest.PartSave{AllowedApps: &[]string{}, Content: json.RawMessage(`{"groups":[],"fragments":[{"id":"` + publicID.String() +
+	removed := apitest.PartSave{Content: json.RawMessage(`{"groups":[],"fragments":[{"id":"` + publicID.String() +
 		`","name":"House rule","role":"system","text":"Answer plainly.","enabled":true}]}`)}
 	if got := apitest.SavePartWith(t, r, session, started.ID, "prompt_fragments", removed); got.Code != http.StatusOK {
 		t.Fatalf("remove the private prompt = %d: %s", got.Code, got.Body.String())
@@ -94,8 +94,8 @@ func TestDiscardBringsBackPrivatePrompts(t *testing.T) {
 	if got := apitest.Send(t, r, discardRequest(session, started.ID)); got.Code != http.StatusNoContent {
 		t.Fatalf("discard = %d: %s", got.Code, got.Body.String())
 	}
-	if prompts, apps := apitest.PrivatePromptCounts(t, pool, started.ID); prompts != 1 || apps == 0 {
-		t.Fatalf("after discarding there are %d private prompts for %d apps", prompts, apps)
+	if prompts := apitest.PrivatePromptCount(t, pool, started.ID); prompts != 1 {
+		t.Fatalf("after discarding there are %d private prompts, want 1", prompts)
 	}
 }
 

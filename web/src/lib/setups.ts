@@ -27,7 +27,6 @@ export type SetupWork = BrowseWork & { focus?: Focus };
 
 export type Getting = Pick<
   WorkDetail,
-  | "allowedApps"
   | "appFormats"
   | "downloads"
   | "hasPrivatePrompts"

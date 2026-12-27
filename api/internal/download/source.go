@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
-	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
@@ -40,18 +39,11 @@ func (s *Service) Source(
 		}
 		return Source{}, fmt.Errorf("find the original file: %w", err)
 	}
-	apps, err := private.Apps(ctx, tx, workID)
+	holdPrompts, err := private.UploadsHoldPrompts(ctx, tx, workID)
 	if err != nil {
 		return Source{}, err
 	}
-	parts, err := part.ReadShown(ctx, tx, workID)
-	if err != nil {
-		return Source{}, err
-	}
-	if err := private.ApplyPublishedPolicy(ctx, tx, workID, parts); err != nil {
-		return Source{}, err
-	}
-	if (len(apps) > 0 || private.HasPromptFragments(parts)) && (viewerID == nil || location.OwnerID == nil || *viewerID != *location.OwnerID) {
+	if holdPrompts {
 		return Source{}, ErrPrivatePrompts
 	}
 	redirect, err := s.store.InternalRedirect(ctx, location.BlobID)

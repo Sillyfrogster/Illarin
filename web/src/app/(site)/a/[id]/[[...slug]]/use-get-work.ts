@@ -31,7 +31,6 @@ export type Work = Pick<
   | "original"
   | "isOwner"
   | "hasPrivatePrompts"
-  | "allowedApps"
   | "installedAppVersions"
   | "media"
 >;

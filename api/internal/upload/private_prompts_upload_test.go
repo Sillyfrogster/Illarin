@@ -37,8 +37,8 @@ func TestUploadHidesPrivatePrompts(t *testing.T) {
 	workID := apitest.WorkIDFromUpload(t, finished)
 
 	owner := apitest.FetchStartedWork(t, router, session, workID)
-	if !owner.HasPrivatePrompts || len(owner.AllowedApps) != 1 || owner.AllowedApps[0].ID != "lumiverse" {
-		t.Fatalf("owner policy = has private prompts %t, apps %v", owner.HasPrivatePrompts, owner.AllowedApps)
+	if !owner.HasPrivatePrompts {
+		t.Fatal("the uploaded preset does not say it has private prompts")
 	}
 	ownerPrompts := promptListFromPage(t, owner).Fragments
 	if len(ownerPrompts) != 2 || ownerPrompts[1].Text != "Exact private prompt." ||
@@ -124,7 +124,7 @@ func TestPublicPromptsNeedConfirmation(t *testing.T) {
 			workID := apitest.WorkIDFromUpload(t, created)
 			if madePrivateAfterPublication {
 				page := apitest.FetchStartedWork(t, router, session, workID)
-				body := apitest.MakeEveryFragmentPrivate(t, page.Parts["prompt_fragments"].Content, []string{"lumiverse"})
+				body := apitest.MakeEveryFragmentPrivate(t, page.Parts["prompt_fragments"].Content)
 				if response := apitest.SavePartWith(t, router, session, workID, "prompt_fragments", body); response.Code != http.StatusOK {
 					t.Fatalf("make published text private: %d %s", response.Code, response.Body.String())
 				}
@@ -151,7 +151,7 @@ func TestPublicPromptsNeedConfirmation(t *testing.T) {
 				t.Fatal("refused replacement changed the drafted changes or its private prompts")
 			}
 			reader := apitest.Send(t, router, httptest.NewRequest(http.MethodGet, "/v1/works/"+workID, nil))
-			if reader.Code != http.StatusOK || strings.Contains(reader.Body.String(), "Exact private prompt.") {
+			if reader.Code != http.StatusOK || strings.Contains(reader.Body.String(), "Exact private prompt.") != madePrivateAfterPublication {
 				t.Fatalf("reader after refusal: %d %s", reader.Code, reader.Body.String())
 			}
 			confirmation := apitest.AuthorizedJSONRequest(t, http.MethodPost, path, `{"unrepresentable":{},"makePromptsPublic":true}`, session)
@@ -278,12 +278,60 @@ func TestOrdinaryPresetStaysPublic(t *testing.T) {
 		t.Fatalf("decode reader page: %v", err)
 	}
 	prompts := promptListFromPage(t, reader).Fragments
-	if reader.HasPrivatePrompts || len(reader.AllowedApps) != 0 ||
+	if reader.HasPrivatePrompts ||
 		len(prompts) != 1 || prompts[0].Private || prompts[0].Text != "Ordinary public prompt." {
-		t.Fatalf("ordinary preset = has private prompts %t, apps %v, prompts %+v",
-			reader.HasPrivatePrompts, reader.AllowedApps, prompts)
+		t.Fatalf("ordinary preset = has private prompts %t, prompts %+v",
+			reader.HasPrivatePrompts, prompts)
 	}
 	if len(reader.Downloads) != 1 || reader.Downloads[0].Format != "preset_lumiverse" {
 		t.Fatalf("ordinary downloads = %+v, want the Lumiverse target", reader.Downloads)
+	}
+}
+
+func TestLumiverseExportKeepsPrivateText(t *testing.T) {
+	t.Parallel()
+	router, session, works, _ := harness.NewVerifiedUploadRouterWithPool(t, apitest.LumiverseRegistry(t))
+	ordinary := strings.ReplaceAll(apitest.KeyedPrivatePreset, `,"sealed":true,"sealedKey":"dialogue.frame"`, "")
+	metadata := apitest.ExampleMetadata("Sent and brought back")
+	metadata["filename"] = "ordinary.json"
+	workID := apitest.WorkIDFromUpload(t, apitest.UploadAndFinish(t, router, session, works, metadata, []byte(ordinary)))
+	page := apitest.FetchStartedWork(t, router, session, workID)
+	if got := apitest.SavePartWith(t, router, session, workID, "prompt_fragments",
+		apitest.MakeEveryFragmentPrivate(t, page.Parts["prompt_fragments"].Content)); got.Code != http.StatusOK {
+		t.Fatalf("make the prompts private: %d %s", got.Code, got.Body.String())
+	}
+	app := apitest.ConnectApp(t, router, session, "Lumiverse", "desk", []string{apitest.ReceivePermission})
+	apitest.DeclareFormats(t, router, app.AccessToken, []string{"preset_lumiverse"})
+	if got := apitest.SendToApp(t, router, session, workID, app.ConnectedApp.ID); got.Code != http.StatusAccepted {
+		t.Fatalf("send = %d: %s", got.Code, got.Body.String())
+	}
+	sent := apitest.DecodeResponse[apitest.CollectedSends](t, apitest.Collect(t, router, app.AccessToken, nil)).Sends[0]
+	var exported map[string]any
+	if err := json.Unmarshal(apitest.FetchSigned(t, router, sent.Files[0].URL).Body.Bytes(), &exported); err != nil {
+		t.Fatalf("read the delivered preset: %v", err)
+	}
+	for _, block := range exported["blocks"].([]any) {
+		fields := block.(map[string]any)
+		fields["content"] = "{{presetBlock::" + fields["sealedKey"].(string) + "}}"
+	}
+	file, err := json.Marshal(exported)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	accepted := apitest.Send(t, router, apitest.Authorized(
+		apitest.OriginalFileRequest(t, workID, "exported.json", file), session))
+	if accepted.Code != http.StatusAccepted {
+		t.Fatalf("bring the export back = %d: %s", accepted.Code, accepted.Body.String())
+	}
+	if processed, err := apitest.Uploads(works).ProcessNextUpload(t.Context()); err != nil || !processed {
+		t.Fatalf("process the export = %t, %v; want true, nil", processed, err)
+	}
+	apitest.AcceptReplacementPreview(t, router, session, workID, accepted.Header().Get("Location"))
+
+	for _, prompt := range promptListFromPage(t, apitest.FetchStartedWork(t, router, session, workID)).Fragments {
+		if !prompt.Private || prompt.Text == "" || strings.Contains(prompt.Text, "presetBlock") {
+			t.Errorf("prompt after bringing the export back = %+v", prompt)
+		}
 	}
 }

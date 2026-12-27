@@ -12,55 +12,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ApplyPublishedPolicy keeps a published private prompt private until the change is published too
-func ApplyPublishedPolicy(ctx context.Context, q db.DBTX, workID uuid.UUID, parts []part.Part) error {
-	if err := restorePrompts(ctx, q, "shown_of($1)", workID, parts); err != nil {
-		return err
-	}
-	published, err := promptsIn(ctx, q, workID, part.ReadShown)
-	if err != nil {
-		return err
-	}
-	if err := markCurrentPrivacy(ctx, q, workID, parts, published); err != nil {
-		return err
-	}
-	forEachFragment(parts, func(fragment *part.PromptFragment) {
-		if fragment.Private {
-			fragment.Text = ""
-		}
-	})
-	return nil
-}
-
-func markCurrentPrivacy(
-	ctx context.Context,
-	q db.DBTX,
-	workID uuid.UUID,
-	parts []part.Part,
-	published map[uuid.UUID]promptState,
-) error {
-	current, err := promptsIn(ctx, q, workID, part.ReadWorking)
-	if err != nil {
-		return err
-	}
-	recorded := map[uuid.UUID]bool{}
-	forEachFragment(parts, func(fragment *part.PromptFragment) {
-		recorded[fragment.ID] = true
-	})
-	isPrivate := func(id uuid.UUID) bool { return current[id].isPrivate || published[id].isPrivate }
-	uncertain := false
-	for id := range current {
-		if isPrivate(id) && !recorded[id] {
-			uncertain = true
-		}
-	}
-	forEachFragment(parts, func(fragment *part.PromptFragment) {
-		_, matched := current[fragment.ID]
-		fragment.Private = uncertain || isPrivate(fragment.ID) || (!matched && fragment.Private)
-	})
-	return nil
-}
-
 // PrepareRestoration keeps private every prompt that is private now or was when the version was made
 func PrepareRestoration(
 	ctx context.Context,
@@ -72,26 +23,14 @@ func PrepareRestoration(
 	if err := RestorePrompts(ctx, tx, versionID, parts); err != nil {
 		return err
 	}
-	wasPrivate := map[uuid.UUID]bool{}
-	forEachFragment(parts, func(fragment *part.PromptFragment) {
-		wasPrivate[fragment.ID] = fragment.Private
-	})
-	if err := markCurrentPrivacy(ctx, tx, workID, parts, nil); err != nil {
+	current, err := promptsIn(ctx, tx, workID)
+	if err != nil {
 		return err
 	}
-	privateValues := map[uuid.UUID]promptValue{}
 	forEachFragment(parts, func(fragment *part.PromptFragment) {
-		fragment.Private = fragment.Private || wasPrivate[fragment.ID]
-		if fragment.Private {
-			privateValues[fragment.ID] = promptValue{text: fragment.Text}
-			fragment.Text = ""
-		}
+		fragment.Private = fragment.Private || current[fragment.ID].isPrivate
 	})
-	if len(privateValues) == 0 {
-		_, err := tx.Exec(ctx, `delete from work_private_prompts where version_id = draft_of($1)`, workID)
-		return err
-	}
-	return replacePromptPayloads(ctx, tx, workID, privateValues)
+	return SyncPromptFragments(ctx, tx, workID, parts)
 }
 
 func PromptsMadePublic(
@@ -143,7 +82,7 @@ func ReplacementMakesPublic(
 	identities map[uuid.UUID]string,
 	imports []format.PrivatePrompt,
 ) ([]string, error) {
-	current, err := promptsIn(ctx, q, workID, part.ReadWorking)
+	current, err := promptsIn(ctx, q, workID)
 	if err != nil {
 		return nil, err
 	}
@@ -212,9 +151,8 @@ func promptsIn(
 	ctx context.Context,
 	q db.DBTX,
 	workID uuid.UUID,
-	read func(context.Context, db.DBTX, uuid.UUID) ([]part.Part, error),
 ) (map[uuid.UUID]promptState, error) {
-	parts, err := read(ctx, q, workID)
+	parts, err := part.ReadWorking(ctx, q, workID)
 	if err != nil {
 		return nil, fmt.Errorf("read private prompts: %w", err)
 	}

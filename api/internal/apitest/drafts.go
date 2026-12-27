@@ -30,16 +30,14 @@ func FetchStartedWork(
 	return saved
 }
 
-func PrivatePromptCounts(t *testing.T, pool *pgxpool.Pool, workID string) (int, int) {
+func PrivatePromptCount(t *testing.T, pool *pgxpool.Pool, workID string) int {
 	t.Helper()
-	var payloads, policies int
+	var payloads int
 	err := pool.QueryRow(context.Background(), `
-		SELECT
-			(SELECT count(*) FROM work_private_prompts WHERE version_id = working_of($1)),
-			(SELECT count(*) FROM private_prompt_apps WHERE work_id = $1)
-	`, workID).Scan(&payloads, &policies)
+		SELECT count(*) FROM work_private_prompts WHERE version_id = working_of($1)
+	`, workID).Scan(&payloads)
 	if err != nil {
 		t.Fatalf("count private prompt rows: %v", err)
 	}
-	return payloads, policies
+	return payloads
 }

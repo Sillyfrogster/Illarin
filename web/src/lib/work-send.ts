@@ -59,11 +59,11 @@ export function mainAction({
   const chosen = receiving.find(
     (one) => one.appName.toLowerCase() === readerApp,
   );
-  const app = chosen ?? (forApp ? null : receiving[0]);
-  if (app) return { kind: "send", app };
   const format = forApp
     ? downloads.find((one) => one.format === forApp.format)
     : downloads[0];
+  const app = chosen ?? (forApp && format ? null : receiving[0]);
+  if (app) return { kind: "send", app };
   return format
     ? { kind: "download", format, label: forApp?.label ?? null }
     : null;

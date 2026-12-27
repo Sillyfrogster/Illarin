@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
+	"github.com/Sillyfrogster/Illarin/api/internal/format/modules"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -48,9 +49,12 @@ func newOrdinarySend(t *testing.T) (r *gin.Engine, token string, pool *pgxpool.P
 	return router, credentials.AccessToken, pool, workID, func() {
 		t.Helper()
 		prompts := apitest.FetchStartedWork(t, router, session, workID).Parts["prompt_fragments"]
-		private := apitest.MakeEveryFragmentPrivate(t, prompts.Content, []string{"lumiverse"})
+		private := apitest.MakeEveryFragmentPrivate(t, prompts.Content)
 		if got := apitest.SavePartWith(t, router, session, workID, "prompt_fragments", private); got.Code != http.StatusOK {
 			t.Fatalf("make the prompt private status = %d, want 200: %s", got.Code, got.Body.String())
+		}
+		if got := apitest.PublishWorkVersion(t, router, session, workID, `{}`); got.Code != http.StatusOK {
+			t.Fatalf("publish the private prompt status = %d, want 200: %s", got.Code, got.Body.String())
 		}
 	}
 }
@@ -71,25 +75,10 @@ func TestPrivatePromptStopsWaitingSend(t *testing.T) {
 	}
 }
 
-func TestPrivatePromptEndsOldFileLink(t *testing.T) {
-	t.Parallel()
-	router, token, pool, _, makePrivate := newOrdinarySend(t)
-	sent := apitest.DecodeResponse[apitest.CollectedSends](t, apitest.Collect(t, router, token, nil)).Sends[0]
-	makePrivate()
-
-	fetched := apitest.FetchSigned(t, router, sent.Files[0].URL)
-	if fetched.Code != http.StatusNotFound || fetched.Header().Get("X-Accel-Redirect") != "" {
-		t.Fatalf("fetch after making it private = %d %v, want 404", fetched.Code, fetched.Header())
-	}
-	if got := apitest.DownloadRecordCount(t, pool, "app"); got != 0 {
-		t.Fatalf("a refused file recorded %d downloads, want 0", got)
-	}
-}
-
 func TestAppNameGrantsNoPrivatePrompts(t *testing.T) {
 	t.Parallel()
 	router, session, _ := harness.NewConnectRouter(t)
-	workID := apitest.PublishPrivatePromptPreset(t, router, session, "Named app preset", "Private for allowed apps only.")
+	workID := apitest.PublishPrivatePromptPreset(t, router, session, "Named app preset", "Only for linked apps.")
 	borrowedName := apitest.ConnectApp(t, router, session, "Lumiverse", "desk", []string{apitest.ReceivePermission})
 	apitest.DeclareFormats(t, router, borrowedName.AccessToken, []string{"invented_by_the_client"})
 	otherName := apitest.ConnectApp(t, router, session, "Some Other App", "tablet", []string{apitest.ReceivePermission})
@@ -104,7 +93,7 @@ func TestAppNameGrantsNoPrivatePrompts(t *testing.T) {
 		t.Fatal("a connected app calling itself Lumiverse was offered a private prompt preset")
 	}
 	if !offered[otherName.ConnectedApp.ID] {
-		t.Fatal("a connected app accepting the allowed format was not offered a private prompt preset")
+		t.Fatal("a connected app that opens the preset was not offered a private prompt preset")
 	}
 	if got := apitest.SendToApp(t, router, session, workID, borrowedName.ConnectedApp.ID); got.Code != http.StatusConflict {
 		t.Fatalf("queue by borrowed name = %d, want 409: %s", got.Code, got.Body.String())
@@ -120,8 +109,8 @@ func TestAppNameGrantsNoPrivatePrompts(t *testing.T) {
 	if file.Code != http.StatusOK || file.Header().Get("Cache-Control") != "private, no-store" {
 		t.Fatalf("file = %d, cache policy %q", file.Code, file.Header().Get("Cache-Control"))
 	}
-	if body := file.Body.String(); !strings.Contains(body, "Private for allowed apps only.") || strings.Contains(body, `"private"`) {
-		t.Fatalf("the app did not get one ordinary complete preset: %s", body)
+	if body := file.Body.String(); !strings.Contains(body, "Only for linked apps.") || !strings.Contains(body, `"sealed":true`) {
+		t.Fatalf("the app did not get the whole preset with its prompt sealed: %s", body)
 	}
 }
 
@@ -150,12 +139,50 @@ func TestReadersAppGetsPrivatePrompts(t *testing.T) {
 		t.Fatalf("artifact status = %d, want 200: %s", artifact.Code, artifact.Body.String())
 	}
 	if !strings.Contains(artifact.Body.String(), "Exact private prompt.") {
-		t.Fatal("a reader's allowed connected app did not receive the complete preset")
+		t.Fatal("a reader's connected app did not receive the complete preset")
 	}
 	if got := apitest.DownloadRecordCount(t, pool, "app"); got != 1 {
 		t.Fatalf("the handoff recorded %d downloads, want 1", got)
 	}
 	if got := apitest.Collect(t, router, credentials.AccessToken, []string{work.ID}); got.Code != http.StatusNoContent {
 		t.Fatalf("acknowledge status = %d, want 204: %s", got.Code, got.Body.String())
+	}
+}
+
+func TestSillyTavernGetsPrivatePrompts(t *testing.T) {
+	t.Parallel()
+	registry, err := modules.Registry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	router, session, works, _ := harness.NewVerifiedUploadRouterWithPool(t, registry)
+	metadata := apitest.ExampleMetadata("Tavern preset")
+	metadata["filename"] = "tavern.json"
+	workID := apitest.WorkIDFromUpload(t, apitest.UploadAndFinish(t, router, session, works, metadata, []byte(`{
+		"temperature": 1,
+		"prompts": [{"identifier":"main","name":"Main","role":"system","content":"Speak softly."}],
+		"prompt_order": [{"character_id":100001,"order":[{"identifier":"main","enabled":true}]}]
+	}`)))
+	prompts := apitest.FetchStartedWork(t, router, session, workID).Parts["prompt_fragments"]
+	if got := apitest.SavePartWith(t, router, session, workID, "prompt_fragments",
+		apitest.MakeEveryFragmentPrivate(t, prompts.Content)); got.Code != http.StatusOK {
+		t.Fatalf("make the prompt private: %d %s", got.Code, got.Body.String())
+	}
+	if got := apitest.PublishWorkVersion(t, router, session, workID, `{}`); got.Code != http.StatusOK {
+		t.Fatalf("publish the private prompt: %d %s", got.Code, got.Body.String())
+	}
+	page := apitest.FetchWork(t, router, nil, workID)
+	if len(page.Downloads) != 0 || len(page.AppFormats) != 1 || page.AppFormats[0].ID != "sillytavern" {
+		t.Fatalf("the page offers downloads %v and apps %v, want only SillyTavern by sending", page.Downloads, page.AppFormats)
+	}
+
+	app := apitest.ConnectApp(t, router, session, "SillyTavern", "desk", []string{apitest.ReceivePermission})
+	apitest.DeclareFormats(t, router, app.AccessToken, []string{"preset_sillytavern"})
+	if got := apitest.SendToApp(t, router, session, workID, app.ConnectedApp.ID); got.Code != http.StatusAccepted {
+		t.Fatalf("send = %d, want 202: %s", got.Code, got.Body.String())
+	}
+	sent := apitest.DecodeResponse[apitest.CollectedSends](t, apitest.Collect(t, router, app.AccessToken, nil)).Sends[0]
+	if file := apitest.FetchSigned(t, router, sent.Files[0].URL); !strings.Contains(file.Body.String(), "Speak softly.") {
+		t.Fatalf("SillyTavern did not get the private prompt: %d %s", file.Code, file.Body.String())
 	}
 }

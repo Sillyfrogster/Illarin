@@ -34,14 +34,12 @@ type AppFormat struct {
 }
 
 type WorkDetail struct {
-	AllowedApps           []AppName                `json:"allowedApps"`
 	AppFormats            []AppFormat              `json:"appFormats"`
 	Blurb                 string                   `json:"blurb"`
 	CreatedAt             time.Time                `json:"createdAt"`
 	Creator               string                   `json:"creator"`
 	Visibility            WorkDetailVisibility     `json:"visibility"`
 	Downloads             []DownloadFormat         `json:"downloads"`
-	EligibleApps          []AppName                `json:"eligibleApps"`
 	Look                  json.RawMessage          `json:"look" tstype:"{ [key: string]: unknown }"`
 	ExtensionDependencies []ExtensionDependency    `json:"extensionDependencies"`
 	Id                    uuid.UUID                `json:"id"`
@@ -497,7 +495,6 @@ type PreservedData struct {
 
 // SavePartRequest leaves content out to add an empty part the work does not have yet
 type SavePartRequest struct {
-	AllowedApps       *[]string       `json:"allowedApps,omitempty"`
 	Content           json.RawMessage `json:"content,omitempty" tstype:"ProseContent | TextSetContent | FieldListContent | DialogueSampleContent | ImageSetContent | LinkListContent | EntryTableContent | PromptListContent | VariableSchemaContent | SettingGroupContent | ScriptListContent | ColorSetContent | StylesheetSetContent | RecordListContent"`
 	MakePromptsPublic *bool           `json:"makePromptsPublic,omitempty"`
 }

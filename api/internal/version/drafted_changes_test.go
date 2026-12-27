@@ -2,7 +2,6 @@ package version_test
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,7 +9,6 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
-	"github.com/Sillyfrogster/Illarin/api/internal/connect"
 	"github.com/Sillyfrogster/Illarin/api/internal/download"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -113,13 +111,9 @@ func TestSendUsesPublishedPrompts(t *testing.T) {
 	if got := apitest.SavePartWith(t, router, session, id, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("replace the private drafted-changes prompt: %d %s", got.Code, got.Body.String())
 	}
-	for _, target := range []string{"preset_lumiverse", "preset_sillytavern"} {
-		if _, err := download.NewService(pool, works).OpenExportForSend(t.Context(), uuid.MustParse(id), uuid.New(), target, 1); !errors.Is(err, download.ErrPrivatePrompts) {
-			t.Fatalf("send without a policy for %s: %v", target, err)
-		}
-	}
-	if _, err := works.SendableWork(t.Context(), pool, uuid.MustParse(id), uuid.New()); !errors.Is(err, connect.ErrNotSendable) {
-		t.Fatalf("advertised send without a policy: %v", err)
+	exported, err = download.NewService(pool, works).OpenExportForSend(t.Context(), uuid.MustParse(id), uuid.New(), "preset_lumiverse", 1)
+	if err != nil || !strings.Contains(string(exported.Body), "Recorded secret") {
+		t.Fatalf("an unpublished edit changed what is sent: %v", err)
 	}
 }
 

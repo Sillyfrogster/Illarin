@@ -49,7 +49,6 @@ func (s *Service) SendableWork(
 	if err != nil {
 		return connect.Sendable{}, fmt.Errorf("read the work to send: %w", err)
 	}
-	found.HasOriginal = originalFileID != nil && published
 
 	offered, err := summary.Offered(stored)
 	if err != nil {
@@ -63,28 +62,11 @@ func (s *Service) SendableWork(
 	if err != nil {
 		return connect.Sendable{}, err
 	}
-	apps, err := private.Apps(ctx, q, workID)
+	holdPrompts, err := private.UploadsHoldPrompts(ctx, q, workID)
 	if err != nil {
 		return connect.Sendable{}, err
 	}
-	if len(apps) == 0 && !owned {
-		if err := private.ApplyPublishedPolicy(ctx, q, workID, parts); err != nil {
-			return connect.Sendable{}, err
-		}
-		if private.HasPromptFragments(parts) {
-			return connect.Sendable{}, connect.ErrNotSendable
-		}
-	}
-	if len(apps) > 0 {
-		found.HasOriginal = false
-		filtered := make([]connect.SendFormat, 0, len(found.Formats))
-		for _, one := range found.Formats {
-			if private.AllowsFormat(s.reg, apps, one.Format) {
-				filtered = append(filtered, one)
-			}
-		}
-		found.Formats = filtered
-	}
+	found.HasOriginal = originalFileID != nil && published && !holdPrompts
 	found.Pictures, err = s.sendPictures(ctx, q, versionID, coverID, parts)
 	if err != nil {
 		return connect.Sendable{}, err

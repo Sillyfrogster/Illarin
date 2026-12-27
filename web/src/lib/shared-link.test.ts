@@ -18,7 +18,6 @@ const work = {
   lifecycle: "published",
   isNsfw: true,
   downloadCount: 4,
-  allowedApps: [],
   appFormats: [],
   blocks: [],
   media: [

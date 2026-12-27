@@ -83,9 +83,7 @@ export async function workLink(id: string): Promise<SharedLink | null> {
   const name = shortName(work.name);
   const about = flat(work.isNsfw ? work.blurb : premiseOf(work, name));
   const cover = work.media.find((one) => one.isCover);
-  const apps = appsNamed(
-    [...work.appFormats, ...work.allowedApps].map((app) => app.id),
-  );
+  const apps = appsNamed(work.appFormats.map((app) => app.id));
   return {
     page: workHref(work.id, work.name),
     picture: {

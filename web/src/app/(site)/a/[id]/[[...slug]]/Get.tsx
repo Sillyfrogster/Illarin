@@ -787,7 +787,7 @@ export function Get({ aside }: { aside?: ReactNode }) {
       ring(document.querySelector("[data-follow] svg"), 900);
   }, [taken, unasked]);
   const locked = work.hasPrivatePrompts
-    ? `This ${typeLabel} has private prompts, so it can't be downloaded.`
+    ? `This ${typeLabel} has private prompts, so it can only be sent to a linked app.`
     : "";
   if (!main && !off && !linkable.length && !locked) return aside;
   const readers =

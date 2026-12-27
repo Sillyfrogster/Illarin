@@ -127,7 +127,6 @@ func TestRestoredPromptsStayPrivate(t *testing.T) {
 	core := apitest.PartSave{Content: working.Parts["prompt_fragments"].Content}
 	core.Content = apitest.PrivatePresetPrompts(uuid.New(), uuid.New(),
 		"Second public prompt.", "Second private prompt.")
-	core.AllowedApps = &[]string{"lumiverse"}
 	if got := apitest.SavePartWith(t, r, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("save second prompts = %d: %s", got.Code, got.Body.String())
 	}
@@ -145,7 +144,7 @@ func TestRestoredPromptsStayPrivate(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(encoded)
-	for _, want := range []string{"First public prompt.", "First private prompt.", `"allowedApps":[{"id":"lumiverse","label":"Lumiverse"}]`, `"hasPrivatePrompts":true`} {
+	for _, want := range []string{"First public prompt.", "First private prompt.", `"hasPrivatePrompts":true`} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("restored drafted changes omitted %q: %s", want, text)
 		}
@@ -155,7 +154,10 @@ func TestRestoredPromptsStayPrivate(t *testing.T) {
 	}
 	public := apitest.FetchWork(t, r, nil, started.ID)
 	publicJSON, _ := json.Marshal(public)
-	if strings.Contains(string(publicJSON), "First public prompt.") || strings.Contains(string(publicJSON), "First private prompt.") || strings.Contains(string(publicJSON), "Second private prompt.") {
+	if !strings.Contains(string(publicJSON), "First public prompt.") {
+		t.Fatal("restoring a version hid its public prompt")
+	}
+	if strings.Contains(string(publicJSON), "First private prompt.") || strings.Contains(string(publicJSON), "Second private prompt.") {
 		t.Fatal("restoration exposed a private prompt")
 	}
 }

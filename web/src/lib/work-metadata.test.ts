@@ -20,8 +20,6 @@ function work(over: Partial<WorkDetail> = {}): WorkDetail {
     lifecycle: "published",
     isOwner: false,
     hasPrivatePrompts: false,
-    allowedApps: [],
-    eligibleApps: [],
     downloads: [],
     appFormats: [],
     original: null,
@@ -63,7 +61,6 @@ test("private prompts stay out of metadata", () => {
     work({
       type: "preset",
       hasPrivatePrompts: true,
-      allowedApps: [{ id: "lumiverse", label: "Lumiverse" }],
       parts: {
         prompt_fragments: {
           type: "prompt_list",

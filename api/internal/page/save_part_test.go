@@ -29,20 +29,13 @@ func TestPrivatePromptsCanBecomePublic(t *testing.T) {
 			{"name":"Second private","role":"assistant","placement":"post_history","text":"` + secondSecret + `","private":true,"enabled":true,"groupId":"` + groupID + `"}
 		]
 	}`)
-	apps := []string{"lumiverse"}
-	core.AllowedApps = &apps
 	if got := apitest.SavePartWith(t, r, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("save several private prompts status = %d, want 200: %s", got.Code, got.Body.String())
 	}
 
-	withoutApps := core
-	withoutApps.AllowedApps = &[]string{}
-	if got := apitest.SavePartWith(t, r, session, started.ID, "prompt_fragments", withoutApps); got.Code != http.StatusBadRequest {
-		t.Fatalf("private prompts with no allowed app status = %d, want 400: %s", got.Code, got.Body.String())
-	}
 	owner := apitest.FetchStartedWork(t, r, session, started.ID)
-	if !owner.HasPrivatePrompts || len(owner.AllowedApps) != 1 || owner.AllowedApps[0] != (apitest.AppName{ID: "lumiverse", Label: "Lumiverse"}) {
-		t.Fatalf("private prompt policy = has private prompts %t, allowed apps %v", owner.HasPrivatePrompts, owner.AllowedApps)
+	if !owner.HasPrivatePrompts {
+		t.Fatal("the preset does not say it has private prompts")
 	}
 	ownerContent := string(owner.Parts["prompt_fragments"].Content)
 	for _, want := range []string{publicText, firstSecret, secondSecret, "First private", "pre_history", "Private guidance"} {
@@ -73,7 +66,6 @@ func TestPrivatePromptsCanBecomePublic(t *testing.T) {
 	core = apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
 	content := strings.ReplaceAll(string(core.Content), `"private":true`, `"private":false`)
 	core.Content = json.RawMessage(content)
-	core.AllowedApps = &[]string{}
 	if got := apitest.SavePartWith(t, r, session, started.ID, "prompt_fragments", core); got.Code != http.StatusConflict {
 		t.Fatalf("make public without confirming status = %d, want 409: %s", got.Code, got.Body.String())
 	}
@@ -83,8 +75,8 @@ func TestPrivatePromptsCanBecomePublic(t *testing.T) {
 		t.Fatalf("make the final prompts public status = %d, want 200: %s", got.Code, got.Body.String())
 	}
 	owner = apitest.FetchStartedWork(t, r, session, started.ID)
-	if owner.HasPrivatePrompts || len(owner.AllowedApps) != 0 {
-		t.Fatalf("prompt made public policy = has private prompts %t, allowed apps %v", owner.HasPrivatePrompts, owner.AllowedApps)
+	if owner.HasPrivatePrompts {
+		t.Fatal("the preset still says it has private prompts")
 	}
 
 	if got := apitest.PublishWorkVersion(t, r, session, started.ID, `{}`); got.Code != http.StatusOK {
@@ -172,41 +164,36 @@ func TestRemovedPromptsLeaveNothing(t *testing.T) {
 		{"name":"First private","role":"system","text":"Only allowed applications receive this first instruction.","private":true,"enabled":true},
 		{"name":"Second private","role":"system","text":"Only allowed applications receive this second instruction.","private":true,"enabled":true}
 	]}`)
-	apps := []string{"lumiverse"}
-	core.AllowedApps = &apps
 	if got := apitest.SavePartWith(t, r, session, started.ID, "prompt_fragments", core); got.Code != http.StatusOK {
 		t.Fatalf("make two prompts private status = %d, want 200: %s", got.Code, got.Body.String())
 	}
-	if payloads, policies := apitest.PrivatePromptCounts(t, pool, started.ID); payloads != 2 || policies != 1 {
-		t.Fatalf("after making them private: %d payloads and %d policy rows, want 2 and 1", payloads, policies)
+	if payloads := apitest.PrivatePromptCount(t, pool, started.ID); payloads != 2 {
+		t.Fatalf("after making them private: %d private prompts, want 2", payloads)
 	}
 
 	owner := apitest.FetchStartedWork(t, r, session, started.ID)
 	shorter := apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
 	shorter.Content = withoutFragment(t, owner, "First private")
-	shorter.AllowedApps = &apps
 	if got := apitest.SavePartWith(t, r, session, started.ID, "prompt_fragments", shorter); got.Code != http.StatusOK {
 		t.Fatalf("remove one private prompt status = %d, want 200: %s", got.Code, got.Body.String())
 	}
-	if payloads, policies := apitest.PrivatePromptCounts(t, pool, started.ID); payloads != 1 || policies != 1 {
-		t.Fatalf("after one removal: %d payloads and %d policy rows, want 1 and 1", payloads, policies)
+	if payloads := apitest.PrivatePromptCount(t, pool, started.ID); payloads != 1 {
+		t.Fatalf("after one removal: %d private prompts, want 1", payloads)
 	}
 
 	owner = apitest.FetchStartedWork(t, r, session, started.ID)
 	shortest := apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
 	shortest.Content = withoutFragment(t, owner, "Second private")
-	shortest.AllowedApps = &[]string{}
 	if got := apitest.SavePartWith(t, r, session, started.ID, "prompt_fragments", shortest); got.Code != http.StatusOK {
 		t.Fatalf("remove the final private prompt status = %d, want 200: %s", got.Code, got.Body.String())
 	}
-	if payloads, policies := apitest.PrivatePromptCounts(t, pool, started.ID); payloads != 0 || policies != 0 {
-		t.Fatalf("after the final removal: %d payloads and %d policy rows, want none", payloads, policies)
+	if payloads := apitest.PrivatePromptCount(t, pool, started.ID); payloads != 0 {
+		t.Fatalf("after the final removal: %d private prompts, want none", payloads)
 	}
 
 	owner = apitest.FetchStartedWork(t, r, session, started.ID)
-	if owner.HasPrivatePrompts || len(owner.AllowedApps) != 0 {
-		t.Fatalf("after the final removal: has private prompts %t, allowed apps %v",
-			owner.HasPrivatePrompts, owner.AllowedApps)
+	if owner.HasPrivatePrompts {
+		t.Fatal("after the final removal the preset still says it has private prompts")
 	}
 }
 
