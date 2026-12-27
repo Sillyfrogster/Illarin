@@ -398,7 +398,7 @@ values ($1, $2, $3, $4);
 
 -- name: UserBySessionHash :one
 select u.id, u.username, u.email, u.email_verified_at,
-       u.role, u.closing_since,
+       u.role, u.is_owner, u.closing_since,
        case when u.password_hash is null then false else true end as has_password,
        case when u.two_step_since is null then false else true end as two_step,
        case when u.adult_since is null then false else true end as adult,

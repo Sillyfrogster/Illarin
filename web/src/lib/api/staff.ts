@@ -148,10 +148,11 @@ export const sendClosing = (handle: string, reason: string, noCopy: boolean) =>
 export const sendReopened = (handle: string) =>
   change("DELETE", person(handle, "closing"));
 
-export const sendModerator = (handle: string) =>
-  change("PUT", person(handle, "moderator"));
-export const sendModeratorRemoved = (handle: string) =>
-  change("DELETE", person(handle, "moderator"));
+export type StaffRole = "admin" | "moderator";
+export const sendRole = (handle: string, role: StaffRole) =>
+  change("PUT", person(handle, role));
+export const sendRoleRemoved = (handle: string, role: StaffRole) =>
+  change("DELETE", person(handle, role));
 
 export type AlertVia = "discord" | "email";
 export const sendAlertAddress = (

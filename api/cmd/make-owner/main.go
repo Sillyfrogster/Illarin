@@ -1,4 +1,4 @@
-// Command make-admin makes an existing account an admin
+// Command make-owner makes an existing account the owner of the site
 package main
 
 import (
@@ -9,11 +9,12 @@ import (
 	"log"
 	"os"
 
+	"github.com/Sillyfrogster/Illarin/api/internal/staff"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {
-	handle := flag.String("handle", "", "the handle of the account to make an admin")
+	handle := flag.String("handle", "", "the handle of the account to make the owner")
 	flag.Parse()
 	if err := run(context.Background(), *handle); err != nil {
 		log.Fatal(err)
@@ -22,7 +23,7 @@ func main() {
 
 func run(ctx context.Context, handle string) error {
 	if handle == "" {
-		return errors.New("set -handle to the account to make an admin")
+		return errors.New("set -handle to the account to make the owner")
 	}
 	databaseURL := os.Getenv("DATABASE_URL")
 	if databaseURL == "" {
@@ -34,13 +35,13 @@ func run(ctx context.Context, handle string) error {
 	}
 	defer pool.Close()
 
-	made, err := pool.Exec(ctx, `update users set role = 'admin', staff_since = now() where username = $1`, handle)
-	if err != nil {
-		return fmt.Errorf("make admin: %w", err)
-	}
-	if made.RowsAffected() == 0 {
+	err = staff.SetOwner(ctx, pool, handle)
+	if errors.Is(err, staff.ErrProfileNotFound) {
 		return fmt.Errorf("no account uses the handle %q", handle)
 	}
-	fmt.Printf("%s is an admin\n", handle)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s is the owner\n", handle)
 	return nil
 }

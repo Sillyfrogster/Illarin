@@ -138,19 +138,19 @@ make prod-restart SERVICE=api
 make prod-rollback
 ```
 
-## Make an account admin
+## Choose the owner
 
-Only the command line makes an admin. Sign up on the site first, then run:
+The owner is the one admin who makes and removes the others, on the staff
+area's Team page. Only the command line sets who it is. Sign up on the site and
+verify the email first, then run:
 
 ```bash
-make prod-make-admin HANDLE=<your handle>
+make prod-make-owner HANDLE=<your handle>
 ```
 
-The same command on a development machine is `make make-admin HANDLE=<handle>`.
-An admin is staff: they take down works, restrict profiles, switch writers on
-and off, and configure the blog's integrations. Nothing on the site makes or
-removes an admin, and the command does not remove one; set the account's
-`role` back to `user` in the database to do that.
+The same command on a development machine is `make make-owner HANDLE=<handle>`.
+Running it for another account passes the site on to them, and the owner before
+stays an admin. Staff pages open once the account has two-step sign-in.
 
 ## Backups and recovery
 

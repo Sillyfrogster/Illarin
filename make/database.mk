@@ -20,10 +20,10 @@ move-works: need-db
 repair-works: need-db
 	cd api && go run ./cmd/repair-works $(if $(OFFLINE),-offline)
 
-.PHONY: make-admin
-make-admin: need-db ## Make an existing account an admin; set HANDLE
-	@test -n "$(HANDLE)" || { echo "Set HANDLE to the account to make an admin."; exit 1; }
-	cd api && go run ./cmd/make-admin -handle "$(HANDLE)"
+.PHONY: make-owner
+make-owner: need-db
+	@test -n "$(HANDLE)" || { echo "Set HANDLE to the account to make the owner."; exit 1; }
+	cd api && go run ./cmd/make-owner -handle "$(HANDLE)"
 
 .PHONY: need-db
 need-db:

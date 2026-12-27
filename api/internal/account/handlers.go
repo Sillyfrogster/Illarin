@@ -298,7 +298,7 @@ func (h *Handlers) GetSession(c *gin.Context) {
 		api.SetSession(c, api.SessionToken(c), expires)
 	}
 	user := toAPIAccount(*current)
-	state := SessionState{User: &user, Writer: writer, DisplayName: own.DisplayName, ClosesAt: current.ClosesAt, TwoStep: current.TwoStep, Adult: current.Adult}
+	state := SessionState{User: &user, Writer: writer, DisplayName: own.DisplayName, ClosesAt: current.ClosesAt, Owner: current.Owner, TwoStep: current.TwoStep, Adult: current.Adult}
 	if held := current.Lock; held != nil {
 		state.Lock = &AccountLock{Closed: held.Closed, Reason: held.Reason, Until: held.Until, MayCopy: held.MayCopy}
 	}

@@ -1005,6 +1005,7 @@ type User struct {
 	ClosingSince                   pgtype.Timestamptz
 	StaffSince                     pgtype.Timestamptz
 	AdultSince                     pgtype.Timestamptz
+	IsOwner                        bool
 }
 
 type Work struct {

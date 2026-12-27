@@ -28,6 +28,8 @@ const (
 	ActionReopenAccount   Action = "reopen_account"
 	ActionAddModerator    Action = "add_moderator"
 	ActionRemoveModerator Action = "remove_moderator"
+	ActionAddAdmin        Action = "add_admin"
+	ActionRemoveAdmin     Action = "remove_admin"
 	ActionChangeAlerts    Action = "change_alerts"
 	ActionEraseWork       Action = "erase_work"
 	ActionSettleRequest   Action = "settle_request"
@@ -69,6 +71,7 @@ type Person struct {
 	DisplayName string             `json:"displayName"`
 	AvatarURL   string             `json:"avatarUrl,omitempty"`
 	Role        string             `json:"role"`
+	Owner       bool               `json:"owner"`
 	JoinedAt    time.Time          `json:"joinedAt"`
 	TwoStep     bool               `json:"twoStep"`
 	Email       string             `json:"email,omitempty"`
@@ -125,7 +128,8 @@ type Member struct {
 	Handle      string     `json:"handle"`
 	DisplayName string     `json:"displayName"`
 	AvatarURL   string     `json:"avatarUrl,omitempty"`
-	Role        string     `json:"role"`
+	Role        string     `json:"role" tstype:"'admin' | 'moderator'"`
+	Owner       bool       `json:"owner"`
 	TwoStep     bool       `json:"twoStep"`
 	Since       *time.Time `json:"since,omitempty"`
 }

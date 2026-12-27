@@ -10,6 +10,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest/full"
+	"github.com/Sillyfrogster/Illarin/api/internal/staff"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
@@ -30,6 +31,7 @@ var (
 	adminOnly = regexp.MustCompile(`/v1/staff/(alerts|errors|health|team)|/v1/staff/people/:handle/|DELETE /v1/staff/works` +
 		`|/v1/blog/(categories|writers)|GET /v1/blog/posts$|/posts/:id/(address|byline)$` +
 		`|/v1/profiles/:handle/restrict`)
+	ownerOnly = regexp.MustCompile(`/v1/staff/people/:handle/admin$`)
 )
 
 // these settings read what was typed before they look for the account
@@ -61,9 +63,10 @@ func TestStaffAddressesRefuseOthers(t *testing.T) {
 	member := apitest.VerifiedSignUp(t, router, outbox, "member@example.com", "member")
 	moderator := apitest.VerifiedSignUp(t, router, outbox, "moderator@example.com", "moderator")
 	apitest.SetRole(t, pool, "moderator", "moderator")
+	admin := apitest.VerifiedSignUp(t, router, outbox, "admin@example.com", "admin")
+	apitest.SetRole(t, pool, "admin", "admin")
 	unproven := apitest.VerifiedSignUp(t, router, outbox, "unproven@example.com", "unproven")
-	apitest.SetRole(t, pool, "unproven", "admin")
-	if _, err := pool.Exec(t.Context(), `update users set two_step_since = null where username = 'unproven'`); err != nil {
+	if err := staff.SetOwner(t.Context(), pool, "unproven"); err != nil {
 		t.Fatal(err)
 	}
 	for _, route := range addresses(router) {
@@ -72,9 +75,12 @@ func TestStaffAddressesRefuseOthers(t *testing.T) {
 		if !forAdmins && !staffOnly.MatchString(name) {
 			continue
 		}
-		refused := map[string]*http.Cookie{"a member": member, "an admin without two-step sign-in": unproven}
+		refused := map[string]*http.Cookie{"a member": member, "an owner without two-step sign-in": unproven}
 		if forAdmins {
 			refused["a moderator"] = moderator
+		}
+		if ownerOnly.MatchString(name) {
+			refused["an admin"] = admin
 		}
 		for who, session := range refused {
 			if answer := call(router, route, uuid.NewString(), session); answer.Code != http.StatusForbidden {

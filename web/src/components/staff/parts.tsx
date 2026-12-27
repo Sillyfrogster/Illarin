@@ -548,8 +548,10 @@ export const Block = ({
 );
 
 const SAYS: { [action in RecordEntry["action"]]: [string, string?] } = {
+  add_admin: ["made", "an admin"],
   add_moderator: ["made", "a moderator"],
   change_alerts: ["changed where alerts go"],
+  remove_admin: ["took the admin role from"],
   remove_moderator: ["took the moderator role from"],
   close_account: ["closed the account of"],
   erase_work: ["erased", "for good"],

@@ -51,7 +51,7 @@ export function DataRows({ account }: { account: Account }) {
         label="Your account"
         note={
           staff
-            ? "Ask another admin to remove your role first."
+            ? "Ask for your role to be removed first."
             : `You have ${DAYS} days to change your mind.`
         }
         open={closing}

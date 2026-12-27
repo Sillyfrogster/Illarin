@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 
+	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/google/uuid"
 )
@@ -78,16 +79,18 @@ func (s *Service) TellStaffTurnedOffTwoStep(ctx context.Context, userID uuid.UUI
 	s.Tell(ctx, userID, noticeStaffTurnedOffTwoStep)
 }
 
-// TellModerator emails someone who joined or left the staff
-func (s *Service) TellModerator(ctx context.Context, userID uuid.UUID, joined bool) {
+func (s *Service) TellRole(ctx context.Context, userID uuid.UUID, role api.Role) {
 	notice := Notice{
 		Subject: "You're a moderator on Illarin",
 		Line:    "Turn on two-step sign-in in your settings to open the staff pages.",
 		Action:  "Open the staff pages", Path: "/staff",
 	}
-	if !joined {
+	switch role {
+	case api.RoleAdmin:
+		notice.Subject = "You're an admin on Illarin"
+	case api.RoleUser:
 		notice = Notice{
-			Subject: "You're no longer a moderator on Illarin",
+			Subject: "You're no longer on Illarin's staff",
 			Line:    "The rest of your account stays the same.",
 			Action:  "Open Illarin", Path: "/",
 		}

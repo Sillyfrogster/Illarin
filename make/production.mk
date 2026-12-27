@@ -30,10 +30,10 @@ prod-smoke: ## Check the production gateway, API and site
 prod-config-check: ## Check the production Compose configuration
 	@ILLARIN_ENV_FILE="$(PROD_ENV)" ./ops/compose.sh config --quiet
 
-.PHONY: prod-make-admin
-prod-make-admin: ## Make an existing production account an admin; set HANDLE
+.PHONY: prod-make-owner
+prod-make-owner:
 	@test -n "$$HANDLE" || { echo "Set HANDLE to your existing account handle."; exit 1; }
-	@ILLARIN_ENV_FILE="$(PROD_ENV)" ./ops/compose.sh exec -T api /app/make-admin -handle "$$HANDLE"
+	@ILLARIN_ENV_FILE="$(PROD_ENV)" ./ops/compose.sh exec -T api /app/make-owner -handle "$$HANDLE"
 
 .PHONY: prod-backup prod-backup-init prod-backup-check
 prod-backup: ## Run an off-box backup when backups are enabled

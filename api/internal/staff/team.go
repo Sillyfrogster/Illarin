@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
 	"github.com/Sillyfrogster/Illarin/api/internal/alert"
@@ -13,22 +14,24 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var (
-	ErrNotModerator = errors.New("account is not a moderator")
-	ErrCannotJoin   = errors.New("the account has no verified email, or is suspended or closing")
+	ErrWrongRole  = errors.New("the account's role does not allow this change")
+	ErrOwner      = errors.New("the owner's role cannot change here")
+	ErrCannotJoin = errors.New("the account has no verified email, or is suspended or closing")
 )
 
 func (s *Service) Team(ctx context.Context) ([]Member, error) {
 	rows, err := s.pool.Query(ctx, `
-		select person.username, coalesce(profile.display_name, ''), avatar.id, person.role,
+		select person.username, coalesce(profile.display_name, ''), avatar.id, person.role, person.is_owner,
 		       person.two_step_since is not null, person.staff_since
 		  from users person
 		  left join public_profiles profile on profile.user_id = person.id
 		  left join profile_media avatar on avatar.id = profile.avatar_media_id and avatar.blob_id is not null
 		 where person.role in ('admin', 'moderator')
-		 order by person.role, person.username
+		 order by person.is_owner desc, person.role, person.username
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("list the team: %w", err)
@@ -36,7 +39,7 @@ func (s *Service) Team(ctx context.Context) ([]Member, error) {
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Member, error) {
 		var one Member
 		var avatar *uuid.UUID
-		if err := row.Scan(&one.Handle, &one.DisplayName, &avatar, &one.Role, &one.TwoStep, &one.Since); err != nil {
+		if err := row.Scan(&one.Handle, &one.DisplayName, &avatar, &one.Role, &one.Owner, &one.TwoStep, &one.Since); err != nil {
 			return Member{}, fmt.Errorf("read a team member: %w", err)
 		}
 		if avatar != nil {
@@ -46,47 +49,100 @@ func (s *Service) Team(ctx context.Context) ([]Member, error) {
 	})
 }
 
-func (s *Service) AddModerator(ctx context.Context, admin api.Account, handle string) (uuid.UUID, error) {
-	done := deed{actor: admin.ID, action: ActionAddModerator}
-	return s.changeAccount(ctx, handle, done, func(tx pgx.Tx, subject uuid.UUID, _ bool) error {
-		made, err := tx.Exec(ctx, `
-			update users set role = 'moderator', staff_since = now()
-			 where id = $1 and email_verified_at is not null and closing_since is null
-			   and not exists (select from active_locks where user_id = $1)
-		`, subject)
-		if err != nil {
-			return fmt.Errorf("add a moderator: %w", err)
-		}
-		if made.RowsAffected() == 0 {
-			return ErrCannotJoin
-		}
-		return nil
-	})
+type roleChange struct {
+	action  Action
+	from    []api.Role
+	to      api.Role
+	may     func(c *gin.Context, action string) (api.Account, bool)
+	trying  string
+	refusal string
 }
 
-func (s *Service) RemoveModerator(ctx context.Context, admin api.Account, handle string) (uuid.UUID, error) {
+var (
+	addModerator = roleChange{
+		ActionAddModerator, []api.Role{api.RoleUser}, api.RoleModerator,
+		api.Admin, "add a moderator", "They're already on the team.",
+	}
+	removeModerator = roleChange{
+		ActionRemoveModerator, []api.Role{api.RoleModerator}, api.RoleUser,
+		api.Admin, "remove a moderator", "They aren't a moderator.",
+	}
+	addAdmin = roleChange{
+		ActionAddAdmin, []api.Role{api.RoleUser, api.RoleModerator}, api.RoleAdmin,
+		api.Owner, "add an admin", "They're already an admin.",
+	}
+	removeAdmin = roleChange{
+		ActionRemoveAdmin, []api.Role{api.RoleAdmin}, api.RoleUser,
+		api.Owner, "remove an admin", "They aren't an admin.",
+	}
+)
+
+const mayJoin = `email_verified_at is not null and closing_since is null
+	and not exists (select from active_locks where user_id = users.id)`
+
+func (s *Service) changeRole(ctx context.Context, actor api.Account, handle string, change roleChange) (uuid.UUID, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("begin removing a moderator: %w", err)
+		return uuid.Nil, fmt.Errorf("begin changing a role: %w", err)
 	}
 	defer tx.Rollback(ctx)
-	var subject uuid.UUID
-	err = tx.QueryRow(ctx, `
-		update users set role = 'user', staff_since = null where username = $1 and role = 'moderator' returning id
-	`, handle).Scan(&subject)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, ErrNotModerator
-	}
+	subject, err := lockAccountByHandle(ctx, tx, handle)
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("remove a moderator: %w", err)
+		return uuid.Nil, err
 	}
-	if err := record(ctx, tx, deed{actor: admin.ID, action: ActionRemoveModerator, caseSubject: caseSubject{account: &subject}}); err != nil {
+	var role api.Role
+	var owner, joins bool
+	if err := tx.QueryRow(ctx, `select role, is_owner, `+mayJoin+` from users where id = $1`, subject).Scan(&role, &owner, &joins); err != nil {
+		return uuid.Nil, fmt.Errorf("read a role: %w", err)
+	}
+	switch {
+	case !slices.Contains(change.from, role):
+		return uuid.Nil, ErrWrongRole
+	case owner:
+		return uuid.Nil, ErrOwner
+	case change.to != api.RoleUser && !joins:
+		return uuid.Nil, ErrCannotJoin
+	}
+	if _, err := tx.Exec(ctx, `
+		update users set role = $2, staff_since = case when $2 <> 'user' then coalesce(staff_since, now()) end where id = $1
+	`, subject, change.to); err != nil {
+		return uuid.Nil, fmt.Errorf("change a role: %w", err)
+	}
+	if err := record(ctx, tx, deed{actor: actor.ID, action: change.action, caseSubject: caseSubject{account: &subject}}); err != nil {
 		return uuid.Nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return uuid.Nil, fmt.Errorf("commit removing a moderator: %w", err)
+		return uuid.Nil, fmt.Errorf("commit changing a role: %w", err)
 	}
 	return subject, nil
+}
+
+// the previous owner stays an admin
+func SetOwner(ctx context.Context, pool *pgxpool.Pool, handle string) error {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin setting the owner: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `update users set is_owner = false where is_owner and username <> $1`, handle); err != nil {
+		return fmt.Errorf("unset the owner before: %w", err)
+	}
+	subject, err := lockAccountByHandle(ctx, tx, handle)
+	if err != nil {
+		return err
+	}
+	made, err := tx.Exec(ctx, `
+		update users set role = 'admin', is_owner = true, staff_since = coalesce(staff_since, now()) where id = $1 and `+mayJoin, subject)
+	if err != nil {
+		return fmt.Errorf("set the owner: %w", err)
+	}
+	if made.RowsAffected() == 0 {
+		return ErrCannotJoin
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit setting the owner: %w", err)
+	}
+	return nil
 }
 
 func (s *Service) SetAlerts(ctx context.Context, admin api.Account, reason string, set func(tx pgx.Tx) error) error {
@@ -128,37 +184,25 @@ func (h *Handlers) GetTeam(c *gin.Context) {
 	c.JSON(http.StatusOK, team)
 }
 
-func (h *Handlers) AddModerator(c *gin.Context) {
-	admin, ok := api.Admin(c, "add a moderator")
-	if !ok {
-		return
-	}
-	subject, err := h.staff.AddModerator(c.Request.Context(), admin, c.Param("handle"))
-	switch {
-	case errors.Is(err, ErrStaffTarget):
-		api.Refuse(c, http.StatusConflict, "They're already on the team.")
-	case errors.Is(err, ErrCannotJoin):
-		api.Refuse(c, http.StatusConflict, "They need a verified email, and an account that isn't suspended or being deleted.")
-	case refuseAccountChange(c, err):
-	default:
-		h.accounts.TellModerator(c.Request.Context(), subject, true)
-		c.Status(http.StatusNoContent)
-	}
-}
-
-func (h *Handlers) RemoveModerator(c *gin.Context) {
-	admin, ok := api.Admin(c, "remove a moderator")
-	if !ok {
-		return
-	}
-	subject, err := h.staff.RemoveModerator(c.Request.Context(), admin, c.Param("handle"))
-	switch {
-	case errors.Is(err, ErrNotModerator):
-		api.Refuse(c, http.StatusConflict, "They aren't a moderator.")
-	case refuseAccountChange(c, err):
-	default:
-		h.accounts.TellModerator(c.Request.Context(), subject, false)
-		c.Status(http.StatusNoContent)
+func (h *Handlers) changeRole(change roleChange) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		actor, ok := change.may(c, change.trying)
+		if !ok {
+			return
+		}
+		subject, err := h.staff.changeRole(c.Request.Context(), actor, c.Param("handle"), change)
+		switch {
+		case errors.Is(err, ErrWrongRole):
+			api.Refuse(c, http.StatusConflict, change.refusal)
+		case errors.Is(err, ErrOwner):
+			api.Refuse(c, http.StatusConflict, "The owner can't be removed here.")
+		case errors.Is(err, ErrCannotJoin):
+			api.Refuse(c, http.StatusConflict, "They need a verified email, and an account that isn't suspended or being deleted.")
+		case refuseAccountChange(c, err):
+		default:
+			h.accounts.TellRole(c.Request.Context(), subject, change.to)
+			c.Status(http.StatusNoContent)
+		}
 	}
 }
 

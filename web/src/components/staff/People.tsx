@@ -77,6 +77,7 @@ function standing(one: Person): { label: string; tone: Tone } {
       tone: "amber",
     };
   if (one.restricted) return { label: "Restricted", tone: "amber" };
+  if (one.owner) return { label: "Owner", tone: "violet" };
   if (one.role === "admin") return { label: "Admin", tone: "violet" };
   if (one.role === "moderator") return { label: "Moderator", tone: "violet" };
   return { label: "Active", tone: "grey" };

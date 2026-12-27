@@ -1,6 +1,7 @@
 package staff_test
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -33,6 +34,52 @@ func TestOnlyAdminChoosesModerators(t *testing.T) {
 	}
 	stack.act(t, stack.admin, http.MethodDelete, other, "", http.StatusNoContent)
 	stack.get(t, helper, "/v1/staff/cases", http.StatusForbidden)
+}
+
+func TestOwnerChoosesAdmins(t *testing.T) {
+	t.Parallel()
+	stack := newRestrictedStack(t)
+	helper := stack.moderator(t)
+	if err := staff.SetOwner(t.Context(), stack.pool, "site.admin"); err != nil {
+		t.Fatal(err)
+	}
+	const other, itself = "/v1/staff/people/site.helper/admin", "/v1/staff/people/site.admin/admin"
+
+	stack.act(t, stack.admin, http.MethodPut, other, "", http.StatusNoContent)
+	stack.act(t, helper, http.MethodPut, "/v1/staff/people/"+ownerHandle+"/admin", "", http.StatusForbidden)
+	stack.act(t, helper, http.MethodDelete, itself, "", http.StatusForbidden)
+	stack.act(t, helper, http.MethodDelete, "/v1/staff/people/site.admin/moderator", "", http.StatusConflict)
+	stack.act(t, stack.admin, http.MethodDelete, itself, "", http.StatusConflict)
+
+	stack.act(t, stack.admin, http.MethodDelete, other, "", http.StatusNoContent)
+	stack.get(t, helper, "/v1/staff/cases", http.StatusForbidden)
+	past := apitest.DecodeResponse[staff.Record](t, stack.get(t, stack.admin, "/v1/staff/record", http.StatusOK)).Entries
+	if len(past) != 2 || past[0].Action != staff.ActionRemoveAdmin || past[0].Handle != "site.helper" || past[0].By != "site.admin" {
+		t.Errorf("record = %+v", past)
+	}
+}
+
+func TestSetOwnerKeepsOne(t *testing.T) {
+	t.Parallel()
+	stack := newRestrictedStack(t)
+	apitest.SignUp(t, stack.router, "new@example.com", "un.verified")
+	for _, one := range []struct {
+		handle, owner string
+		err           error
+	}{
+		{"site.admin", "site.admin", nil},
+		{"un.verified", "site.admin", staff.ErrCannotJoin},
+		{"nobody.here", "site.admin", staff.ErrProfileNotFound},
+		{ownerHandle, ownerHandle, nil},
+	} {
+		if err := staff.SetOwner(t.Context(), stack.pool, one.handle); !errors.Is(err, one.err) {
+			t.Fatalf("SetOwner(%s) = %v, want %v", one.handle, err, one.err)
+		}
+		var owner string
+		if err := stack.pool.QueryRow(t.Context(), `select username from users where is_owner`).Scan(&owner); err != nil || owner != one.owner {
+			t.Errorf("after %s the owner is %q, want %q: %v", one.handle, owner, one.owner, err)
+		}
+	}
 }
 
 type discordChannel struct{ posts []string }

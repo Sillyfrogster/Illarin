@@ -128,7 +128,7 @@ func (h *Handlers) CloseAccount(c *gin.Context) {
 	case errors.Is(err, ErrCurrentPassword):
 		api.RefuseField(c, http.StatusForbidden, "current", "That isn't your password.")
 	case errors.Is(err, ErrStaffAccount):
-		api.Refuse(c, http.StatusConflict, "Staff accounts can't be deleted. Ask an admin to remove your role first.")
+		api.Refuse(c, http.StatusConflict, "Staff accounts can't be deleted. Ask for your role to be removed first.")
 	default:
 		api.Fail(c, err, "Your account wasn't deleted. Try again.")
 	}
@@ -184,7 +184,7 @@ func (h *Handlers) AnswerAge(c *gin.Context) {
 	case err == nil:
 		c.Status(http.StatusNoContent)
 	case errors.Is(err, ErrStaffAccount):
-		api.Refuse(c, http.StatusConflict, "Staff accounts can't be deleted. Ask an admin to remove your role first.")
+		api.Refuse(c, http.StatusConflict, "Staff accounts can't be deleted. Ask for your role to be removed first.")
 	case errors.Is(err, ErrAdult):
 		api.Refuse(c, http.StatusConflict, "You already said you're 18 or older. You can delete your account in Settings.")
 	default:

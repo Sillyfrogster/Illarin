@@ -231,7 +231,7 @@ func (s *Service) Current(ctx context.Context, token string) (*api.Account, erro
 		ID: row.ID, Handle: row.Username, Email: row.Email, Verified: row.EmailVerifiedAt,
 		HasPassword: row.HasPassword, DiscordLinked: row.DiscordLinked, Role: api.Role(row.Role),
 	})
-	account.TwoStep, account.Adult = row.TwoStep, row.Adult
+	account.Owner, account.TwoStep, account.Adult = row.IsOwner, row.TwoStep, row.Adult
 	if row.ClosingSince.Valid {
 		closes := row.ClosingSince.Time.Add(closingPeriod)
 		account.ClosesAt = &closes

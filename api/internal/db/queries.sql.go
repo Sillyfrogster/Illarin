@@ -3961,7 +3961,7 @@ func (q *Queries) UserByOAuthIdentity(ctx context.Context, arg UserByOAuthIdenti
 
 const userBySessionHash = `-- name: UserBySessionHash :one
 select u.id, u.username, u.email, u.email_verified_at,
-       u.role, u.closing_since,
+       u.role, u.is_owner, u.closing_since,
        case when u.password_hash is null then false else true end as has_password,
        case when u.two_step_since is null then false else true end as two_step,
        case when u.adult_since is null then false else true end as adult,
@@ -3983,6 +3983,7 @@ type UserBySessionHashRow struct {
 	Email           pgtype.Text
 	EmailVerifiedAt pgtype.Timestamptz
 	Role            string
+	IsOwner         bool
 	ClosingSince    pgtype.Timestamptz
 	HasPassword     bool
 	TwoStep         bool
@@ -4003,6 +4004,7 @@ func (q *Queries) UserBySessionHash(ctx context.Context, tokenHash []byte) (User
 		&i.Email,
 		&i.EmailVerifiedAt,
 		&i.Role,
+		&i.IsOwner,
 		&i.ClosingSince,
 		&i.HasPassword,
 		&i.TwoStep,

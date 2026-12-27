@@ -37,7 +37,7 @@ var peopleOrders = map[string]string{
 }
 
 const personColumns = `
-	select person.id, person.username, coalesce(profile.display_name, ''), avatar.id, person.role, person.created_at,
+	select person.id, person.username, coalesce(profile.display_name, ''), avatar.id, person.role, person.is_owner, person.created_at,
 	       person.two_step_since is not null, person.email, person.closing_since,
 	       restricted.reason, restricted.restricted_at, coalesce(restrictor.username, ''),
 	       held.closed, held.reason, held.locked_at, coalesce(locker.username, ''), held.until,
@@ -64,7 +64,7 @@ func scanPerson(row pgx.CollectableRow, admin bool) (Person, error) {
 	var lockReason *string
 	var lockedAt *time.Time
 	var held LockDetails
-	if err := row.Scan(&person.ID, &person.Handle, &person.DisplayName, &avatar, &person.Role, &person.JoinedAt,
+	if err := row.Scan(&person.ID, &person.Handle, &person.DisplayName, &avatar, &person.Role, &person.Owner, &person.JoinedAt,
 		&person.TwoStep, &email, &closing, &reason, &restrictedAt, &restrictedBy,
 		&closed, &lockReason, &lockedAt, &held.By, &held.Until, &person.Works, &person.Reports, &person.Limits); err != nil {
 		return Person{}, err

@@ -21,6 +21,7 @@ type AuthContextValue = {
   identity: OwnIdentity;
   closesAt?: string;
   lock?: AccountLock;
+  owner: boolean;
   twoStep: boolean;
   asksAge: boolean;
   refresh: () => Promise<void>;
@@ -50,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [identity, setIdentity] = useState<OwnIdentity>(NO_IDENTITY);
   const [closesAt, setClosesAt] = useState<string>();
   const [lock, setLock] = useState<AccountLock>();
+  const [owner, setOwner] = useState(false);
   const [twoStep, setTwoStep] = useState(false);
   const [asksAge, setAsksAge] = useState(false);
 
@@ -59,6 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIdentity(NO_IDENTITY);
     setClosesAt(undefined);
     setLock(undefined);
+    setOwner(false);
     setTwoStep(false);
     setAsksAge(false);
   }, []);
@@ -82,6 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       setClosesAt(state.closesAt);
       setLock(state.lock);
+      setOwner(state.owner);
       setTwoStep(state.twoStep);
       setAsksAge(state.user !== null && state.adult === false);
     } catch {
@@ -117,6 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       closesAt,
       identity,
       lock,
+      owner,
       refresh,
       setAccount,
       signOut,
@@ -129,6 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       closesAt,
       identity,
       lock,
+      owner,
       refresh,
       signOut,
       twoStep,

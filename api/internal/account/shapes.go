@@ -125,6 +125,7 @@ type RenameHandleRequest struct {
 
 type SessionState struct {
 	User        *Account     `json:"user" tstype:"Account | null,required"`
+	Owner       bool         `json:"owner"`
 	TwoStep     bool         `json:"twoStep"`
 	Adult       bool         `json:"adult"`
 	Writer      bool         `json:"writer"`

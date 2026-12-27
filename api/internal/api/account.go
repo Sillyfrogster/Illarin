@@ -15,6 +15,7 @@ type Account struct {
 	DiscordLinked bool
 	HasPassword   bool
 	Role          Role
+	Owner         bool
 	TwoStep       bool
 	Adult         bool
 	ClosesAt      *time.Time
