@@ -70,7 +70,7 @@ You can link an app to your account and choose what it’s allowed to do. You ca
 
 ## Paying for Illarin
 
-Everything on Illarin is free. You can support it for $3 a month, paid by the month or by the year, and the [support page](/support) shows what that gets you. Payment goes through Patreon, whose own terms cover it. We never see your card.
+Everything on Illarin is free. You can support it for $3 a month. Payment goes through Patreon, whose own terms cover it. We never see your card.
 
 You can stop at any time. What you get lasts until the end of the time you paid for, you keep your butterfly, and nothing you uploaded is removed.
 
