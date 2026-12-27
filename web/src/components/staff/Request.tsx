@@ -179,7 +179,7 @@ export function Request({
 
           {one.places.length > 1 ? (
             <Block title={open ? "What should come down" : "Where it is"}>
-              <ul className="m-0 grid list-none gap-2 p-0">
+              <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0">
                 {one.places.map((place) => (
                   <li key={place.link}>
                     <Where
@@ -381,7 +381,7 @@ function Counts({ one, open }: { one: StaffRequest; open: boolean }) {
   if (!known.length) return null;
   return (
     <Block title="Upheld claims">
-      <ul className="m-0 grid list-none gap-2 p-0">
+      <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0">
         {known.map(([creator, claims]) => {
           const last = claims >= CLAIMS_ALLOWED - (open ? 1 : 0);
           return (

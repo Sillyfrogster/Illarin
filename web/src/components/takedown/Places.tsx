@@ -11,7 +11,7 @@ import {
 import { TypeMark } from "@/components/browse/TypeMark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { findPlace, UNSENT } from "@/lib/takedown-send";
+import { findPlace } from "@/lib/takedown-send";
 import { MOST_PLACES, type Place, placeName } from "@/lib/takedowns";
 import { TYPE_LABELS } from "@/lib/work-types";
 
@@ -97,7 +97,7 @@ export function Places({
         )
         .slice(0, MOST_PLACES),
       found.includes(undefined)
-        ? UNSENT
+        ? "That link couldn’t be checked. Try again."
         : kept.length
           ? "That isn’t a link to Illarin, and we can only take down what’s on Illarin."
           : undefined,
@@ -118,12 +118,12 @@ export function Places({
   }
 
   return (
-    <div className="grid gap-2">
+    <div className="grid grid-cols-1 gap-2">
       <label className="text-ui font-medium text-ink" htmlFor={id}>
         {label}
       </label>
       {places.length ? (
-        <ul className="m-0 grid list-none gap-2 p-0">
+        <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0">
           {places.map((place) => (
             <li key={place.link}>
               <PlaceRow

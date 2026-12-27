@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { CONTACT_EMAIL } from "@/lib/contact";
-import { sendRequestChange, UNSENT } from "@/lib/takedown-send";
+import { sendRequestChange } from "@/lib/takedown-send";
 import {
   dueAt,
   type Place,
@@ -20,7 +20,7 @@ import {
 import { PlaceRow } from "./Places";
 import { When } from "./when";
 
-type Act = (change: RequestChange) => Promise<boolean>;
+type Act = (change: RequestChange) => Promise<string | undefined>;
 
 const RESULTS: Record<Place["state"], string> = {
   back: "Back on Illarin",
@@ -41,9 +41,9 @@ export function RequestPage({
 }) {
   const router = useRouter();
   const act: Act = async (change) => {
-    const done = await sendRequestChange(request.number, secret, change);
-    if (done) router.refresh();
-    return done;
+    const { error } = await sendRequestChange(request.number, secret, change);
+    if (!error) router.refresh();
+    return error;
   };
   const { about, asked, places, sender, settled, withdrawnAt } = request;
   const disputed = places.filter((one) => one.dispute);
@@ -68,7 +68,7 @@ export function RequestPage({
         <h2 className="mb-3 text-ui font-medium text-ink" id="request-places">
           Where it is
         </h2>
-        <ul className="m-0 grid list-none gap-2 p-0">
+        <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0">
           {places.map((place) => (
             <li key={place.link}>
               <PlaceRow
@@ -134,9 +134,13 @@ function headline({
     places.some((one) => states.includes(one.state));
   if (has("disputed")) return "Its creator disputes your claim";
   if (has("court")) return "We’re reading what you sent";
+  if (has("back"))
+    return has("down", "final")
+      ? "Some of it is back on Illarin"
+      : "It’s back on Illarin";
   if (has("down", "final"))
     return has("up") ? "We took some of it down" : "We took it down";
-  return has("back") ? "It’s back on Illarin" : "We didn’t take it down";
+  return "We didn’t take it down";
 }
 
 function Next({ request }: { request: TakedownRequest }) {
@@ -155,6 +159,13 @@ function Next({ request }: { request: TakedownRequest }) {
   if (states.has("court"))
     return "It stays down while we do. We’ll write to you when we’re done.";
   if (states.has("disputed")) return null;
+  if (
+    states.has("back") &&
+    !places.some(({ dispute, state }) => dispute && state === "back")
+  )
+    return request.about === "picture"
+      ? "Its creator took the picture out, and staff put the rest back."
+      : "Its creator changed it, and staff put it back.";
   if (states.has("back"))
     return "Its creator disputed your claim, and nobody showed us a court case within 14 days.";
   if (settled.note) return settled.note;
@@ -181,17 +192,17 @@ function Box({ children }: { children: ReactNode }) {
 
 function useSending(act: Act) {
   const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string>();
   async function send(change: RequestChange) {
     setSending(true);
-    setFailed(false);
-    const done = await act(change);
+    setFailed(undefined);
+    const error = await act(change);
     setSending(false);
-    setFailed(!done);
+    setFailed(error);
   }
   const trouble = failed ? (
     <p className="text-ui text-stop" role="alert">
-      {UNSENT}
+      {failed}
     </p>
   ) : null;
   return { send, sending, trouble };

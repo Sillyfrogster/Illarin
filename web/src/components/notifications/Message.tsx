@@ -163,10 +163,19 @@ function said(entry: Notification, count: number): Said {
       };
     case "work_taken_down":
       return {
-        detail: entry.reason,
+        detail: entry.claimant
+          ? "Open it to dispute the claim, or to change what they claim."
+          : entry.reason,
         href: page,
         icon: LockKeyhole,
-        says: <>Illarin staff took down {work}</>,
+        says: entry.claimant ? (
+          <>
+            {work} was taken down because <Name>{entry.claimant}</Name> claims
+            it’s theirs
+          </>
+        ) : (
+          <>Illarin staff took down {work}</>
+        ),
         tone: STOP,
       };
     case "work_kept_down":
@@ -174,15 +183,28 @@ function said(entry: Notification, count: number): Said {
         detail: entry.reason,
         href: page,
         icon: LockKeyhole,
-        says: <>Illarin staff looked again, and {work} stays down</>,
+        says: entry.claimant ? (
+          <>
+            {work} stays down, because <Name>{entry.claimant}</Name> went to
+            court
+          </>
+        ) : (
+          <>Illarin staff looked again, and {work} stays down</>
+        ),
         tone: STOP,
       };
     case "work_restored":
       return {
-        detail: "Visitors can see it again.",
+        detail: entry.claimant
+          ? `${entry.claimant} didn’t show us a court case within 14 days.`
+          : "Visitors can see it again.",
         href: page,
         icon: RotateCcw,
-        says: <>Illarin staff restored {work}</>,
+        says: entry.claimant ? (
+          <>{work} is back on Illarin</>
+        ) : (
+          <>Illarin staff restored {work}</>
+        ),
         tone: GOOD,
       };
     case "work_erased":

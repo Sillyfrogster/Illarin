@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { RequestPage } from "@/components/takedown/RequestPage";
-import { readRequest } from "@/lib/takedown-store";
+import { readRequest } from "@/lib/takedown-read";
 
 export async function generateMetadata({
   params,
@@ -18,7 +18,7 @@ export default async function TakedownRequestPage({
   const { key } = await searchParams;
   const request =
     typeof key === "string"
-      ? await readRequest(Number((await params).number), key)
+      ? await readRequest((await params).number, key)
       : undefined;
   if (!request || typeof key !== "string") notFound();
   return (

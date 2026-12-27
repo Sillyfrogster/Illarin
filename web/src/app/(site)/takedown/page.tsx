@@ -1,6 +1,6 @@
 import { TakedownForm } from "@/components/takedown/TakedownForm";
 import { pageMetadata } from "@/lib/site-metadata";
-import { placeAt } from "@/lib/takedown-store";
+import { readPlace } from "@/lib/takedown-read";
 import { isWorkId } from "@/lib/work-url";
 
 export const metadata = pageMetadata(
@@ -14,7 +14,7 @@ export default async function TakedownPage({
   const { about, work } = await searchParams;
   const place =
     typeof work === "string" && isWorkId(work)
-      ? await placeAt(`illarin.com/a/${work}`)
+      ? await readPlace(`illarin.com/a/${work}`)
       : undefined;
   return (
     <TakedownForm

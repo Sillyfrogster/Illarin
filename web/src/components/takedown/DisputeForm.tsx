@@ -8,13 +8,8 @@ import { Shell } from "@/components/layout/Shell";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
-import { sendDispute, UNSENT } from "@/lib/takedown-send";
-import {
-  type Claim,
-  type Place,
-  type PlaceWork,
-  sameName,
-} from "@/lib/takedowns";
+import { sendDispute } from "@/lib/takedown-send";
+import { type Claim, type PlaceWork, sameName } from "@/lib/takedowns";
 import { workHref } from "@/lib/work-url";
 import { ClaimWords } from "./ClaimWords";
 import { PlaceRow } from "./Places";
@@ -27,11 +22,9 @@ type Troubles = Partial<
 
 export function DisputeForm({
   claim,
-  place,
   work,
 }: {
   claim: Claim;
-  place: Place;
   work: PlaceWork;
 }) {
   const router = useRouter();
@@ -43,7 +36,7 @@ export function DisputeForm({
   const [mistake, setMistake] = useState(false);
   const [court, setCourt] = useState(false);
   const [troubles, setTroubles] = useState<Troubles>({});
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string>();
   const [sending, setSending] = useState(false);
   const clear = (field: keyof Troubles) =>
     setTroubles((now) => ({ ...now, [field]: undefined }));
@@ -65,7 +58,7 @@ export function DisputeForm({
           : {}),
     };
     setTroubles(found);
-    setFailed(false);
+    setFailed(undefined);
     if (Object.keys(found).length) {
       requestAnimationFrame(() =>
         form.current
@@ -75,19 +68,22 @@ export function DisputeForm({
       return;
     }
     setSending(true);
-    const done = await sendDispute({
-      address: address.trim(),
-      name: name.trim(),
-      phone: phone.trim(),
-      work: work.id,
+    const { error } = await sendDispute(work.id, {
+      address,
+      court,
+      mistake,
+      name,
+      phone,
+      request: claim.request,
+      signed,
     });
-    if (done) {
+    if (!error) {
       router.push(workHref(work.id, work.name));
       router.refresh();
       return;
     }
     setSending(false);
-    setFailed(true);
+    setFailed(error);
   }
 
   return (
@@ -95,8 +91,11 @@ export function DisputeForm({
       <h1 className="text-title font-semibold tracking-[-0.03em] text-balance text-ink">
         Dispute the claim on {work.name}
       </h1>
-      <div className="mt-6 grid gap-4">
-        <PlaceRow bare={false} place={place} />
+      <div className="mt-6 grid grid-cols-1 gap-4">
+        <PlaceRow
+          bare={false}
+          place={{ link: workHref(work.id, work.name), state: "down", work }}
+        />
         <ClaimWords claim={claim} type={work.type} />
       </div>
 
@@ -202,7 +201,7 @@ export function DisputeForm({
         </section>
         {failed ? (
           <p className="text-ui text-stop" role="alert">
-            {UNSENT}
+            {failed}
           </p>
         ) : null}
         <div className="grid gap-2.5 sm:grid-cols-[1fr_auto]">

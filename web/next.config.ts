@@ -8,6 +8,7 @@ const uploadBodyCeiling = "52mb";
 // these addresses carry account and connection secrets
 const privateRequestPaths = [
   /^\/(?:connect|link)(?:\?|$)/,
+  /^\/takedown\/\d+/,
   /^\/(?:verify-email|reset-password)(?:\/|\?|$)/,
   /^\/(?:api\/)?v1\/auth\/discord\/callback(?:\/|\?|$)/,
   /^\/api\/v1\/connect\/requests\/[^/]+/,

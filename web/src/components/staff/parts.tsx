@@ -544,6 +544,12 @@ const SAYS: { [action in RecordEntry["action"]]: [string, string?] } = {
   take_down: ["took down"],
   turn_off_two_step: ["turned off two-step sign-in for"],
   unmark_adult: ["removed the adult mark from"],
+  accept_court_case: ["kept", "down for a court case"],
+  ask_sender: ["asked for more about the request to take down"],
+  pass_request: ["passed the request to take down", "to the admins"],
+  refuse_court_case: ["found no court case about"],
+  refuse_request: ["refused to take down"],
+  settle_request: ["settled the request to take down"],
 };
 
 function howLong({ at, until }: RecordEntry): string {

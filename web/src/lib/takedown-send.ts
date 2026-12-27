@@ -1,69 +1,79 @@
-import { markBrowserMutation } from "./api/browser-mutation";
+import { ask } from "./api/request";
 import type {
-  NewRequest,
-  Place,
-  RequestChange,
-  StaffChange,
-  StaffRequest,
+  DisputeForm,
+  FoundPlace,
+  RequestForm,
+  SentRequest,
+  StaffRequests,
+} from "./api/shapes";
+import {
+  type RequestChange,
+  type StaffChange,
+  type TakedownRequest,
+  withOthers,
 } from "./takedowns";
 
-export const UNSENT = "That didn’t send. Check your connection and try again.";
+export const REQUEST_KEY_HEADER = "X-Takedown-Key";
 
-async function call<T>(
-  method: string,
-  path: string,
-  body?: unknown,
-): Promise<{ status: number; value?: T }> {
-  const headers = new Headers();
-  markBrowserMutation(method, headers);
-  try {
-    const answer = await fetch(`/takedowns${path}`, {
-      body: body === undefined ? undefined : JSON.stringify(body),
-      headers,
-      keepalive: method === "PUT",
-      method,
-    });
-    return {
-      status: answer.status,
-      value: answer.ok ? await answer.json() : undefined,
-    };
-  } catch {
-    return { status: 0 };
-  }
-}
-
-export async function findPlace(
-  link: string,
-): Promise<Place | null | undefined> {
-  const { value } = await call<{ place?: Place }>(
-    "GET",
-    `?link=${encodeURIComponent(link)}`,
-  );
+export async function findPlace(link: string) {
+  const { value } = await ask<FoundPlace>("GET", "/takedowns/place", {
+    query: { link },
+  });
   return value ? (value.place ?? null) : undefined;
 }
 
-export const sendTakedownRequest = (request: NewRequest) =>
-  call<{ key: string; number: number }>("POST", "", request);
+export const sendTakedownRequest = (body: RequestForm) =>
+  ask<SentRequest>("POST", "/takedowns", { body });
 
-export const sendRequestChange = async (
-  number: number,
+export function sendRequestChange(
+  number: TakedownRequest["number"],
   key: string,
   change: RequestChange,
-) => Boolean((await call("POST", `/${number}`, { change, key })).value);
-
-export const sendDispute = async (dispute: {
-  address: string;
-  name: string;
-  phone: string;
-  work: string;
-}) => Boolean((await call("POST", "/dispute", dispute)).value);
-
-export async function readStaffRequests(): Promise<StaffRequest[]> {
-  const { value } = await call<{ requests: StaffRequest[] }>("GET", "");
-  return value?.requests ?? [];
+) {
+  const headers = { [REQUEST_KEY_HEADER]: key };
+  const path = `/takedowns/${number}`;
+  if (change.act === "withdraw") return ask("DELETE", path, { headers });
+  const { act, ...body } = change;
+  return ask("POST", `${path}/${act === "add" ? "answer" : "court"}`, {
+    body,
+    headers,
+  });
 }
 
-export const sendStaffChange = async (number: number, change: StaffChange) =>
-  (await call("PUT", `/${number}`, change)).value
-    ? {}
-    : { error: "Someone may have decided it already. Look at it again." };
+export const sendDispute = (work: string, body: DisputeForm) =>
+  ask("POST", `/works/${work}/claim/dispute`, { body });
+
+export async function readStaffRequests() {
+  const { error, value } = await ask<StaffRequests>("GET", "/staff/requests");
+  if (!value) throw new Error(error);
+  return withOthers(value.requests);
+}
+
+const DECISIONS = {
+  again: "court",
+  ask: "asked",
+  down: "down",
+  keep: "court",
+  pass: "passed",
+  refuse: "refused",
+};
+
+function decisionOf(change: StaffChange) {
+  switch (change.act) {
+    case "down":
+      return { links: change.links };
+    case "refuse":
+      return { others: change.others, reason: change.note };
+    case "ask":
+    case "pass":
+      return { reason: change.note };
+    default:
+      return { found: change.act === "keep", link: change.link };
+  }
+}
+
+export const sendStaffChange = (number: number, change: StaffChange) =>
+  ask("PUT", `/staff/requests/${number}/${DECISIONS[change.act]}`, {
+    body: decisionOf(change),
+    keepalive: true,
+  });

@@ -11,16 +11,11 @@ import { CheckboxRow } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { RadioGroup } from "@/components/ui/radio-group";
+import type { RequestAbout as About } from "@/lib/api/shapes";
 import { cn, focusRing } from "@/lib/cn";
 import { CONTACT_EMAIL } from "@/lib/contact";
-import { sendTakedownRequest, UNSENT } from "@/lib/takedown-send";
-import {
-  type About,
-  HOURS_TO_ACT,
-  isEmail,
-  type Place,
-  sameName,
-} from "@/lib/takedowns";
+import { sendTakedownRequest } from "@/lib/takedown-send";
+import { HOURS_TO_ACT, isEmail, type Place, sameName } from "@/lib/takedowns";
 import { Places } from "./Places";
 import { Signature } from "./Signature";
 
@@ -116,7 +111,7 @@ export function TakedownForm({
   const [faith, setFaith] = useState(false);
   const [truth, setTruth] = useState(false);
   const [troubles, setTroubles] = useState<Troubles>({});
-  const [failed, setFailed] = useState<ReactNode>();
+  const [failed, setFailed] = useState<string>();
   const [sending, setSending] = useState(false);
 
   const clear = (field: keyof Troubles) =>
@@ -161,37 +156,27 @@ export function TakedownForm({
       return;
     }
     setSending(true);
-    const { status, value } = await sendTakedownRequest({
+    const { error, refusal, value } = await sendTakedownRequest({
       about,
-      forWhom: about === "picture" && other ? typed.forWhom.trim() : "",
+      address: typed.address,
+      email: typed.email.trim(),
+      faith,
+      forWhom: other ? typed.forWhom : "",
       links: places.map((one) => one.link),
-      sender: {
-        address: about === "copyright" ? typed.address.trim() : "",
-        email: typed.email.trim(),
-        name: typed.signed.trim(),
-        phone: about === "copyright" ? typed.phone.trim() : "",
-      },
-      what: typed.what.trim(),
-      whatLink: about === "copyright" ? typed.whatLink.trim() : "",
+      name: typed.name,
+      phone: typed.phone,
+      signed: typed.signed,
+      truth,
+      what: typed.what,
+      whatLink: typed.whatLink,
     });
     if (value) {
       router.push(`/takedown/${value.number}?key=${value.key}`);
       return;
     }
     setSending(false);
-    setFailed(
-      status === 429 ? (
-        <>
-          You’ve sent 10 requests today. Write to <Mail /> with the rest.
-        </>
-      ) : status === 503 ? (
-        <>
-          The form isn’t working. Write to <Mail /> instead.
-        </>
-      ) : (
-        UNSENT
-      ),
-    );
+    if (refusal?.field) setTroubles({ [refusal.field]: error });
+    else setFailed(error);
   }
 
   return (
@@ -245,7 +230,7 @@ export function TakedownForm({
 
       {about ? (
         <form
-          className="mt-9 grid animate-fade gap-6"
+          className="mt-9 grid animate-fade grid-cols-1 gap-6"
           key={about}
           noValidate
           onSubmit={submit}

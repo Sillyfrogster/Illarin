@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Bug,
   Copy,
+  Copyright,
   Drama,
   EyeOff,
   Flag,
@@ -62,7 +63,9 @@ const lookOf = (one: Row): Look =>
     ? lookOfRequest(one.request)
     : one.reason && !one.again
       ? LOOKS[one.reason]
-      : { icon: RotateCcw, label: "Asked to look again", tone: "blue" };
+      : !one.work
+        ? { icon: Copyright, label: "Three upheld claims", tone: "violet" }
+        : { icon: RotateCcw, label: "Asked to look again", tone: "blue" };
 
 export const OUTCOMES: Record<Outcome, string> = {
   cleared: "Nothing wrong",
