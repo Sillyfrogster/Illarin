@@ -19,7 +19,7 @@ import { ADULT, fromManyCreators, popular, sharp } from "./popular-works";
 import { profilePath, readProfileAddress } from "./profile-address";
 import { chosen } from "./profile-view";
 import { showSetup } from "./setup-view";
-import { setupHref, setupName } from "./setups";
+import { isAdult, setupHref, setupName } from "./setups";
 import { siteAddress } from "./site-address";
 import { TYPE_LABELS } from "./work-types";
 import { isWorkId, workHref } from "./work-url";
@@ -151,7 +151,7 @@ export async function setupLink(id: string): Promise<SharedLink | null> {
     picture: {
       about,
       art: works.flatMap((one) => (one.isNsfw ? [] : (one.cover?.url ?? []))),
-      facts: ["Setup"],
+      facts: ["Setup", ...(isAdult(setup) ? ["18+"] : [])],
       maker,
       name: setupName(setup.name),
     },

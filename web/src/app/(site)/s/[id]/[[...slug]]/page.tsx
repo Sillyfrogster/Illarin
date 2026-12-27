@@ -8,7 +8,7 @@ import { SetupFrame } from "@/components/setup/SetupFrame";
 import { fetchProfile } from "@/lib/api/query";
 import { pictureAt, sharedMetadata } from "@/lib/link-address";
 import { showSetup } from "@/lib/setup-view";
-import { setupHref, setupName } from "@/lib/setups";
+import { isAdult, setupHref, setupName } from "@/lib/setups";
 import { metadataFor } from "@/lib/site-metadata";
 
 const loadSetup = cache(async (id: string) =>
@@ -29,6 +29,7 @@ export async function generateMetadata({
       title: `${setupName(setup.name)} · Setup by ${setup.maker}`,
       url: setupHref(setup.id, setup.name),
     }),
+    ...(isAdult(setup) ? { other: { rating: "adult" } } : {}),
     ...(setup.place === "listed" ? {} : { robots: { index: false } }),
   }));
 }
