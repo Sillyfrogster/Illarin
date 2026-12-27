@@ -186,7 +186,7 @@ packages:
     preserve_comments: "none"
     frontmatter: |
       import type { WorkPart } from "./part";
-      import type { TakedownStep } from "./work";
+      import type { TakedownStep, WorkDetailType } from "./work";
     type_mappings:
       time.Time: "string"
       uuid.UUID: "string"
@@ -194,6 +194,7 @@ packages:
       page.TakedownStep: "TakedownStep"
     include_files:
       - "shapes.go"
+      - "request_shapes.go"
   - path: "github.com/Sillyfrogster/Illarin/api/internal/image"
     output_path: "../web/src/lib/api/shapes.ts"
     enum_style: "union"

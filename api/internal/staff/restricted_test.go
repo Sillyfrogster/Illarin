@@ -11,6 +11,7 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
+	"github.com/Sillyfrogster/Illarin/api/internal/staff"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -33,6 +34,7 @@ type restrictedStack struct {
 	pool    *pgxpool.Pool
 	outbox  *apitest.VerificationOutbox
 	works   *work.Service
+	staff   *staff.Service
 	admin   *http.Cookie
 	owner   *http.Cookie
 	ownerID uuid.UUID
@@ -55,6 +57,7 @@ func newRestrictedStack(t *testing.T) restrictedStack {
 	return restrictedStack{
 		router: router, pool: pool, outbox: outbox,
 		works:   handlers.Works,
+		staff:   handlers.Staff,
 		admin:   admin,
 		owner:   owner,
 		ownerID: accountID(t, pool, ownerHandle),

@@ -156,7 +156,7 @@ func (s *Service) Case(ctx context.Context, reader api.Account, id uuid.UUID) (C
 	}
 	found.Record = []RecordEntry{}
 	if subject != nil {
-		past, err := s.Record(ctx, RecordSearch{Account: subject})
+		past, err := s.Record(ctx, reader, RecordSearch{Account: subject})
 		if err != nil {
 			return CaseDetails{}, err
 		}

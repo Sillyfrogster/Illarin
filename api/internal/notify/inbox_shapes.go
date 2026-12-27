@@ -13,6 +13,7 @@ type Notification struct {
 	By         *NotificationPerson    `json:"by,omitempty"`
 	AppName    *string                `json:"appName,omitempty"`
 	AppSaid    *string                `json:"appSaid,omitempty"`
+	Claimant   *string                `json:"claimant,omitempty"`
 	Review     *string                `json:"review,omitempty"`
 	CreatedAt  time.Time              `json:"createdAt"`
 	Id         uuid.UUID              `json:"id"`

@@ -32,7 +32,7 @@ const (
 	PostPublished     Type = "post_published"
 )
 
-// Words is what a notification shows, kept as it read when the change happened.
+// text kept as it read when the change happened
 type Words struct {
 	WorkName       string     `json:"workName,omitempty"`
 	Reason         string     `json:"reason,omitempty"`
@@ -43,6 +43,9 @@ type Words struct {
 	AppName        string     `json:"appName,omitempty"`
 	AppSaid        string     `json:"appSaid,omitempty"`
 	ConnectedAppID *uuid.UUID `json:"connectedAppId,omitempty"`
+	Claimant       string     `json:"claimant,omitempty"`
+	Claims         int        `json:"claims,omitempty"`
+	Picture        bool       `json:"picture,omitempty"`
 }
 
 // without an account it goes to the followers of the work or its creator, or to everyone for a post

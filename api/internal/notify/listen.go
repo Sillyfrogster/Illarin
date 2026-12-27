@@ -60,7 +60,7 @@ func nameOf(ctx context.Context, tx pgx.Tx, work uuid.UUID) (string, error) {
 	return name, nil
 }
 
-// only decisions that cost a creator their work are emailed
+// emails only lost works and the end of a claim
 func (s *Service) email(ctx context.Context, event recorded) error {
 	if event.Account == nil {
 		return nil
@@ -70,6 +70,14 @@ func (s *Service) email(ctx context.Context, event recorded) error {
 		return fmt.Errorf("read the words of a notification to email: %w", err)
 	}
 	notice := account.Notice{Action: "Open Illarin", Path: "/"}
+	if event.Work != nil {
+		notice.Action, notice.Path = "Open "+words.WorkName, "/a/"+event.Work.String()
+	}
+	if words.Claimant != "" || words.Picture {
+		notice.Subject, notice.Line, notice.Note = requestWords(event.Type, words)
+		s.accounts.Tell(ctx, *event.Account, notice)
+		return nil
+	}
 	switch event.Type {
 	case WorkTakenDown:
 		notice.Subject = "Illarin staff took down " + words.WorkName
@@ -86,9 +94,29 @@ func (s *Service) email(ctx context.Context, event recorded) error {
 	if words.Reason != "" {
 		notice.Line += " They wrote: " + words.Reason
 	}
-	if event.Work != nil {
-		notice.Action, notice.Path = "Open "+words.WorkName, "/a/"+event.Work.String()
-	}
 	s.accounts.Tell(ctx, *event.Account, notice)
 	return nil
+}
+
+func requestWords(event Type, words Words) (subject, line, note string) {
+	switch {
+	case event == WorkRestored:
+		return words.WorkName + " is back", words.Claimant +
+			" didn't show us a court case in time. The claim doesn't count against your account anymore.", ""
+	case event == WorkKeptDown:
+		return words.WorkName + " stays down", words.Claimant +
+			" has gone to court over it. It stays down until that's decided.", ""
+	case words.Picture:
+		return words.WorkName + " was taken down", words.Reason + " You can take the picture out and ask staff to look again.", ""
+	}
+	switch words.Claims {
+	case 1:
+		note = "You have one upheld claim. An account with three is closed."
+	case 2:
+		note = "You have two upheld claims. An account with three is closed."
+	default:
+		note = "This is your third upheld claim, so an admin will close your account. A claim you dispute doesn't count once your work is back."
+	}
+	return words.WorkName + " was taken down", words.Claimant +
+		" says it uses their work. You can dispute the claim, or fix it and ask staff to look again.", note
 }

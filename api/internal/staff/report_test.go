@@ -84,7 +84,7 @@ func TestRollupDropsOldEvents(t *testing.T) {
 	`, workID); err != nil {
 		t.Fatalf("insert events: %v", err)
 	}
-	service := staff.NewService(apitest.WorksOver(t, pool, format.NewRegistry()))
+	service := staff.NewService(apitest.WorksOver(t, pool, format.NewRegistry()), nil, nil)
 	for range 2 {
 		if err := service.Rollup(ctx, today); err != nil {
 			t.Fatalf("roll up: %v", err)

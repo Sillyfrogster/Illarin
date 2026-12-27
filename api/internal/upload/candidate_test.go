@@ -49,7 +49,7 @@ func TestTakedownStopsNewFile(t *testing.T) {
 	if err := <-done; !errors.Is(err, work.ErrWorkFrozen) {
 		t.Fatalf("revoked acceptance = %v, want frozen", err)
 	}
-	if err := staff.NewService(svc.works).LiftTakedown(context.Background(), api.Account{ID: owner, Role: api.RoleAdmin}, id); err != nil {
+	if err := staff.NewService(svc.works, nil, nil).LiftTakedown(context.Background(), api.Account{ID: owner, Role: api.RoleAdmin}, id); err != nil {
 		t.Fatal(err)
 	}
 	_, err = svc.AcceptOriginalFile(context.Background(), OriginalFileInput{

@@ -59,7 +59,7 @@ func Register(r *gin.Engine, s apitest.Services, d api.Deadlines) error {
 	private.Register(routes, private.NewHandlers(private.NewService(s.Works.Pool())))
 	connect.Register(routes, connect.NewHandlers(s.Apps, s.Sends, downloads))
 	blog.Register(routes, posts)
-	staff.Register(routes, staff.NewHandlers(staff.NewService(s.Works), s.Accounts, s.Alerts))
+	staff.Register(routes, staff.NewHandlers(s.Staff, s.Accounts, s.Alerts, s.Limits))
 	failure.Register(routes, failure.NewHandlers(s.Failures, s.Limits))
 	health.Register(routes, s.Health)
 	return nil

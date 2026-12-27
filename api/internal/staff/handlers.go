@@ -10,6 +10,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
 	"github.com/Sillyfrogster/Illarin/api/internal/alert"
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
+	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/gin-gonic/gin"
 )
@@ -18,12 +19,13 @@ type Handlers struct {
 	staff    *Service
 	accounts *account.Service
 	alerts   *alert.Service
+	limits   *limit.Service
 	files    *storage.Cleanup
 }
 
-func NewHandlers(staff *Service, accounts *account.Service, alerts *alert.Service) *Handlers {
+func NewHandlers(staff *Service, accounts *account.Service, alerts *alert.Service, limits *limit.Service) *Handlers {
 	return &Handlers{
-		staff: staff, accounts: accounts, alerts: alerts,
+		staff: staff, accounts: accounts, alerts: alerts, limits: limits,
 		files: storage.NewCleanup(staff.pool, staff.works.Store()),
 	}
 }
@@ -63,6 +65,20 @@ func Register(routes api.Routes, h *Handlers) {
 	routes.Handle(http.MethodPost, "/v1/staff/alerts/:kind/:via/test", d.JSON, h.TestAlerts)
 	routes.Handle(http.MethodGet, "/v1/staff/record", d.JSON, h.GetRecord)
 	routes.Handle(http.MethodGet, "/v1/staff/report", d.JSON, h.GetReport)
+	routes.Handle(http.MethodGet, "/v1/takedowns/place", d.JSON, h.FindPlace)
+	routes.Handle(http.MethodPost, "/v1/takedowns", d.JSON, h.SendRequest)
+	routes.Handle(http.MethodGet, "/v1/takedowns/:number", d.JSON, h.GetOwnRequest)
+	routes.Handle(http.MethodDelete, "/v1/takedowns/:number", d.JSON, h.TakeBackRequest)
+	routes.Handle(http.MethodPost, "/v1/takedowns/:number/answer", d.JSON, h.AnswerStaff)
+	routes.Handle(http.MethodPost, "/v1/takedowns/:number/court", d.JSON, h.SendCourtCase)
+	routes.Handle(http.MethodGet, "/v1/works/:id/claim", d.JSON, h.GetClaim)
+	routes.Handle(http.MethodPost, "/v1/works/:id/claim/dispute", d.JSON, h.DisputeClaim)
+	routes.Handle(http.MethodGet, "/v1/staff/requests", d.JSON, h.GetRequests)
+	routes.Handle(http.MethodPut, "/v1/staff/requests/:number/down", d.JSON, h.TakeDownRequested)
+	routes.Handle(http.MethodPut, "/v1/staff/requests/:number/refused", d.JSON, h.RefuseRequest)
+	routes.Handle(http.MethodPut, "/v1/staff/requests/:number/asked", d.JSON, h.AskSender)
+	routes.Handle(http.MethodPut, "/v1/staff/requests/:number/passed", d.JSON, h.PassRequestOn)
+	routes.Handle(http.MethodPut, "/v1/staff/requests/:number/court", d.JSON, h.CheckCourtCase)
 	routes.Handle(http.MethodPost, "/v1/visits", d.JSON, h.RecordVisit)
 }
 

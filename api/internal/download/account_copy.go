@@ -57,6 +57,9 @@ const accountDetails = `
 			from work_follows followed join shown_works made on made.id = followed.work_id where followed.account_id = person.id),
 		'reportsSent', (select jsonb_agg(jsonb_build_object('reason', reason, 'note', note, 'at', created_at) order by created_at)
 			from reports where reporter_id = person.id),
+		'disputesSent', (select jsonb_agg(jsonb_build_object('work', work_name, 'name', dispute_name, 'address', dispute_address,
+			'phone', dispute_phone, 'at', disputed_at) order by disputed_at)
+			from takedown_places where account_id = person.id and disputed_at is not null),
 		'notifications', (select jsonb_agg(jsonb_build_object('type', type, 'details', words, 'at', created_at, 'readAt', read_at) order by created_at)
 			from inbox_entries where account_id = person.id)
 	) from users person where person.id = $1`

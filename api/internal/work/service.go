@@ -38,6 +38,8 @@ type Service struct {
 	siteURL string
 }
 
+func (s *Service) SiteURL() string { return s.siteURL }
+
 // BeginReadSnapshot reads everything as it was at one moment
 func (s *Service) BeginReadSnapshot(ctx context.Context) (pgx.Tx, error) {
 	return s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})

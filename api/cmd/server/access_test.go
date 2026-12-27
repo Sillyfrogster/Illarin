@@ -22,6 +22,7 @@ var openToEveryone = regexp.MustCompile(`^(GET /(healthz|readyz|protocol)` +
 	`|GET /v1/works(/:id(/media|/versions(/:number/downloads)?)?)?` +
 	`|POST /v1/works/:id/views` +
 	`|POST /v1/(visits|failures)` +
+	`|(GET|POST|DELETE) /v1/takedowns(/.*)?` +
 	`|POST /v1/connect/(requests|authorizations|poll|token))$`)
 
 var (

@@ -83,7 +83,7 @@ func TestViewCountsOncePerDay(t *testing.T) {
 		t.Fatalf("after the day rolled over, today's secret and keys = %d and %d, want none", secrets, keys)
 	}
 
-	if err := staff.NewService(apitest.WorksOver(t, pool, format.NewRegistry())).Rollup(t.Context(), today.AddDate(0, 0, 2)); err != nil {
+	if err := staff.NewService(apitest.WorksOver(t, pool, format.NewRegistry()), nil, nil).Rollup(t.Context(), today.AddDate(0, 0, 2)); err != nil {
 		t.Fatalf("roll up: %v", err)
 	}
 	if err := pool.QueryRow(t.Context(), `select count(*) from reader_secrets`).Scan(&secrets); err != nil {
@@ -135,7 +135,7 @@ func TestFollowersCountedOnce(t *testing.T) {
 	}
 
 	works := apitest.WorksOver(t, pool, format.NewRegistry())
-	if err := staff.NewService(works).Rollup(t.Context(), time.Now().UTC().AddDate(0, 0, staff.EventRetentionDays+1)); err != nil {
+	if err := staff.NewService(works, nil, nil).Rollup(t.Context(), time.Now().UTC().AddDate(0, 0, staff.EventRetentionDays+1)); err != nil {
 		t.Fatalf("roll up: %v", err)
 	}
 	var follows, unfollows, left int

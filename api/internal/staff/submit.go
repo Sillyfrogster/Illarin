@@ -21,6 +21,7 @@ import (
 const (
 	noteLimit    = 1000
 	addressLimit = 500
+	wholeLink    = "Paste the whole link, starting with https://."
 )
 
 var (
@@ -41,15 +42,22 @@ type fieldError struct{ field, message string }
 
 func (e fieldError) Error() string { return e.message }
 
-func cleanNote(raw string) (string, error) {
-	note := strings.TrimSpace(strings.ReplaceAll(raw, "\r\n", "\n"))
-	if strings.ContainsFunc(note, func(char rune) bool { return char != '\n' && unicode.IsControl(char) }) {
-		return "", fieldError{"note", "Use plain text without control characters."}
+func cleanNote(raw string) (string, error) { return cleanText("note", raw, noteLimit) }
+
+func cleanText(field, raw string, most int) (string, error) {
+	text := strings.TrimSpace(strings.ReplaceAll(raw, "\r\n", "\n"))
+	if strings.ContainsFunc(text, func(char rune) bool { return char != '\n' && unicode.IsControl(char) }) {
+		return "", fieldError{field, "Use plain text without control characters."}
 	}
-	if utf8.RuneCountInString(note) > noteLimit {
-		return "", fieldError{"note", fmt.Sprintf("Keep this to %d characters or fewer.", noteLimit)}
+	if utf8.RuneCountInString(text) > most {
+		return "", fieldError{field, fmt.Sprintf("Keep this to %d characters or fewer.", most)}
 	}
-	return note, nil
+	return text, nil
+}
+
+func isWebLink(raw string) bool {
+	address, err := url.Parse(raw)
+	return err == nil && address.Host != "" && (address.Scheme == "https" || address.Scheme == "http") && len(raw) <= addressLimit
 }
 
 func cleanReport(sent ReportRequest, reasons []ReportReason) (ReportRequest, error) {
@@ -68,12 +76,8 @@ func cleanReport(sent ReportRequest, reasons []ReportReason) (ReportRequest, err
 	if sent.Reason != ReasonStolen {
 		sent.Original = ""
 	}
-	if sent.Original != "" {
-		address, err := url.Parse(sent.Original)
-		if err != nil || address.Host == "" || (address.Scheme != "https" && address.Scheme != "http") ||
-			len(sent.Original) > addressLimit {
-			return sent, fieldError{"original", "Paste the whole link, starting with https://."}
-		}
+	if sent.Original != "" && !isWebLink(sent.Original) {
+		return sent, fieldError{"original", wholeLink}
 	}
 	return sent, nil
 }
@@ -160,6 +164,7 @@ func (s *Service) AskAgain(ctx context.Context, owner, id uuid.UUID, rawNote str
 		update works set takedown_asked_at = now()
 		 where id = $1 and owner_id = $2 and deleted_at is null
 		   and taken_down_at is not null and takedown_asked_at is null and not takedown_final
+		   and not exists (select from takedown_places where work_id = works.id and state in ('disputed', 'court', 'final'))
 	`, id, owner)
 	if err != nil {
 		return fmt.Errorf("ask for another look: %w", err)

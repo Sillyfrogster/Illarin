@@ -173,10 +173,15 @@ func run() error {
 	apps := connect.NewApps(pool, cfg.SiteURL, cfg.LinkingHMACKey, limits)
 	sends := connect.NewSends(pool, svc, apps, connect.DefaultSettings())
 	notifications := notify.NewService(pool, svc, accounts, sends)
-	background.Add(6)
+	staffing := staff.NewService(svc, cfg.LinkingHMACKey, verificationSender)
+	background.Add(7)
 	go func() {
 		defer background.Done()
-		staff.NewService(svc).RunRollup(runtimeContext, failures.Job("Adding up the daily totals failed."))
+		staffing.RunRollup(runtimeContext, failures.Job("Adding up the daily totals failed."))
+	}()
+	go func() {
+		defer background.Done()
+		staffing.RunRequests(runtimeContext, failures.Job("Handling takedown requests failed."))
 	}()
 	go func() {
 		defer background.Done()
@@ -231,6 +236,7 @@ func run() error {
 		Health:         running,
 		Limits:         limits,
 		Notifications:  notifications,
+		Staff:          staffing,
 		MaxUploadBytes: cfg.MaxUploadBytes,
 	}
 	ready := func(ctx context.Context) error {

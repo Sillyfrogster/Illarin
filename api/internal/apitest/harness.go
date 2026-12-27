@@ -20,6 +20,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
+	"github.com/Sillyfrogster/Illarin/api/internal/staff"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/testdb"
 	"github.com/Sillyfrogster/Illarin/api/internal/upload"
@@ -50,6 +51,7 @@ type Services struct {
 	Health         *health.Service
 	Limits         *limit.Service
 	Notifications  *notify.Service
+	Staff          *staff.Service
 	MaxUploadBytes int64
 }
 
@@ -165,6 +167,7 @@ func NewServicesWithSends(
 		Health:         health.NewService(pool, health.Disk{Path: "/"}),
 		Limits:         limit.NewService(pool, ProofKey),
 		Notifications:  notify.NewService(pool, works, accounts, sends),
+		Staff:          staff.NewService(works, ProofKey, sender),
 		MaxUploadBytes: maxUploadBytes,
 	}
 }
@@ -199,6 +202,7 @@ func NewServicesOver(
 		Health:         health.NewService(pool, health.Disk{Path: "/"}),
 		Limits:         limit.NewService(pool, ProofKey),
 		Notifications:  notify.NewService(pool, works, accounts, sends),
+		Staff:          staff.NewService(works, ProofKey, sender),
 		MaxUploadBytes: 1 << 20,
 	}
 }

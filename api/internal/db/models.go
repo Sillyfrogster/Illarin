@@ -806,11 +806,76 @@ type StaffRecord struct {
 	Reason     string
 	RecordedAt pgtype.Timestamptz
 	Until      pgtype.Timestamptz
+	Request    pgtype.Int4
 }
 
 type StoppedNotification struct {
 	AccountID pgtype.UUID
 	Type      string
+}
+
+type TakedownEmail struct {
+	ID      pgtype.UUID
+	Request int32
+	Subject string
+	Line    string
+	Action  string
+	Note    string
+	Tries   int32
+	DueAt   pgtype.Timestamptz
+}
+
+type TakedownPlace struct {
+	Request        int32
+	Position       int32
+	Link           string
+	Profile        string
+	WorkID         pgtype.UUID
+	WorkName       string
+	WorkType       string
+	AccountID      pgtype.UUID
+	State          string
+	TookDown       bool
+	DisputeName    pgtype.Text
+	DisputeAddress pgtype.Text
+	DisputePhone   pgtype.Text
+	DisputedAt     pgtype.Timestamptz
+	BackAt         pgtype.Timestamptz
+	CourtName      pgtype.Text
+	CourtNumber    pgtype.Text
+	CourtAt        pgtype.Timestamptz
+}
+
+type TakedownRequest struct {
+	Number      int32
+	About       string
+	What        string
+	WhatLink    string
+	ForWhom     string
+	Name        string
+	Email       string
+	Address     string
+	Phone       string
+	SentAt      pgtype.Timestamptz
+	CompleteAt  pgtype.Timestamptz
+	AskedBy     pgtype.UUID
+	AskedAt     pgtype.Timestamptz
+	AskedNote   pgtype.Text
+	Added       string
+	PassedBy    pgtype.UUID
+	PassedAt    pgtype.Timestamptz
+	PassedNote  pgtype.Text
+	SettledBy   pgtype.UUID
+	SettledAt   pgtype.Timestamptz
+	SettledNote pgtype.Text
+	WithdrawnAt pgtype.Timestamptz
+	ChangedAt   pgtype.Timestamptz
+}
+
+type UpheldClaim struct {
+	AccountID pgtype.UUID
+	Request   int32
+	UpheldAt  pgtype.Timestamptz
 }
 
 type UploadOperation struct {

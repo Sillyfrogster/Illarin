@@ -25,14 +25,15 @@ type deed struct {
 	workName string
 	reason   string
 	until    *time.Time
+	request  int
 }
 
 // record writes a staff decision in the transaction that makes it, so neither exists without the other
 func record(ctx context.Context, tx pgx.Tx, done deed) error {
 	if _, err := tx.Exec(ctx, `
-		insert into staff_record (actor_id, action, account_id, work_id, work_name, reason, until)
-		values ($1, $2, $3, $4, $5, $6, $7)
-	`, done.actor, done.action, done.account, done.work, done.workName, done.reason, done.until); err != nil {
+		insert into staff_record (actor_id, action, account_id, work_id, work_name, reason, until, request)
+		values ($1, $2, $3, $4, $5, $6, $7, nullif($8, 0))
+	`, done.actor, done.action, done.account, done.work, done.workName, done.reason, done.until, done.request); err != nil {
 		return fmt.Errorf("record a staff decision: %w", err)
 	}
 	return nil
@@ -46,7 +47,8 @@ type RecordSearch struct {
 	After   *uuid.UUID
 }
 
-func (s *Service) Record(ctx context.Context, search RecordSearch) (Record, error) {
+// hides requests about a moderator from that moderator
+func (s *Service) Record(ctx context.Context, reader api.Account, search RecordSearch) (Record, error) {
 	var before *time.Time
 	if search.After != nil {
 		err := s.pool.QueryRow(ctx, `select recorded_at from staff_record where id = $1`, *search.After).Scan(&before)
@@ -68,8 +70,11 @@ func (s *Service) Record(ctx context.Context, search RecordSearch) (Record, erro
 		   and ($3::uuid is null or entry.account_id = $3)
 		   and ($4::timestamptz is null or (entry.recorded_at, entry.id) < ($4, $5::uuid))
 		   and ($6::uuid is null or entry.work_id = $6)
-		 order by entry.recorded_at desc, entry.id desc limit $7
-	`, search.By, search.Find, search.Account, before, search.After, search.Work, recordPage+1)
+		   and ($7 or entry.request is null or not exists (
+		       select from takedown_places where request = entry.request and account_id = $8))
+		 order by entry.recorded_at desc, entry.id desc limit $9
+	`, search.By, search.Find, search.Account, before, search.After, search.Work,
+		reader.Role == api.RoleAdmin, reader.ID, recordPage+1)
 	if err != nil {
 		return Record{}, fmt.Errorf("read the staff record: %w", err)
 	}
@@ -106,7 +111,8 @@ func (s *Service) recordActors(ctx context.Context) ([]RecordActor, error) {
 }
 
 func (h *Handlers) GetRecord(c *gin.Context) {
-	if _, ok := api.Staff(c, "read the staff record"); !ok {
+	reader, ok := api.Staff(c, "read the staff record")
+	if !ok {
 		return
 	}
 	search := RecordSearch{By: c.Query("by"), Find: c.Query("find")}
@@ -126,7 +132,7 @@ func (h *Handlers) GetRecord(c *gin.Context) {
 		}
 		search.Work = &id
 	}
-	page, err := h.staff.Record(c.Request.Context(), search)
+	page, err := h.staff.Record(c.Request.Context(), reader, search)
 	if errors.Is(err, ErrEntryNotFound) {
 		api.Refuse(c, http.StatusNotFound, "That entry is gone. Open the record again.")
 		return

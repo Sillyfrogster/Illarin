@@ -234,6 +234,7 @@ func toAPINotification(
 	}
 	shown.ReportedAt = entry.Words.ReportedAt
 	shown.Reason = optional(entry.Words.Reason)
+	shown.Claimant = optional(entry.Words.Claimant)
 	shown.AppName = optional(entry.Words.AppName)
 	shown.AppSaid = optional(entry.Words.AppSaid)
 	shown.Review = optional(entry.Review)

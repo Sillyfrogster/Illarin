@@ -22,6 +22,14 @@ type decision struct {
 	outcome Outcome
 	notice  notify.Type
 	change  func(ctx context.Context, tx pgx.Tx) (pgtype.UUID, string, error)
+	answers *requestAnswer
+}
+
+// set only for a decision that answers a takedown request
+type requestAnswer struct {
+	number   int
+	onRecord string
+	words    notify.Words
 }
 
 func (s *Service) TakeDown(ctx context.Context, actor api.Account, id uuid.UUID, rawReason string) error {
@@ -30,25 +38,28 @@ func (s *Service) TakeDown(ctx context.Context, actor api.Account, id uuid.UUID,
 		return err
 	}
 	return s.decide(ctx, actor, id, reason, decision{
-		ActionTakeDown, OutcomeTakenDown, notify.WorkTakenDown,
-		func(ctx context.Context, tx pgx.Tx) (pgtype.UUID, string, error) {
-			row, err := db.New(tx).TakeDownWork(ctx, db.TakeDownWorkParams{
-				ID: uuidToPgtype(id), TakenDownBy: uuidToPgtype(actor.ID), TakenDownReason: textToPgtype(reason),
-			})
-			if err != nil {
-				return row.OwnerID, row.PublicName, err
-			}
-			return row.OwnerID, row.PublicName, notify.StopDeliveries(ctx, tx, id)
+		action: ActionTakeDown, outcome: OutcomeTakenDown, notice: notify.WorkTakenDown,
+		change: func(ctx context.Context, tx pgx.Tx) (pgtype.UUID, string, error) {
+			return moveDown(ctx, tx, actor.ID, id, reason)
 		},
 	})
 }
 
+func moveDown(ctx context.Context, tx pgx.Tx, actor, id uuid.UUID, reason string) (pgtype.UUID, string, error) {
+	row, err := db.New(tx).TakeDownWork(ctx, db.TakeDownWorkParams{
+		ID: uuidToPgtype(id), TakenDownBy: uuidToPgtype(actor), TakenDownReason: textToPgtype(reason),
+	})
+	if err != nil {
+		return row.OwnerID, row.PublicName, err
+	}
+	return row.OwnerID, row.PublicName, notify.StopDeliveries(ctx, tx, id)
+}
+
 func (s *Service) LiftTakedown(ctx context.Context, actor api.Account, id uuid.UUID) error {
 	return s.decide(ctx, actor, id, "", decision{
-		ActionRestoreWork, OutcomeRestored, notify.WorkRestored,
-		func(ctx context.Context, tx pgx.Tx) (pgtype.UUID, string, error) {
-			row, err := db.New(tx).LiftTakedown(ctx, uuidToPgtype(id))
-			return row.OwnerID, row.PublicName, err
+		action: ActionRestoreWork, outcome: OutcomeRestored, notice: notify.WorkRestored,
+		change: func(ctx context.Context, tx pgx.Tx) (pgtype.UUID, string, error) {
+			return moveBack(ctx, tx, id)
 		},
 	})
 }
@@ -59,23 +70,23 @@ func (s *Service) KeepDown(ctx context.Context, actor api.Account, id uuid.UUID,
 		return err
 	}
 	return s.decide(ctx, actor, id, reason, decision{
-		ActionKeepDown, OutcomeKeptDown, notify.WorkKeptDown,
-		changeWork(`set takedown_final = true, taken_down_reason = $2
+		action: ActionKeepDown, outcome: OutcomeKeptDown, notice: notify.WorkKeptDown,
+		change: changeWork(`set takedown_final = true, taken_down_reason = $2
 			where id = $1 and takedown_asked_at is not null and not takedown_final`, id, reason),
 	})
 }
 
 func (s *Service) MarkAdult(ctx context.Context, actor api.Account, id uuid.UUID) error {
 	return s.decide(ctx, actor, id, "", decision{
-		ActionMarkAdult, OutcomeMarkedAdult, notify.WorkMarkedAdult,
-		changeWork(`set adult_by_staff = true where id = $1 and lifecycle = 'published' and not adult_by_staff`, id),
+		action: ActionMarkAdult, outcome: OutcomeMarkedAdult, notice: notify.WorkMarkedAdult,
+		change: changeWork(`set adult_by_staff = true where id = $1 and lifecycle = 'published' and not adult_by_staff`, id),
 	})
 }
 
 func (s *Service) UnmarkAdult(ctx context.Context, actor api.Account, id uuid.UUID) error {
 	return s.decide(ctx, actor, id, "", decision{
-		ActionUnmarkAdult, "", notify.WorkUnmarkedAdult,
-		changeWork(`set adult_by_staff = false where id = $1 and adult_by_staff`, id),
+		action: ActionUnmarkAdult, notice: notify.WorkUnmarkedAdult,
+		change: changeWork(`set adult_by_staff = false where id = $1 and adult_by_staff`, id),
 	})
 }
 
@@ -91,6 +102,14 @@ func changeWork(change string, values ...any) func(context.Context, pgx.Tx) (pgt
 	}
 }
 
+func moveBack(ctx context.Context, tx pgx.Tx, id uuid.UUID) (pgtype.UUID, string, error) {
+	row, err := db.New(tx).LiftTakedown(ctx, uuidToPgtype(id))
+	if err != nil {
+		return row.OwnerID, row.PublicName, err
+	}
+	return row.OwnerID, row.PublicName, endClaims(ctx, tx, id)
+}
+
 // decide saves the change, its record, the end of its case and its messages in one transaction
 func (s *Service) decide(ctx context.Context, actor api.Account, id uuid.UUID, reason string, made decision) error {
 	tx, err := s.pool.Begin(ctx)
@@ -98,6 +117,16 @@ func (s *Service) decide(ctx context.Context, actor api.Account, id uuid.UUID, r
 		return fmt.Errorf("begin a staff decision: %w", err)
 	}
 	defer tx.Rollback(ctx)
+	if err := carryOut(ctx, tx, actor, id, reason, made); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit a staff decision: %w", err)
+	}
+	return nil
+}
+
+func carryOut(ctx context.Context, tx pgx.Tx, actor api.Account, id uuid.UUID, reason string, made decision) error {
 	owner, name, err := made.change(ctx, tx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrWorkNotFound
@@ -113,9 +142,14 @@ func (s *Service) decide(ctx context.Context, actor api.Account, id uuid.UUID, r
 	if own(actor, account) {
 		return ErrOwnWork
 	}
-	if err := record(ctx, tx, deed{
-		actor: actor.ID, action: made.action, account: account, work: &id, workName: name, reason: reason,
-	}); err != nil {
+	done := deed{actor: actor.ID, action: made.action, account: account, work: &id, workName: name, reason: reason}
+	words := notify.Words{WorkName: name, Reason: reason}
+	if made.answers != nil {
+		done.request, done.reason = made.answers.number, made.answers.onRecord
+		words = made.answers.words
+		words.WorkName, words.Reason = name, reason
+	}
+	if err := record(ctx, tx, done); err != nil {
 		return err
 	}
 	if made.outcome != "" {
@@ -123,17 +157,10 @@ func (s *Service) decide(ctx context.Context, actor api.Account, id uuid.UUID, r
 			return err
 		}
 	}
-	if account != nil {
-		if err := notify.Record(ctx, tx, notify.Event{
-			Type: made.notice, Account: account, Work: &id, Words: notify.Words{WorkName: name, Reason: reason},
-		}); err != nil {
-			return err
-		}
+	if account == nil {
+		return nil
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit a staff decision: %w", err)
-	}
-	return nil
+	return notify.Record(ctx, tx, notify.Event{Type: made.notice, Account: account, Work: &id, Words: words})
 }
 
 func own(actor api.Account, subject *uuid.UUID) bool {

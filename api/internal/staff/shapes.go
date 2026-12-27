@@ -30,6 +30,12 @@ const (
 	ActionRemoveModerator Action = "remove_moderator"
 	ActionChangeAlerts    Action = "change_alerts"
 	ActionEraseWork       Action = "erase_work"
+	ActionSettleRequest   Action = "settle_request"
+	ActionRefuseRequest   Action = "refuse_request"
+	ActionAskSender       Action = "ask_sender"
+	ActionPassRequest     Action = "pass_request"
+	ActionAcceptCourtCase Action = "accept_court_case"
+	ActionRefuseCourtCase Action = "refuse_court_case"
 )
 
 // RecordEntry leaves By or Handle empty when that account is gone

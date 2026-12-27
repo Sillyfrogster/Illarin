@@ -8,6 +8,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest/full"
 	"github.com/Sillyfrogster/Illarin/api/internal/connect"
+	"github.com/Sillyfrogster/Illarin/api/internal/staff"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/gin-gonic/gin"
 )
@@ -15,14 +16,15 @@ import (
 func TestTestRouterMatchesServer(t *testing.T) {
 	t.Parallel()
 	works, apps := &work.Service{}, &connect.Apps{}
+	staffing := staff.NewService(works, nil, nil)
 
 	served := routesOf(t, func(r *gin.Engine) error {
 		return registerRoutes(
-			r, services{Works: works, Apps: apps}, api.DefaultDeadlines(), apitest.Ready)
+			r, services{Works: works, Apps: apps, Staff: staffing}, api.DefaultDeadlines(), apitest.Ready)
 	})
 	tested := routesOf(t, func(r *gin.Engine) error {
 		return full.Register(
-			r, apitest.Services{Works: works, Apps: apps}, api.DefaultDeadlines())
+			r, apitest.Services{Works: works, Apps: apps, Staff: staffing}, api.DefaultDeadlines())
 	})
 
 	if !slices.Equal(served, tested) {

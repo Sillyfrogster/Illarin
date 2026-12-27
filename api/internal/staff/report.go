@@ -35,7 +35,7 @@ func (s *Service) RunRollup(ctx context.Context, onError func(error)) {
 	}
 }
 
-// Rollup writes the totals for every complete day, ranks works by their last 30 days, deletes events past their retention and earlier days' reader keys and counted sends
+// also deletes whatever is past its retention
 func (s *Service) Rollup(ctx context.Context, now time.Time) error {
 	today := now.UTC().Truncate(24 * time.Hour)
 	tx, err := s.pool.Begin(ctx)
@@ -63,6 +63,9 @@ func (s *Service) Rollup(ctx context.Context, now time.Time) error {
 	}
 	if _, err := tx.Exec(ctx, `select rank_works($1::date)`, day(today)); err != nil {
 		return fmt.Errorf("rank works by their last 30 days: %w", err)
+	}
+	if err := deleteSettled(ctx, tx, now); err != nil {
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit the rollup: %w", err)

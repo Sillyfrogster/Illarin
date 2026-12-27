@@ -148,13 +148,13 @@ func (s *Service) People(ctx context.Context, search PeopleSearch) (People, erro
 	return found, nil
 }
 
-func (s *Service) Person(ctx context.Context, handle string, admin bool) (PersonDetails, error) {
+func (s *Service) Person(ctx context.Context, reader api.Account, handle string) (PersonDetails, error) {
 	rows, err := s.pool.Query(ctx, personColumns+` where person.username = $1`, handle)
 	if err != nil {
 		return PersonDetails{}, fmt.Errorf("read a person: %w", err)
 	}
 	person, err := pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (Person, error) {
-		return scanPerson(row, admin)
+		return scanPerson(row, reader.Role == api.RoleAdmin)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return PersonDetails{}, ErrProfileNotFound
@@ -162,7 +162,7 @@ func (s *Service) Person(ctx context.Context, handle string, admin bool) (Person
 	if err != nil {
 		return PersonDetails{}, fmt.Errorf("read a person: %w", err)
 	}
-	past, err := s.Record(ctx, RecordSearch{Account: &person.ID})
+	past, err := s.Record(ctx, reader, RecordSearch{Account: &person.ID})
 	if err != nil {
 		return PersonDetails{}, err
 	}
@@ -232,7 +232,7 @@ func (h *Handlers) GetPerson(c *gin.Context) {
 	if !ok {
 		return
 	}
-	found, err := h.staff.Person(c.Request.Context(), c.Param("handle"), reader.Role == api.RoleAdmin)
+	found, err := h.staff.Person(c.Request.Context(), reader, c.Param("handle"))
 	if errors.Is(err, ErrProfileNotFound) {
 		api.Refuse(c, http.StatusNotFound, "Nobody has that handle.")
 		return
