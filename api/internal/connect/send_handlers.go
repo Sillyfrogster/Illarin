@@ -93,12 +93,8 @@ func (h *Handlers) GetWorkConnectedApps(c *gin.Context) {
 		h.sendError(c, err)
 		return
 	}
-	items := make([]WorkConnectedApp, 0, len(found.Items))
-	for _, state := range found.Items {
-		items = append(items, toAPIWorkConnectedApp(state))
-	}
 	c.JSON(http.StatusOK, WorkConnectedAppList{
-		VersionNumber: found.VersionNumber, Items: items,
+		VersionNumber: found.VersionNumber, Items: ToAPIWorkConnectedApps(found.Items),
 	})
 }
 
@@ -285,6 +281,14 @@ func toAPIQueuedSend(queued Send) QueuedSend {
 		item.Reason = &reason
 	}
 	return item
+}
+
+func ToAPIWorkConnectedApps(states []AppState) []WorkConnectedApp {
+	items := make([]WorkConnectedApp, 0, len(states))
+	for _, state := range states {
+		items = append(items, toAPIWorkConnectedApp(state))
+	}
+	return items
 }
 
 func toAPIWorkConnectedApp(state AppState) WorkConnectedApp {

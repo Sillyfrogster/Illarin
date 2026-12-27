@@ -253,32 +253,45 @@ func (s *Sends) WorkApps(
 	return found, nil
 }
 
-// UpdatableApps names the account's connected apps that hold an older copy of a work and can receive it.
-func (s *Sends) UpdatableApps(
-	ctx context.Context,
-	userID uuid.UUID,
-	workIDs []uuid.UUID,
-) (map[uuid.UUID][]AppState, error) {
-	behind, err := s.worksInstalledBehind(ctx, userID, workIDs)
-	if err != nil {
-		return nil, err
+// works the account can't send are missing from the map
+func (s *Sends) AppsForWorks(ctx context.Context, userID uuid.UUID, works []uuid.UUID) (map[uuid.UUID][]AppState, error) {
+	found := make(map[uuid.UUID][]AppState, len(works))
+	var linked bool
+	if err := s.pool.QueryRow(ctx, `
+		select exists (select from connected_apps where user_id = $1 and revoked_at is null)
+	`, userID).Scan(&linked); err != nil {
+		return nil, fmt.Errorf("read whether an account has a linked app: %w", err)
 	}
-	offered := make(map[uuid.UUID][]AppState, len(behind))
-	for _, workID := range behind {
-		found, err := s.WorkApps(ctx, userID, workID)
+	if !linked {
+		return found, nil
+	}
+	for _, id := range works {
+		apps, err := s.WorkApps(ctx, userID, id)
 		if errors.Is(err, ErrWorkNotFound) {
 			continue
 		}
 		if err != nil {
 			return nil, err
 		}
-		for _, state := range found.Items {
-			if state.UpdateAvailable && state.CanReceive {
-				offered[workID] = append(offered[workID], state)
-			}
-		}
+		found[id] = apps.Items
 	}
-	return offered, nil
+	return found, nil
+}
+
+// UpdatableApps names the account's connected apps that hold an older copy of a work and can receive it.
+func (s *Sends) UpdatableApps(ctx context.Context, userID uuid.UUID, works []uuid.UUID) (map[uuid.UUID][]AppState, error) {
+	behind, err := s.worksInstalledBehind(ctx, userID, works)
+	if err != nil {
+		return nil, err
+	}
+	found, err := s.AppsForWorks(ctx, userID, behind)
+	if err != nil {
+		return nil, err
+	}
+	for id, apps := range found {
+		found[id] = slices.DeleteFunc(apps, func(state AppState) bool { return !state.UpdateAvailable || !state.CanReceive })
+	}
+	return found, nil
 }
 
 // worksInstalledBehind keeps only the works one of the account's connected apps holds an older copy of.
