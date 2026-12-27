@@ -10,15 +10,15 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 )
 
-func documentedRequest(t *testing.T, path string) map[string]any {
+func documentedRequest(t *testing.T, method, path string) map[string]any {
 	t.Helper()
 	source, err := os.ReadFile("../../../web/src/content/docs/app-integration.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, block, found := strings.Cut(string(source), "```http\nPOST "+path+"\n")
+	_, block, found := strings.Cut(string(source), "```http\n"+method+" "+path+"\n")
 	if !found {
-		t.Fatalf("no POST example for %s", path)
+		t.Fatalf("no %s example for %s", method, path)
 	}
 	_, body, found := strings.Cut(block, "\n\n")
 	if !found {
@@ -38,7 +38,14 @@ func documentedRequest(t *testing.T, path string) map[string]any {
 func TestDocumentedExamplesWork(t *testing.T) {
 	t.Parallel()
 	router, session, _ := harness.NewConnectRouter(t)
-	start := documentedRequest(t, "/api/v1/connect/requests")
+	authorization := documentedRequest(t, http.MethodPost, "/api/v1/connect/authorizations")
+	if begun := apitest.SendJSON(
+		t, router, http.MethodPost, "/v1/connect/authorizations", apitest.JSONText(t, authorization),
+	); begun.Code != http.StatusCreated {
+		t.Fatalf("documented browser link = %d: %s", begun.Code, begun.Body.String())
+	}
+
+	start := documentedRequest(t, http.MethodPost, "/api/v1/connect/requests")
 	started, _ := apitest.StartConnection(t, router, start)
 	_, pending := apitest.ReviewConnectionRequest(t, router, session, started.UserCode)
 	approved := apitest.Send(t, router, apitest.BrowserRequest(
@@ -52,10 +59,15 @@ func TestDocumentedExamplesWork(t *testing.T) {
 	if connected.AccessToken == nil || connected.ConnectedApp == nil {
 		t.Fatal("documented connection returned no credential or installation")
 	}
+	update := documentedRequest(t, http.MethodPut, "/api/v1/connected-apps/me")
+	if updated := apitest.Send(t, router, apitest.AsApp(
+		t, http.MethodPut, "/v1/connected-apps/me", *connected.AccessToken, update,
+	)); updated.Code != http.StatusOK {
+		t.Fatalf("documented capabilities = %d: %s", updated.Code, updated.Body.String())
+	}
 	apitest.DeclareFormats(t, router, *connected.AccessToken, []string{"test_opaque"})
 
-	collect := documentedRequest(t, "/api/v1/sends/collect")
-	collect["acknowledge"] = []string{}
+	collect := documentedRequest(t, http.MethodPost, "/api/v1/sends/collect")
 	withoutGrant := apitest.ConnectApp(t, router, session, "Paper Lantern", "no grant", []string{})
 	denied := apitest.Send(t, router, apitest.AsApp(t, http.MethodPost, "/v1/sends/collect", withoutGrant.AccessToken, collect))
 	if denied.Code != http.StatusForbidden {
@@ -71,9 +83,7 @@ func TestDocumentedExamplesWork(t *testing.T) {
 		t.Fatalf("documented collect = %d: %s", received.Code, received.Body.String())
 	}
 
-	library := documentedRequest(t, "/api/v1/library/sync")
-	library["entries"] = []map[string]any{{"workId": workID, "versionNumber": 1}}
-	library["removed"] = []string{}
+	library := documentedRequest(t, http.MethodPost, "/api/v1/library/sync")
 	sharing := apitest.ConnectApp(t, router, session, "Paper Lantern", "library grant", []string{"library:sync"})
 	synced := apitest.Send(t, router, apitest.AsApp(t, http.MethodPost, "/v1/library/sync", sharing.AccessToken, library))
 	if synced.Code != http.StatusOK {

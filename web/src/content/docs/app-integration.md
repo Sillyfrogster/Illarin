@@ -1,98 +1,58 @@
-This guide is for developers adding Illarin support to an app. All API paths are relative to the exact Illarin base URL and include the public `/api` prefix. If the API behaves differently, report the mismatch.
+This guide is for people who make an app and want it to work with Illarin. Someone links your app to their account, sends works to it from Illarin, and sees when a work in the app has a new version. No registration or key is needed. If the API does something else than this guide says, write to [team@illarin.com](mailto:team@illarin.com).
 
-The current protocol connects one installation of an app, rotates its
-credentials, records its capabilities, lets its owner send works to it, mirrors
-the app's library, and lets its owner revoke it.
+Every path starts at the address of the Illarin site and includes `/api`. The API has its own names for two things. A linked app is a `connectedApp`, and a delivery, which is a work on its way to an app, is a `send`.
 
-## What one installation must keep
+## What your app keeps
 
-Keep one record per Illarin account and installation:
+Keep one record for each copy of your app and each Illarin account it is linked to:
 
-- Illarin base URL. Never assume one global host.
-- Connected app ID.
-- Granted permissions as last read. The owner can change them at any time.
-- Current access token and its expiry.
-- Current refresh token.
-- The capabilities last sent to Illarin.
+- the address of the Illarin site, since there can be more than one
+- the ID of the link, from `connectedApp.id`
+- the permissions as you last read them
+- the access token and its end date
+- the refresh token
+- the capabilities you last sent
 
-Store refresh tokens in the operating system credential store where one exists.
-On a headless system, use a file readable only by the service account or an
-equivalent secret store. Do not put tokens in logs, URLs, crash reports, update
-checks, analytics, or exported app settings.
-Keep this record across app upgrades. Migrate its storage in place if the app's
-settings format changes; do not reconnect or replace the installation ID merely
-because the app version changed.
+Keep the record when your app updates. A new version of your app doesn't need a new link. Keep the ID of the link even after the link is lost, because [linking again](#unlink-and-link-again) uses it.
 
-Illarin updates capabilities without changing the installation ID, credentials or grants. A reported Lumiverse upgrade disconnect has no confirmed incident cause. A client refresh failure can also clear saved local connection state; do not describe an upgrade as proof that Illarin revoked the connection. Keep a sanitized record of the first failed request and whether the saved credential was present when investigating one.
+Store tokens in the system's credential store where there is one. On a server, use a file that only the app's own account can read. Keep tokens out of logs, addresses, crash reports and exported settings.
 
-Every installation connects independently. Do not ship a shared credential and do
-not copy one when cloning an app profile, container, or virtual machine.
-Clear Illarin credentials when an installation identity is cloned.
-
-Treat the exact base URL as part of the security identity. Send a code or token
-only to the server that issued it, and never merge records because two servers,
-apps, or installations use the same display name.
+Each copy of your app links on its own. Never ship a token with your app, and clear the record when someone clones a profile, a container or a virtual machine.
 
 ## Security model
 
-App-integration endpoints accept cross-origin requests from any origin.
-Use `credentials: "omit"` in browser fetches. Send the connected app's access
-token in `Authorization: Bearer …`; an Illarin session cookie never
-authenticates an app. Connection setup, polling, token exchange and refresh use
-their existing codes or refresh token instead of an access token.
+Illarin knows who approved a link. It doesn't check who made the app. The names your app sends are shown to the person as they are, so never treat a name as proof of anything.
 
-This applies to `requests`, `poll`, `authorizations`, `token` and `refresh`
-under `/api/v1/connect/`, plus `/api/v1/connected-apps/me`, `/api/v1/sends/collect`,
-`/api/v1/library/sync`, `/api/v1/works/<workId>/receive`, and the signed `/send/<id>/export` addresses returned
-by collection. Signed downloads keep using the signature in their address.
-The compatibility aliases follow the same rule. Preflights allow
-`Authorization` and `Content-Type`; responses expose `Retry-After`,
-`Content-Disposition`, `X-Illarin-Format` and its compatibility name,
-`X-Illarin-Export-Target`.
+Send a code or token only to the exact address that issued it. Use HTTPS for everything except the callback on the person's own computer. Treat every code and token as text with no meaning, and make your own random values with a cryptographic generator.
 
-Illarin never sends `Access-Control-Allow-Credentials`. Every other endpoint,
-including connection approval and account settings, keeps refusing
-cross-origin browser access.
+Whoever holds an access token can act as your app until the link ends. Say so in your app if it stores tokens where other programs can read them.
 
-Illarin authenticates the account owner and the installation they approve. It
-does not authenticate or endorse the software vendor. There is no client ID,
-client secret, registration, allowlist, or trusted app badge.
+### Requests from a browser
 
-The app and installation names on the approval screen are self-asserted and
-marked unverified. Never use either name as an identity. Illarin does not
-accept app-supplied HTML, CSS, JavaScript, logos, update URLs, or remote
-images through this protocol.
+Apps that run in a browser can call these addresses from any site:
 
-Use HTTPS for every request except the final same-device loopback callback. Treat
-all codes and tokens as opaque. Generate security values with a cryptographic
-random-number generator.
+- `requests`, `poll`, `authorizations`, `token` and `refresh` under `/api/v1/connect/`
+- `/api/v1/connected-apps/me`
+- `/api/v1/sends/collect`
+- `/api/v1/library/sync`
+- `/api/v1/works/<workId>/receive`
+- the `/send/<id>/export` file addresses a delivery comes with
 
-This profile does not make a compromised installation safe. Access and refresh
-tokens are bearer secrets, so malware that can read the app's credential
-store can act as that installation until the token expires or the owner revokes
-it. Manual code matching reduces cross-device consent phishing but cannot protect
-an owner who approves an unsolicited matching request. Keep those limits visible
-in the app instead of describing a connection as absolute proof of app
-identity.
+Use `credentials: "omit"`. Illarin's cookies never sign in an app. Your scripts can read the `Retry-After`, `Content-Disposition` and `X-Illarin-Format` response headers. Every other address refuses requests from other sites.
 
 ## Implementation order
 
-1. Define one durable local installation record.
-2. Choose the narrowest permissions and declare supported formats.
-3. Implement browser authorization with S256 PKCE.
-4. Add the manual device fallback only if the app can run where loopback
-   is impossible.
-5. Serialize refreshes so only one refresh is in flight per installation.
-6. Add capability updates after app upgrades.
-7. Refresh once after an access-endpoint `401`; treat a refresh-endpoint `401`
-   as terminal and offer to connect again.
-8. Run one send wait at a time and acknowledge only what you installed.
-9. Report your library incrementally, with an occasional full snapshot.
-10. Run the conformance checklist at the end of this guide.
+1. Decide where the record is stored.
+2. Pick the permissions and formats your app needs.
+3. Link through the browser on the same computer. Add linking by code only if your app can run where that is impossible.
+4. Receive deliveries, one check at a time. Say what arrived and what didn't.
+5. Report your library.
+6. Unlink, and link again with the old link's ID.
+7. Go through the [checklist](#conformance-checklist).
 
-## Describe the installation
+## Describe your app
 
-Both authorization paths start with the same capabilities:
+Both ways of linking start with the same description:
 
 ```json
 {
@@ -106,89 +66,59 @@ Both authorization paths start with the same capabilities:
 }
 ```
 
-`appName` is the app's name and `name` is this installation's. The limits are
-part of the wire contract:
+| Field | What it holds |
+| --- | --- |
+| `appName` | The app's name, 1 to 64 printable characters. Never change it, because Illarin compares it when someone links again. |
+| `name` | A name for this copy, so its owner can tell two apart. Same limits. |
+| `appVersion` | Your app's version, up to 64 characters. Optional. |
+| `protocolVersion` | Always `1`. |
+| `capabilities` | What your app can do beyond reading files, each written as your own domain reversed, a colon and a name. Send `[]` if there are none. |
+| `acceptedFormats` | The formats your app opens, best first. Send `[]` if there are none. |
+| `permissions` | What your app asks for. May be `[]`. |
+| `replaces` | The ID of the link this one replaces. Optional. See [linking again](#unlink-and-link-again). |
 
-- `appName` and `name` are printable text from 1 to 64 characters after
-  trimming.
-- `appVersion` is optional and at most 64 characters.
-- `protocolVersion` is currently exactly `1`.
-- `capabilities` and `acceptedFormats` are required arrays, even when empty.
-- Each array has at most 32 unique values, each at most 64 characters.
-- A capability has a namespace and name, such as
-  `org.example.paperlantern:media-sidecars`.
-- A format is a lowercase module ID such as `example_bundle_v2`.
-- The whole JSON request body may not exceed 4 KiB. Unknown JSON fields are
-  rejected.
+`capabilities` and `acceptedFormats` hold up to 32 different values of up to 64 characters each. The whole request can be 4 KiB. Illarin refuses fields it doesn't know, and your app has to ignore fields it doesn't know in a response, because new ones are added.
 
-Protocol version 1 changes only by adding optional request fields and new
-response fields. An installation written before a field was added can leave it
-out, and every installation must ignore response fields it does not recognize.
+The `example_*` formats here are made up. The real ones are the `downloads[].format` values of works on Illarin. Name only the formats your app really opens. A name Illarin doesn't know is kept and does nothing.
 
-Use a stable reverse-domain namespace for capabilities you own. A capability is
-only a claim about interoperability. It does not grant a permission, make an
-unknown server feature available, or cause Illarin to run app code.
+### Permissions
 
-`acceptedFormats` is ordered from most to least preferred. It tells a send
-which Illarin formats your app can read. The `example_*` values in this guide
-are placeholders, not registered formats. Declare only IDs backed by readers
-your app actually ships. Illarin exposes the formats currently offered for a
-work in that work's `downloads[].format` values; there is no global format
-catalog in this protocol version. The list can grow, and an unknown ID grants
-nothing or selects no server-side writer.
+- `work:receive` is shown as **Deliveries**. Works the person sends from Illarin arrive in your app.
+- `library:sync` is shown as **Library**. Illarin sees which works your app has and tells the person when one has an update.
 
-The only permissions are:
+Ask only for what you use. When someone links your app, deliveries start on and the library starts off, each only if it was in your `permissions`. The person can change both before linking and at any time later.
 
-- `work:receive`: collect works the owner sends to this installation.
-- `library:sync`: report this installation's library.
+So the permissions you have can differ from the ones you requested. Read `permissions` from `GET /api/v1/connected-apps/me` before you check for deliveries, or at least every few minutes:
 
-`permissions` in the request is what the installation asks for. It may be empty
-and it grants nothing. The owner sees both permissions unchecked, chooses any,
-all or none, and can change the choice later in account settings without
-connecting again. Read what was granted from `connectedApp.permissions` in the
-credentials, `GET /api/v1/connected-apps/me` or a refresh; never assume the
-requested set. A call that needs a permission the owner has not granted, or has
-since removed, answers `403`. Handle that by telling the owner what is off, not
-by retrying. A change to the permissions ends every access token issued before
-it, so the next call answers `401` and the refresh that follows returns the
-current permissions.
-
-**Change on 22 September 2026:** approving no longer grants the requested set.
-An installation connected after this date holds only what its owner checked.
-
-Ask only for permissions the installation uses. A capabilities update
-cannot add or change permissions.
+- **A permission was turned off.** Your access keeps working. A request that needs the permission answers `403`. Show the person what is off, and keep reading `connected-apps/me` so that you notice when it is back on.
+- **A permission was turned on.** Your access token stops, so the next request answers `401`. [Renew once](#when-a-request-answers-401) and go on.
 
 ## Same-device browser authorization
 
-This is the normal path for a desktop app. The app opens the system browser and
-listens temporarily on loopback.
+This is the normal way to link an app that runs on the person's own computer. Your app opens the browser, the person approves, and the browser brings the answer back to your app.
 
 ### 1. Prepare the callback and PKCE values
 
-Bind a listener to `127.0.0.1` or `::1` on an available port. Pick one callback
-path and keep the URI byte-for-byte for the exchange. Illarin accepts only:
+Listen on `127.0.0.1` or `::1` on a free port and choose one path. Illarin accepts only these two forms:
 
 ```text
 http://127.0.0.1:<port>/<path>
 http://[::1]:<port>/<path>
 ```
 
-It rejects `localhost`, alternate textual forms of the IP addresses, LAN and
-public hosts, missing ports, user information, query strings, and fragments.
+It refuses `localhost`, other addresses, a missing port, and anything with a user name, query or fragment.
 
-Generate:
+Make three values:
 
-- A PKCE verifier containing 43 to 128 unreserved characters.
-- A state value containing 32 to 128 unreserved characters.
-- The S256 challenge:
+- a verifier of 43 to 128 characters, using letters, digits, `-`, `.`, `_` and `~`
+- a state of 32 to 128 of the same characters
+- the challenge, made from the verifier:
 
 ```text
 BASE64URL-NO-PADDING(SHA256(ASCII(code_verifier)))
 ```
 
-Keep the verifier and state in memory or protected temporary storage. Never put
-the verifier in the browser URL.
+Keep the verifier and state in memory. Never put the verifier in an address.
 
 ### 2. Start authorization
 
@@ -205,36 +135,24 @@ Content-Type: application/json
   "acceptedFormats": ["example_bundle_v2"],
   "permissions": ["work:receive"],
   "redirectUri": "http://127.0.0.1:49152/illarin/callback",
-  "state": "<random-state>",
-  "codeChallenge": "<S256-challenge>",
+  "state": "q7Jm2vXc9RtLw4ZbN8sKd1HfGy6PaUe3",
+  "codeChallenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
   "codeChallengeMethod": "S256"
 }
 ```
 
-The response contains `authorizationUrl`, a short `userCode` such as
-`BCDF-2345`, and `expiresAt`. The request expires in five minutes. Open
-`authorizationUrl` in the system browser. Do not fetch it in an embedded web
-view and do not log it; the URL contains a one-use request secret.
+The answer holds `authorizationUrl` and `expiresAt`, five minutes away. Open the address in the person's own browser, not in a view inside your app, and don't log it.
 
-The owner signs in, chooses the permissions and approves. They type nothing:
-the answer only goes to a loopback address on their own computer, and only your
-verifier can use it.
-
-**Change on 23 December 2026:** the page no longer asks for `userCode`. The
-response still carries one so that existing apps keep working. New apps can
-ignore it, and there is no need to show it.
+The answer also holds a `userCode`. Ignore it and don't show it. The person has no code to type here.
 
 ### 3. Validate the loopback callback
 
-After approval, the browser requests the exact callback with `code` and `state`
-query parameters. After denial it sends `error=access_denied` and `state`.
+If the person approves, the browser opens your callback with `code` and `state`. If they refuse, it comes with `error=access_denied` and `state`.
 
-Before accepting a code:
-
-1. Require the callback path you opened.
-2. Compare state with the original value using a constant-time comparison.
-3. Reject missing, repeated, or unexpected parameters.
-4. Stop the loopback listener after one terminal callback or timeout.
+1. Accept only the path you opened.
+2. Compare `state` with your own, in constant time.
+3. Refuse missing, repeated or extra parameters.
+4. Stop listening after one answer or when the time is up.
 
 ### 4. Exchange the code
 
@@ -243,25 +161,19 @@ POST /api/v1/connect/token
 Content-Type: application/json
 
 {
-  "authorizationCode": "<code-from-the-callback>",
-  "codeVerifier": "<original-verifier>",
+  "authorizationCode": "<code from the callback>",
+  "codeVerifier": "<your verifier>",
   "redirectUri": "http://127.0.0.1:49152/illarin/callback"
 }
 ```
 
-The authorization code is one-use. The verifier, exact redirect URI, expiry,
-approval, and redemption state must all match. On any failure, discard the local
-authorization state and start again. Never retry a successful code exchange.
+The code works once. If anything doesn't match, the answer is `400` with `invalid_grant`, and you start over.
 
 ## Headless device fallback
 
-Use this path only when the installation cannot receive loopback, such as a
-remote terminal or headless server. A desktop app must use PKCE instead.
+Use this when a browser can't reach your app, such as on a server or inside another site's page. The person types a short code on Illarin.
 
-This registration-free flow adopts RFC 8628's manual-code, expiry, polling,
-`slow_down`, denial, and consent-phishing protections. It is not a drop-in OAuth
-Device Authorization Grant: it has no client ID or `grant_type`, and its HTTP
-statuses and response bodies are the ones this guide describes.
+It borrows from the OAuth device flow, RFC 8628, but an OAuth library won't fit. There is no client ID or `grant_type`, and the answers are the ones listed here.
 
 ### 1. Start the device request
 
@@ -275,17 +187,14 @@ Content-Type: application/json
   "protocolVersion": 1,
   "capabilities": [],
   "acceptedFormats": ["example_bundle_v2"],
-  "permissions": ["work:receive"]
+  "permissions": ["work:receive"],
+  "replaces": "3f0c2b7e-5d1a-4c86-9b42-7e6a1d8f0c35"
 }
 ```
 
-The response contains a private `deviceCode`, a short `userCode`,
-`verificationUrl`, `expiresAt`, and `interval`. The request expires in ten
-minutes.
+The answer holds `deviceCode`, `userCode`, `verificationUrl`, `expiresAt`, ten minutes away, and `interval` in seconds.
 
-Show the URL and code separately. There is deliberately no complete prefilled
-verification URL. Tell the owner to type the code, confirm that the approval
-screen shows the same code, and decline any request they did not start.
+Show the code and the address. Keep `deviceCode` to yourself. Tell the person to approve only a link they started.
 
 ### 2. Poll with finite requests
 
@@ -293,33 +202,30 @@ screen shows the same code, and decline any request they did not start.
 POST /api/v1/connect/poll
 Content-Type: application/json
 
-{"deviceCode":"<private-device-code>"}
+{"deviceCode":"<your device code>"}
 ```
 
-Use this state machine:
+Ask again after each interval. These are ordinary requests that answer at once.
 
-| Response | Meaning | Next action |
+| Answer | What it means | What to do |
 | --- | --- | --- |
-| `200`, `status: pending` | No decision yet | Wait at least the current interval |
-| `200`, `status: connected` | Connection complete | Persist the returned token pair |
-| `400`, `access_denied` | Owner declined | Stop |
-| `400`, `expired_token` | Request expired | Stop and offer to restart |
-| `404` | Unknown or already used code | Stop |
-| `429`, `slow_down` | Polling was too fast | Use `Retry-After`; the larger interval remains in force |
-| Other `429` | Source rate limit | Use `Retry-After` |
-| Network failure | Outcome unknown | Back off exponentially without polling before the interval |
+| `200`, `status: pending` | No decision yet | Wait for the interval |
+| `200`, `status: connected` | Linked | Save the tokens |
+| `400`, `access_denied` | The person refused | Stop |
+| `400`, `expired_token` | Ten minutes passed | Stop, and offer to start over |
+| `404` | The code is unknown or was used | Stop |
+| `429`, `slow_down` | You polled too soon | Wait for `Retry-After`, and use it as the interval from now on |
+| Another `429` | Too many requests from your address | Wait for `Retry-After` |
+| No answer | Unknown | Try again, waiting longer each time |
 
-Authorization polling is a sequence of ordinary requests. Do not hold one open,
-use a WebSocket, or try to receive credentials through a callback.
+## Keep the link
 
-## Store and rotate credentials
-
-A successful device poll or browser exchange returns:
+Both ways of linking end with the same answer:
 
 ```json
 {
   "accessToken": "ia1.…",
-  "accessTokenExpiresAt": "2026-08-22T18:30:00Z",
+  "accessTokenExpiresAt": "2100-01-01T00:00:00Z",
   "refreshToken": "ir1.…",
   "connectedApp": {
     "id": "…",
@@ -328,19 +234,17 @@ A successful device poll or browser exchange returns:
 }
 ```
 
-Treat the token strings as opaque. An access token lasts 30 days, or until the
-owner changes the installation's permissions. Read its expiry from
-`accessTokenExpiresAt` and do not assume a length. Send it in the authorization
-header, never a query parameter:
+Send the access token with every request, never in an address:
 
 ```http
 Authorization: Bearer ia1.…
 ```
 
-**Change on 13 November 2026:** an access token lasts 30 days, up from 15
-minutes, so an installation refreshes about once a month.
+**Access lasts until the link ends, and you don't have to renew it.** `accessTokenExpiresAt` is in 2100 so that apps made when access ran out never try. A link ends when the person unlinks your app, when your app unlinks itself, when another link replaces it, or when your app hasn't contacted Illarin for a year.
 
-Refresh shortly before access expiry, allowing for clock skew:
+### When a request answers 401
+
+Your access token no longer works. The link may still be there. Renew once:
 
 ```http
 POST /api/v1/connect/refresh
@@ -349,29 +253,38 @@ Content-Type: application/json
 {"refreshToken":"ir1.…"}
 ```
 
-Only one worker may refresh an installation at a time. On success, durably
-replace the old refresh token before releasing the new access token to other
-workers. The old refresh token is spent when the server commits, even if the
-response is lost. If the outcome is unknown, do not blindly retry the old token;
-stop the installation and ask the owner to connect again.
-Coordinate refresh across every worker sharing the saved record, including old
-and new app versions during an upgrade.
+- **`200`.** Save both new tokens before you use either. Then repeat your request once.
+- **`401`.** The link is over. Stop all work for it, delete the tokens, keep the link's ID, and tell the person that Illarin is no longer linked and how to link it again.
+- **Anything else, or no answer.** Keep the link and both tokens, and try again later with the same refresh token. This covers a dropped connection, `429`, `502` and `503`, and your app closing halfway.
 
-Replay of a replaced refresh token retained in Illarin's 90-day detection window
-revokes the whole connected app and all its access tokens. An older replacement
-is still rejected, but Illarin no longer keeps enough information to attribute
-it to a connected app. A refresh family also expires after 90 days without authenticated
-use. After a `401` from an ordinary access endpoint, serialize one refresh and
-retry the original request once. A `401` from the refresh endpoint is terminal:
-stop polling, sends, and sync, remove local credentials, and offer to connect
-again. Never create a refresh-and-retry loop.
+Trying again is safe. The old tokens keep working until one of the new ones is used for the first time. After that the old refresh token is spent, and using it ends the link, because it looks stolen. So only one part of your app may renew at a time, and no part may go on using a saved copy of old tokens.
 
-Secret-bearing responses use `Cache-Control: no-store`. A conforming app must
-apply the same policy to its own HTTP cache and diagnostic output.
+This happens in two cases: the person turned a permission on, or your app was linked before access lasted and its old end date has passed. Such a link renews once and then lasts.
+
+### Errors and limits
+
+Errors are JSON with the reason in `error`. For `429` and `503`, wait for `Retry-After` seconds. After any other failure, wait longer each time, with some randomness, up to about a minute.
+
+## Unlink and link again
+
+When someone unlinks Illarin inside your app, tell Illarin:
+
+```http
+DELETE /api/v1/connected-apps/me
+Authorization: Bearer ia1.…
+```
+
+`204` means the link is over. The tokens stop at once, waiting deliveries are dropped, and Illarin forgets what your app reported. Works already in your app stay there. `401` followed by a refused renewal means that the link was already over.
+
+If Illarin can't be reached, unlink in your app anyway and tell the person to unlink it in their Illarin settings too.
+
+When someone links again, send the old link's ID as `replaces` when you start, in either way of linking. The page then offers to replace the old link, and the person can decline. When they accept, the old link ends, and its waiting deliveries and library move to the new one. Without `replaces` the person can end up with your app listed twice, and works sent to the old one never arrive.
+
+An ID is ignored if that link is already over, belongs to another account or was made under another `appName`. You can always send the last one you have.
 
 ## Update capabilities after an app release
 
-An installation can replace its capabilities without connecting again:
+When a new version of your app opens more formats or can do more, say so:
 
 ```http
 PUT /api/v1/connected-apps/me
@@ -386,10 +299,7 @@ Content-Type: application/json
 }
 ```
 
-Send the complete replacement, not a patch. Names and granted permissions cannot
-be changed here. If an upgrade needs a permission the owner has not granted, ask
-the owner to turn it on in their Illarin account settings; the connection and its
-credentials stay as they are.
+This replaces the whole description, so send all of it. Names and permissions can't be changed here. If the new version needs another permission, ask the person to turn it on in their Illarin settings.
 
 ## Add a new file type
 
@@ -403,31 +313,26 @@ If your app has its own file type, write to [team@illarin.com](mailto:team@illar
 
 Once it's added, its name appears in the `downloads[].format` values of the works that can be written in it. Unknown names in `capabilities` and `acceptedFormats` are kept and do nothing.
 
-## Collect sends
+## Receive deliveries
 
-An owner presses send on a work's page and Illarin queues the work for one of
-their connected apps. Illarin never calls out, so collection is a pull. It
-needs the `work:receive` permission.
+Someone presses **Send** on a work's page and the work waits for your app. Illarin never calls your app. Your app asks, and needs the `work:receive` permission:
 
 ```http
 POST /api/v1/sends/collect
 Authorization: Bearer ia1.…
 Content-Type: application/json
 
-{"acknowledge":["<send-id>","<send-id>"]}
+{
+  "acknowledge": ["0b8f5c1e-2a47-4d39-8e60-5c7d9a1b3f24"],
+  "failed": [
+    {"id": "9d2e7a60-6c3b-4f18-a5d7-1e8b4c0f9a73", "reason": "The disk is full."}
+  ]
+}
 ```
 
-Illarin holds the request for 25 to 30 seconds. It answers `200` as soon as
-there is work or a takedown notice, and `204` when the wait ends with neither.
-Send `"acknowledge": []` when there is nothing to confirm; the field is required.
+`acknowledge` lists the deliveries your app has installed since its last check. It is required, so send `[]` when there are none. `failed` lists the ones it couldn't install, and can be left out. Each holds up to 32, and the whole request can be 4 KiB.
 
-This is a durable queue read, not authorization polling, and the two never share
-a request. Illarin checks the credential, the `work:receive` permission and the
-work's own visibility again at the moment it is released, so a work
-withdrawn after it was queued never arrives.
-
-A `200` carries one entry per released send, and the
-[takedown notices](#takedown-notices) waiting for this installation:
+Illarin holds the request for up to 30 seconds, so let yours wait at least 40. It answers `200` as soon as there is something, and `204` when there was nothing. Then ask again. More than 400 checks an hour are refused with `429`. If two parts of your app ask at once, the earlier one gets `204`.
 
 ```json
 {
@@ -440,8 +345,8 @@ A `200` carries one entry per released send, and the
       "name": "…",
       "format": "example_bundle_v2",
       "label": "Example bundle",
-      "queuedAt": "2026-08-23T18:30:00Z",
-      "leaseExpiresAt": "2026-08-23T18:45:00Z",
+      "queuedAt": "2026-12-23T18:30:00Z",
+      "leaseExpiresAt": "2026-12-23T18:45:00Z",
       "files": [
         {"type": "export", "url": "https://…/send/…/export?expires=…&signature=…"},
         {"type": "picture", "url": "https://…/media/…", "mediaId": "…",
@@ -453,59 +358,54 @@ A `200` carries one entry per released send, and the
 }
 ```
 
-`format` is the first format in your declared order that Illarin can write for
-that work, or `raw` for the creator's own uploaded file when nothing else fits.
-The addresses are short-lived and signed: fetch them with ordinary `GET`s, which
-makes a large file retryable rather than an all-or-nothing read. Every image the
-work holds is listed, so a format that cannot carry one can still be installed
-with it; a format that embeds an image hands you those bytes twice.
+One answer holds up to 10 deliveries. `takedowns` is explained under [takedown notices](#takedown-notices).
 
-Rules for a conforming client:
+### Install what arrived
 
-- A send arrives at least once. Deduplicate on `id`, install idempotently, and
-  acknowledge only after the work is durably stored.
-- An unacknowledged send comes back when its lease runs out. After a few
-  unacknowledged takes Illarin stops offering it, so acknowledge what you install.
-- Open one wait at a time. A second request supersedes the first, which then
-  answers `204`; two workers waiting for the same installation simply take turns.
-- After a failure, back off exponentially with jitter and honor `Retry-After`.
-  `429` is a rate limit and `503` means Illarin has reached its wait limit.
-- Store `versionNumber` against `workId`. A larger one later means a newer
-  version was published; fetch it again even if the bytes turn out the same.
+1. Fetch the `export` file with an ordinary `GET` and no token. That is the work, written in `format`. The addresses stop working at `leaseExpiresAt`, 15 minutes later.
+2. Fetch the pictures if you need them. Every picture of the work is listed, also those already inside the file.
+3. Install the work and save its `workId` and `versionNumber`. A higher number later means that there is a newer version.
+4. Save the delivery's `id`, and name it in your next check.
 
-An acknowledged send stays on record as delivered for a week, so the owner sees
-on the work's page that it arrived.
+**Finish everything you were handed before you check again.** Your next check is how Illarin learns what happened to it. Name a delivery in `acknowledge` only when the work is safely stored. If the same `id` arrives twice, don't install it twice. Acknowledge it again.
 
-Someone who sends their own work gets their latest edits, published or not, under
-the published version number. A draft arrives as version 1. Always install the
-file you were sent, even when the number matches the copy you have.
+`format` is the first of your `acceptedFormats` that Illarin can write for the work. If there is none, it can be `raw`, which is the file as its creator uploaded it. Report a `raw` file as failed if your app can't open it.
+
+**If the `export` address answers `404`,** the delivery changed after your check. Often a newer version came out first. Report nothing. Your next check brings the newer version, if there is still something to deliver.
+
+Someone who sends their own work gets their latest edits, published or not, under the number of the published version. A work that was never published arrives as version 1. Install the file you were sent even when you already have that number.
+
+A delivered `preset_lumiverse` file can hold private prompts, marked `sealed`. The person may read them in your app. Leave their text out of anything your app exports.
+
+### When a delivery fails
+
+If your app couldn't install a work, name it in `failed` with a reason. The person reads your words on Illarin, so write one short sentence that tells them what is wrong. Illarin keeps the first 200 characters.
+
+What Illarin does on your next check with each delivery you don't acknowledge:
+
+| What happened | What Illarin does |
+| --- | --- |
+| You named it in `failed` | Counts a failed try and offers it again after a minute |
+| You opened its file and didn't mention it | The same, without a reason |
+| You never opened its file | Offers it again, because its answer may have been lost. This isn't a failed try |
+
+After three failed tries Illarin stops and tells the person. It also stops after five offers in a row whose file was never opened. If you acknowledge a delivery after Illarin has stopped, it still counts as arrived.
+
+A delivery waits 30 days for your app. After that the person is told that it didn't arrive. They can also cancel it, and a work that is taken off Illarin is no longer delivered.
+
+Illarin remembers which version of a work it delivered, so the work's page can offer an update even if your app doesn't report its library.
 
 ### Install extensions
 
-An extension is sent only to a connected app that declares the capability of
-the app it is written for: `chat.lumiverse:extension-install` for a Spindle
-extension, `app.sillytavern:extension-install` for a SillyTavern one. Without it the
-page offers a download only, and a send queued before the capability was
-withdrawn stops as `unsupported`. The main file is the developer's archive exactly
-as uploaded, with `type` set to `extension`; accept the matching format id
-(`extension_spindle` or `extension_sillytavern`) so `format` names it rather
-than `raw`. The archive holds the manifest at its root or inside the one folder
-that wraps everything else, as a repository download does.
+An extension is only sent to an app that says it can install it. Name the capability `chat.lumiverse:extension-install` for Spindle extensions or `app.sillytavern:extension-install` for SillyTavern ones, and accept the format `extension_spindle` or `extension_sillytavern`. If you drop the capability later, deliveries already waiting fail.
 
-The install rules the capability commits you to are in the
-[extension install checklist](#extension-install-checklist): install a first send
-disabled and ask for its permissions before first run, keep an update enabled and
-ask only about permissions the new manifest adds, refuse a send that would
-replace an extension installed from another source, and show the owner a
-[takedown notice](#takedown-notices). If the owner granted `library:sync`, report
-the extension in your library once it is installed. An owner may decline library
-sharing and still receive and install an extension.
+The file is the developer's own archive, unchanged. The manifest is at its top or inside the one folder that holds everything.
+
+Naming the capability is a promise to follow the [extension install checklist](#extension-install-checklist). In short, a new extension starts switched off and asks for its permissions, an update asks only about new permissions, and an extension from another source is never replaced. If the library is shared, report the extension once it is installed. If it isn't, install extensions anyway.
 
 ## Report your library
 
-`library:sync` mirrors the app's library so the site can show its owner what is
-installed and what has moved on since. Only the app writes its mirror. Each
-response carries the latest published versions and notes for that installation.
+With `library:sync`, tell Illarin which of its works your app holds. The person then sees what is installed, and your app learns what has a newer version:
 
 ```http
 POST /api/v1/library/sync
@@ -516,38 +416,21 @@ Content-Type: application/json
   "snapshot": false,
   "appVersion": "4.3.0",
   "entries": [
-    {"workId": "…", "versionNumber": 4},
-    {"workId": "…", "versionNumber": 1}
+    {"workId": "5a3d8e17-9b04-4c62-b7f1-2d6c0e9a8b45", "versionNumber": 4},
+    {"workId": "c1f7b290-3e8d-4a56-8d13-6b9e4f0a7c28", "versionNumber": 1}
   ],
-  "removed": ["…"]
+  "removed": ["e84a6d03-7c15-4b9f-9a2e-0f3b5d7c1e96"]
 }
 ```
 
-`appVersion` is the version of the app this installation runs,
-as printable text of at most 64 characters. Send it with every report, because
-each report replaces the one before. An extension page lists the versions of its
-app it is installed on, counting only installations that declare that app's
-`extension-install` capability. A version appears only once five of them report
-it, so no single installation can be picked out.
+Report every kind of work, not only some. Use the `workId` and `versionNumber` that came with the delivery.
 
-An installation written before this field leaves it out, and the protocol stays
-at version 1 for it: the report is accepted, and the installation counts under
-the `appVersion` in its capabilities, or under no version if they have none.
+- **`snapshot: false`** adds and updates `entries` and takes away `removed`. Send it when something changes.
+- **`snapshot: true`** replaces everything Illarin knew. Leave `removed` out. Send it now and then, once an hour at most, so that a missed change repairs itself.
+- **`versionNumber`** can be left out if you don't know it. Illarin then uses the version it delivered, or else the newest one.
+- **`appVersion`** is your app's version. Send it every time. An extension's page lists the app versions it is installed on, once five apps report the same one.
 
-Set `snapshot` to `true` to replace the whole mirror for this installation;
-anything absent is removed, so a snapshot may not also carry `removed`. Leave it
-`false` to add, update and remove only what you name. At most 2000 entries and
-2000 removals per request, and at most 256 KiB of body.
-
-Leave `versionNumber` out when an installation predates the number. Illarin
-records the work's current version number rather than calling the install out of
-date: an installation that cannot say which version it holds has not told us it
-is behind.
-
-Report immutable work ids and never addresses, in both directions, so a creator
-renaming something cannot break your state. Send incremental reports as things
-change and a full snapshot occasionally, so a missed update repairs itself.
-The response counts what was recorded and lists the latest published versions:
+One report can hold 2,000 entries, 2,000 removals and 256 KiB. Illarin takes 120 changes and 24 snapshots an hour.
 
 ```json
 {
@@ -562,59 +445,32 @@ The response counts what was recorded and lists the latest published versions:
 }
 ```
 
-| Field | Meaning |
+| Field | What it holds |
 | --- | --- |
-| `accepted` | Entries recorded from this request |
-| `removed` | Mirror entries removed by this request or snapshot |
-| `ignored` | Reported entries Illarin could not record, such as a deleted work |
-| `entries` | Latest published versions for this installation's remaining accessible works |
-| `entries[].workId` | Immutable work id |
-| `entries[].versionNumber` | Latest published version number, not the installed number |
-| `entries[].notes` | Creator's notes for that version, or an empty string |
-| `takedowns` | Pending extension takedown notices, described below |
+| `accepted` | How many entries were recorded |
+| `removed` | How many were taken away |
+| `ignored` | How many couldn't be recorded, such as a deleted work |
+| `entries` | The newest published version of every work in your library, with what the creator wrote about it |
+| `takedowns` | Extensions that were [taken down](#takedown-notices) |
 
 ### Show available updates
 
-`entries` covers the whole remaining mirror, even for an incremental report
-with no entries. It includes up-to-date copies as well as outdated ones. Works
-removed from the mirror, deleted, taken down or returned to draft are absent.
-Unlisted works remain accessible. Private drafted changes never reach this
-response. An empty result is `"entries": []`.
+`entries` in the answer covers your whole library, even when your report was empty. Compare each number with the one you installed. A higher one is an update, and `notes` says what is new in it. Deleted, taken down and unpublished works are missing from the list.
 
-Compare each returned `versionNumber` with the number stored against its
-`workId` in your app. A larger number means an update is available; show the
-creator's `notes` beside it. The response carries only the latest version's
-notes, not a combined history. Sync never changes the installed number unless
-your report changes it.
-
-Never overwrite a copy the reader edited without asking them first. Keep the
-old copy when replacing it. After installing an update, report the version
-number received with the send, since another version may have been published
-after sync. Receiving an update still needs `work:receive` and a compatible
-format; `library:sync` grants no permission to receive works.
-
-To request the latest published copy for the authenticated installation:
+To get the update, ask for it:
 
 ```http
 POST /api/v1/works/<workId>/receive
 Authorization: Bearer ia1.…
 ```
 
-This bearer-only route requires `work:receive` and answers `202` with the
-queued send fields (`id`, `connectedAppId`, `workId`, `state`, `queuedAt`,
-`settledAt`, `expiresAt` and `updatesInstall`). It queues only for the installation the
-credential belongs to, using its declared formats and the same access checks,
-queue limits and deduplication as a send from the site. It accepts no destination
-installation id. Collect the send through `/api/v1/sends/collect` and associate
-its `id` with the local copy the reader chose to update. A work withdrawn before
-collection is not delivered. Requesting a copy never changes the reported
-installed version.
+This needs `work:receive`. It answers `202` with the `id` of a delivery to your app, which then comes with your next check like any other. If one was already waiting, you get that one. `404` means that the work can't be sent any more, and `409` that your app can't open it or too many works are waiting.
+
+Ask before replacing a copy the person has edited, and keep the old copy. After installing, report the number that came with the delivery, because an even newer version may have come out.
 
 ### Takedown notices
 
-When Illarin takes down an extension this installation reports installed, the
-next library report or send wait carries a notice naming it, whichever comes
-first:
+When staff take down an extension your app has reported, the next check or library report says so:
 
 ```json
 {"accepted": 0, "removed": 0, "ignored": 0, "entries": [],
@@ -622,143 +478,89 @@ first:
                 "takenDownAt": "2026-09-14T06:00:00Z"}]}
 ```
 
-Each takedown is carried once, so keep the notice when it arrives and show the
-owner which extension it names. Whether to switch the extension off is the
-owner's call. Illarin never contacts the installation to tell it: the notice
-only rides on a request the installation makes. A send of that extension
-still waiting to be collected stops as `withdrawn`.
-
-An extension taken down again after its takedown was lifted carries a new notice.
-Only an extension carries one, because every other type is content an app reads
-rather than code it runs.
-
-## Revocation and multiple connected apps
-
-The account settings page lists and revokes connected apps independently.
-Revoking one invalidates both of its credential classes immediately, wipes its
-capabilities and the app version it reported, and deletes its pending sends,
-its library mirror and any takedown notice it has not yet collected. Another
-connected app on the same account keeps all of them.
-
-Your app should provide a local disconnect action too. Until a public remote
-revocation endpoint is specified, local disconnect removes local credentials
-and tells the owner to revoke the matching connected app in Illarin settings.
-Match it by the server-issued connected app ID and the displayed app and
-installation names, not by token prefix alone.
+Each notice comes once, so save it. Show the person which extension it is and let them decide what to do with it. Only extensions have notices, because only they run code.
 
 ## Conformance checklist
 
-Before calling an integration complete, verify all of these:
+Linking:
 
-- Browser authorization uses the system browser, S256 PKCE, random state, and an
-  exact literal loopback callback.
-- The callback rejects a wrong state, wrong path, missing code, denial, timeout,
-  and duplicate callback.
-- Device fallback is manual, shows no prefilled link, obeys the persistent
-  `slow_down` interval, and stops on every terminal response.
-- Required arrays are sent even when empty; capabilities stay below every bound.
-- The app requests only the permissions it uses and reads what was granted
-  from the credentials, which may be fewer or none.
-- A `403` for a missing permission is shown to the owner and not retried.
-- Credentials are isolated per installation, stored securely, redacted from
-  logs, and never placed in a URL.
-- Refresh is serialized and the replacement is committed atomically.
-- An access-endpoint `401` causes at most one refresh and retry; a refresh-endpoint
-  `401` stops every background worker and removes unusable credentials.
-- Updating capabilities cannot change names or permissions.
-- Two installations of the same app can connect, refresh, update, and
-  disconnect without sharing state.
-- Unknown capabilities and formats produce no privileged behavior.
-- Response fields the installation does not recognize are ignored.
-- One send wait is open at a time, `204` is handled, files are fetched
-  as ordinary retryable `GET`s, and sends are acknowledged only after they
-  are durably installed.
-- Send ids are deduplicated, so the same send arriving twice installs once.
-- Library reports name immutable work ids, stay inside every bound, carry the
-  app's `appVersion`, and a snapshot carries no removals.
-- The app compares the latest `versionNumber` with the installed copy and shows
-  its `notes`; replacing an edited copy asks first and keeps the old copy.
-- An installation that declares an `extension-install` capability passes every
-  item of the [extension install checklist](#extension-install-checklist).
-- All tests use synthetic accounts, names, codes, and works.
+- The person approves in their own browser, with S256 PKCE, a random state and an exact callback on `127.0.0.1` or `::1`.
+- The callback refuses a wrong state, a wrong path, a missing code and a second answer.
+- Linking by code follows the interval and stops at every final answer.
+- `capabilities` and `acceptedFormats` are always sent, even when empty.
+- Two copies of your app can link, update and unlink without touching each other.
+
+Keeping the link:
+
+- Tokens are stored safely and never appear in logs or addresses.
+- A dropped connection, a `502` or closing the app during a renewal doesn't lose the link. Only a `401` to a renewal does.
+- The person is told when the link is lost.
+- Only one renewal runs at a time, and both new tokens are saved before either is used.
+- Permissions are read from Illarin, and a permission that comes back on is noticed without a restart.
+- Unlinking tells Illarin, and linking again sends the old ID.
+
+Deliveries and library:
+
+- One check runs at a time, and the next one waits until everything handed over is finished.
+- A delivery is acknowledged only when the work is stored. The same one arriving twice installs once.
+- A work that can't be installed is reported with a reason. A file that answers `404` isn't.
+- Every kind of work your app holds is reported, with its version.
+- An edited copy is never replaced without asking.
+- Response fields your app doesn't know are ignored.
+- An app that installs extensions passes the list below.
 
 ### Extension install checklist
 
 Declaring:
 
-- The app declares `chat.lumiverse:extension-install` for Spindle extensions or
-  `app.sillytavern:extension-install` for SillyTavern ones, and only in a release
-  that passes every item here.
-- Its accepted formats include the matching format id, `extension_spindle` or
-  `extension_sillytavern`.
-- Installing needs `work:receive`. Library sharing stays optional: with
-  `library:sync` declined, the app still installs what it receives and does not
-  ask again on every send.
+- The app names `chat.lumiverse:extension-install` or `app.sillytavern:extension-install` only in a version that passes every item here.
+- It accepts the matching format, `extension_spindle` or `extension_sillytavern`.
+- It installs what it receives even if the library isn't shared, and doesn't ask for the library again each time.
 
 Installing:
 
-- The manifest is read from the top of the archive, or from inside the folder
-  that holds every file.
-- The contents of the folder that holds the manifest are what gets installed.
-- Every extension installed from a send is recorded against its `workId`.
-- A first send installs disabled.
-- A first install asks the owner to approve every permission its manifest lists
-  before it first runs.
-- An update stays enabled if it was, with every grant it had.
-- An update asks the owner only about permissions the new manifest adds.
-- An update keeps the extension's stored data, whether the owner approves the
-  added permissions or not.
-- A send that would replace an extension from another source, whether a
-  clone, a copy made by hand or a different Illarin work, is refused and leaves
-  the installed extension untouched.
-- A refusal shows the owner both extensions and where each came from.
-- A send is acknowledged only once it is installed, and a refused send never
-  is.
+- The manifest is read from the top of the archive or from the one folder that holds everything, and what is in that folder gets installed.
+- Every extension is saved together with its `workId`.
+- A new extension is installed switched off.
+- Before it first runs, the person approves every permission its manifest lists.
+- An update stays on if the extension was on, and keeps the permissions it had.
+- An update asks only about permissions that are new in its manifest.
+- An update keeps the extension's saved data, whether the new permissions are approved or not.
+- A delivery never replaces an extension from another source, such as a clone, a copy made by hand or another work on Illarin. The installed one stays as it is.
+- When that happens, the person sees both extensions and where each came from.
+- Such a delivery is reported as failed, with that reason, and never acknowledged.
 
 Reporting:
 
-- Each extension is reported in the library when it is installed, updated or
-  removed.
-- Every library report carries the app's `appVersion`.
-- A takedown notice from a library report or a send wait is stored and shown
-  to the owner, naming the extension.
-- A taken-down extension stays as it is until the owner decides what to do with it.
+- If the library is shared, an extension is reported when it is installed, updated or removed.
+- Every report carries `appVersion`.
+- A takedown notice is saved and shown to the person with the extension's name.
+- The extension stays as it is until the person decides.
 
-## Compatibility names
+## Apps made before the new site
 
-Illarin says work where it said asset, type where it said kind, and follow where
-it said watch. A work's version number is now the one number that says a newer
-version exists: it replaces the content generation, and it moves with every
-published version, even one that left the file alone. A send lists its `files`
-where it listed `artifacts`.
+An app made for the earlier version of this guide has to change these things:
 
-Connecting says app where it said platform or application, connected app where
-it said linked instance, connection request where it said link request,
-permission where it said scope, capabilities where it said declaration, format
-where it said export target, and send where it said delivery. On the wire:
+- **Old names no longer work.** They are in the table below.
+- **Don't delete the link when a renewal fails.** Only a `401` to the renewal means that it is over. A link made before the new site renews once more, at its old end date.
+- **Finish what you were handed before you check again.** A work you opened and didn't acknowledge by the next check counts as a failed try. Earlier, it came back after 15 minutes.
+
+These are new, and your app works without them: `failed` when checking for deliveries, `replaces` when linking, and `DELETE /api/v1/connected-apps/me`.
 
 | Old name | New name |
 | --- | --- |
-| `/api/v1/link/requests`, `/poll`, `/authorizations`, `/token`, `/refresh` | the same ends under `/api/v1/connect/` |
+| `/api/v1/assets/…` | `/api/v1/works/…` |
+| `/api/v1/link/…` | `/api/v1/connect/…` |
 | `/api/v1/instances`, `/api/v1/instances/me` | `/api/v1/connected-apps`, `/api/v1/connected-apps/me` |
 | `/api/v1/deliveries/collect` | `/api/v1/sends/collect` |
 | `/delivery/<id>/export` | `/send/<id>/export` |
 | `applicationName`, `instanceName`, `applicationVersion` | `appName`, `name`, `appVersion` |
 | `acceptedTargets` | `acceptedFormats` |
 | `scopes` | `permissions` |
-| the `asset:receive` scope | the `work:receive` permission |
-| `instance` in a credentials response, and its `linkedAt` | `connectedApp`, and its `connectedAt` |
-| poll `status: linked` | poll `status: connected` |
-| `deliveries` in a collect response | `sends` |
-| the `X-Illarin-Export-Target` header on a file | `X-Illarin-Format` |
-| `withheld` in a collect response or a library report result, and each notice's `withheldAt` | `takedowns`, and `takenDownAt` |
-
-For now the old names still answer beside the new ones: every `/api/v1/assets`
-path still works at its `/api/v1/works` address, and every old path above still
-works. A request may use either name for a field or a permission, and a
-response carries both. A send carries `assetId`, `kind`, `contentGeneration`
-and `artifacts` next to `workId`, `type`, `versionNumber` and `files`, and a
-library report may name a work by `assetId` and its version by
-`contentGeneration`. The old poll path still answers `status: linked`.
-
-The old names stop answering when the new version of Illarin goes live, which the [blog](/blog) will announce. Move to the new ones before then.
+| `asset:receive` | `work:receive` |
+| `instance`, `instanceId`, `linkedAt` | `connectedApp`, `connectedAppId`, `connectedAt` |
+| `status: linked` | `status: connected` |
+| `deliveries` | `sends` |
+| `assetId`, `kind`, `contentGeneration`, `artifacts` | `workId`, `type`, `versionNumber`, `files` |
+| `withheld`, `withheldAt` | `takedowns`, `takenDownAt` |
+| `X-Illarin-Export-Target` | `X-Illarin-Format` |
