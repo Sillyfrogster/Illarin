@@ -483,7 +483,7 @@ func validateProfileEdit(in ProfileEdit) (ProfileEdit, error) {
 	if in.Look != nil && (len(in.Look) > lookLimit || in.Look[0] != '{') {
 		return ProfileEdit{}, FieldError{
 			Field:   "look",
-			Message: "Your own sections are too long to save. Shorten or remove one.",
+			Message: "Your profile wasn’t saved. Shorten or remove one of your own sections.",
 		}
 	}
 	return ProfileEdit{

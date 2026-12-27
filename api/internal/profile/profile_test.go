@@ -55,18 +55,25 @@ func TestPublicProfileHidesAccountDetails(t *testing.T) {
 	}
 }
 
+const profileWithLook = `{"displayName":"Wren","biography":"","contactEmail":"","links":[],"look":{"layout":"center"}}`
+
 func TestVisitorSeesSavedLook(t *testing.T) {
 	t.Parallel()
 	r, session := harness.NewVerifiedRouter(t)
-	for _, look := range []string{`,"look":{"layout":"center"}`, ""} {
-		saved := apitest.SaveProfile(t, r, session,
-			`{"displayName":"Wren","biography":"","contactEmail":"","links":[]`+look+`}`)
-		if saved.Code != http.StatusOK {
-			t.Fatalf("save status = %d, want 200: %s", saved.Code, saved.Body.String())
-		}
-		if shown := string(readProfile(t, r, "verified.creator").Look); shown != `{"layout":"center"}` {
-			t.Fatalf("a visitor gets the look %s", shown)
-		}
+	apitest.SaveProfile(t, r, session, profileWithLook)
+	if look := string(readProfile(t, r, "verified.creator").Look); look != `{"layout":"center"}` {
+		t.Fatalf("a visitor gets the look %s", look)
+	}
+}
+
+func TestSaveWithoutLookKeepsIt(t *testing.T) {
+	t.Parallel()
+	r, session := harness.NewVerifiedRouter(t)
+	apitest.SaveProfile(t, r, session, profileWithLook)
+	apitest.SaveProfile(t, r, session, `{"displayName":"Wren Ashdown","biography":"","contactEmail":"","links":[]}`)
+	saved := readProfile(t, r, "verified.creator")
+	if saved.DisplayName != "Wren Ashdown" || string(saved.Look) != `{"layout":"center"}` {
+		t.Fatalf("saved name %q and look %s", saved.DisplayName, saved.Look)
 	}
 }
 

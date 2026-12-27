@@ -32,6 +32,7 @@ import {
   withGuide,
 } from "@/lib/page-theme";
 import type { PageView } from "@/lib/page-view";
+import { useLeaveWarning } from "@/lib/use-leave-warning";
 import type { FrameView } from "@/lib/work-view";
 import { AddedSection } from "./AddedSection";
 import { Bar } from "./Bar";
@@ -120,7 +121,7 @@ export function PageFrame({
   built: Built[];
   content: PageView;
   face?: string | null;
-  onDone?: (changed?: PageTheme) => Promise<boolean>;
+  onDone?: (look: PageTheme, changed: boolean) => Promise<boolean>;
   Opening?: ComponentType<TopParts>;
   parts: Parts;
   unsaved?: boolean;
@@ -172,13 +173,13 @@ export function PageFrame({
     void loadLiveText();
   }, [edits]);
 
-  const losing = Boolean(onDone) && (unsaved || theme !== saved);
-  useEffect(() => {
-    if (!losing) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    addEventListener("beforeunload", warn);
-    return () => removeEventListener("beforeunload", warn);
-  }, [losing]);
+  const changed = theme !== saved;
+  useLeaveWarning(Boolean(onDone) && (unsaved || changed));
+  async function finish() {
+    const done = !onDone || (await onDone(theme, changed));
+    if (done) setSaved(theme);
+    return done;
+  }
 
   const epoch = owner?.epoch ?? 0;
   const arriving = useRef(start);
@@ -520,17 +521,7 @@ export function PageFrame({
         {editing ? (
           <Customize
             canUndo={past.length > 0}
-            onDone={
-              onDone
-                ? async () => {
-                    const done = await onDone(
-                      theme === saved ? undefined : theme,
-                    );
-                    if (done) setSaved(theme);
-                    return done;
-                  }
-                : undefined
-            }
+            onDone={onDone && finish}
             onOpen={edit}
             onReset={(from) => {
               setPast((before) => [...before, theme]);

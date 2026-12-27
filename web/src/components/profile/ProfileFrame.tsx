@@ -138,8 +138,8 @@ export function ProfileFrame({
     if (kind === "avatar") void refresh();
   }
 
-  async function save(look?: PageTheme): Promise<boolean> {
-    if (!look && !Object.keys(draft).length) return true;
+  async function save(look: PageTheme, changed: boolean): Promise<boolean> {
+    if (!changed && !Object.keys(draft).length) return true;
     const words = { ...wordsOf(saved), ...draft };
     const links = words.links.filter((one) => one.address || one.label);
     const reviews = Object.fromEntries(

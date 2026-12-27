@@ -12,7 +12,7 @@ import {
 } from "@/lib/api/query";
 import { buildBrowseHref, readBrowseFilters } from "@/lib/browse-url";
 import { pictureAt, sharedMetadata } from "@/lib/link-address";
-import { startingTheme } from "@/lib/page-theme";
+import { readKept } from "@/lib/page-theme";
 import { plain } from "@/lib/page-view";
 import { profilePath, readProfileAddress } from "@/lib/profile-address";
 import { lookCovers, profileTones, showcaseOf } from "@/lib/profile-view";
@@ -82,8 +82,9 @@ export default async function CreatorProfileListing({
     profile.restricted ? [] : setupsBy(handle, cookie).catch(() => []),
   ]);
   const showcase = await showcaseOf(profile, all?.items ?? [], cookie);
-  const own = Object.keys(profile.look).length > 0;
-  const start = own || asked.layout ? startingTheme(asked, profile.look) : null;
+  const start = Object.keys(profile.look).length
+    ? readKept(profile.look)
+    : null;
 
   return (
     <>

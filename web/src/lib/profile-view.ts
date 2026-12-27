@@ -10,11 +10,11 @@ import { BRAND_TONE, type Tone } from "./dress";
 import type { PageTheme } from "./page-theme";
 import { premiseOf } from "./page-view";
 import type { ShownWork } from "./profile-shown";
+import { isWorkId } from "./work-url";
 import { type Picture, shortName, spokenLines } from "./work-view";
 
 const SHOWN = 4;
 const LOOK_COVERS = 12;
-const WORK_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 const plainName = (work: BrowseWork) => shortName(work.name).toLowerCase();
 
@@ -77,12 +77,12 @@ export async function lookCovers(
     look.style.backdrop,
     ...Object.values(look.bands),
     ...look.added.map((one) => ("picture" in one ? one.picture : undefined)),
-  ].filter((id) => id && WORK_ID.test(id)) as string[];
-  const gone = [...new Set(used)]
+  ].filter((id) => id !== undefined && isWorkId(id)) as string[];
+  const unshown = [...new Set(used)]
     .filter((id) => !shown.some((one) => one.id === id))
     .slice(0, LOOK_COVERS);
   const found = await Promise.all(
-    gone.map(async (id): Promise<Picture[]> => {
+    unshown.map(async (id): Promise<Picture[]> => {
       const work = await fetchWork(id, cookie).catch(() => null);
       const cover = work?.media.find((one) => one.isCover);
       return work?.creator === handle &&

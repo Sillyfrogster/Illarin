@@ -144,6 +144,7 @@ export function Customize({
       </div>
       <div
         className="grid min-h-0 flex-1 grid-cols-1 content-start gap-9 overflow-y-auto px-5 py-6 [scrollbar-color:var(--v-edge)_transparent] [scrollbar-width:thin]"
+        inert={saving}
         ref={body}
       >
         {tab === "details" && Details ? <Details /> : null}
