@@ -6,6 +6,7 @@ import {
   Eraser,
   EyeOff,
   Flag,
+  HeartHandshake,
   LockKeyhole,
   type LucideIcon,
   Newspaper,
@@ -61,6 +62,13 @@ type Said = {
 const reportDay = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
   month: "long",
+});
+
+const lastDay = new Intl.DateTimeFormat("en-US", {
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+  year: "numeric",
 });
 
 const Name = ({ children }: { children: ReactNode }) => (
@@ -280,6 +288,23 @@ function said(entry: Notification, count: number): Said {
         href: "/settings/profile",
         icon: UserRound,
         says: <>Illarin staff restored your profile</>,
+        tone: GOOD,
+      };
+    case "support_given":
+      return {
+        detail: entry.support?.named
+          ? "You have everything supporters get, and your name is on the support page. Open this to take it off."
+          : "You have everything supporters get.",
+        href: "/settings#support",
+        icon: HeartHandshake,
+        says: entry.support?.until ? (
+          <>
+            Illarin gave you support until{" "}
+            <Name>{lastDay.format(new Date(entry.support.until))}</Name>
+          </>
+        ) : (
+          <>Illarin gave you support with no end date</>
+        ),
         tone: GOOD,
       };
     case "report_acted":

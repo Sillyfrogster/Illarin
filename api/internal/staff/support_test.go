@@ -37,6 +37,9 @@ func TestGivenSupportRecorded(t *testing.T) {
 	stack.act(t, stack.admin, http.MethodPut, ownerSupport, `{"months":1,"reason":"Drew the banner."}`, http.StatusNoContent)
 	stack.act(t, stack.admin, http.MethodPut, ownerSupport, `{"months":0,"reason":"Draws every banner."}`, http.StatusNoContent)
 	stack.act(t, stack.admin, http.MethodPut, ownerSupport, `{"months":3,"reason":"Again."}`, http.StatusConflict)
+	if told := stack.told(t, ownerHandle); told != "support_given support_given" {
+		t.Errorf("told %q", told)
+	}
 	if shown := stack.supporters(t).People; len(shown) != 1 || shown[0].Handle != ownerHandle || shown[0].Months != 1 {
 		t.Fatalf("supporters = %+v", shown)
 	}

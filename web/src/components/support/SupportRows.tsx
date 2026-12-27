@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ask } from "@/components/account/request";
 import {
   RowAction,
@@ -27,6 +27,11 @@ export function SupportRows() {
     retry: 1,
   });
   const [failed, setFailed] = useState<keyof SaveSupportRequest>();
+  const shown = Boolean(own?.months);
+  useEffect(() => {
+    if (shown && window.location.hash === "#support")
+      document.getElementById("support")?.scrollIntoView();
+  }, [shown]);
   if (isError && !own)
     return (
       <SettingsSection id="support" title="Supporting Illarin">

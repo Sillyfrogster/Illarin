@@ -34,6 +34,7 @@ const (
 	SetupTakenDown    Type = "setup_taken_down"
 	SetupRestored     Type = "setup_restored"
 	SetupKeptDown     Type = "setup_kept_down"
+	SupportGiven      Type = "support_given"
 )
 
 // text kept as it read when the change happened
@@ -50,6 +51,8 @@ type Words struct {
 	Claimant       string     `json:"claimant,omitempty"`
 	Claims         int        `json:"claims,omitempty"`
 	Picture        bool       `json:"picture,omitempty"`
+	Until          *time.Time `json:"until,omitempty"`
+	Named          bool       `json:"named,omitempty"`
 }
 
 // without an account it goes to the followers of the work or its creator, or to everyone for a post

@@ -249,6 +249,9 @@ func toAPINotification(
 	if offered := sends[entry.ID]; len(offered) > 0 {
 		shown.SendTo = &offered
 	}
+	if entry.Type == SupportGiven {
+		shown.Support = &NotificationSupport{Named: entry.Words.Named, Until: entry.Words.Until}
+	}
 	if entry.Type == WorkUpdated {
 		shown.Update = &NotificationUpdate{
 			Number: entry.Words.UpdateNumber, Summary: entry.Words.Summary, Count: entry.Count,

@@ -10,6 +10,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/media"
+	"github.com/Sillyfrogster/Illarin/api/internal/notify"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -62,12 +63,12 @@ func (s *Service) Support(ctx context.Context) (SupportList, error) {
 
 func (s *Service) GiveSupport(ctx context.Context, owner api.Account, handle, rawReason string, months int) error {
 	return s.changeSupport(ctx, handle, rawReason, func(tx pgx.Tx, subject uuid.UUID, reason string) (deed, error) {
-		var leaving, given, always bool
+		var leaving, given, always, named bool
 		if err := tx.QueryRow(ctx, `
 			select closing_since is not null, exists (select from given_support where user_id = $1 and `+stillGiven+`),
-			       exists (select from given_support where user_id = $1 and ends_on is null)
+			       exists (select from given_support where user_id = $1 and ends_on is null), named_as_supporter
 			  from users where id = $1
-		`, subject).Scan(&leaving, &given, &always); err != nil {
+		`, subject).Scan(&leaving, &given, &always, &named); err != nil {
 			return deed{}, fmt.Errorf("read given support: %w", err)
 		}
 		switch {
@@ -85,6 +86,11 @@ func (s *Service) GiveSupport(ctx context.Context, owner api.Account, handle, ra
 		done := deed{actor: owner.ID, action: ActionGiveSupport, reason: reason}
 		if err := tx.QueryRow(ctx, change, subject, months).Scan(&done.until); err != nil {
 			return deed{}, fmt.Errorf("give support: %w", err)
+		}
+		if err := notify.Record(ctx, tx, notify.Event{
+			Type: notify.SupportGiven, Account: &subject, Words: notify.Words{Until: done.until, Named: named},
+		}); err != nil {
+			return deed{}, err
 		}
 		return done, nil
 	})

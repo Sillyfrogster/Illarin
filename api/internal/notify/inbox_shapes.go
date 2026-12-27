@@ -22,6 +22,7 @@ type Notification struct {
 	Reason     *string                `json:"reason,omitempty"`
 	ReportedAt *time.Time             `json:"reportedAt,omitempty"`
 	SendTo     *[]NotificationSendApp `json:"sendTo,omitempty"`
+	Support    *NotificationSupport   `json:"support,omitempty"`
 	Type       NotificationType       `json:"type"`
 	Update     *NotificationUpdate    `json:"update,omitempty"`
 }
@@ -42,6 +43,11 @@ type NotificationPost struct {
 type NotificationSetup struct {
 	Id   uuid.UUID `json:"id"`
 	Name string    `json:"name"`
+}
+
+type NotificationSupport struct {
+	Named bool       `json:"named"`
+	Until *time.Time `json:"until,omitempty"`
 }
 
 type NotificationPerson struct {
@@ -90,6 +96,7 @@ const (
 	NotificationTypeSetupTakenDown    NotificationType = "setup_taken_down"
 	NotificationTypeSetupRestored     NotificationType = "setup_restored"
 	NotificationTypeSetupKeptDown     NotificationType = "setup_kept_down"
+	NotificationTypeSupportGiven      NotificationType = "support_given"
 )
 
 type NotificationUpdate struct {
