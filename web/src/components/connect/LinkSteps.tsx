@@ -32,7 +32,7 @@ const STEPS: Record<LinkableApp, ReactNode[]> = {
     </>,
     <>
       Open <Name>Extensions</Name> again, then <Name>Illarin</Name>, and press{" "}
-      <Name>Connect</Name>.
+      <Name>Link</Name>.
     </>,
     <>Type the code it shows here.</>,
   ],
