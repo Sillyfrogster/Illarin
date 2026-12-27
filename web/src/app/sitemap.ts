@@ -4,6 +4,7 @@ import {
   fetchWorks,
   type WorkListParams,
 } from "@/lib/api/query";
+import type { SetupName } from "@/lib/api/shapes";
 import { profilePath } from "@/lib/profile-address";
 import { listedSetups } from "@/lib/setup-view";
 import { setupHref } from "@/lib/setups";
@@ -19,7 +20,7 @@ type ListSitemapWorks = (
 
 export async function buildSitemap(
   listWorks: ListSitemapWorks,
-  setups: { id: string; name: string }[] = [],
+  setups: SetupName[] = [],
 ): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [
     { url: new URL("/", siteUrl).href },

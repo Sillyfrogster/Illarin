@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { Section } from "@/components/work-page/Section";
+import { type Answer, ask } from "@/lib/api/request";
 import type { SetupsWith } from "@/lib/setups";
 import { SETUP_CARDS, SetupCard } from "./SetupCard";
 import { changeSetup } from "./setup-context";
@@ -29,10 +30,11 @@ export function UsedIn({
   if (!setups.length) return null;
   const count = setups.filter((one) => !one.hidden).length;
 
-  async function change(ask: Promise<number>) {
+  async function change(asked: Promise<Answer<void>>) {
     setBusy(true);
-    if ((await ask) === 200) router.refresh();
-    else toast.error("That didn’t work. Try again.");
+    const { error } = await asked;
+    if (error) toast.error(error);
+    else router.refresh();
     setBusy(false);
   }
 
@@ -46,14 +48,7 @@ export function UsedIn({
             label="Show on this page"
             onCheckedChange={(on) =>
               void change(
-                fetch("/setups/off", {
-                  body: JSON.stringify({ off: !on, work }),
-                  headers: { "Content-Type": "application/json" },
-                  method: "POST",
-                }).then(
-                  (answer) => answer.status,
-                  () => 0,
-                ),
+                ask("PUT", `/works/${work}/setups`, { body: { off: !on } }),
               )
             }
           />

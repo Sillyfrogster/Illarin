@@ -9,34 +9,21 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
 import type { BrowseWork } from "@/lib/api/query";
+import { ask } from "@/lib/api/request";
+import type { NewSetup, SetupCard, SetupList } from "@/lib/api/shapes";
 import { useAuth } from "@/lib/auth";
 import { cn, focusRing } from "@/lib/cn";
-import {
-  MOST_WORKS,
-  newItem,
-  type SetupCardView,
-  type SetupPage,
-  setupHref,
-  setupName,
-} from "@/lib/setups";
+import { MOST_WORKS, setupHref, setupName } from "@/lib/setups";
 import { signInHref } from "@/lib/sign-in";
 import { workDisplayName } from "@/lib/work-name";
 import { workHref } from "@/lib/work-url";
 import { SetupWings } from "./SetupWings";
 import { changeSetup } from "./setup-context";
 
-export async function newSetup(page: SetupPage): Promise<string | undefined> {
-  try {
-    const answer = await fetch("/setups", {
-      body: JSON.stringify(page),
-      headers: { "Content-Type": "application/json" },
-      method: "POST",
-    });
-    return answer.ok ? (await answer.json()).id : undefined;
-  } catch {
-    return undefined;
-  }
-}
+export const newSetup = (work?: string) =>
+  ask<NewSetup>("POST", "/setups", {
+    body: { items: work ? [{ work, words: "" }] : [], name: "", note: "" },
+  });
 
 export function AddToSetup({
   onOpenChange,
@@ -45,7 +32,7 @@ export function AddToSetup({
 }: {
   onOpenChange: (open: boolean) => void;
   open: boolean;
-  work: Pick<BrowseWork, "id" | "name" | "type">;
+  work: Pick<BrowseWork, "id" | "name">;
 }) {
   const { account } = useAuth();
   const back = workHref(work.id, work.name);
@@ -57,7 +44,7 @@ export function AddToSetup({
             Add {workDisplayName(work.name)} to a setup
           </DialogTitle>
           {account?.emailVerified ? (
-            <Own work={work} />
+            <Own maker={account.handle} work={work} />
           ) : (
             <>
               <p className="mt-3 text-ui text-mute">
@@ -87,43 +74,42 @@ export function AddToSetup({
   );
 }
 
-function Own({ work }: { work: Pick<BrowseWork, "id" | "name" | "type"> }) {
+function Own({ maker, work }: { maker: string; work: Pick<BrowseWork, "id"> }) {
   const router = useRouter();
   const query = useQueryClient();
   const key = ["setups", work.id];
   const [busy, setBusy] = useState<string>();
-  const { data, isError, refetch } = useQuery<SetupCardView[]>({
+  const { data, isError, refetch } = useQuery({
     queryFn: async ({ signal }) => {
-      const answer = await fetch(`/setups?work=${work.id}`, { signal });
-      if (!answer.ok) throw new Error("setups");
-      return (await answer.json()).items;
+      const { error, value } = await ask<SetupList>(
+        "GET",
+        `/profiles/${encodeURIComponent(maker)}/setups`,
+        { query: { work: work.id }, signal },
+      );
+      if (!value) throw new Error(error);
+      return value.setups;
     },
     queryKey: key,
     staleTime: 0,
   });
 
-  async function add(setup: SetupCardView) {
+  async function add(setup: SetupCard) {
     setBusy(setup.id);
-    const status = await changeSetup(setup.id, {
+    const { error } = await changeSetup(setup.id, {
       act: "add",
-      item: newItem(work),
+      work: work.id,
     });
     await query.invalidateQueries({ queryKey: key });
     setBusy(undefined);
-    if (status !== 200)
-      toast.error(
-        status === 409
-          ? `That setup already has ${MOST_WORKS} works.`
-          : "That didn’t work. Try again.",
-      );
+    if (error) toast.error(error);
   }
 
   async function start() {
     setBusy("new");
-    const id = await newSetup({ items: [newItem(work)], name: "", note: "" });
-    if (id) return router.push(`/s/${id}?edit=true`);
+    const { error, value } = await newSetup(work.id);
+    if (value) return router.push(`/s/${value.id}?edit=true`);
     setBusy(undefined);
-    toast.error("That didn’t work. Try again.");
+    toast.error(error ?? "");
   }
 
   if (isError)
@@ -169,7 +155,7 @@ function Choice({
 }: {
   busy: boolean;
   onAdd: () => void;
-  setup: SetupCardView;
+  setup: SetupCard;
 }) {
   const full = setup.count >= MOST_WORKS;
   const state = setup.has

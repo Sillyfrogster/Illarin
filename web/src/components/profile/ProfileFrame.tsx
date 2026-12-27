@@ -32,7 +32,7 @@ import type {
   Profile,
 } from "@/lib/api/query";
 import type { Answer } from "@/lib/api/request";
-import type { SaveProfileRequest } from "@/lib/api/shapes";
+import type { DeletedSetup, SaveProfileRequest } from "@/lib/api/shapes";
 import { useAuth } from "@/lib/auth";
 import type { Tone } from "@/lib/dress";
 import { FIRST, type PageTheme } from "@/lib/page-theme";
@@ -79,6 +79,7 @@ export function ProfileFrame({
   address,
   all,
   deleted,
+  deletedSetups,
   filters,
   first,
   initial,
@@ -90,6 +91,7 @@ export function ProfileFrame({
   address: string;
   all: BrowsePage | null;
   deleted: DeletedWork[];
+  deletedSetups: DeletedSetup[];
   filters: BrowseFilters;
   first: BrowsePage | null;
   initial: Profile;
@@ -151,6 +153,7 @@ export function ProfileFrame({
     all,
     busy,
     deleted,
+    deletedSetups,
     draft: wordsOf(profile),
     failed,
     feature: (ids) => void act("featured", saveFeaturedWorks(ids)),

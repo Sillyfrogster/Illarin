@@ -12,14 +12,14 @@ import {
 } from "@/components/ui/sortable";
 import { toast } from "@/components/ui/toast";
 import { cn, focusRing } from "@/lib/cn";
-import { newItem, type SetupWork, type ShownItem } from "@/lib/setups";
+import type { SetupWork, ShownItem } from "@/lib/setups";
 import { workDisplayName } from "@/lib/work-name";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
 import { fill, shortName } from "@/lib/work-view";
 import { FindWork } from "./FindWork";
 import { Maker } from "./Maker";
-import { useSetup, without } from "./setup-context";
+import { picked, useSetup, without } from "./setup-context";
 import { WriteWords } from "./WriteWords";
 
 const DAY = new Intl.DateTimeFormat("en-US", {
@@ -38,13 +38,13 @@ export function EditWorks() {
   };
   return (
     <Sortable
-      ids={items.map((one) => one.id)}
-      labels={(id) => nameOf(items.find((one) => one.id === id))}
+      ids={items.map(idOf)}
+      labels={(id) => nameOf(items.find((one) => one.work === id))}
       onMove={move}
     >
       <ul className="m-0 list-none p-0">
         {items.map((item, at) => (
-          <SortableItem className="bg-field" id={item.id} key={item.id}>
+          <SortableItem className="bg-field" id={idOf(item)} key={item.work}>
             <EditRow at={at} item={item} many={items.length} onMove={move} />
           </SortableItem>
         ))}
@@ -52,6 +52,8 @@ export function EditWorks() {
     </Sortable>
   );
 }
+
+const idOf = (item: ShownItem) => item.work ?? "";
 
 const nameOf = (item?: ShownItem) =>
   workDisplayName(item?.shown?.name ?? item?.called?.name ?? "This work");
@@ -117,7 +119,7 @@ function EditRow({
   const [swapping, setSwapping] = useState(false);
   const name = nameOf(item);
   const remove = () => {
-    write({ items: without(items, item.id) });
+    write({ items: without(items, item.work) });
     toast(`${name} removed`, {
       action: { label: "Undo", onClick: () => write({ items }) },
     });
@@ -152,13 +154,13 @@ function EditRow({
               setSwapping(false);
               write({
                 items: items.map((one) =>
-                  one.id === item.id
-                    ? { ...newItem(work), shown: work, words: one.words }
+                  one.work === item.work
+                    ? { ...picked(work), words: one.words }
                     : one,
                 ),
               });
             }}
-            taken={items.map((one) => one.work)}
+            taken={items.map(idOf)}
           />
         ) : (
           <WriteWords
@@ -166,7 +168,7 @@ function EditRow({
             onText={(words) =>
               write({
                 items: items.map((one) =>
-                  one.id === item.id ? { ...one, words } : one,
+                  one.work === item.work ? { ...one, words } : one,
                 ),
               })
             }

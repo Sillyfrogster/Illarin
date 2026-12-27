@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/toast";
 import { REASONS } from "@/components/work/WorkMenu";
+import { ask } from "@/lib/api/request";
 import { setupHref, setupName } from "@/lib/setups";
 import { changeSetup, useSetup } from "./setup-context";
 
@@ -37,6 +38,7 @@ export function SetupMenu() {
   const [open, setOpen] = useState<"delete" | "report">();
   const href = setupHref(setup.id, setup.name);
   const name = setupName(setup.name);
+  const shared = setup.place !== "draft" && !setup.takedown;
   const other = setup.place === "listed" ? "unlisted" : "listed";
 
   async function remove() {
@@ -47,8 +49,9 @@ export function SetupMenu() {
       action: {
         label: "Undo",
         onClick: async () => {
-          await changeSetup(setup.id, { act: "restore" });
-          router.refresh();
+          const { error } = await changeSetup(setup.id, { act: "restore" });
+          if (error) toast.error(error);
+          else router.refresh();
         },
       },
     });
@@ -63,7 +66,7 @@ export function SetupMenu() {
           <MoreHorizontal aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {setup.place === "draft" ? null : (
+          {shared ? (
             <DropdownMenuItem
               onClick={() => {
                 const address = new URL(href, location.origin).href;
@@ -75,10 +78,10 @@ export function SetupMenu() {
             >
               <Link2 aria-hidden="true" /> Copy link
             </DropdownMenuItem>
-          )}
+          ) : null}
           {setup.isOwner ? (
             <>
-              {setup.place === "draft" ? null : (
+              {shared ? (
                 <DropdownMenuItem
                   onClick={() => void act({ act: "place", place: other })}
                 >
@@ -89,7 +92,7 @@ export function SetupMenu() {
                   )}
                   Make it {other === "listed" ? "public" : "unlisted"}
                 </DropdownMenuItem>
-              )}
+              ) : null}
               {setup.waiting ? (
                 <DropdownMenuItem onClick={() => void act({ act: "discard" })}>
                   <Undo2 aria-hidden="true" /> Discard changes
@@ -116,9 +119,9 @@ export function SetupMenu() {
         open={open === "report"}
         reasons={REASONS}
         returnTo={href}
-        send={async () => ({
-          error: "Reports about setups aren’t connected yet.",
-        })}
+        send={(report) =>
+          ask<void>("POST", `/setups/${setup.id}/reports`, { body: report })
+        }
       />
       <AlertDialog
         onOpenChange={(next) => setOpen(next ? "delete" : undefined)}

@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { WorkConnectedApp, WorkConnectedAppList } from "@/lib/api/query";
+import type { WorkConnectedApp } from "@/lib/api/query";
 import { ask } from "@/lib/api/request";
-import type { Getting, ShownItem } from "@/lib/setups";
+import type { QueuedSend, SetupApps } from "@/lib/api/shapes";
+import type { SetupGet, ShownItem } from "@/lib/setups";
 import { appCalled, hasLatest, isWaiting } from "@/lib/work-send";
 
 const LOOK_MS = 2500;
@@ -23,7 +24,7 @@ export type Sending = ReturnType<typeof useSetupSending>;
 const opens = (app: WorkConnectedApp) =>
   app.formatSupported && app.installSupported;
 
-export function useSetupSending(items: ShownItem[]) {
+export function useSetupSending(id: string, items: ShownItem[]) {
   const works = useMemo(
     () => items.flatMap((one) => (one.get ? [one.get] : [])),
     [items],
@@ -35,7 +36,7 @@ export function useSetupSending(items: ShownItem[]) {
   const [trouble, setTrouble] = useState("");
 
   const appsOf = useCallback(
-    (work: Getting) => fresh[work.id] ?? work.apps,
+    (work: SetupGet) => fresh[work.id] ?? work.apps,
     [fresh],
   );
   const apps = useMemo(() => {
@@ -58,15 +59,15 @@ export function useSetupSending(items: ShownItem[]) {
   const off = app ? undefined : apps.find((one) => !one.receivePermission);
   const called = app ? appCalled(app, apps) : "";
 
-  const read = useCallback(async (id: string) => {
-    const { value } = await ask<WorkConnectedAppList>(
+  const read = useCallback(async () => {
+    const { value } = await ask<SetupApps>(
       "GET",
-      `/works/${id}/connected-apps`,
+      `/setups/${id}/connected-apps`,
     );
-    if (value) setFresh((now) => ({ ...now, [id]: value.items }));
-  }, []);
+    if (value) setFresh(value.works);
+  }, [id]);
 
-  const standing = (work: Getting): Standing | undefined => {
+  const standing = (work: SetupGet): Standing | undefined => {
     const own = appsOf(work).find(
       (one) => one.connectedAppId === app?.connectedAppId,
     );
@@ -79,46 +80,52 @@ export function useSetupSending(items: ShownItem[]) {
     if (own.updateAvailable) return "older";
     return hasLatest(own) ? "has" : "missing";
   };
-  const goes = (work: Getting) => {
+  const goes = (work: SetupGet) => {
     const now = standing(work);
     if (!now || now === "waiting" || now === "unopened") return false;
     return now !== "has" && now !== "arrived";
   };
   const going = works.filter(goes);
-  const waitingFor = works
-    .filter((work) => standing(work) === "waiting")
-    .map((work) => work.id)
-    .join(" ");
+  const waiting = works.some((work) => standing(work) === "waiting");
 
   useEffect(() => {
-    if (!waitingFor) return;
+    if (!waiting) return;
     let looks = 0;
     const timer = setInterval(() => {
-      if (document.hidden || looks++ > LOOKS) return;
-      for (const id of waitingFor.split(" ")) void read(id);
+      if (!document.hidden && looks++ <= LOOKS) void read();
     }, LOOK_MS);
     return () => clearInterval(timer);
-  }, [read, waitingFor]);
+  }, [read, waiting]);
 
-  async function send(leaving: Getting[], onSent: (work: Getting) => void) {
+  async function send(leaving: SetupGet[], onSent: (work: SetupGet) => void) {
     if (!app || busy || !leaving.length) return;
     setBusy(true);
     setTrouble("");
     const missed: string[] = [];
     let why = "";
     for (const work of leaving) {
-      const { error } = await ask("POST", `/works/${work.id}/sends`, {
-        body: { connectedAppId: app.connectedAppId },
-      });
-      if (error) {
-        missed.push(work.name);
-        why = error;
-      } else {
+      const { error, value } = await ask<QueuedSend>(
+        "POST",
+        `/works/${work.id}/sends`,
+        { body: { connectedAppId: app.connectedAppId } },
+      );
+      if (value) {
+        setFresh((now) => ({
+          ...now,
+          [work.id]: (now[work.id] ?? work.apps).map((one) =>
+            one.connectedAppId === app.connectedAppId
+              ? { ...one, send: value }
+              : one,
+          ),
+        }));
         setSent((now) => [...now, work.id]);
         onSent(work);
+      } else {
+        missed.push(work.name);
+        why = error ?? "";
       }
-      await read(work.id);
     }
+    if (missed.length) await read();
     setBusy(false);
     if (missed.length)
       setTrouble(
@@ -141,7 +148,7 @@ export function useSetupSending(items: ShownItem[]) {
       },
     );
     setTrouble(error ?? "");
-    await Promise.all(works.map((work) => read(work.id)));
+    await read();
     setBusy(false);
   }
 
@@ -153,7 +160,7 @@ export function useSetupSending(items: ShownItem[]) {
     choose: setChosen,
     going,
     off,
-    readAll: () => Promise.all(works.map((work) => read(work.id))),
+    read,
     send,
     standing,
     trouble,

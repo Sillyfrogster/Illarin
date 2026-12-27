@@ -10,7 +10,7 @@ import { When } from "@/components/takedown/when";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/input";
-import type { WorkDetail } from "@/lib/api/query";
+import type { BrowseType, WorkDetail } from "@/lib/api/query";
 import { ask } from "@/lib/api/request";
 import { CLAIMS_ALLOWED, type Claim } from "@/lib/takedowns";
 import { TYPE_LABELS } from "@/lib/work-types";
@@ -23,15 +23,27 @@ const DAY = new Intl.DateTimeFormat("en-US", {
 
 export function TakedownNotice({
   claim,
-  work,
+  subject,
+  waiting,
 }: {
   claim?: Claim;
-  work: Pick<WorkDetail, "id" | "isOwner" | "takedown" | "type">;
+  subject: Pick<WorkDetail, "id" | "isOwner" | "takedown"> & {
+    type: BrowseType | "setup";
+  };
+  waiting?: boolean;
 }) {
-  const { takedown } = work;
+  const { id, isOwner, takedown, type } = subject;
   if (!takedown) return null;
   const { step } = takedown;
-  const kind = TYPE_LABELS[work.type].toLowerCase();
+  const kind = type === "setup" ? type : TYPE_LABELS[type].toLowerCase();
+  const again = (
+    <AskAgain
+      at={`/${type === "setup" ? "setups" : "works"}/${id}/takedown/again`}
+      claimed={Boolean(claim)}
+      kind={kind}
+      waiting={waiting}
+    />
+  );
   return (
     <section
       aria-labelledby="takedown-heading"
@@ -46,9 +58,9 @@ export function TakedownNotice({
           ? "Taken down for a copyright claim"
           : `Illarin staff took this ${kind} down`}
       </h2>
-      {claim ? (
+      {claim && type !== "setup" ? (
         <div className="mt-2">
-          <ClaimWords claim={claim} type={work.type} />
+          <ClaimWords claim={claim} type={type} />
         </div>
       ) : (
         <p className="mt-2 text-ui whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">
@@ -57,13 +69,13 @@ export function TakedownNotice({
       )}
       <p className="mt-2 text-meta text-ink/75">
         {DAY.format(new Date(takedown.at))}.{" "}
-        {work.isOwner
+        {isOwner
           ? "Only you and Illarin staff can open it."
           : "Only its creator and staff can open it."}
       </p>
-      {!work.isOwner ? (
+      {!isOwner ? (
         <Button
-          render={<Link href={`/staff/removed?open=${work.id}`} />}
+          render={<Link href={`/staff/removed?open=${id}`} />}
           className="mt-4"
           size="compact"
         >
@@ -82,7 +94,7 @@ export function TakedownNotice({
               court.
             </p>
             <Button
-              render={<Link href={`/takedown/dispute/${work.id}`} />}
+              render={<Link href={`/takedown/dispute/${id}`} />}
               className="mt-3"
               size="compact"
             >
@@ -93,7 +105,7 @@ export function TakedownNotice({
             <h3 className="text-ui font-semibold text-ink">
               If {claim.claimant} is right
             </h3>
-            <AskAgain claimed id={work.id} kind={kind} />
+            {again}
           </div>
           <p className="mt-4 border-t border-ink/15 pt-4 text-ui text-ink">
             {claim.count >= CLAIMS_ALLOWED
@@ -102,7 +114,7 @@ export function TakedownNotice({
           </p>
         </>
       ) : step === "open" ? (
-        <AskAgain id={work.id} kind={kind} />
+        again
       ) : (
         <p className="mt-4 text-ui text-ink">
           {step === "asked"
@@ -136,16 +148,18 @@ function Contested({ claim, kind }: { claim: Claim; kind: string }) {
 }
 
 function AskAgain({
-  claimed = false,
-  id,
+  at,
+  claimed,
   kind,
+  waiting,
 }: {
-  claimed?: boolean;
-  id: string;
+  at: string;
+  claimed: boolean;
   kind: string;
+  waiting?: boolean;
 }) {
   const router = useRouter();
-  const waiting = useMaybeOwner()?.waiting;
+  const unfinished = useMaybeOwner()?.waiting || waiting;
   const [writing, setWriting] = useState(false);
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
@@ -155,9 +169,7 @@ function AskAgain({
     event.preventDefault();
     if (!note.trim()) return setTrouble("Say what you changed.");
     setSending(true);
-    const { error } = await ask<void>("POST", `/works/${id}/takedown/again`, {
-      body: { note },
-    });
+    const { error } = await ask<void>("POST", at, { body: { note } });
     setSending(false);
     if (error) return setTrouble(error);
     router.refresh();
@@ -167,13 +179,13 @@ function AskAgain({
     return (
       <div className={claimed ? "mt-1" : "mt-4"}>
         <p className="text-ui text-ink">
-          {waiting
-            ? `${waiting === "page" ? "Update the page" : "Publish your changes"}, then ask staff to look again.`
+          {unfinished
+            ? `${unfinished === "page" ? "Update the page" : "Publish your changes"}, then ask staff to look again.`
             : `Fix your ${kind}, then ask staff to look again. You can ask once.`}
         </p>
         <Button
           className="mt-3"
-          disabled={Boolean(waiting)}
+          disabled={Boolean(unfinished)}
           onClick={() => setWriting(true)}
           size="compact"
         >

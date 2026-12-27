@@ -16,7 +16,7 @@ import { startingTheme } from "@/lib/page-theme";
 import { plain } from "@/lib/page-view";
 import { profilePath, readProfileAddress } from "@/lib/profile-address";
 import { profileTones, showcaseOf } from "@/lib/profile-view";
-import { setupsBy } from "@/lib/setup-view";
+import { deletedSetups, setupsBy } from "@/lib/setup-view";
 import { metadataFor, siteUrl } from "@/lib/site-metadata";
 
 const loadProfile = cache(async (segment: string) => {
@@ -75,13 +75,12 @@ export default async function CreatorProfileListing({
     fetchWorks({ ...part, creator: handle, limit: 24 }, cookie).catch(
       () => null,
     );
-  const [all, found, deleted, setups] = await Promise.all([
+  const [all, found, deleted, goneSetups, setups] = await Promise.all([
     list({}),
     narrowed ? list(filters) : null,
     profile.isOwner ? fetchDeletedWorks(handle, cookie) : null,
-    profile.restricted
-      ? []
-      : setupsBy(handle, cookie, profile.isOwner ? handle : undefined),
+    profile.isOwner ? deletedSetups(cookie).catch(() => []) : [],
+    profile.restricted ? [] : setupsBy(handle, cookie).catch(() => []),
   ]);
   const showcase = await showcaseOf(profile, all?.items ?? [], cookie);
   const kept = jar.get(`illarin-page-profile-${profile.id}`)?.value;
@@ -92,6 +91,7 @@ export default async function CreatorProfileListing({
       <ProfileFrame
         address={`${siteUrl}/@${handle}`}
         deleted={deleted ?? []}
+        deletedSetups={goneSetups}
         filters={filters}
         all={all}
         first={narrowed ? found : all}

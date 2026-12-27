@@ -8,6 +8,7 @@ import {
 } from "@/components/owner/OwnerActions";
 import { CreatorLine } from "@/components/profile/CreatorLine";
 import { UsedIn } from "@/components/setup/UsedIn";
+import { TakedownNotice } from "@/components/takedown/TakedownNotice";
 import { WrittenPictures } from "@/components/ui/written-picture";
 import { WorkMenu } from "@/components/work/WorkMenu";
 import type { FrameParts } from "@/components/work-page/PageFrame";
@@ -37,7 +38,6 @@ import { WorkFollowProvider } from "./follow/state";
 import { Get, GetInBar, GetProvider } from "./Get";
 import { VersionTimeline } from "./history/VersionTimeline";
 import { VersionsProvider } from "./history/versions";
-import { TakedownNotice } from "./TakedownNotice";
 
 const DAY = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
@@ -116,7 +116,7 @@ export async function WorkPageParts({
                 <>
                   <TakedownNotice
                     claim={work.isOwner ? await readClaim(work.id) : undefined}
-                    work={light}
+                    subject={light}
                   />
                   {!work.isOwner ? null : isFrozen(work) ? (
                     <Get />

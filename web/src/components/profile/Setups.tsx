@@ -43,10 +43,10 @@ function NewSetup() {
       loading={busy}
       onClick={async () => {
         setBusy(true);
-        const id = await newSetup({ items: [], name: "", note: "" });
-        if (id) return router.push(`/s/${id}?edit=true`);
+        const { error, value } = await newSetup();
+        if (value) return router.push(`/s/${value.id}?edit=true`);
         setBusy(false);
-        toast.error("That didn’t work. Try again.");
+        toast.error(error ?? "");
       }}
     >
       <Plus aria-hidden="true" /> New setup

@@ -10,10 +10,11 @@ import {
   useState,
 } from "react";
 import { toast } from "@/components/ui/toast";
+import { ask } from "@/lib/api/request";
 import type {
   SetupChange,
-  SetupPage,
   SetupPlace,
+  SetupWork,
   ShownItem,
   ShownSetup,
 } from "@/lib/setups";
@@ -44,25 +45,52 @@ export function useSetup(): SetupOnPage {
   return setup;
 }
 
-export async function changeSetup(id: string, change: SetupChange) {
-  try {
-    const answer = await fetch(`/setups/${id}`, {
-      body: JSON.stringify(change),
-      headers: { "Content-Type": "application/json" },
-      method: "POST",
-    });
-    return answer.status;
-  } catch {
-    return 0;
+const SAVED_LATE = "Your last change wasn’t saved.";
+
+export function changeSetup(id: string, change: SetupChange) {
+  const at = `/setups/${id}`;
+  const send = (
+    method: "DELETE" | "POST" | "PUT",
+    path: string,
+    body?: object,
+  ) => ask<void>(method, path, { body });
+  switch (change.act) {
+    case "save": {
+      const { items, name, note } = change.page;
+      return send("PUT", at, {
+        items: items.map(({ words, work }) => ({ words, work })),
+        name,
+        note,
+      });
+    }
+    case "add":
+      return send("POST", `${at}/works`, { work: change.work });
+    case "publish":
+      return send("POST", `${at}/publish`, { place: change.place ?? "listed" });
+    case "place":
+      return send("PUT", `${at}/place`, { place: change.place });
+    case "hide":
+      return send("PUT", `/works/${change.work}/setups/${id}`, {
+        hidden: change.hidden,
+      });
+    case "discard":
+      return send("DELETE", `${at}/changes`);
+    case "restore":
+      return send("POST", `${at}/restore`);
+    case "delete":
+      return send("DELETE", at);
   }
 }
 
-const pageOf = ({ items, name, note }: Written): SetupPage => ({
-  items: items.flatMap(({ called, id, words, work }) =>
-    called ? [{ called, id, words, work }] : [],
-  ),
-  name,
-  note,
+// a late refresh can carry older words
+const keepWritten = (now: ShownSetup, read: ShownSetup): ShownSetup => ({
+  ...read,
+  items: now.items.map((one) => ({
+    ...(read.items.find(({ work }) => work === one.work) ?? one),
+    words: one.words,
+  })),
+  name: now.name,
+  note: now.note,
 });
 
 export function SetupProvider({
@@ -83,29 +111,29 @@ export function SetupProvider({
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const newest = useRef(setup);
   const unsaved = useRef(false);
+  const writing = useRef(editing);
+  const saves = useRef(Promise.resolve(true));
 
   useEffect(() => {
     if (unsaved.current) return;
-    newest.current = initial;
-    setSetup(initial);
+    newest.current = writing.current
+      ? keepWritten(newest.current, initial)
+      : initial;
+    setSetup(newest.current);
   }, [initial]);
 
-  async function save(): Promise<boolean> {
+  function save(): Promise<boolean> {
     clearTimeout(timer.current);
-    if (!unsaved.current) return true;
-    unsaved.current = false;
-    const status = await changeSetup(newest.current.id, {
-      act: "save",
-      page: pageOf(newest.current),
+    saves.current = saves.current.then(async () => {
+      if (!unsaved.current) return true;
+      const page = newest.current;
+      const { error } = await changeSetup(page.id, { act: "save", page });
+      if (error) toast.error(`${SAVED_LATE} ${error}`, { id: "setup-save" });
+      else if (newest.current === page) unsaved.current = false;
+      setSaving(unsaved.current);
+      return !error;
     });
-    if (status !== 200) {
-      unsaved.current = true;
-      toast.error("Your last change wasn’t saved. Try again.", {
-        id: "setup-save",
-      });
-    }
-    setSaving(unsaved.current);
-    return status === 200;
+    return saves.current;
   }
 
   function write(part: Partial<Written>) {
@@ -126,20 +154,20 @@ export function SetupProvider({
 
   async function act(change: SetupChange) {
     setBusy(true);
-    const saved = change.act === "discard" || (await save());
     if (change.act === "discard") {
       clearTimeout(timer.current);
+      await saves.current;
       unsaved.current = false;
       setSaving(false);
-    }
-    const status = saved ? await changeSetup(setup.id, change) : 0;
-    setBusy(false);
-    if (status !== 200) {
-      if (saved) toast.error("That didn’t work. Try again.");
+    } else if (!(await save())) {
+      setBusy(false);
       return false;
     }
-    router.refresh();
-    return true;
+    const { error } = await changeSetup(setup.id, change);
+    setBusy(false);
+    if (error) toast.error(error);
+    else router.refresh();
+    return !error;
   }
 
   return (
@@ -149,6 +177,7 @@ export function SetupProvider({
         busy,
         edit: (on) => {
           setEditing(on);
+          writing.current = on;
           if (!on) void save().then(() => router.refresh());
           scrollTo({ top: 0, behavior: "smooth" });
         },
@@ -156,7 +185,7 @@ export function SetupProvider({
         link: setLinking,
         linking,
         saving,
-        send: useSetupSending(setup.items),
+        send: useSetupSending(setup.id, setup.items),
         setup,
         write,
       }}
@@ -172,5 +201,11 @@ export const placeLine: Record<SetupPlace, string> = {
   unlisted: "Visitors can’t see your changes yet",
 };
 
-export const without = (items: ShownItem[], id: string) =>
-  items.filter((one) => one.id !== id);
+export const picked = (work: SetupWork): ShownItem => ({
+  shown: work,
+  words: "",
+  work: work.id,
+});
+
+export const without = (items: ShownItem[], work?: string) =>
+  items.filter((one) => one.work !== work);

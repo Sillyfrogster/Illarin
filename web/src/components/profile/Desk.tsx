@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BareCover } from "@/components/browse/BareCover";
+import { changeSetup } from "@/components/setup/setup-context";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,9 +15,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Heading } from "@/components/work-page/Section";
-import { type DeletedWork, restoreWork, workKeys } from "@/lib/api/query";
+import { restoreWork, workKeys } from "@/lib/api/query";
 import { cn, focusRing } from "@/lib/cn";
 import { remainingDeletionWindow } from "@/lib/deletion-window";
+import { setupName } from "@/lib/setups";
 import { workDisplayName } from "@/lib/work-name";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
@@ -24,10 +26,11 @@ import { useProfile } from "./profile-context";
 
 // what only the owner sees: unfinished works, and deleted ones that can still come back
 export function Desk() {
-  const { all, deleted } = useProfile();
+  const { all, deleted, deletedSetups } = useProfile();
+  const gone = deleted.length + deletedSetups.length;
   const [looking, setLooking] = useState(false);
   const drafts = all?.items.filter((one) => one.ownerState === "draft") ?? [];
-  if (!drafts.length && !deleted.length) return null;
+  if (!drafts.length && !gone) return null;
   return (
     <section aria-label="Only you can see this" className="section">
       <header className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -35,14 +38,14 @@ export function Desk() {
         <span className="flex items-center gap-1.5 text-meta text-mute">
           <Lock aria-hidden="true" className="size-3.5" /> Only you can see this
         </span>
-        {drafts.length && deleted.length ? (
+        {drafts.length && gone ? (
           <Button
             className="ml-auto"
             onClick={() => setLooking(true)}
             size="compact"
             variant="ghost"
           >
-            Recently deleted ({deleted.length})
+            Recently deleted ({gone})
           </Button>
         ) : null}
       </header>
@@ -86,35 +89,65 @@ export function Desk() {
       )}
       <Dialog onOpenChange={setLooking} open={looking}>
         <DialogContent className="max-w-[36rem]">
-          <DialogTitle>Recently deleted</DialogTitle>
-          <DialogDescription>
-            A deleted work can be restored for 30 days.
-          </DialogDescription>
-          <Deleted />
+          <div className="grid gap-4 overflow-y-auto p-6 sm:p-8">
+            <DialogTitle className="pr-10 text-title font-semibold">
+              Recently deleted
+            </DialogTitle>
+            <DialogDescription className="text-ui text-mute">
+              A deleted work or setup can be restored for 30 days.
+            </DialogDescription>
+            <Deleted />
+          </div>
         </DialogContent>
       </Dialog>
     </section>
   );
 }
 
+type Gone = {
+  id: string;
+  kind: string;
+  name: string;
+  recoverableUntil: string;
+  restore: () => Promise<void>;
+};
+
 function Deleted() {
-  const { deleted } = useProfile();
+  const { deleted, deletedSetups } = useProfile();
   const router = useRouter();
   const query = useQueryClient();
   const [pending, setPending] = useState<string>();
   const [trouble, setTrouble] = useState("");
 
-  async function restore(work: DeletedWork) {
-    setPending(work.id);
+  const gone: Gone[] = [
+    ...deleted.map((work) => ({
+      ...work,
+      kind: TYPE_LABELS[work.type],
+      name: workDisplayName(work.name),
+      restore: () => restoreWork(work.id),
+    })),
+    ...deletedSetups.map((setup) => ({
+      ...setup,
+      kind: "Setup",
+      name: setupName(setup.name),
+      restore: async () => {
+        const { error } = await changeSetup(setup.id, { act: "restore" });
+        if (error) throw new Error(error);
+      },
+    })),
+  ].sort((one, other) =>
+    other.recoverableUntil.localeCompare(one.recoverableUntil),
+  );
+
+  async function restore(one: Gone) {
+    setPending(one.id);
     setTrouble("");
     try {
-      await restoreWork(work.id);
+      await one.restore();
       await query.invalidateQueries({ queryKey: workKeys.all });
       router.refresh();
     } catch {
-      setTrouble(
-        `${workDisplayName(work.name)} could not be restored. Try again.`,
-      );
+      setTrouble(`${one.name} could not be restored. Try again.`);
     } finally {
       setPending(undefined);
     }
@@ -123,27 +156,26 @@ function Deleted() {
   return (
     <>
       <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0">
-        {deleted.map((work) => (
+        {gone.map((one) => (
           <li
             className="flex items-center justify-between gap-4 rounded-(--corner,12px) bg-plane py-3 pr-3 pl-4"
-            key={work.id}
+            key={one.id}
           >
             <span className="min-w-0">
               <span className="block truncate text-ui font-semibold text-ink">
-                {workDisplayName(work.name)}
+                {one.name}
               </span>
               <span
                 className="block text-meta text-mute"
                 suppressHydrationWarning
               >
-                {TYPE_LABELS[work.type]},{" "}
-                {remainingDeletionWindow(work.recoverableUntil)}
+                {one.kind}, {remainingDeletionWindow(one.recoverableUntil)}
               </span>
             </span>
             <Button
               disabled={Boolean(pending)}
-              loading={pending === work.id}
-              onClick={() => void restore(work)}
+              loading={pending === one.id}
+              onClick={() => void restore(one)}
               size="compact"
             >
               <RotateCcw aria-hidden="true" /> Restore

@@ -8,7 +8,7 @@ import type {
   DeletedWork,
   Profile,
 } from "@/lib/api/query";
-import type { SaveProfileRequest } from "@/lib/api/shapes";
+import type { DeletedSetup, SaveProfileRequest } from "@/lib/api/shapes";
 import type { ShownWork } from "@/lib/profile-shown";
 import type { SetupCardView } from "@/lib/setups";
 
@@ -17,6 +17,7 @@ export type ProfilePage = {
   all: BrowsePage | null;
   busy?: ProfilePictureKind | "featured" | "recommended";
   deleted: DeletedWork[];
+  deletedSetups: DeletedSetup[];
   draft: SaveProfileRequest;
   failed: { field: string; words: string };
   feature: (ids: string[]) => void;

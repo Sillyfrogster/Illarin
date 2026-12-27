@@ -49,10 +49,14 @@ export function SetupCard({
           </CreatorHover>
         ) : null}
         <span>{setup.count === 1 ? "1 work" : `${setup.count} works`}</span>
-        {setup.isOwner && setup.place !== "listed" ? (
+        {setup.isOwner && (setup.takedown || setup.place !== "listed") ? (
           <span className="flex items-center gap-1.5">
             <Lock aria-hidden="true" className="size-3.5" />
-            {setup.place === "draft" ? "Draft" : "Unlisted"}
+            {setup.takedown
+              ? "Taken down"
+              : setup.place === "draft"
+                ? "Draft"
+                : "Unlisted"}
           </span>
         ) : null}
         {setup.hidden ? (

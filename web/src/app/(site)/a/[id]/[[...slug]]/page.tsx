@@ -17,7 +17,6 @@ import {
 } from "@/lib/api/query";
 import { DraftedChangesProvider } from "@/lib/drafted-changes";
 import { ownSession } from "@/lib/own-session";
-import { whoAsks } from "@/lib/setup-store";
 import { setupsWith } from "@/lib/setup-view";
 import { metadataFor } from "@/lib/site-metadata";
 import { workMetadata, workStructuredData } from "@/lib/work-metadata";
@@ -80,10 +79,10 @@ export default async function WorkPage({
   const others = await fetchWorks({ creator: work.creator, limit: 8 }, cookie)
     .then((page) => page.items.filter((one) => one.id !== work.id))
     .catch(() => []);
-  const used = await setupsWith(work.id, cookie, {
-    creator: work.creator,
-    who: await whoAsks(),
-  });
+  const used = await setupsWith(work.id, cookie).catch(() => ({
+    off: false,
+    setups: [],
+  }));
   const parts = {
     asksAge,
     connectedApps,

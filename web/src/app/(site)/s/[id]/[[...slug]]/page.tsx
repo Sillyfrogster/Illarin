@@ -7,13 +7,12 @@ import { CreatorLine } from "@/components/profile/CreatorLine";
 import { SetupFrame } from "@/components/setup/SetupFrame";
 import { fetchProfile } from "@/lib/api/query";
 import { pictureAt, sharedMetadata } from "@/lib/link-address";
-import { whoAsks } from "@/lib/setup-store";
 import { showSetup } from "@/lib/setup-view";
 import { setupHref, setupName } from "@/lib/setups";
 import { metadataFor } from "@/lib/site-metadata";
 
 const loadSetup = cache(async (id: string) =>
-  showSetup(id, (await cookies()).toString(), await whoAsks()),
+  showSetup(id, (await cookies()).toString()),
 );
 
 export async function generateMetadata({

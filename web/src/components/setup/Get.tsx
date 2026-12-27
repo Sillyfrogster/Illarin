@@ -23,7 +23,7 @@ import { Roll } from "@/components/ui/roll";
 import { Spinner } from "@/components/ui/spinner";
 import { EVERY_APP } from "@/lib/apps";
 import { cn, focusRing } from "@/lib/cn";
-import { type Getting, type ShownItem, setupHref } from "@/lib/setups";
+import { type SetupGet, type ShownItem, setupHref } from "@/lib/setups";
 import {
   appCalled,
   downloadAddress,
@@ -41,7 +41,7 @@ const APART_MS = 170;
 function useLaunch() {
   const { send, setup } = useSetup();
   const next = useRef(0);
-  return (works: Getting[]) =>
+  return (works: SetupGet[]) =>
     void send.send(works, (work) => {
       const now = performance.now();
       next.current = Math.max(now, next.current + APART_MS);
@@ -280,10 +280,10 @@ export function GetOne({ item }: { item: ShownItem }) {
   );
 }
 
-function DownloadOne({ alone, work }: { alone: boolean; work: Getting }) {
+function DownloadOne({ alone, work }: { alone: boolean; work: SetupGet }) {
   const [format] = orderedFormats(
     work.downloads,
-    readerAppFormat(work.appFormats, work.readerApp)?.format ?? null,
+    readerAppFormat(work.appFormats, work.readerApp ?? null)?.format ?? null,
   );
   if (!format || work.hasPrivatePrompts) return null;
   return (
@@ -361,7 +361,7 @@ export function LinkDialog() {
               )}
               onLinked={(app) => {
                 setLinked(app.appName);
-                void send.readAll();
+                void send.read();
               }}
               returnTo={setupHref(setup.id, setup.name)}
             />
@@ -378,7 +378,7 @@ const NAMED = 3;
 
 const STEPS: {
   list: Intl.ListFormat;
-  type: Getting["type"];
+  type: SetupGet["type"];
   words: (names: string) => string;
 }[] = [
   {

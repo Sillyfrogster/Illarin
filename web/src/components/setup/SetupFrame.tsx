@@ -3,6 +3,7 @@
 import { PenLine } from "lucide-react";
 import type { ReactNode } from "react";
 import { shellClasses } from "@/components/layout/Shell";
+import { TakedownNotice } from "@/components/takedown/TakedownNotice";
 import { Button } from "@/components/ui/button";
 import { RichText } from "@/components/ui/RichText";
 import { Fold } from "@/components/work-page/Section";
@@ -10,18 +11,18 @@ import { cn } from "@/lib/cn";
 import {
   LEAST_WORKS,
   MOST_WORKS,
-  newItem,
   SETUP_NAME,
   type ShownSetup,
   setupName,
 } from "@/lib/setups";
+import { isFrozen } from "@/lib/takedown";
 import { EditWorks } from "./EditWorks";
 import { FindWork } from "./FindWork";
 import { LinkDialog, SendAll, SendAllLine, TurnOn } from "./Get";
 import { PublishSetup } from "./PublishSetup";
 import { SetupMenu } from "./SetupMenu";
 import { SetupWings } from "./SetupWings";
-import { placeLine, SetupProvider, useSetup } from "./setup-context";
+import { picked, placeLine, SetupProvider, useSetup } from "./setup-context";
 import { Works } from "./Works";
 import { WriteWords } from "./WriteWords";
 import "./setup.css";
@@ -108,10 +109,10 @@ function Editing() {
             maker={setup.maker}
             onPick={(work) =>
               write({
-                items: [...setup.items, { ...newItem(work), shown: work }],
+                items: [...setup.items, picked(work)],
               })
             }
-            taken={setup.items.map((one) => one.work)}
+            taken={setup.items.map((one) => one.work ?? "")}
           />
         ) : (
           <p className="text-ui text-mute">
@@ -125,6 +126,28 @@ function Editing() {
 
 function Actions() {
   const { edit, setup } = useSetup();
+  if (setup.takedown)
+    return (
+      <>
+        <TakedownNotice
+          subject={{ ...setup, type: "setup" }}
+          waiting={setup.waiting}
+        />
+        {setup.isOwner ? (
+          <div className="flex items-center gap-2">
+            {isFrozen(setup) ? null : (
+              <>
+                <Button className="flex-1" onClick={() => edit(true)}>
+                  <PenLine aria-hidden="true" /> Edit
+                </Button>
+                <PublishSetup shown={setup.waiting} />
+              </>
+            )}
+            <SetupMenu />
+          </div>
+        ) : null}
+      </>
+    );
   if (!setup.isOwner)
     return (
       <>

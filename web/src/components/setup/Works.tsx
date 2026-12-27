@@ -19,18 +19,18 @@ export function Works() {
   const { setup } = useSetup();
   return (
     <ul className="setup-grid">
-      {setup.items.map((item) =>
+      {setup.items.map((item, at) =>
         item.shown ? (
           <BrowseCard
             foot={<GetOne item={item} />}
-            key={item.id}
+            key={item.work}
             mixed
             preference={setup.preference}
             words={wordsOf(item)}
             work={item.shown}
           />
         ) : (
-          <li key={item.id}>
+          <li key={item.work ?? at}>
             <p className="grid aspect-3/4 place-items-center rounded-control bg-inset p-5 text-center text-ui text-mute">
               No longer available
             </p>

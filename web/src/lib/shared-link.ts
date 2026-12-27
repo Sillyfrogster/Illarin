@@ -141,7 +141,7 @@ export async function profileLink(at: string): Promise<SharedLink | null> {
 }
 
 export async function setupLink(id: string): Promise<SharedLink | null> {
-  const setup = await showSetup(id, "");
+  const setup = await showSetup(id);
   if (!setup) return null;
   const maker = await makerOf(setup.maker);
   const works = setup.items.flatMap((one) => one.shown ?? []);
