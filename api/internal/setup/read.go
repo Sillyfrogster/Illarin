@@ -198,7 +198,7 @@ func (s *Service) cards(
 	rows, err := s.pool.Query(ctx, `
 		with setup as (`+heads+only+`)
 		select setup.*, counted.many, wings.works, coalesce(beside.words, ''), beside.words is not null,
-		       exists (select from setups_hidden_on_works where setup_id = setup.id and work_id = $3)
+		       $2 and exists (select from setups_hidden_on_works where setup_id = setup.id and work_id = $3)
 		  from setup
 		  join setups made on made.id = setup.id
 		  cross join lateral (
@@ -211,6 +211,7 @@ func (s *Service) cards(
 		  ) wings
 		  left join setup_items beside
 		         on beside.setup_id = setup.id and beside.live = setup.live and beside.work_id = $3::uuid
+		        and (setup.own or beside.work_id in (select id from listed_works))
 		 order by made.created_at desc, made.id
 	`, reader.ID, live, beside, value)
 	if err != nil {

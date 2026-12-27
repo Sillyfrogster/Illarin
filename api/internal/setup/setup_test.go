@@ -111,6 +111,9 @@ func TestGoneWorkHiddenFromVisitors(t *testing.T) {
 		seen := s.call(t, who, http.MethodGet, "/setups/"+id, nil, http.StatusOK).Body.String() +
 			s.call(t, who, http.MethodGet, "/profiles/maker/setups", nil, http.StatusOK).Body.String() +
 			s.call(t, who, http.MethodGet, "/works/"+unlisted.String()+"/setups", nil, http.StatusOK).Body.String()
+		for _, gone := range []uuid.UUID{unlisted, down, deleted} {
+			seen += s.call(t, who, http.MethodGet, "/profiles/maker/setups?work="+gone.String(), nil, http.StatusOK).Body.String()
+		}
 		for _, secret := range []string{"Secret", unlisted.String(), down.String(), deleted.String()} {
 			if strings.Contains(seen, secret) {
 				t.Errorf("a visitor reads %q in %s", secret, seen)
