@@ -5,6 +5,7 @@ import type {
   CaseDetails,
   CaseReport,
   Cases,
+  CaseWork,
   Failure,
   Failures,
   Health,
@@ -160,12 +161,16 @@ export const sendAlertAddress = (
 export const sendAlertTest = (kind: AlertChannel["kind"], via: AlertVia) =>
   ask("POST", `/staff/alerts/${kind}/${via}/test`);
 
-export const sendTakedown = (id: string, reason: string) =>
-  change("PUT", `/works/${id}/takedown`, reason);
-export const sendRestoredWork = (id: string) =>
-  change("DELETE", `/works/${id}/takedown`);
-export const sendKeptDown = (id: string, reason: string) =>
-  change("PUT", `/works/${id}/takedown/final`, reason);
+type Subject = Pick<CaseWork, "id" | "type">;
+const takedown = ({ id, type }: Subject) =>
+  `/${type === "setup" ? "setups" : "works"}/${id}/takedown`;
+
+export const sendTakedown = (work: Subject, reason: string) =>
+  change("PUT", takedown(work), reason);
+export const sendRestoredWork = (work: Subject) =>
+  change("DELETE", takedown(work));
+export const sendKeptDown = (work: Subject, reason: string) =>
+  change("PUT", `${takedown(work)}/final`, reason);
 export const readSharedFiles = (id: string, signal?: AbortSignal) =>
   read<SharedFile[]>(`/staff/works/${id}/shared`, undefined, signal);
 export const sendErased = (id: string, name: string, reason: string) =>

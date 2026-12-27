@@ -55,7 +55,9 @@ export function PlaceRow({
                 ? "A profile"
                 : link.includes("/a/")
                   ? "Nobody can open this now. It may be gone already."
-                  : "A page on Illarin")}
+                  : link.includes("/s/")
+                    ? "A setup"
+                    : "A page on Illarin")}
         </span>
       </span>
       {action}

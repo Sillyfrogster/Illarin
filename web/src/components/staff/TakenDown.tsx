@@ -9,7 +9,6 @@ import { ArrowUpRight, Eraser, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import type { BrowseType } from "@/lib/api/query";
 import {
   readRecord,
   readSharedFiles,
@@ -20,8 +19,6 @@ import {
 } from "@/lib/api/staff";
 import { useAuth } from "@/lib/auth";
 import { useLate } from "@/lib/use-late";
-import { TYPE_LABELS } from "@/lib/work-types";
-import { workHref } from "@/lib/work-url";
 import { Erase, whereShared } from "./Erase";
 import { useHeld } from "./held";
 import {
@@ -32,9 +29,12 @@ import {
   Filters,
   Find,
   Inspector,
+  isSetup,
+  kindOf,
   onDate,
   Past,
   ShowMore,
+  subjectHref,
   Table,
   Tag,
   Thumb,
@@ -49,8 +49,8 @@ const STEPS: Record<Takedown["step"], { label: string; tone: Tone }> = {
   final: { label: "Final", tone: "grey" },
   open: { label: "Can ask once", tone: "amber" },
 };
-const kindOf = ({ work }: Takedown) =>
-  `${TYPE_LABELS[work.type as BrowseType]} by ${work.creator || "someone who left"}`;
+const lineOf = ({ work }: Takedown) =>
+  `${kindOf(work)} by ${work.creator || "someone who left"}`;
 
 export function TakenDown() {
   const { isHeld } = useHeld();
@@ -99,16 +99,13 @@ export function TakenDown() {
             {
               cell: (one) => (
                 <span className="flex min-w-0 items-center gap-3">
-                  <Thumb
-                    cover={one.work.cover}
-                    type={one.work.type as BrowseType}
-                  />
+                  <Thumb cover={one.work.cover} type={one.work.type} />
                   <span className="min-w-0">
                     <span className="block max-w-56 truncate leading-snug font-medium">
                       {one.work.name}
                     </span>
                     <span className="block max-w-56 truncate text-meta leading-snug text-mute">
-                      {kindOf(one)}
+                      {lineOf(one)}
                     </span>
                   </span>
                 </span>
@@ -150,7 +147,7 @@ export function TakenDown() {
               ? "Nothing matches that."
               : show === "asked"
                 ? "Nobody is waiting for another look."
-                : "No work is taken down."
+                : "Nothing is taken down."
           }
           here={open}
           idOf={(one) => one.work.id}
@@ -178,6 +175,7 @@ function Work({ one, onClose }: { one: Takedown; onClose: () => void }) {
   const isAdmin = useAuth().account?.role === "admin";
   const [erasing, setErasing] = useState(false);
   const shared = useQuery({
+    enabled: !isSetup(work),
     queryFn: ({ signal }) => readSharedFiles(work.id, signal),
     queryKey: ["staff", "shared", work.id],
   });
@@ -213,7 +211,7 @@ function Work({ one, onClose }: { one: Takedown; onClose: () => void }) {
                   hold({
                     about: work.id,
                     said: `${work.name} is back.`,
-                    send: () => sendRestoredWork(work.id),
+                    send: () => sendRestoredWork(work),
                   });
                   onClose();
                 }}
@@ -232,20 +230,16 @@ function Work({ one, onClose }: { one: Takedown; onClose: () => void }) {
       label={work.name}
       onClose={onClose}
       picture={
-        <Thumb
-          className="h-16 w-12"
-          cover={work.cover}
-          type={work.type as BrowseType}
-        />
+        <Thumb className="h-16 w-12" cover={work.cover} type={work.type} />
       }
-      sub={kindOf(one)}
+      sub={lineOf(one)}
       title={
         work.deleted ? (
           work.name
         ) : (
           <Link
             className="group inline-flex items-center gap-1.5 text-ink hover:text-accent"
-            href={workHref(work.id, work.name)}
+            href={subjectHref(work)}
             target="_blank"
           >
             {work.name}
@@ -269,14 +263,18 @@ function Work({ one, onClose }: { one: Takedown; onClose: () => void }) {
           rows={[
             ["Taken down", onDate(one.at)],
             ["By", one.by || "Someone no longer here"],
-            [
-              "Also used in",
-              shared.data?.length
-                ? shared.data.map(whereShared).join(". ")
-                : shared.data
-                  ? "Nowhere else"
-                  : (shared.error?.message ?? "Checking…"),
-            ],
+            ...(isSetup(work)
+              ? []
+              : ([
+                  [
+                    "Also used in",
+                    shared.data?.length
+                      ? shared.data.map(whereShared).join(". ")
+                      : shared.data
+                        ? "Nowhere else"
+                        : (shared.error?.message ?? "Checking…"),
+                  ],
+                ] as [string, string][])),
           ]}
         />
       </Block>

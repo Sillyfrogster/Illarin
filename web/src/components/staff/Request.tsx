@@ -573,7 +573,9 @@ function Decide({
         <p className="text-meta text-mute">
           {loose[0].profile
             ? "An admin has to restrict this profile first."
-            : "Take it off that page yourself first."}
+            : loose[0].link.includes("/s/")
+              ? "Report this setup and take it down first."
+              : "Take it off that page yourself first."}
         </p>
       ) : null}
       <Deeds>

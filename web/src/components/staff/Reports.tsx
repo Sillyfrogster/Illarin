@@ -16,7 +16,6 @@ import {
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
-import type { BrowseType } from "@/lib/api/query";
 import {
   type Case,
   type CaseDetails,
@@ -28,7 +27,6 @@ import {
 } from "@/lib/api/staff";
 import { count } from "@/lib/report";
 import { useLate } from "@/lib/use-late";
-import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
 import { Decide } from "./Decide";
 import { FileParts } from "./FileParts";
@@ -42,9 +40,12 @@ import {
   Filters,
   Find,
   Inspector,
+  isSetup,
+  kindOf,
   onDate,
   Past,
   ShowMore,
+  subjectHref,
   Table,
   Tag,
   Thumb,
@@ -241,7 +242,6 @@ function Report({
     );
   const one = data.case;
   const { handle, work } = one;
-  const kind = work ? (work.type as BrowseType) : "character";
   return (
     <Inspector
       foot={
@@ -255,7 +255,7 @@ function Report({
       onClose={onClose}
       picture={
         work ? (
-          <Thumb className="h-16 w-12" cover={work.cover} type={kind} />
+          <Thumb className="h-16 w-12" cover={work.cover} type={work.type} />
         ) : (
           <Face
             className="size-12 text-lede"
@@ -267,7 +267,7 @@ function Report({
       sub={
         work ? (
           <>
-            {TYPE_LABELS[kind]} by{" "}
+            {kindOf(work)} by{" "}
             {handle ? <Person handle={handle} /> : "someone who left"}
           </>
         ) : (
@@ -280,7 +280,7 @@ function Report({
         ) : (
           <Link
             className="group inline-flex items-center gap-1.5 text-ink hover:text-accent"
-            href={work ? workHref(work.id, work.name) : `/@${handle}`}
+            href={work ? subjectHref(work) : `/@${handle}`}
             target="_blank"
           >
             {nameOf(one)}
@@ -299,7 +299,9 @@ function Report({
           onChoose={setSide}
           options={[
             { label: "Report", value: "report" },
-            ...(work ? [{ label: "File", value: "file" as const }] : []),
+            ...(work && !isSetup(work)
+              ? [{ label: "File", value: "file" as const }]
+              : []),
             {
               count: data.record.length,
               label: "Before",
@@ -313,22 +315,26 @@ function Report({
         <>
           <Said data={data} />
           {work ? (
-            <Block title="The work">
+            <Block title={isSetup(work) ? "The setup" : "The work"}>
               <Facts
                 rows={[
                   [
                     "Published",
                     data.publishedAt ? onDate(data.publishedAt) : "",
                   ],
-                  ["Downloads", count.format(data.downloads)],
-                  [
-                    "Adult",
-                    data.adultByStaff
-                      ? "Marked by staff"
-                      : work.adult
-                        ? "Marked"
-                        : "Not marked",
-                  ],
+                  ...(isSetup(work)
+                    ? []
+                    : ([
+                        ["Downloads", count.format(data.downloads)],
+                        [
+                          "Adult",
+                          data.adultByStaff
+                            ? "Marked by staff"
+                            : work.adult
+                              ? "Marked"
+                              : "Not marked",
+                        ],
+                      ] as [string, string][])),
                   ...(work.deleted
                     ? ([["Now", "Deleted by its creator"]] as [
                         string,
@@ -492,7 +498,7 @@ function Note({
           <Thumb
             className="h-12 w-9"
             cover={originalWork.cover}
-            type={originalWork.type as BrowseType}
+            type={originalWork.type}
           />
           <span className="min-w-0 text-left leading-snug">
             <span className="block truncate">{originalWork.name}</span>

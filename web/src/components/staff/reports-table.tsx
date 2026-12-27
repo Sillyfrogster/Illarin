@@ -13,12 +13,10 @@ import {
   RotateCcw,
   ShieldAlert,
 } from "lucide-react";
-import type { BrowseType } from "@/lib/api/query";
 import type { Outcome, ReportReason } from "@/lib/api/shapes";
 import { readCases } from "@/lib/api/staff";
 import { resultOf } from "@/lib/takedowns";
-import { TYPE_LABELS } from "@/lib/work-types";
-import { ago, type Column, Face, Tag, Thumb, type Tone } from "./parts";
+import { ago, type Column, Face, kindOf, Tag, Thumb, type Tone } from "./parts";
 import {
   asRow,
   inTurn,
@@ -115,7 +113,7 @@ export const ABOUT: Column<Row> = {
       {one.work ? (
         <Thumb
           cover={one.request?.about === "picture" ? undefined : one.work.cover}
-          type={one.work.type as BrowseType}
+          type={one.work.type}
         />
       ) : (
         <Face
@@ -137,7 +135,7 @@ export const ABOUT: Column<Row> = {
         </span>
         <span className="mid block truncate text-meta leading-snug text-mute">
           {one.work
-            ? `${TYPE_LABELS[one.work.type as BrowseType]} by ${one.work.creator || "someone who left"}`
+            ? `${kindOf(one.work)} by ${one.work.creator || "someone who left"}`
             : one.handle
               ? `Profile of @${one.handle}`
               : "A page on Illarin"}

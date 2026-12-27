@@ -41,7 +41,7 @@ function TopWorks({ report }: { report: Report }) {
                   href={workHref(one.id, one.name)}
                   target="_blank"
                 >
-                  <Thumb cover={one.cover} type={one.type as BrowseType} />
+                  <Thumb cover={one.cover} type={one.type} />
                   <span className="min-w-0">
                     <span className="block max-w-56 truncate max-sm:max-w-40 leading-snug font-medium text-ink">
                       {one.name}

@@ -9,7 +9,6 @@ import {
   ShieldOff,
 } from "lucide-react";
 import { useState } from "react";
-import type { BrowseType } from "@/lib/api/query";
 import type { ReportReason } from "@/lib/api/shapes";
 import {
   type CaseDetails,
@@ -23,9 +22,9 @@ import {
   sendTakedown,
 } from "@/lib/api/staff";
 import { useAuth } from "@/lib/auth";
-import { TYPE_LABELS } from "@/lib/work-types";
 import { useHeld } from "./held";
 import { Suspend } from "./Lock";
+import { isSetup, kindOf } from "./parts";
 import { Deed, Deeds, Reason } from "./Reason";
 
 // what the creator reads first when staff act for this reason, for staff to finish
@@ -112,7 +111,7 @@ export function Decide({
         label={`What ${reader} will read`}
         onCancel={cancel}
         onReason={(why) =>
-          finish(`${work.name} stays down.`, () => sendKeptDown(work.id, why))
+          finish(`${work.name} stays down.`, () => sendKeptDown(work, why))
         }
         stop
       />
@@ -125,9 +124,7 @@ export function Decide({
         label={`What ${reader} will read`}
         onCancel={cancel}
         onReason={(why) =>
-          finish(`${work.name} was taken down.`, () =>
-            sendTakedown(work.id, why),
-          )
+          finish(`${work.name} was taken down.`, () => sendTakedown(work, why))
         }
         start={OPENERS[reason ?? "other"]}
         stop
@@ -145,7 +142,7 @@ export function Decide({
         <Deed
           icon={RotateCcw}
           onClick={() =>
-            finish(`${work.name} is back.`, () => sendRestoredWork(work.id))
+            finish(`${work.name} is back.`, () => sendRestoredWork(work))
           }
           variant="primary"
         >
@@ -164,7 +161,7 @@ export function Decide({
           <Deed icon={ShieldOff} onClick={() => setStep("down")}>
             Take down
           </Deed>
-          {work.adult ? null : (
+          {work.adult || isSetup(work) ? null : (
             <Deed
               icon={EyeOff}
               onClick={() =>
@@ -192,7 +189,7 @@ export function Decide({
         onClick={() =>
           finish(
             work
-              ? `The ${TYPE_LABELS[work.type as BrowseType].toLowerCase()} stays up.`
+              ? `The ${kindOf(work).toLowerCase()} stays up.`
               : "The profile stays as it is.",
             () => sendCleared(id),
           )

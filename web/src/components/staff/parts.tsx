@@ -1,7 +1,14 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, type LucideIcon, Search, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Layers,
+  type LucideIcon,
+  Search,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import {
   type KeyboardEvent,
@@ -14,9 +21,12 @@ import { TypeMark } from "@/components/browse/TypeMark";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { type BrowseType, fetchProfile } from "@/lib/api/query";
+import type { CaseWork } from "@/lib/api/shapes";
 import type { RecordEntry } from "@/lib/api/staff";
 import { cn, focusRing } from "@/lib/cn";
 import { portraitGround } from "@/lib/portrait-tone";
+import { setupHref } from "@/lib/setups";
+import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
 
 const DATE = new Intl.DateTimeFormat("en-US", {
@@ -76,6 +86,16 @@ export function Face({
   );
 }
 
+type Subject = Pick<CaseWork, "id" | "name" | "type">;
+
+export const isSetup = ({ type }: Pick<Subject, "type">) => type === "setup";
+
+export const kindOf = ({ type }: Pick<Subject, "type">) =>
+  isSetup({ type }) ? "Setup" : TYPE_LABELS[type as BrowseType];
+
+export const subjectHref = (one: Subject) =>
+  (isSetup(one) ? setupHref : workHref)(one.id, one.name);
+
 export function Thumb({
   className,
   cover,
@@ -83,7 +103,7 @@ export function Thumb({
 }: {
   className?: string;
   cover?: string;
-  type: BrowseType;
+  type: string;
 }) {
   return (
     <span
@@ -95,8 +115,10 @@ export function Thumb({
       {cover ? (
         // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.
         <img alt="" className="size-full object-cover object-top" src={cover} />
+      ) : isSetup({ type }) ? (
+        <Layers aria-hidden="true" className="size-1/2 text-mute" />
       ) : (
-        <TypeMark className="size-1/2 text-mute" type={type} />
+        <TypeMark className="size-1/2 text-mute" type={type as BrowseType} />
       )}
     </span>
   );
@@ -566,7 +588,9 @@ export function Did({ one }: { one: RecordEntry }) {
   const work = Boolean(one.workName);
   const name = work ? one.workName : one.handle && `@${one.handle}`;
   const href = work
-    ? one.workId && workHref(one.workId, one.workName)
+    ? one.setupId
+      ? setupHref(one.setupId, one.workName)
+      : one.workId && workHref(one.workId, one.workName)
     : one.handle && `/staff/people?open=${one.handle}`;
   return (
     <>
