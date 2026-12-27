@@ -90,7 +90,7 @@ Ask only for what you use. When someone links your app, deliveries start on and 
 
 So the permissions you have can differ from the ones you requested. Read `permissions` from `GET /api/v1/connected-apps/me` before you check for deliveries, or at least every few minutes:
 
-- **A permission was turned off.** Your access keeps working. A request that needs the permission answers `403`. Show the person what is off, and keep reading `connected-apps/me` so that you notice when it is back on.
+- **A permission was turned off.** Your access keeps working. A request that needs the permission answers `403`. Show the person what is off, and keep reading `connected-apps/me` so that you notice when it is back on. When the library is turned off, Illarin forgets what you reported, so send your whole library when it is back on.
 - **A permission was turned on.** Your access token stops, so the next request answers `401`. [Renew once](#when-a-request-answers-401) and go on.
 
 ## Same-device browser authorization
@@ -254,12 +254,12 @@ Content-Type: application/json
 ```
 
 - **`200`.** Save both new tokens before you use either. Then repeat your request once.
-- **`401`.** The link is over. Stop all work for it, delete the tokens, keep the link's ID, and tell the person that Illarin is no longer linked and how to link it again.
+- **`401`.** The link is over, or the person's account is suspended. Stop all work for it, delete the tokens, keep the link's ID, and tell the person that Illarin is no longer linked and how to link it again.
 - **Anything else, or no answer.** Keep the link and both tokens, and try again later with the same refresh token. This covers a dropped connection, `429`, `502` and `503`, and your app closing halfway.
 
 Trying again is safe. The old tokens keep working until one of the new ones is used for the first time. After that the old refresh token is spent, and using it ends the link, because it looks stolen. So only one part of your app may renew at a time, and no part may go on using a saved copy of old tokens.
 
-This happens in two cases: the person turned a permission on, or your app was linked before access lasted and its old end date has passed. Such a link renews once and then lasts.
+This happens in two cases: the person turned a permission on, or your app was linked before access lasted and has reached its old end date. Such a link renews once and then lasts.
 
 ### Errors and limits
 
@@ -330,7 +330,7 @@ Content-Type: application/json
 }
 ```
 
-`acknowledge` lists the deliveries your app has installed since its last check. It is required, so send `[]` when there are none. `failed` lists the ones it couldn't install, and can be left out. Each holds up to 32, and the whole request can be 4 KiB.
+`acknowledge` lists the deliveries your app has saved since its last check. It is required, so send `[]` when there are none. `failed` lists the ones it couldn't save, and can be left out. Each holds up to 32, and the whole request can be 4 KiB.
 
 Illarin holds the request for up to 30 seconds, so let yours wait at least 40. It answers `200` as soon as there is something, and `204` when there was nothing. Then ask again. More than 400 checks an hour are refused with `429`. If two parts of your app ask at once, the earlier one gets `204`.
 
@@ -360,26 +360,26 @@ Illarin holds the request for up to 30 seconds, so let yours wait at least 40. I
 
 One answer holds up to 10 deliveries. `takedowns` is explained under [takedown notices](#takedown-notices).
 
-### Install what arrived
+### Save what arrived
 
 1. Fetch the `export` file with an ordinary `GET` and no token. That is the work, written in `format`. The addresses stop working at `leaseExpiresAt`, 15 minutes later.
-2. Fetch the pictures if you need them. Every picture of the work is listed, also those already inside the file.
-3. Install the work and save its `workId` and `versionNumber`. A higher number later means that there is a newer version.
+2. Fetch the pictures if you need them. The list includes pictures that are already inside the file. It leaves out pictures from the work's notes, and gallery pictures the creator keeps out of downloads.
+3. Save the work with its `workId` and `versionNumber`. A higher number later means that there is a newer version.
 4. Save the delivery's `id`, and name it in your next check.
 
-**Finish everything you were handed before you check again.** Your next check is how Illarin learns what happened to it. Name a delivery in `acknowledge` only when the work is safely stored. If the same `id` arrives twice, don't install it twice. Acknowledge it again.
+**Finish everything you were handed before you check again.** Your next check is how Illarin learns what happened to it. Name a delivery in `acknowledge` only when the work is safely stored. If the same `id` arrives twice, don't save it twice. Acknowledge it again.
 
 `format` is the first of your `acceptedFormats` that Illarin can write for the work. If there is none, it can be `raw`, which is the file as its creator uploaded it. Report a `raw` file as failed if your app can't open it.
 
 **If the `export` address answers `404`,** the delivery changed after your check. Often a newer version came out first. Report nothing. Your next check brings the newer version, if there is still something to deliver.
 
-Someone who sends their own work gets their latest edits, published or not, under the number of the published version. A work that was never published arrives as version 1. Install the file you were sent even when you already have that number.
+Someone who sends their own work gets their latest edits, published or not, under the number of the published version. A work that was never published arrives as version 1. Save the file you were sent even when you already have that number.
 
 A delivered `preset_lumiverse` file can hold private prompts, marked `sealed`. The person may read them in your app. Leave their text out of anything your app exports.
 
 ### When a delivery fails
 
-If your app couldn't install a work, name it in `failed` with a reason. The person reads your words on Illarin, so write one short sentence that tells them what is wrong. Illarin keeps the first 200 characters.
+If your app couldn't save a work, name it in `failed` with a reason. The person reads your words on Illarin, so write one short sentence that tells them what is wrong. Illarin keeps the first 200 characters.
 
 What Illarin does on your next check with each delivery you don't acknowledge:
 
@@ -405,7 +405,7 @@ Naming the capability is a promise to follow the [extension install checklist](#
 
 ## Report your library
 
-With `library:sync`, tell Illarin which of its works your app holds. The person then sees what is installed, and your app learns what has a newer version:
+With `library:sync`, tell Illarin which of its works your app holds. The person then sees what is in your app, and your app learns what has a newer version:
 
 ```http
 POST /api/v1/library/sync
@@ -426,7 +426,7 @@ Content-Type: application/json
 Report every kind of work, not only some. Use the `workId` and `versionNumber` that came with the delivery.
 
 - **`snapshot: false`** adds and updates `entries` and takes away `removed`. Send it when something changes.
-- **`snapshot: true`** replaces everything Illarin knew. Leave `removed` out. Send it now and then, once an hour at most, so that a missed change repairs itself.
+- **`snapshot: true`** is your whole library. Works you reported before and leave out now are taken away. Leave `removed` out. A delivered work that was deleted before you ever reported it is only forgotten when you name it in `removed`. Send it now and then, once an hour at most, so that a missed change repairs itself.
 - **`versionNumber`** can be left out if you don't know it. Illarin then uses the version it delivered, or else the newest one.
 - **`appVersion`** is your app's version. Send it every time. An extension's page lists the app versions it is installed on, once five apps report the same one.
 
@@ -455,7 +455,7 @@ One report can hold 2,000 entries, 2,000 removals and 256 KiB. Illarin takes 120
 
 ### Show available updates
 
-`entries` in the answer covers your whole library, even when your report was empty. Compare each number with the one you installed. A higher one is an update, and `notes` says what is new in it. Deleted, taken down and unpublished works are missing from the list.
+`entries` in the answer covers your whole library, even when your report was empty. Compare each number with the one you have. A higher one is an update, and `notes` says what is new in it. Deleted, taken down and unpublished works are missing from the list.
 
 To get the update, ask for it:
 
@@ -466,7 +466,7 @@ Authorization: Bearer ia1.…
 
 This needs `work:receive`. It answers `202` with the `id` of a delivery to your app, which then comes with your next check like any other. If one was already waiting, you get that one. `404` means that the work can't be sent any more, and `409` that your app can't open it or too many works are waiting.
 
-Ask before replacing a copy the person has edited, and keep the old copy. After installing, report the number that came with the delivery, because an even newer version may have come out.
+Ask before replacing a copy the person has edited, and keep the old copy. After updating, report the number that came with the delivery, because an even newer version may have come out.
 
 ### Takedown notices
 
@@ -502,8 +502,8 @@ Keeping the link:
 Deliveries and library:
 
 - One check runs at a time, and the next one waits until everything handed over is finished.
-- A delivery is acknowledged only when the work is stored. The same one arriving twice installs once.
-- A work that can't be installed is reported with a reason. A file that answers `404` isn't.
+- A delivery is acknowledged only when the work is stored. The same one arriving twice is saved once.
+- A work that can't be saved is reported with a reason. A file that answers `404` isn't.
 - Every kind of work your app holds is reported, with its version.
 - An edited copy is never replaced without asking.
 - Response fields your app doesn't know are ignored.
@@ -546,6 +546,8 @@ An app made for the earlier version of this guide has to change these things:
 - **Finish what you were handed before you check again.** A work you opened and didn't acknowledge by the next check counts as a failed try. Earlier, it came back after 15 minutes.
 
 These are new, and your app works without them: `failed` when checking for deliveries, `replaces` when linking, and `DELETE /api/v1/connected-apps/me`.
+
+### Compatibility names
 
 | Old name | New name |
 | --- | --- |
