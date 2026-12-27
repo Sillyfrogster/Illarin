@@ -37,6 +37,7 @@ import { cn, focusRing } from "@/lib/cn";
 import { readableMoment } from "@/lib/dates";
 import { arrivedAgo } from "@/lib/notification-inbox";
 import { portraitGround } from "@/lib/portrait-tone";
+import { setupHref, setupName } from "@/lib/setups";
 import { workDisplayName } from "@/lib/work-name";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHistoryHref, workHref } from "@/lib/work-url";
@@ -85,6 +86,8 @@ function said(entry: Notification, count: number): Said {
   const page = entry.work ? workHref(entry.work.id, name) : undefined;
   const by = <Name>{called(entry.by)}</Name>;
   const byPage = entry.by ? `/@${entry.by.handle}` : undefined;
+  const setup = <Name>{setupName(entry.setup?.name ?? "")}</Name>;
+  const setupPage = entry.setup && setupHref(entry.setup.id, entry.setup.name);
   switch (entry.type) {
     case "work_published":
       return count > 1
@@ -129,6 +132,39 @@ function said(entry: Notification, count: number): Said {
             {by} recommends {work}
           </>
         ),
+      };
+    case "work_in_setup":
+      return {
+        href: setupPage,
+        says: (
+          <>
+            {by} used {count > 1 ? <>{count} of your works</> : work} in {setup}
+          </>
+        ),
+      };
+    case "setup_taken_down":
+      return {
+        detail: entry.reason,
+        href: setupPage,
+        icon: LockKeyhole,
+        says: <>Illarin staff took down {setup}</>,
+        tone: STOP,
+      };
+    case "setup_kept_down":
+      return {
+        detail: entry.reason,
+        href: setupPage,
+        icon: LockKeyhole,
+        says: <>Illarin staff looked again, and {setup} stays down</>,
+        tone: STOP,
+      };
+    case "setup_restored":
+      return {
+        detail: "Visitors can see it again.",
+        href: setupPage,
+        icon: RotateCcw,
+        says: <>Illarin staff restored {setup}</>,
+        tone: GOOD,
       };
     case "post_published":
       return {
@@ -318,7 +354,7 @@ export function Message({
         {entry.review ? (
           <p className="review message-review mt-2">{entry.review}</p>
         ) : null}
-        {many ? <Covers group={group} onLeave={onLeave} /> : null}
+        {many ? <Covers group={group} href={href} onLeave={onLeave} /> : null}
         <p className="mt-1.5 text-label text-mute">
           {entry.type === "work_published" && !many && work ? (
             <>{TYPE_LABELS[work.type as BrowseType]} · </>
@@ -428,13 +464,14 @@ function Portrait({ className, of }: { className: string; of: Person }) {
 
 function Covers({
   group,
+  href,
   onLeave,
 }: {
   group: Notification[];
+  href?: string;
   onLeave: () => void;
 }) {
   const shown = group.length > COVERS ? COVERS - 1 : COVERS;
-  const by = group[0].by;
   const tile = cn(
     "relative z-1 block rounded-control outline-none hover:brightness-115 focus-visible:ring-2 focus-visible:ring-accent",
   );
@@ -455,15 +492,15 @@ function Covers({
           </li>
         ) : null,
       )}
-      {group.length > COVERS && by ? (
+      {group.length > COVERS && href ? (
         <li>
           <Link
-            aria-label={`${group.length - shown} more by ${called(by)}`}
+            aria-label={`${group.length - shown} more`}
             className={cn(
               tile,
               "grid aspect-3/4 place-items-center bg-fill text-ui font-medium text-ink",
             )}
-            href={`/@${by.handle}`}
+            href={href}
             onClick={onLeave}
           >
             +{group.length - shown}
@@ -528,6 +565,12 @@ function More({
   );
 }
 
+const STOPPABLE: Partial<Record<Notification["type"], string>> = {
+  post_published: "blog posts",
+  work_in_setup: "setups",
+  work_recommended: "recommendations",
+};
+
 // news someone asked for can be turned off where it arrives; the rest is always sent
 function turnsOff({ by, type, work }: Notification) {
   if (type === "work_published" && by)
@@ -547,14 +590,11 @@ function turnsOff({ by, type, work }: Notification) {
       done: `You unfollowed ${workDisplayName(work.name)}`,
       label: `Unfollow ${workDisplayName(work.name)}`,
     };
-  if (type === "work_recommended" || type === "post_published")
+  if (type in STOPPABLE)
     return {
       change: async (on: boolean) =>
         !(await stopNotifications(type, !on)).error,
-      done:
-        type === "post_published"
-          ? "You won’t hear about blog posts"
-          : "You won’t hear about recommendations",
+      done: `You won’t hear about ${STOPPABLE[type]}`,
       label: "Stop these",
     };
 }

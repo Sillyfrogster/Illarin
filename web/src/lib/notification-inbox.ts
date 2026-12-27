@@ -8,17 +8,20 @@ const COUNTED = 99;
 
 const relative = new Intl.RelativeTimeFormat("en-US", { numeric: "auto" });
 
-// what one creator published is one message: all of it while unseen, then day by day
+// unseen news from one creator or setup is one message
 export function gathered(items: Notification[]): Notification[][] {
   const groups = new Map<string, Notification[]>();
   for (const item of items) {
     const day = item.readAt
       ? new Date(item.createdAt).toDateString()
       : "unseen";
-    const key =
-      item.type === "work_published" && item.by
-        ? `${item.by.handle} ${day}`
-        : item.id;
+    const together =
+      item.type === "work_published"
+        ? item.by?.handle
+        : item.type === "work_in_setup"
+          ? item.setup?.id
+          : undefined;
+    const key = together ? `${together} ${day}` : item.id;
     groups.set(key, [...(groups.get(key) ?? []), item]);
   }
   return [...groups.values()];

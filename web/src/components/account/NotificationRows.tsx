@@ -23,6 +23,12 @@ const ROWS: {
     type: "work_recommended",
   },
   {
+    label: "Setups",
+    off: "You don’t hear when someone uses your work in a setup.",
+    on: "You hear when someone uses your work in a setup.",
+    type: "work_in_setup",
+  },
+  {
     label: "Blog posts",
     off: "You don’t hear about new posts on the Illarin blog.",
     on: "You hear about big posts on the Illarin blog.",
