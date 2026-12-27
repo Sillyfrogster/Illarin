@@ -10,7 +10,6 @@ import type {
 export type { Claim, Dispute, Place, PlaceWork, TakedownRequest };
 
 export const HOURS_TO_ACT = 48;
-export const DAYS_TO_SUE = 14;
 export const CLAIMS_ALLOWED = 3;
 export const MOST_PLACES = 50;
 

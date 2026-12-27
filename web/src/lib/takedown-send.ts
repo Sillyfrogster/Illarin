@@ -49,31 +49,25 @@ export async function readStaffRequests() {
   return withOthers(value.requests);
 }
 
-const DECISIONS = {
-  again: "court",
-  ask: "asked",
-  down: "down",
-  keep: "court",
-  pass: "passed",
-  refuse: "refused",
-};
-
-function decisionOf(change: StaffChange) {
+function decisionOf(change: StaffChange): [string, object] {
   switch (change.act) {
     case "down":
-      return { links: change.links };
+      return ["down", { links: change.links }];
     case "refuse":
-      return { others: change.others, reason: change.note };
+      return ["refused", { others: change.others, reason: change.note }];
     case "ask":
+      return ["asked", { reason: change.note }];
     case "pass":
-      return { reason: change.note };
+      return ["passed", { reason: change.note }];
     default:
-      return { found: change.act === "keep", link: change.link };
+      return ["court", { found: change.act === "keep", link: change.link }];
   }
 }
 
-export const sendStaffChange = (number: number, change: StaffChange) =>
-  ask("PUT", `/staff/requests/${number}/${DECISIONS[change.act]}`, {
-    body: decisionOf(change),
+export function sendStaffChange(number: number, change: StaffChange) {
+  const [part, body] = decisionOf(change);
+  return ask("PUT", `/staff/requests/${number}/${part}`, {
+    body,
     keepalive: true,
   });
+}

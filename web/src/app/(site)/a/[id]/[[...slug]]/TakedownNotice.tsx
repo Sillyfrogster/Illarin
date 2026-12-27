@@ -97,7 +97,7 @@ export function TakedownNotice({
           </div>
           <p className="mt-4 border-t border-ink/15 pt-4 text-ui text-ink">
             {claim.count >= CLAIMS_ALLOWED
-              ? "This is your third upheld claim, so an admin will close your account. A claim you dispute doesn’t count once your work is back."
+              ? `You have ${claim.count} upheld claims, so an admin will close your account. A claim you dispute doesn’t count once your work is back.`
               : `You have ${claim.count === 1 ? "one upheld claim" : "two upheld claims"}. An account with three is closed.`}
           </p>
         </>

@@ -75,7 +75,7 @@ If you’re in the EEA or UK, our legal bases are our contract with you, our leg
 ## Who else sees it
 
 - **Everyone** sees your public works, profile, reviews, setups and posts. If you support Illarin, you choose whether you’re named.
-- **Staff** see reports and what’s needed to handle them. They can’t see private prompts. Only admins see email addresses.
+- **Staff** see reports and what’s needed to handle them. They can’t see private prompts. Only admins see your account’s email address.
 - **Apps you link** get the works you send to them.
 - **Our hosting provider** runs the server that holds everything.
 - **Backblaze** holds our backups, which are encrypted before they get there.
