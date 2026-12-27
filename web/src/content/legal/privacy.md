@@ -65,7 +65,7 @@ Your browser also remembers whether you like Illarin light or dark, whether you 
 ## Why we keep it
 
 - To run Illarin: signing you in, showing your works, and getting them to people and apps.
-- To tell you about what you follow, and email you about your account and your works.
+- To tell you about what you follow, and email you about your account, your works and your setups.
 - To handle reports and takedown requests.
 - To keep Illarin safe and find out what broke.
 - To see which pages and works people use.

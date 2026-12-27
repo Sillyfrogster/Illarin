@@ -60,7 +60,7 @@ func nameOf(ctx context.Context, tx pgx.Tx, work uuid.UUID) (string, error) {
 	return name, nil
 }
 
-// emails only lost works and the end of a claim
+// emails only staff decisions on works and setups
 func (s *Service) email(ctx context.Context, event recorded) error {
 	if event.Account == nil {
 		return nil
@@ -73,18 +73,24 @@ func (s *Service) email(ctx context.Context, event recorded) error {
 	if event.Work != nil {
 		notice.Action, notice.Path = "Open "+words.WorkName, "/a/"+event.Work.String()
 	}
+	if event.Setup != nil {
+		notice.Action, notice.Path = "Open "+words.WorkName, "/s/"+event.Setup.String()
+	}
 	if words.Claimant != "" || words.Picture {
 		notice.Subject, notice.Line, notice.Note = requestWords(event.Type, words)
 		s.accounts.Tell(ctx, *event.Account, notice)
 		return nil
 	}
 	switch event.Type {
-	case WorkTakenDown:
+	case WorkTakenDown, SetupTakenDown:
 		notice.Subject = "Illarin staff took down " + words.WorkName
 		notice.Line = "Nobody else can open it now. You can change it and ask staff to look again."
 	case WorkKeptDown:
 		notice.Subject = words.WorkName + " stays down"
 		notice.Line = "Illarin staff looked again, and this decision is final. You can still download it."
+	case SetupKeptDown:
+		notice.Subject = words.WorkName + " stays down"
+		notice.Line = "Illarin staff looked again, and this decision is final. The works in it aren't affected."
 	case WorkErased:
 		notice.Subject = "Illarin staff erased " + words.WorkName
 		notice.Line = "Every version and picture is gone for good."
