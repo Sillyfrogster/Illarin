@@ -8,13 +8,15 @@ import (
 	"github.com/google/uuid"
 )
 
-// Notice is an email about a change to an account, with a page to open if it was not the owner
+// without About, the email says it is for the reader's account
 type Notice struct {
 	Subject string
 	Line    string
 	Action  string
 	Path    string
 	Link    string
+	Note    string
+	About   string
 }
 
 const (
