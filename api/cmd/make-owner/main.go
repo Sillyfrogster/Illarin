@@ -1,4 +1,3 @@
-// Command make-owner makes an existing account the owner of the site
 package main
 
 import (

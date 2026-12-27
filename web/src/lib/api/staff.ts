@@ -148,7 +148,7 @@ export const sendClosing = (handle: string, reason: string, noCopy: boolean) =>
 export const sendReopened = (handle: string) =>
   change("DELETE", person(handle, "closing"));
 
-export type StaffRole = "admin" | "moderator";
+export type StaffRole = TeamMember["role"];
 export const sendRole = (handle: string, role: StaffRole) =>
   change("PUT", person(handle, role));
 export const sendRoleRemoved = (handle: string, role: StaffRole) =>

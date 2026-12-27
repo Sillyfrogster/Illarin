@@ -119,28 +119,28 @@ func Verified(c *gin.Context, action string) (Account, bool) {
 }
 
 func Owner(c *gin.Context, action string) (Account, bool) {
-	return onStaff(c, "Only the owner can "+action+".", action, func(current Account) bool { return current.Owner })
+	return onStaff(c, "the owner", action, func(current Account) bool { return current.Owner })
 }
 
 // Admin answers 403 unless the signed-in account is a verified admin
 func Admin(c *gin.Context, action string) (Account, bool) {
-	return onStaff(c, "Only an admin can "+action+".", action, func(current Account) bool { return current.Role == RoleAdmin })
+	return onStaff(c, "an admin", action, func(current Account) bool { return current.Role == RoleAdmin })
 }
 
 // Staff answers 403 unless the signed-in account is a verified moderator or admin
 func Staff(c *gin.Context, action string) (Account, bool) {
-	return onStaff(c, "Only staff can "+action+".", action, func(current Account) bool {
+	return onStaff(c, "staff", action, func(current Account) bool {
 		return current.Role == RoleAdmin || current.Role == RoleModerator
 	})
 }
 
-func onStaff(c *gin.Context, refusal, action string, may func(Account) bool) (Account, bool) {
+func onStaff(c *gin.Context, who, action string, may func(Account) bool) (Account, bool) {
 	current, ok := Verified(c, action)
 	if !ok {
 		return Account{}, false
 	}
 	if !may(current) {
-		Refuse(c, http.StatusForbidden, refusal)
+		Refuse(c, http.StatusForbidden, "Only "+who+" can "+action+".")
 		return Account{}, false
 	}
 	if !current.TwoStep {

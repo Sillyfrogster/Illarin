@@ -36,13 +36,14 @@ export function Team() {
   if (joining && isHeld(`team ${joining.handle}`)) members.push(joining);
 
   function add(one: TeamMember, role: StaffRole) {
-    setJoining({ ...one, role });
+    const next = { ...one, role };
+    setJoining(next);
     hold({
       about: `team ${one.handle}`,
       said: `${one.handle} is ${ROLES[role].a}.`,
       send: async () => {
         const sent = await sendRole(one.handle, role);
-        setJoining(undefined);
+        setJoining((still) => (still === next ? undefined : still));
         return sent;
       },
     });
@@ -120,13 +121,14 @@ export function Team() {
                       {owner || one.role === "moderator" ? (
                         <Button
                           aria-label={`Remove ${one.handle}`}
-                          onClick={() =>
+                          onClick={() => {
+                            setJoining(undefined);
                             hold({
                               about: `team ${one.handle}`,
                               said: `${one.handle} left the team.`,
                               send: () => sendRoleRemoved(one.handle, one.role),
-                            })
-                          }
+                            });
+                          }}
                           size="compact"
                           variant="ghost"
                         >
@@ -147,11 +149,7 @@ export function Team() {
             rows={members}
           />
         </div>
-        <AddMember
-          members={data.members}
-          onAdd={add}
-          roles={owner ? ["moderator", "admin"] : ["moderator"]}
-        />
+        <AddMember members={data.members} onAdd={add} owner={owner} />
       </Panel>
       <div className="mt-3 grid items-start gap-3 xl:grid-cols-2">
         {data.alerts.map((one) => (
@@ -171,11 +169,11 @@ const RoleTag = ({ one }: { one: TeamMember }) => (
 function AddMember({
   members,
   onAdd,
-  roles,
+  owner,
 }: {
   members: TeamMember[];
   onAdd: (one: TeamMember, role: StaffRole) => void;
-  roles: StaffRole[];
+  owner: boolean;
 }) {
   const [handle, setHandle] = useState("");
   const [wrong, setWrong] = useState("");
@@ -227,18 +225,23 @@ function AddMember({
           </p>
         ) : null}
       </div>
-      {roles.map((role) => (
+      <Button
+        disabled={!handle.trim() || busy === "admin"}
+        loading={busy === "moderator"}
+        type="submit"
+        variant="primary"
+      >
+        Add moderator
+      </Button>
+      {owner ? (
         <Button
-          disabled={!handle.trim() || (busy && busy !== role)}
-          key={role}
-          loading={busy === role}
-          onClick={role === "moderator" ? undefined : () => void add(role)}
-          type={role === "moderator" ? "submit" : "button"}
-          variant={role === "moderator" ? "primary" : undefined}
+          disabled={!handle.trim() || busy === "moderator"}
+          loading={busy === "admin"}
+          onClick={() => void add("admin")}
         >
-          Add {ROLES[role].label.toLowerCase()}
+          Add admin
         </Button>
-      ))}
+      ) : null}
     </form>
   );
 }

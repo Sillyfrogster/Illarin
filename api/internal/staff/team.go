@@ -60,20 +60,20 @@ type roleChange struct {
 
 var (
 	addModerator = roleChange{
-		ActionAddModerator, []api.Role{api.RoleUser}, api.RoleModerator,
-		api.Admin, "add a moderator", "They're already on the team.",
+		action: ActionAddModerator, from: []api.Role{api.RoleUser}, to: api.RoleModerator,
+		may: api.Admin, trying: "add a moderator", refusal: "They're already on the team.",
 	}
 	removeModerator = roleChange{
-		ActionRemoveModerator, []api.Role{api.RoleModerator}, api.RoleUser,
-		api.Admin, "remove a moderator", "They aren't a moderator.",
+		action: ActionRemoveModerator, from: []api.Role{api.RoleModerator}, to: api.RoleUser,
+		may: api.Admin, trying: "remove a moderator", refusal: "They aren't a moderator.",
 	}
 	addAdmin = roleChange{
-		ActionAddAdmin, []api.Role{api.RoleUser, api.RoleModerator}, api.RoleAdmin,
-		api.Owner, "add an admin", "They're already an admin.",
+		action: ActionAddAdmin, from: []api.Role{api.RoleUser, api.RoleModerator}, to: api.RoleAdmin,
+		may: api.Owner, trying: "add an admin", refusal: "They're already an admin.",
 	}
 	removeAdmin = roleChange{
-		ActionRemoveAdmin, []api.Role{api.RoleAdmin}, api.RoleUser,
-		api.Owner, "remove an admin", "They aren't an admin.",
+		action: ActionRemoveAdmin, from: []api.Role{api.RoleAdmin}, to: api.RoleUser,
+		may: api.Owner, trying: "remove an admin", refusal: "They aren't an admin.",
 	}
 )
 
