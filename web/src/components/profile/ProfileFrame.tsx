@@ -39,7 +39,7 @@ import { FIRST, type PageTheme } from "@/lib/page-theme";
 import type { PageView } from "@/lib/page-view";
 import type { ShownWork } from "@/lib/profile-shown";
 import type { SetupCardView } from "@/lib/setups";
-import type { FrameView } from "@/lib/work-view";
+import type { FrameView, Picture } from "@/lib/work-view";
 import { FollowButton } from "./FollowButton";
 import { Opening } from "./Opening";
 import {
@@ -83,6 +83,7 @@ export function ProfileFrame({
   filters,
   first,
   initial,
+  lookCovers,
   setups,
   showcase,
   start,
@@ -95,6 +96,7 @@ export function ProfileFrame({
   filters: BrowseFilters;
   first: BrowsePage | null;
   initial: Profile;
+  lookCovers: Picture[];
   setups: SetupCardView[];
   showcase: ShownWork[];
   start: PageTheme | null;
@@ -136,15 +138,18 @@ export function ProfileFrame({
     if (kind === "avatar") void refresh();
   }
 
-  async function save(): Promise<boolean> {
-    if (!Object.keys(draft).length) return true;
+  async function save(look?: PageTheme): Promise<boolean> {
+    if (!look && !Object.keys(draft).length) return true;
     const words = { ...wordsOf(saved), ...draft };
     const links = words.links.filter((one) => one.address || one.label);
     const reviews = Object.fromEntries(
       saved.recommendations.map(({ id }) => [id, words.reviews[id] ?? ""]),
     );
-    const done = hear(await saveProfile({ ...words, links, reviews }));
-    if (done) setDraft({});
+    const done = hear(await saveProfile({ ...words, links, look, reviews }));
+    if (done) {
+      setDraft({});
+      router.refresh();
+    }
     return done;
   }
 
@@ -206,14 +211,14 @@ export function ProfileFrame({
       creator: profile.handle,
       adult: false,
       preference: all?.nsfwPreference ?? "blurred",
-      pictures: [...own, ...covers],
+      pictures: [...own, ...covers, ...lookCovers],
       lines: [],
       parts: [],
       tags: [],
       downloads: 0,
       tones,
     };
-  }, [all?.nsfwPreference, name, profile, showcase, tones]);
+  }, [all?.nsfwPreference, lookCovers, name, profile, showcase, tones]);
 
   const content = useMemo(
     (): PageView => ({
@@ -261,7 +266,6 @@ export function ProfileFrame({
     <ProfileProvider value={page}>
       <PageFrame
         actions={<Actions />}
-        address={`/@${profile.handle}`}
         built={built}
         content={content}
         creator={null}
@@ -282,6 +286,7 @@ export function ProfileFrame({
         Opening={Opening}
         parts={{ title: "", all: [] }}
         start={start ?? usual}
+        unsaved={Object.keys(draft).length > 0}
         usual={usual}
         view={view}
       />

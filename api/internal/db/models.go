@@ -693,6 +693,7 @@ type PublicProfile struct {
 	BannerMediaID pgtype.UUID
 	BannerTint    pgtype.Text
 	Status        string
+	Look          []byte
 }
 
 type PublicProfileLink struct {

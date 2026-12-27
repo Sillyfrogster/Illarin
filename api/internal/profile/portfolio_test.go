@@ -60,6 +60,8 @@ func TestRestrictedProfileHidesFeatured(t *testing.T) {
 	t.Parallel()
 	s := newPortfolioStack(t)
 	apitest.Send(t, s.router, apitest.Authorized(apitest.BannerUploadRequest(t, apitest.PNG(t, 600, 200)), s.creator))
+	apitest.SaveProfile(t, s.router, s.creator,
+		`{"displayName":"","biography":"","contactEmail":"","links":[],"look":{"added":[{"id":"text-1","text":"Links to a scam."}]}}`)
 	s.feature(t, apitest.PublishedCharacter(t, s.router, s.creator))
 	staff := s.reader(t, "staff@example.com", "moon.staff")
 	apitest.SetRole(t, s.pool, "moon.staff", "admin")
@@ -71,8 +73,8 @@ func TestRestrictedProfileHidesFeatured(t *testing.T) {
 	}
 
 	shown := s.profile(t, nil)
-	if !shown.Restricted || shown.Banner != nil || shown.Tint != "" || len(shown.Featured) != 0 {
-		t.Fatalf("restricted profile still shows banner %+v tint %q featured %+v", shown.Banner, shown.Tint, shown.Featured)
+	if !shown.Restricted || shown.Banner != nil || shown.Tint != "" || len(shown.Featured) != 0 || string(shown.Look) != "{}" {
+		t.Fatalf("restricted profile still shows banner %+v tint %q featured %+v look %s", shown.Banner, shown.Tint, shown.Featured, shown.Look)
 	}
 	if shown.Works != 1 {
 		t.Fatalf("works = %d, want the published work still counted", shown.Works)

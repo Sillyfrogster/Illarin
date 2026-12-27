@@ -1,6 +1,7 @@
 package profile
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
@@ -17,6 +18,7 @@ type SaveProfileRequest struct {
 	ContactEmail string               `json:"contactEmail"`
 	DisplayName  string               `json:"displayName"`
 	Links        []ProfileLink        `json:"links"`
+	Look         json.RawMessage      `json:"look,omitempty" tstype:"{ [key: string]: unknown }"`
 	Reviews      map[uuid.UUID]string `json:"reviews" tstype:"{ [workId: string]: string }"`
 	Status       string               `json:"status"`
 }
@@ -42,6 +44,7 @@ type Profile struct {
 	Id                  uuid.UUID            `json:"id"`
 	IsOwner             bool                 `json:"isOwner"`
 	Links               []ProfileLink        `json:"links"`
+	Look                json.RawMessage      `json:"look" tstype:"{ [key: string]: unknown }"`
 	RecentVersions      []RecentVersion      `json:"recentVersions"`
 	Recommendations     []page.BrowseWork    `json:"recommendations"`
 	RecommendationCount int                  `json:"recommendationCount"`

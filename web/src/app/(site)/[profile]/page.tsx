@@ -15,7 +15,7 @@ import { pictureAt, sharedMetadata } from "@/lib/link-address";
 import { startingTheme } from "@/lib/page-theme";
 import { plain } from "@/lib/page-view";
 import { profilePath, readProfileAddress } from "@/lib/profile-address";
-import { profileTones, showcaseOf } from "@/lib/profile-view";
+import { lookCovers, profileTones, showcaseOf } from "@/lib/profile-view";
 import { deletedSetups, setupsBy } from "@/lib/setup-view";
 import { metadataFor, siteUrl } from "@/lib/site-metadata";
 
@@ -56,8 +56,7 @@ export default async function CreatorProfileListing({
 }) {
   const { profile: encodedProfile } = await params;
   const requested = decodeURIComponent(encodedProfile);
-  const jar = await cookies();
-  const cookie = jar.toString();
+  const cookie = (await cookies()).toString();
   const [asked, profile] = await Promise.all([
     searchParams,
     loadProfile(encodedProfile),
@@ -83,7 +82,8 @@ export default async function CreatorProfileListing({
     profile.restricted ? [] : setupsBy(handle, cookie).catch(() => []),
   ]);
   const showcase = await showcaseOf(profile, all?.items ?? [], cookie);
-  const kept = jar.get(`illarin-page-profile-${profile.id}`)?.value;
+  const own = Object.keys(profile.look).length > 0;
+  const start = own || asked.layout ? startingTheme(asked, profile.look) : null;
 
   return (
     <>
@@ -96,9 +96,12 @@ export default async function CreatorProfileListing({
         all={all}
         first={narrowed ? found : all}
         initial={profile}
+        lookCovers={
+          start ? await lookCovers(start, handle, showcase, cookie) : []
+        }
         setups={setups}
         showcase={showcase}
-        start={kept || asked.layout ? startingTheme(asked, kept) : null}
+        start={start}
         tones={await profileTones(profile, showcase)}
       />
     </>

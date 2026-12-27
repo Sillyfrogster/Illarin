@@ -26,7 +26,6 @@ import {
   FIRST,
   isGuide,
   type PageTheme,
-  readKept,
   sectionsOf,
   themeStyle,
   type Worn,
@@ -66,7 +65,6 @@ const About = dynamic(() =>
 );
 
 const SAME_CHANGE = 900;
-const COOKIE_ROOM = 2400;
 // marks a history step made by opening an entry, which closing steps back over
 const OPENED = "openedEntry";
 const SHELVES: Record<string, string> = {
@@ -97,7 +95,6 @@ export type FrameParts = {
 
 export function PageFrame({
   actions,
-  address,
   built,
   content: written,
   creator,
@@ -116,21 +113,23 @@ export function PageFrame({
   parts,
   Reading,
   start,
+  unsaved = false,
   usual = FIRST,
   view: drawn,
 }: FrameParts & {
-  address?: string;
   built: Built[];
   content: PageView;
   face?: string | null;
-  onDone?: () => Promise<boolean>;
+  onDone?: (changed?: PageTheme) => Promise<boolean>;
   Opening?: ComponentType<TopParts>;
   parts: Parts;
+  unsaved?: boolean;
   usual?: PageTheme;
 } & Pick<Page, "Details" | "Layouts" | "Lead" | "LeadOptions" | "Reading">) {
   const owner = useMaybeOwner();
   const Details = owner ? About : Given;
   const [theme, setTheme] = useState<PageTheme>(start);
+  const [saved, setSaved] = useState<PageTheme>(start);
   const [past, setPast] = useState<PageTheme[]>([]);
   const [editing, setEditing] = useState(opened);
   const [settled, setSettled] = useState(false);
@@ -165,13 +164,6 @@ export function PageFrame({
   );
   const info = useRef<HTMLDivElement>(null);
   const last = useRef({ keys: "", at: 0 });
-  const key = `illarin-page-${view.id}`;
-
-  useEffect(() => {
-    if (!address || /[?&](layout|theme)=/.test(location.search)) return;
-    const kept = localStorage.getItem(key);
-    if (kept) setTheme(readKept(kept));
-  }, [address, key]);
 
   const edits = Boolean(owner || onDone);
   useEffect(() => {
@@ -179,6 +171,14 @@ export function PageFrame({
     void customize();
     void loadLiveText();
   }, [edits]);
+
+  const losing = Boolean(onDone) && (unsaved || theme !== saved);
+  useEffect(() => {
+    if (!losing) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    addEventListener("beforeunload", warn);
+    return () => removeEventListener("beforeunload", warn);
+  }, [losing]);
 
   const epoch = owner?.epoch ?? 0;
   const arriving = useRef(start);
@@ -249,14 +249,8 @@ export function PageFrame({
       newest.current = next;
       setTheme(next);
       if (keepLook) keepLook(next);
-      if (address) {
-        const text = JSON.stringify(next);
-        localStorage.setItem(key, text);
-        // biome-ignore lint/suspicious/noDocumentCookie: The server draws the kept page from it on the next visit.
-        document.cookie = `${key}=${encodeURIComponent(text)}; path=${address}; max-age=${text.length < COOKIE_ROOM ? 31536000 : 0}; samesite=lax`;
-      }
     },
-    [address, keepLook, key],
+    [keepLook],
   );
 
   const change: Change = useCallback(
@@ -526,7 +520,17 @@ export function PageFrame({
         {editing ? (
           <Customize
             canUndo={past.length > 0}
-            onDone={onDone}
+            onDone={
+              onDone
+                ? async () => {
+                    const done = await onDone(
+                      theme === saved ? undefined : theme,
+                    );
+                    if (done) setSaved(theme);
+                    return done;
+                  }
+                : undefined
+            }
             onOpen={edit}
             onReset={(from) => {
               setPast((before) => [...before, theme]);

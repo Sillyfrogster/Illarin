@@ -2,6 +2,7 @@ package apitest
 
 import (
 	"bytes"
+	"encoding/json"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -15,11 +16,12 @@ import (
 )
 
 type PublicProfile struct {
-	ID           string `json:"id"`
-	Handle       string `json:"handle"`
-	DisplayName  string `json:"displayName"`
-	Biography    string `json:"biography"`
-	ContactEmail string `json:"contactEmail"`
+	ID           string          `json:"id"`
+	Handle       string          `json:"handle"`
+	DisplayName  string          `json:"displayName"`
+	Biography    string          `json:"biography"`
+	ContactEmail string          `json:"contactEmail"`
+	Look         json.RawMessage `json:"look"`
 	Avatar       *struct {
 		URL    string `json:"url"`
 		Width  int    `json:"width"`

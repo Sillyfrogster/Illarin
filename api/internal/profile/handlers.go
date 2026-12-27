@@ -55,6 +55,7 @@ func (h *Handlers) SavePublicProfile(c *gin.Context) {
 		Links:        links,
 		Status:       request.Status,
 		Reviews:      request.Reviews,
+		Look:         request.Look,
 	})
 	if err != nil {
 		refuseProfile(c, err)
@@ -256,6 +257,7 @@ func toAPIProfile(found account.PublicProfile) Profile {
 		Biography:       found.Biography,
 		ContactEmail:    found.ContactEmail,
 		Links:           links,
+		Look:            found.Look,
 		Avatar:          toAPIPicture(account.Avatar, found.Avatar),
 		Banner:          toAPIPicture(account.Banner, found.Banner),
 		Tint:            found.Tint,

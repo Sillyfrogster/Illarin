@@ -45,6 +45,7 @@ export function Details() {
   const { biography, contactEmail, displayName, links, status } = draft;
   return (
     <>
+      <Trouble field="look" />
       <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-4">
         <PictureField kind="avatar" />
         <PictureField kind="banner" />

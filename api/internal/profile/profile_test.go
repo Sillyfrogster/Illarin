@@ -55,6 +55,21 @@ func TestPublicProfileHidesAccountDetails(t *testing.T) {
 	}
 }
 
+func TestVisitorSeesSavedLook(t *testing.T) {
+	t.Parallel()
+	r, session := harness.NewVerifiedRouter(t)
+	for _, look := range []string{`,"look":{"layout":"center"}`, ""} {
+		saved := apitest.SaveProfile(t, r, session,
+			`{"displayName":"Wren","biography":"","contactEmail":"","links":[]`+look+`}`)
+		if saved.Code != http.StatusOK {
+			t.Fatalf("save status = %d, want 200: %s", saved.Code, saved.Body.String())
+		}
+		if shown := string(readProfile(t, r, "verified.creator").Look); shown != `{"layout":"center"}` {
+			t.Fatalf("a visitor gets the look %s", shown)
+		}
+	}
+}
+
 func TestProfileNeedsVerifiedAccount(t *testing.T) {
 	t.Parallel()
 	r := harness.NewRouter(t)
@@ -104,6 +119,11 @@ func TestBadProfileFieldsRefused(t *testing.T) {
 			body: `{"displayName":"","biography":"","contactEmail":"","links":[` +
 				strings.TrimSuffix(strings.Repeat(
 					`{"label":"Notes","address":"https://example.com"},`, 7), ",") + `]}`,
+		},
+		{
+			name: "look over the limit",
+			body: `{"displayName":"","biography":"","contactEmail":"","links":[],"look":{"added":"` +
+				strings.Repeat("a", 64<<10) + `"}}`,
 		},
 	}
 	for _, test := range tests {

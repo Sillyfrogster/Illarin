@@ -7,11 +7,14 @@ import {
 } from "@/lib/api/query";
 import { readCover } from "./cover-tones";
 import { BRAND_TONE, type Tone } from "./dress";
+import type { PageTheme } from "./page-theme";
 import { premiseOf } from "./page-view";
 import type { ShownWork } from "./profile-shown";
-import { shortName, spokenLines } from "./work-view";
+import { type Picture, shortName, spokenLines } from "./work-view";
 
 const SHOWN = 4;
+const LOOK_COVERS = 12;
+const WORK_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 const plainName = (work: BrowseWork) => shortName(work.name).toLowerCase();
 
@@ -61,6 +64,47 @@ export async function showcaseOf(
   return Promise.all(
     chosen(profile, works).map((work) => dressed(work, cookie)),
   );
+}
+
+// a look can use covers of works that are not shown first
+export async function lookCovers(
+  look: PageTheme,
+  handle: string,
+  shown: ShownWork[],
+  cookie: string,
+): Promise<Picture[]> {
+  const used = [
+    look.style.backdrop,
+    ...Object.values(look.bands),
+    ...look.added.map((one) => ("picture" in one ? one.picture : undefined)),
+  ].filter((id) => id && WORK_ID.test(id)) as string[];
+  const gone = [...new Set(used)]
+    .filter((id) => !shown.some((one) => one.id === id))
+    .slice(0, LOOK_COVERS);
+  const found = await Promise.all(
+    gone.map(async (id): Promise<Picture[]> => {
+      const work = await fetchWork(id, cookie).catch(() => null);
+      const cover = work?.media.find((one) => one.isCover);
+      return work?.creator === handle &&
+        work.lifecycle === "published" &&
+        work.visibility === "listed" &&
+        work.isNsfw === false &&
+        !work.takedown &&
+        cover
+        ? [
+            {
+              expression: false,
+              height: cover.height,
+              id,
+              thumb: cover.thumbUrl,
+              url: cover.detailUrl,
+              width: cover.width,
+            },
+          ]
+        : [];
+    }),
+  );
+  return found.flat();
 }
 
 export async function profileTones(

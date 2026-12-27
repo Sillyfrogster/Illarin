@@ -3,6 +3,7 @@ package account
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -24,6 +25,7 @@ const (
 	profileLinkLimit = 6
 	statusLimit      = 80
 	reviewLimit      = 280
+	lookLimit        = 64 << 10
 )
 
 var (
@@ -83,11 +85,12 @@ type PublicProfile struct {
 	Links                          []ProfileLink
 	FeaturedWorkIDs                []uuid.UUID
 	Works                          int
+	Look                           json.RawMessage
 	ShowNSFWContributionsOnProfile bool
 	Restricted                     bool
 }
 
-// a recommended work left out of Reviews keeps the review it has
+// a missing look or review keeps what is saved
 type ProfileEdit struct {
 	DisplayName  string
 	Biography    string
@@ -95,6 +98,7 @@ type ProfileEdit struct {
 	Links        []ProfileLink
 	Status       string
 	Reviews      map[uuid.UUID]string
+	Look         json.RawMessage
 }
 
 func (s *Service) PublicProfile(ctx context.Context, handle string) (PublicProfile, error) {
@@ -105,7 +109,7 @@ func (s *Service) PublicProfile(ctx context.Context, handle string) (PublicProfi
 		select account.id, account.username, account.show_nsfw_contributions_on_profile,
 		       restricted.user_id is not null,
 		       coalesce(profile.display_name, ''), coalesce(profile.biography, ''),
-		       coalesce(profile.contact_email, ''), coalesce(profile.status, ''), profile.banner_tint,
+		       coalesce(profile.contact_email, ''), coalesce(profile.status, ''), coalesce(profile.look, '{}'), profile.banner_tint,
 		       avatar.id, avatar.width, avatar.height,
 		       banner.id, banner.width, banner.height,
 		       (select count(*) from listed_works where owner_id = account.id),
@@ -123,7 +127,7 @@ func (s *Service) PublicProfile(ctx context.Context, handle string) (PublicProfi
 		 where account.username = $1 and account.closing_since is null
 	`, handle).Scan(
 		&found.ID, &found.Handle, &found.ShowNSFWContributionsOnProfile, &found.Restricted,
-		&found.DisplayName, &found.Biography, &found.ContactEmail, &found.Status, &tint,
+		&found.DisplayName, &found.Biography, &found.ContactEmail, &found.Status, &found.Look, &tint,
 		&avatar.id, &avatar.width, &avatar.height,
 		&banner.id, &banner.width, &banner.height,
 		&found.Works, &found.FeaturedWorkIDs, &found.Reviews,
@@ -142,6 +146,7 @@ func (s *Service) PublicProfile(ctx context.Context, handle string) (PublicProfi
 			Links:                          []ProfileLink{},
 			FeaturedWorkIDs:                []uuid.UUID{},
 			Works:                          found.Works,
+			Look:                           json.RawMessage("{}"),
 			Restricted:                     true,
 		}, nil
 	}
@@ -199,15 +204,16 @@ func (s *Service) SaveProfile(ctx context.Context, owner api.Account, in Profile
 		return PublicProfile{}, err
 	}
 	_, err = tx.Exec(ctx, `
-		insert into public_profiles (user_id, display_name, biography, contact_email, status)
-		values ($1, $2, $3, $4, $5)
+		insert into public_profiles (user_id, display_name, biography, contact_email, status, look)
+		values ($1, $2, $3, $4, $5, coalesce($6::jsonb, '{}'))
 		on conflict (user_id) do update
 		   set display_name = excluded.display_name,
 		       biography = excluded.biography,
 		       contact_email = excluded.contact_email,
 		       status = excluded.status,
+		       look = coalesce($6::jsonb, public_profiles.look),
 		       updated_at = now()
-	`, owner.ID, edit.DisplayName, edit.Biography, edit.ContactEmail, edit.Status)
+	`, owner.ID, edit.DisplayName, edit.Biography, edit.ContactEmail, edit.Status, edit.Look)
 	if err != nil {
 		return PublicProfile{}, fmt.Errorf("save profile fields: %w", err)
 	}
@@ -474,6 +480,12 @@ func validateProfileEdit(in ProfileEdit) (ProfileEdit, error) {
 		}
 		links = append(links, checked)
 	}
+	if in.Look != nil && (len(in.Look) > lookLimit || in.Look[0] != '{') {
+		return ProfileEdit{}, FieldError{
+			Field:   "look",
+			Message: "Your own sections are too long to save. Shorten or remove one.",
+		}
+	}
 	return ProfileEdit{
 		DisplayName:  displayName,
 		Biography:    biography,
@@ -481,6 +493,7 @@ func validateProfileEdit(in ProfileEdit) (ProfileEdit, error) {
 		Links:        links,
 		Status:       status,
 		Reviews:      reviews,
+		Look:         in.Look,
 	}, nil
 }
 

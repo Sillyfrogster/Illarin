@@ -353,31 +353,25 @@ function fit<Shape extends object>(usual: Shape, kept: unknown): Shape {
   return Object.fromEntries(entries) as Shape;
 }
 
-export function readKept(text?: unknown): PageTheme {
-  try {
-    const kept = (
-      typeof text === "string" ? JSON.parse(text || "null") : text
-    ) as PageTheme | null;
-    if (!kept || Array.isArray(kept)) return FIRST;
-    const { at, models, passage, reply, style, top, twin } = kept;
-    return {
-      ...fit(FIRST, kept),
-      at,
-      garden: plantingOf(kept.garden),
-      models,
-      passage,
-      reply,
-      top,
-      twin,
-      display: fit(FIRST.display, kept.display),
-      style: {
-        ...fit(PLAIN, style),
-        accent: style?.accent,
-        backdrop: style?.backdrop,
-        tint: style?.tint,
-      },
-    };
-  } catch {
-    return FIRST;
-  }
+export function readKept(look?: unknown): PageTheme {
+  if (typeof look !== "object" || !look || Array.isArray(look)) return FIRST;
+  const kept = look as PageTheme;
+  const { at, models, passage, reply, style, top, twin } = kept;
+  return {
+    ...fit(FIRST, kept),
+    at,
+    garden: plantingOf(kept.garden),
+    models,
+    passage,
+    reply,
+    top,
+    twin,
+    display: fit(FIRST.display, kept.display),
+    style: {
+      ...fit(PLAIN, style),
+      accent: style?.accent,
+      backdrop: style?.backdrop,
+      tint: style?.tint,
+    },
+  };
 }

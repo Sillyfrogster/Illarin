@@ -33,6 +33,7 @@ const EXAMPLE: Profile = {
   id: "",
   isOwner: false,
   links: [],
+  look: {},
   recentVersions: [],
   recommendationCount: 0,
   recommendations: [],
