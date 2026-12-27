@@ -23,12 +23,14 @@ var nameStyles = []NameStyle{
 }
 
 type Service struct {
-	pool *pgxpool.Pool
-	now  func() time.Time
+	pool    *pgxpool.Pool
+	now     func() time.Time
+	patreon *patreon
+	nudged  chan struct{}
 }
 
-func NewService(pool *pgxpool.Pool) *Service {
-	return &Service{pool: pool, now: time.Now}
+func NewService(pool *pgxpool.Pool, settings PatreonSettings) *Service {
+	return &Service{pool: pool, now: time.Now, patreon: newPatreon(settings), nudged: make(chan struct{}, 1)}
 }
 
 type monthIn struct {
@@ -108,10 +110,12 @@ func (s *Service) Supporters(ctx context.Context) (Supporters, error) {
 func (s *Service) Own(ctx context.Context, account uuid.UUID) (OwnSupport, error) {
 	var own OwnSupport
 	err := s.pool.QueryRow(ctx, `
-		select coalesce(one.active, false), coalesce(one.months, 0), person.name_style, person.named_as_supporter
+		select coalesce(one.active, false), coalesce(one.months, 0), person.name_style, person.named_as_supporter,
+		       case when payer.id is null then 'none' when payer.standing = 'declined' then 'declined' when one.paid then 'paying' else 'stopped' end
 		  from users person left join supporters one on one.user_id = person.id
+		  left join patreon_accounts payer on payer.user_id = person.id and payer.disconnected_on is null
 		 where person.id = $1
-	`, account).Scan(&own.Active, &own.Months, &own.NameStyle, &own.Named)
+	`, account).Scan(&own.Active, &own.Months, &own.NameStyle, &own.Named, &own.Patreon)
 	if err != nil {
 		return OwnSupport{}, fmt.Errorf("read someone's support: %w", err)
 	}

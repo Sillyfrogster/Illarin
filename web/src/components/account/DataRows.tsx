@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import type { Account } from "@/lib/api/shapes/account";
+import { SUPPORT_PAGE } from "@/lib/support";
 import { PasswordInput, Said, useWait } from "./fields";
 import { onDay } from "./on-day";
 import { ask, type Trouble } from "./request";
@@ -100,6 +101,9 @@ export function CloseForm({
           After that they&rsquo;re gone, and nobody can use @{account.handle}{" "}
           again.
         </li>
+        {SUPPORT_PAGE ? (
+          <li>If you support Illarin on Patreon, cancel it there too.</li>
+        ) : null}
       </ul>
       {account.hasPassword ? (
         <Field

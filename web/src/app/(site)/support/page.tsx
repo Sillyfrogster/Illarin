@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { Shell } from "@/components/layout/Shell";
 import { Benefits } from "@/components/support/Benefits";
 import { Supporters } from "@/components/support/People";
@@ -23,6 +24,7 @@ const HEADING =
   "text-center text-display font-semibold tracking-[-0.03em] text-balance text-ink";
 
 export default async function SupportPage() {
+  if (!SUPPORT_PAGE) notFound();
   const { bill, people, unnamed } = await fetchSupporters();
   const month = monthOf(bill);
   const share = sharePaid(bill);

@@ -19,6 +19,10 @@ func Register(routes api.Routes, support *Service) {
 	routes.Handle(http.MethodGet, "/v1/support/bill", d.JSON, h.GetBill)
 	routes.Handle(http.MethodGet, "/v1/account/support", d.JSON, h.GetOwn)
 	routes.Handle(http.MethodPut, "/v1/account/support", d.JSON, h.SaveOwn)
+	routes.Handle(http.MethodGet, "/v1/auth/patreon", d.JSON, h.BeginPatreon)
+	routes.Handle(http.MethodGet, "/v1/auth/patreon/callback", d.Verify, h.CompletePatreon)
+	routes.Handle(http.MethodDelete, "/v1/account/patreon", d.JSON, h.DisconnectPatreon)
+	routes.Handle(http.MethodPost, "/v1/patreon/notices", d.JSON, h.TakeNotice)
 }
 
 func (h *Handlers) GetSupporters(c *gin.Context) {

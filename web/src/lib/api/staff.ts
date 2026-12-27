@@ -44,6 +44,7 @@ export type {
   ReportDay,
   SharedFile,
   SupportedPerson,
+  SupportList,
 };
 
 export type PeopleSearch = {

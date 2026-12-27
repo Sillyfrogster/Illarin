@@ -4,6 +4,7 @@ import { shellClasses } from "@/components/layout/Shell";
 import { BLOG_HOME } from "@/lib/blog-paths";
 import { cn, navLink } from "@/lib/cn";
 import { DISCORD_INVITE } from "@/lib/contact";
+import { SUPPORT_PAGE } from "@/lib/support";
 import { LEGAL } from "@/lib/written-pages";
 import { FooterAppearance } from "./FooterAppearance";
 import { FooterBill } from "./FooterBill";
@@ -22,7 +23,7 @@ export function SiteFooter() {
     <footer className="mt-chapter bg-field pb-8">
       <div className={shellClasses}>
         <div className="flex flex-wrap items-center justify-between gap-x-14 gap-y-8">
-          <FooterBill />
+          {SUPPORT_PAGE ? <FooterBill /> : null}
           <nav aria-label="Site">
             <ul className="-my-1 flex list-none flex-wrap gap-x-7">
               {PLACES.map(({ href, label }) => (

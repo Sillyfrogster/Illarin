@@ -23,14 +23,22 @@ const DISCORD_NOTICES: Record<
   failed: { message: "Discord wasn't connected. Try again.", tone: "stop" },
 };
 
+const PATREON_NOTICES: typeof DISCORD_NOTICES = {
+  connected: { message: "Patreon is connected.", tone: "done" },
+  failed: { message: "Patreon wasn't connected. Try again.", tone: "stop" },
+};
+
 export const metadata = { title: "Settings" };
 
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ discord?: string | string[] }>;
+  searchParams: Promise<{
+    discord?: string | string[];
+    patreon?: string | string[];
+  }>;
 }) {
-  const [session, { discord }] = await Promise.all([
+  const [session, { discord, patreon }] = await Promise.all([
     ownSession(),
     searchParams,
   ]);
@@ -40,7 +48,9 @@ export default async function SettingsPage({
       account={session.user}
       apps={await fetchApps().catch(() => [])}
       identity={session}
-      notice={DISCORD_NOTICES[String(discord)]}
+      notice={
+        DISCORD_NOTICES[String(discord)] ?? PATREON_NOTICES[String(patreon)]
+      }
     />
   );
 }

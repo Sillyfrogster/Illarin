@@ -2,7 +2,8 @@ import { api } from "./api/client";
 import type { Bill, NameStyle, OwnSupport, Supporters } from "./api/shapes";
 
 export const PRICE = 3;
-export const SUPPORT_PAGE = "https://www.patreon.com";
+// hides everything about support while empty
+export const SUPPORT_PAGE: string = "";
 
 export const AGES = [
   { label: "First month", months: 1 },
@@ -52,4 +53,8 @@ async function read<T>(path: string): Promise<T> {
 
 export const fetchSupporters = () => read<Supporters>("/v1/support");
 export const fetchBill = () => read<Bill>("/v1/support/bill");
-export const fetchOwnSupport = () => read<OwnSupport>("/v1/account/support");
+export const OWN_SUPPORT = {
+  queryFn: () => read<OwnSupport>("/v1/account/support"),
+  queryKey: ["account", "support"],
+  retry: 1,
+} as const;

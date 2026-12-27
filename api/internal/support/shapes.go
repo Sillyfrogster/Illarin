@@ -20,9 +20,19 @@ type Standing struct {
 	NameStyle NameStyle `json:"nameStyle"`
 }
 
+type PatreonStanding string
+
+const (
+	PatreonStandingNone     PatreonStanding = "none"
+	PatreonStandingPaying   PatreonStanding = "paying"
+	PatreonStandingDeclined PatreonStanding = "declined"
+	PatreonStandingStopped  PatreonStanding = "stopped"
+)
+
 type OwnSupport struct {
 	Standing `tstype:",extends"`
-	Named    bool `json:"named"`
+	Named    bool            `json:"named"`
+	Patreon  PatreonStanding `json:"patreon"`
 }
 
 type SaveSupportRequest struct {

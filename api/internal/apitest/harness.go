@@ -173,7 +173,7 @@ func NewServicesWithSends(
 		Notifications:  notify.NewService(pool, works, accounts, sends),
 		Setups:         setup.NewService(pool, pages, sends),
 		Staff:          staff.NewService(works, ProofKey, sender),
-		Support:        support.NewService(pool),
+		Support:        support.NewService(pool, support.PatreonSettings{}),
 		MaxUploadBytes: maxUploadBytes,
 	}
 }
@@ -210,7 +210,7 @@ func NewServicesOver(
 		Notifications:  notify.NewService(pool, works, accounts, sends),
 		Setups:         setup.NewService(pool, pages, sends),
 		Staff:          staff.NewService(works, ProofKey, sender),
-		Support:        support.NewService(pool),
+		Support:        support.NewService(pool, support.PatreonSettings{}),
 		MaxUploadBytes: 1 << 20,
 	}
 }

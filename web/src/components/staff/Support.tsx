@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { CircleStop, HeartHandshake } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { SupportButterfly } from "@/components/support/SupportButterfly";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import {
   readPerson,
   readSupport,
   type SupportedPerson,
+  type SupportList,
   sendSupport,
   sendSupportEnded,
 } from "@/lib/api/staff";
@@ -25,6 +27,7 @@ import {
   Inspector,
   onDay,
   Past,
+  since,
   Table,
   Tag,
   Waiting,
@@ -101,7 +104,12 @@ export function Support() {
           />
         ) : null
       }
-      toolbar={<Give onGive={(handle) => show(handle, true)} />}
+      toolbar={
+        <>
+          <Give onGive={(handle) => show(handle, true)} />
+          <PatreonPage list={data} />
+        </>
+      }
     >
       <Table
         columns={[
@@ -165,6 +173,37 @@ export function Support() {
         rows={people}
       />
     </Board>
+  );
+}
+
+const QUIET_AFTER = 2 * 86_400_000;
+
+function PatreonPage({ list }: { list: SupportList }) {
+  const failed = useSearchParams().get("patreon") === "failed";
+  const quiet =
+    list.patreonReadAt &&
+    Date.now() - Date.parse(list.patreonReadAt) > QUIET_AFTER;
+  const working = list.patreonPage && !quiet && !failed;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-mute">
+      {failed ? (
+        <span className="text-stop" role="alert">
+          Patreon wasn’t connected. Sign in there as the owner of Illarin’s
+          page.
+        </span>
+      ) : list.patreonReadAt ? (
+        `Patreon was read ${since(list.patreonReadAt)}`
+      ) : list.patreonPage ? (
+        "Patreon hasn’t been read yet"
+      ) : (
+        "Illarin’s Patreon page isn’t connected"
+      )}
+      {working ? null : (
+        <Button render={<a href="/api/v1/auth/patreon?for=page" />}>
+          {list.patreonPage ? "Connect Patreon again" : "Connect Patreon"}
+        </Button>
+      )}
+    </div>
   );
 }
 

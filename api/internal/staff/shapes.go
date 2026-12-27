@@ -151,7 +151,9 @@ type SupportedPerson struct {
 }
 
 type SupportList struct {
-	People []SupportedPerson `json:"people"`
+	People        []SupportedPerson `json:"people"`
+	PatreonPage   bool              `json:"patreonPage"`
+	PatreonReadAt *time.Time        `json:"patreonReadAt,omitempty"`
 }
 
 type GiveSupportRequest struct {

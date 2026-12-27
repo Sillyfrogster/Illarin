@@ -26,9 +26,10 @@ var (
 var givenMonths = []int{0, 1, 3, 6, 12}
 
 const (
-	utcToday    = `(now() at time zone 'utc')::date`
-	stillGiven  = `(ends_on is null or ends_on > ` + utcToday + `)`
-	payingToday = `begins <= ` + utcToday + ` and ends > ` + utcToday
+	utcToday   = `(now() at time zone 'utc')::date`
+	stillGiven = `(ends_on is null or ends_on > ` + utcToday + `)`
+	stillPays  = `(payer.standing <> 'stopped' or exists (select from paid_months where patreon_id = payer.id
+		and begins <= ` + utcToday + ` and ends > ` + utcToday + `))`
 )
 
 func (s *Service) Support(ctx context.Context) (SupportList, error) {
@@ -58,7 +59,13 @@ func (s *Service) Support(ctx context.Context) (SupportList, error) {
 	if err != nil {
 		return SupportList{}, fmt.Errorf("list who supports: %w", err)
 	}
-	return SupportList{People: people}, nil
+	list := SupportList{People: people}
+	err = s.pool.QueryRow(ctx, `select read_at from patreon_page`).Scan(&list.PatreonReadAt)
+	list.PatreonPage = err == nil
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return SupportList{}, fmt.Errorf("read the Patreon page: %w", err)
+	}
+	return list, nil
 }
 
 func (s *Service) GiveSupport(ctx context.Context, owner api.Account, handle, rawReason string, months int) error {
@@ -202,8 +209,7 @@ func (h *Handlers) tellOwnerIfPaying(c *gin.Context, closed uuid.UUID) {
 	err := h.staff.pool.QueryRow(c.Request.Context(), `
 		select owner.id, person.username from users person join users owner on owner.is_owner
 		 where person.id = $1 and exists (
-			select from paid_months month join patreon_accounts payer on payer.id = month.patreon_id
-			 where payer.user_id = person.id and `+payingToday+`)
+			select from patreon_accounts payer where payer.user_id = person.id and `+stillPays+`)
 	`, closed).Scan(&owner, &handle)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return

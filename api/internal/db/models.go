@@ -559,6 +559,15 @@ type PatreonAccount struct {
 	ID             string
 	UserID         pgtype.UUID
 	DisconnectedOn pgtype.Date
+	Standing       string
+}
+
+type PatreonPage struct {
+	Singleton  bool
+	CampaignID string
+	Tokens     []byte
+	ExpiresAt  pgtype.Timestamptz
+	ReadAt     pgtype.Timestamptz
 }
 
 type Post struct {

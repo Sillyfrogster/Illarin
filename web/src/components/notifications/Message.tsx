@@ -39,6 +39,7 @@ import { readableMoment } from "@/lib/dates";
 import { arrivedAgo } from "@/lib/notification-inbox";
 import { portraitGround } from "@/lib/portrait-tone";
 import { setupHref, setupName } from "@/lib/setups";
+import { SUPPORT_PAGE } from "@/lib/support";
 import { workDisplayName } from "@/lib/work-name";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHistoryHref, workHref } from "@/lib/work-url";
@@ -292,9 +293,10 @@ function said(entry: Notification, count: number): Said {
       };
     case "support_given":
       return {
-        detail: entry.support?.named
-          ? "You have everything supporters get, and your name is on the support page. Open this to take it off."
-          : "You have everything supporters get.",
+        detail:
+          SUPPORT_PAGE && entry.support?.named
+            ? "You have everything supporters get, and your name is on the support page. Open this to take it off."
+            : "You have everything supporters get.",
         href: "/settings#support",
         icon: HeartHandshake,
         says: entry.support?.until ? (

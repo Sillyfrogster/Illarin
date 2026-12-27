@@ -27,6 +27,7 @@ type Config struct {
 	SMTP                         SMTPSettings
 	Microsoft365                 Microsoft365Settings
 	Discord                      DiscordSettings
+	Patreon                      PatreonSettings
 	Database                     postgres.Settings
 	UploadsDir                   string
 	MaxUploadBytes               int64
@@ -71,6 +72,12 @@ type DiscordSettings struct {
 	ClientSecret string
 }
 
+type PatreonSettings struct {
+	ClientID     string
+	ClientSecret string
+	NoticeSecret string
+}
+
 func Load() (Config, error) {
 	databaseURL := get("DATABASE_URL", "")
 	cfg := Config{
@@ -94,6 +101,11 @@ func Load() (Config, error) {
 		Discord: DiscordSettings{
 			ClientID:     get("DISCORD_CLIENT_ID", ""),
 			ClientSecret: get("DISCORD_CLIENT_SECRET", ""),
+		},
+		Patreon: PatreonSettings{
+			ClientID:     get("PATREON_CLIENT_ID", ""),
+			ClientSecret: get("PATREON_CLIENT_SECRET", ""),
+			NoticeSecret: get("PATREON_WEBHOOK_SECRET", ""),
 		},
 	}
 
@@ -212,6 +224,9 @@ func Load() (Config, error) {
 	}
 	if (cfg.Discord.ClientID == "") != (cfg.Discord.ClientSecret == "") {
 		return Config{}, fmt.Errorf("DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET must be set together")
+	}
+	if (cfg.Patreon.ClientID == "") != (cfg.Patreon.ClientSecret == "") {
+		return Config{}, fmt.Errorf("PATREON_CLIENT_ID and PATREON_CLIENT_SECRET must be set together")
 	}
 
 	return cfg, nil

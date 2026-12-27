@@ -101,7 +101,7 @@ func TestReturningKeepsPaidMonths(t *testing.T) {
 	second := uuid.New()
 	run(t, pool, `insert into users (id, username) values ($1, 'second.account')`, second)
 	run(t, pool, `update patreon_accounts set user_id = $1 where id = 'first.account'`, second)
-	own, err := NewService(pool).Own(t.Context(), second)
+	own, err := NewService(pool, PatreonSettings{}).Own(t.Context(), second)
 	if err != nil || own.Months != 1 {
 		t.Fatalf("months = %d, want 1: %v", own.Months, err)
 	}
@@ -114,7 +114,7 @@ func TestBillCountsOnlyPayments(t *testing.T) {
 	run(t, pool, `insert into given_support (user_id, starts_on) values ($1, '2026-01-01')`, given)
 	person(t, pool, "yearly")
 	run(t, pool, `insert into support_payments (id, patreon_id, starts_on, months, cents) values ('year', 'yearly', '2026-05-15', 12, 3600)`)
-	service := NewService(pool)
+	service := NewService(pool, PatreonSettings{})
 	service.now = func() time.Time { return time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC) }
 	bill, err := service.Bill(t.Context())
 	if err != nil {

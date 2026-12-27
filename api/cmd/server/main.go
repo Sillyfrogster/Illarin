@@ -177,7 +177,15 @@ func run() error {
 	notifications := notify.NewService(pool, svc, accounts, sends)
 	setups := setup.NewService(pool, pages, sends)
 	staffing := staff.NewService(svc, cfg.LinkingHMACKey, verificationSender)
-	background.Add(8)
+	supporting := support.NewService(pool, support.PatreonSettings{
+		ClientID: cfg.Patreon.ClientID, ClientSecret: cfg.Patreon.ClientSecret, NoticeSecret: cfg.Patreon.NoticeSecret,
+		SiteURL: cfg.SiteURL, Sealing: sealing,
+	})
+	background.Add(9)
+	go func() {
+		defer background.Done()
+		supporting.Run(runtimeContext, failures.Job("Reading payments from Patreon failed."))
+	}()
 	go func() {
 		defer background.Done()
 		setups.RunCleanup(runtimeContext, failures.Job("Erasing deleted setups failed."))
@@ -245,7 +253,7 @@ func run() error {
 		Notifications:  notifications,
 		Setups:         setups,
 		Staff:          staffing,
-		Support:        support.NewService(pool),
+		Support:        supporting,
 		MaxUploadBytes: cfg.MaxUploadBytes,
 	}
 	ready := func(ctx context.Context) error {

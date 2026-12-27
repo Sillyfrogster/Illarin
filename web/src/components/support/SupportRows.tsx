@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ask } from "@/components/account/request";
 import {
@@ -8,26 +9,23 @@ import {
   SettingsRow,
   SettingsSection,
 } from "@/components/account/SettingsRow";
-import type { OwnSupport, SaveSupportRequest } from "@/lib/api/shapes";
-import { fetchOwnSupport, monthsOf } from "@/lib/support";
+import { Button } from "@/components/ui/button";
+import type {
+  OwnSupport,
+  PatreonStanding,
+  SaveSupportRequest,
+} from "@/lib/api/shapes";
+import { monthsOf, OWN_SUPPORT, PRICE, SUPPORT_PAGE } from "@/lib/support";
 import { NameChoice } from "./Choices";
 import { SupportButterfly } from "./SupportButterfly";
 
-const OWN = ["account", "support"] as const;
+const OWN = OWN_SUPPORT.queryKey;
 
 export function SupportRows() {
   const client = useQueryClient();
-  const {
-    data: own,
-    isError,
-    refetch,
-  } = useQuery({
-    queryFn: fetchOwnSupport,
-    queryKey: OWN,
-    retry: 1,
-  });
+  const { data: own, isError, refetch } = useQuery(OWN_SUPPORT);
   const [failed, setFailed] = useState<keyof SaveSupportRequest>();
-  const shown = Boolean(own?.months);
+  const shown = Boolean(own && (own.months || SUPPORT_PAGE));
   useEffect(() => {
     if (shown && window.location.hash === "#support")
       document.getElementById("support")?.scrollIntoView();
@@ -46,7 +44,7 @@ export function SupportRows() {
         />
       </SettingsSection>
     );
-  if (!own?.months) return null;
+  if (!own || !shown) return null;
 
   async function save(changed: Partial<SaveSupportRequest>) {
     const before = client.getQueryData<OwnSupport>(OWN);
@@ -72,15 +70,23 @@ export function SupportRows() {
 
   return (
     <SettingsSection id="support" title="Supporting Illarin">
-      <SettingsRow
-        label="Your butterfly"
-        value={
-          <>
-            <SupportButterfly className="w-9" months={own.months} />
-            {monthsOf(own.months)}
-          </>
-        }
-      />
+      {SUPPORT_PAGE ? (
+        <PatreonRow
+          onDisconnected={() => client.invalidateQueries({ queryKey: OWN })}
+          standing={own.patreon}
+        />
+      ) : null}
+      {own.months ? (
+        <SettingsRow
+          label="Your butterfly"
+          value={
+            <>
+              <SupportButterfly className="w-9" months={own.months} />
+              {monthsOf(own.months)}
+            </>
+          }
+        />
+      ) : null}
       {own.active ? (
         <>
           <SettingsRow
@@ -95,25 +101,100 @@ export function SupportRows() {
               </div>
             }
           />
-          <SettingsRow
-            action={
-              <RowAction
-                about="Support page"
-                onClick={() => void save({ named: !own.named })}
-              >
-                {own.named ? "Leave me off" : "Show my name"}
-              </RowAction>
-            }
-            label="Support page"
-            note={unsaved("named")}
-            value={
-              own.named
-                ? "You’re named with the supporters."
-                : "You’re counted without your name."
-            }
-          />
+          {SUPPORT_PAGE ? (
+            <SettingsRow
+              action={
+                <RowAction
+                  about="Support page"
+                  onClick={() => void save({ named: !own.named })}
+                >
+                  {own.named ? "Leave me off" : "Show my name"}
+                </RowAction>
+              }
+              label="Support page"
+              note={unsaved("named")}
+              value={
+                own.named
+                  ? "You’re named with the supporters."
+                  : "You’re counted without your name."
+              }
+            />
+          ) : null}
         </>
       ) : null}
     </SettingsSection>
+  );
+}
+
+function PatreonRow({
+  onDisconnected,
+  standing,
+}: {
+  onDisconnected: () => Promise<unknown>;
+  standing: PatreonStanding;
+}) {
+  const [pending, setPending] = useState(false);
+  const [trouble, setTrouble] = useState("");
+
+  async function disconnect() {
+    setPending(true);
+    const answer = await ask("DELETE", "/v1/account/patreon");
+    setTrouble(answer.trouble?.error ?? "");
+    if (!answer.trouble) await onDisconnected();
+    setPending(false);
+  }
+
+  if (standing === "none")
+    return (
+      <SettingsRow
+        action={
+          <Button
+            render={
+              <a aria-label="Connect Patreon" href="/api/v1/auth/patreon" />
+            }
+            className="text-ink"
+            variant="ghost"
+          >
+            Connect
+          </Button>
+        }
+        label="Patreon"
+        note="Connect the account you support Illarin with."
+        value="Not connected"
+      />
+    );
+  return (
+    <SettingsRow
+      action={
+        <RowAction
+          about="Patreon"
+          loading={pending}
+          onClick={() => void disconnect()}
+        >
+          Disconnect
+        </RowAction>
+      }
+      label="Patreon"
+      note={
+        trouble ? (
+          <span className="text-stop" role="alert">
+            {trouble}
+          </span>
+        ) : standing === "declined" ? (
+          "Your last payment didn’t go through. Check your card on Patreon."
+        ) : standing === "stopped" ? (
+          <>
+            That account isn’t supporting Illarin.{" "}
+            <Link
+              className="text-accent underline-offset-4 hover:underline"
+              href="/support"
+            >
+              Support for ${PRICE} a month
+            </Link>
+          </>
+        ) : undefined
+      }
+      value="Connected"
+    />
   );
 }
