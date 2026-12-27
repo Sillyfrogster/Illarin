@@ -46,6 +46,7 @@ type RecordEntry struct {
 	By       string     `json:"by"`
 	Handle   string     `json:"handle"`
 	WorkID   *uuid.UUID `json:"workId,omitempty"`
+	SetupID  *uuid.UUID `json:"setupId,omitempty"`
 	WorkName string     `json:"workName"`
 	Reason   string     `json:"reason"`
 	Until    *time.Time `json:"until,omitempty"`
@@ -227,6 +228,7 @@ const (
 	OutcomeClosed      Outcome = "closed"
 )
 
+// Type is "setup" for a setup
 type CaseWork struct {
 	ID      uuid.UUID `json:"id"`
 	Name    string    `json:"name"`
@@ -237,7 +239,7 @@ type CaseWork struct {
 	Deleted bool      `json:"deleted"`
 }
 
-// Case is about its work, or about the profile when Work is empty
+// Work is empty when the case is about a profile
 type Case struct {
 	ID          uuid.UUID    `json:"id"`
 	OpenedAt    time.Time    `json:"openedAt"`

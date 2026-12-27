@@ -91,7 +91,7 @@ func (s *Service) Suspend(ctx context.Context, admin api.Account, handle, rawRea
 		if err := putLock(ctx, tx, subject, admin.ID, lock); err != nil {
 			return err
 		}
-		return finish(ctx, tx, admin.ID, &subject, nil, OutcomeSuspended)
+		return finish(ctx, tx, admin.ID, caseSubject{account: &subject}, OutcomeSuspended)
 	})
 	return subject, lock, err
 }

@@ -322,7 +322,7 @@ func passClaims(ctx context.Context, tx pgx.Tx, actor api.Account, account uuid.
 	var id uuid.UUID
 	if err := tx.QueryRow(ctx, `
 		insert into cases (account_id, passed_by, passed_note, passed_at) values ($1, $2, $3, now())
-		on conflict (account_id) where closed_at is null and work_id is null do update
+		on conflict (account_id) where closed_at is null and work_id is null and setup_id is null do update
 		   set passed_by = excluded.passed_by, passed_at = excluded.passed_at,
 		       passed_note = concat_ws(E'\n', cases.passed_note, excluded.passed_note)
 		returning id

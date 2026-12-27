@@ -20,6 +20,7 @@ import (
 var (
 	workPath    = regexp.MustCompile(`^/a/([0-9a-fA-F-]{36})(?:/|$)`)
 	profilePath = regexp.MustCompile(`^/@([A-Za-z0-9._-]+)(?:/|$)`)
+	setupPath   = regexp.MustCompile(`^/s/([0-9a-fA-F-]{36})(?:/|$)`)
 	postPath    = regexp.MustCompile(`^/blog/([^/]+)/?$`)
 	knownHosts  = []string{"illarin.com", "www.illarin.com", "illarin.xyz", "www.illarin.xyz"}
 )
@@ -64,6 +65,18 @@ func (s *Service) findPlace(ctx context.Context, q db.DBTX, typed string) (*foun
 			err = nil
 		}
 		return &found, wrap("find a post someone asked about", err)
+	}
+	if named := setupPath.FindStringSubmatch(address.Path); named != nil {
+		id, err := uuid.Parse(named[1])
+		if err != nil {
+			return &found, nil
+		}
+		found.Link = s.works.SiteURL() + "/s/" + id.String()
+		err = q.QueryRow(ctx, `select maker_id from setups where id = $1`, id).Scan(&found.account)
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = nil
+		}
+		return &found, wrap("find a setup someone asked about", err)
 	}
 	named := workPath.FindStringSubmatch(address.Path)
 	if named == nil {

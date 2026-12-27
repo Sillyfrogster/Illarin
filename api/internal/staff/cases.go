@@ -28,7 +28,7 @@ const (
 	  left join profile_media avatar on avatar.id = profile.avatar_media_id and avatar.blob_id is not null
 	  left join users passer on passer.id = one.passed_by
 	  left join users closer on closer.id = one.closed_by
-	  left join shown_works work on work.id = one.work_id
+	  left join staff_subjects work on work.id = coalesce(one.work_id, one.setup_id)
 	  left join users creator on creator.id = work.owner_id
 	  cross join lateral (
 	  	select count(*)::int as many, coalesce(bool_or(harm), false) as urgent,
@@ -69,13 +69,13 @@ func (s *Service) Cases(ctx context.Context, reader api.Account, show, find stri
 	if err := s.pool.QueryRow(ctx, `
 		select count(*)::int, count(*) filter (where said.urgent)::int,
 		       count(*) filter (where one.again_note is not null)::int,
-		       count(*) filter (where one.work_id is null)::int, min(one.opened_at)`+caseSource+waiting,
+		       count(*) filter (where one.work_id is null and one.setup_id is null)::int, min(one.opened_at)`+caseSource+waiting,
 		admin, reader.ID).Scan(&found.Counts.Open, &found.Counts.Urgent, &found.Counts.Again,
 		&found.Counts.Profiles, &found.Counts.Oldest); err != nil {
 		return Cases{}, fmt.Errorf("count cases: %w", err)
 	}
 	only := waiting + ` and ($3 <> 'urgent' or said.urgent) and ($3 <> 'again' or one.again_note is not null)
-		and ($3 <> 'profiles' or one.work_id is null)`
+		and ($3 <> 'profiles' or (one.work_id is null and one.setup_id is null))`
 	order := `said.urgent desc, one.opened_at, one.id`
 	if show == "done" {
 		only = ` and one.closed_at is not null and $3 = 'done'`
@@ -118,10 +118,10 @@ func (s *Service) Case(ctx context.Context, reader api.Account, id uuid.UUID) (C
 	if err := s.pool.QueryRow(ctx, `
 		select one.account_id, one.again_note, one.passed_at, one.passed_note,
 		       work.taken_down_at, work.taken_down_reason, coalesce(actor.username, ''), coalesce(work.adult_by_staff, false),
-		       case when one.work_id is null then coalesce(profile.biography, '') else '' end, work.created_at,
+		       case when one.work_id is null and one.setup_id is null then coalesce(profile.biography, '') else '' end, work.created_at,
 		       (select coalesce(sum(count), 0) from work_day_counts where work_id = one.work_id and kind in ('download', 'send'))::int
 		  from cases one
-		  left join works work on work.id = one.work_id
+		  left join staff_subjects work on work.id = coalesce(one.work_id, one.setup_id)
 		  left join users actor on actor.id = work.taken_down_by
 		  left join public_profiles profile on profile.user_id = one.account_id
 		 where one.id = $1
@@ -165,17 +165,19 @@ func (s *Service) Case(ctx context.Context, reader api.Account, id uuid.UUID) (C
 	return found, nil
 }
 
-// finish closes the open case about a work or profile and answers everyone who reported it
-func finish(ctx context.Context, tx pgx.Tx, actor uuid.UUID, account, work *uuid.UUID, outcome Outcome) error {
+type caseSubject struct{ account, work, setup *uuid.UUID }
+
+func finish(ctx context.Context, tx pgx.Tx, actor uuid.UUID, about caseSubject, outcome Outcome) error {
 	rows, err := tx.Query(ctx, `
 		with closed as (
 			update cases set outcome = $1, closed_by = $2, closed_at = now()
-			 where closed_at is null and work_id is not distinct from $3 and ($3::uuid is not null or account_id = $4)
+			 where closed_at is null and work_id is not distinct from $3 and setup_id is not distinct from $5
+			   and (coalesce($3::uuid, $5::uuid) is not null or account_id = $4)
 			returning id
 		)
 		select reporter_id, created_at from reports
 		 where case_id in (select id from closed) and reporter_id is not null and reporter_id <> $2
-	`, outcome, actor, work, account)
+	`, outcome, actor, about.work, about.account, about.setup)
 	if err != nil {
 		return fmt.Errorf("close a case: %w", err)
 	}
@@ -201,18 +203,19 @@ func finish(ctx context.Context, tx pgx.Tx, actor uuid.UUID, account, work *uuid
 	return nil
 }
 
-// finishAll closes every open case about an account and its works
 func finishAll(ctx context.Context, tx pgx.Tx, actor, account uuid.UUID, outcome Outcome) error {
-	rows, err := tx.Query(ctx, `select work_id from cases where account_id = $1 and closed_at is null`, account)
+	rows, err := tx.Query(ctx, `select account_id, work_id, setup_id from cases where account_id = $1 and closed_at is null`, account)
 	if err != nil {
 		return fmt.Errorf("list the open cases of an account: %w", err)
 	}
-	works, err := pgx.CollectRows(rows, pgx.RowTo[*uuid.UUID])
+	open, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (about caseSubject, err error) {
+		return about, row.Scan(&about.account, &about.work, &about.setup)
+	})
 	if err != nil {
 		return fmt.Errorf("list the open cases of an account: %w", err)
 	}
-	for _, work := range works {
-		if err := finish(ctx, tx, actor, &account, work, outcome); err != nil {
+	for _, about := range open {
+		if err := finish(ctx, tx, actor, about, outcome); err != nil {
 			return err
 		}
 	}
@@ -220,8 +223,8 @@ func finishAll(ctx context.Context, tx pgx.Tx, actor, account uuid.UUID, outcome
 }
 
 func (s *Service) ClearCase(ctx context.Context, actor api.Account, id uuid.UUID) error {
-	return s.settleCase(ctx, actor, id, ActionClear, "", func(tx pgx.Tx, account, work *uuid.UUID) error {
-		return finish(ctx, tx, actor.ID, account, work, OutcomeCleared)
+	return s.settleCase(ctx, actor, id, ActionClear, "", func(tx pgx.Tx, about caseSubject) error {
+		return finish(ctx, tx, actor.ID, about, OutcomeCleared)
 	})
 }
 
@@ -230,7 +233,7 @@ func (s *Service) PassCaseOn(ctx context.Context, actor api.Account, id uuid.UUI
 	if err != nil {
 		return err
 	}
-	return s.settleCase(ctx, actor, id, ActionPassOn, note, func(tx pgx.Tx, _, _ *uuid.UUID) error {
+	return s.settleCase(ctx, actor, id, ActionPassOn, note, func(tx pgx.Tx, _ caseSubject) error {
 		if _, err := tx.Exec(ctx, `
 			update cases set passed_by = $2, passed_note = $3, passed_at = now() where id = $1
 		`, id, actor.ID, note); err != nil {
@@ -242,34 +245,34 @@ func (s *Service) PassCaseOn(ctx context.Context, actor api.Account, id uuid.UUI
 
 func (s *Service) settleCase(
 	ctx context.Context, actor api.Account, id uuid.UUID, action Action, note string,
-	settle func(tx pgx.Tx, account, work *uuid.UUID) error,
+	settle func(tx pgx.Tx, about caseSubject) error,
 ) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin settling a case: %w", err)
 	}
 	defer tx.Rollback(ctx)
-	var subject, work *uuid.UUID
+	var about caseSubject
 	var name string
 	err = tx.QueryRow(ctx, `
-		select one.account_id, one.work_id, coalesce(work.name, '') from cases one
-		  left join shown_works work on work.id = one.work_id
+		select one.account_id, one.work_id, one.setup_id, coalesce(work.name, '') from cases one
+		  left join staff_subjects work on work.id = coalesce(one.work_id, one.setup_id)
 		 where one.id = $1 and one.closed_at is null and ($2 = 'pass_on' or one.again_note is null) for update of one
-	`, id, action).Scan(&subject, &work, &name)
+	`, id, action).Scan(&about.account, &about.work, &about.setup, &name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrCaseNotFound
 	}
 	if err != nil {
 		return fmt.Errorf("lock a case: %w", err)
 	}
-	if own(actor, subject) {
+	if own(actor, about.account) {
 		return ErrOwnWork
 	}
-	if err := settle(tx, subject, work); err != nil {
+	if err := settle(tx, about); err != nil {
 		return fmt.Errorf("settle a case: %w", err)
 	}
 	if err := record(ctx, tx, deed{
-		actor: actor.ID, action: action, account: subject, work: work, workName: name, reason: note,
+		actor: actor.ID, action: action, caseSubject: about, workName: name, reason: note,
 	}); err != nil {
 		return err
 	}

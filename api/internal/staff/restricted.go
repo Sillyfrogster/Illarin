@@ -83,10 +83,10 @@ func (s *Service) RestrictProfile(
 	if err != nil {
 		return Restricted{}, fmt.Errorf("restrict profile: %w", err)
 	}
-	if err := record(ctx, tx, deed{actor: admin.ID, action: ActionRestrictProfile, account: &subject, reason: reason}); err != nil {
+	if err := record(ctx, tx, deed{actor: admin.ID, action: ActionRestrictProfile, caseSubject: caseSubject{account: &subject}, reason: reason}); err != nil {
 		return Restricted{}, err
 	}
-	if err := finish(ctx, tx, admin.ID, &subject, nil, OutcomeRestricted); err != nil {
+	if err := finish(ctx, tx, admin.ID, caseSubject{account: &subject}, OutcomeRestricted); err != nil {
 		return Restricted{}, err
 	}
 	if err := notify.Record(ctx, tx, notify.Event{
@@ -117,7 +117,7 @@ func (s *Service) RestoreProfile(ctx context.Context, admin api.Account, handle 
 	if lifted.RowsAffected() == 0 {
 		return ErrNotRestricted
 	}
-	if err := record(ctx, tx, deed{actor: admin.ID, action: ActionRestoreProfile, account: &subject}); err != nil {
+	if err := record(ctx, tx, deed{actor: admin.ID, action: ActionRestoreProfile, caseSubject: caseSubject{account: &subject}}); err != nil {
 		return err
 	}
 	if err := notify.Record(ctx, tx, notify.Event{

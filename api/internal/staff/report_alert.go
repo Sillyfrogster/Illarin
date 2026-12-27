@@ -26,7 +26,7 @@ func tellStaff(ctx context.Context, tx pgx.Tx, id uuid.UUID, what, line string) 
 	var role api.Role
 	if err := tx.QueryRow(ctx, `
 		select coalesce(work.name, '@' || person.username, 'a deleted account'), coalesce(person.role, 'user') from cases one
-		  left join shown_works work on work.id = one.work_id
+		  left join staff_subjects work on work.id = coalesce(one.work_id, one.setup_id)
 		  left join users person on person.id = one.account_id
 		 where one.id = $1
 	`, id).Scan(&about, &role); err != nil {

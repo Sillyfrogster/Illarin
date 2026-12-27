@@ -80,7 +80,7 @@ func (s *Service) RemoveModerator(ctx context.Context, admin api.Account, handle
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("remove a moderator: %w", err)
 	}
-	if err := record(ctx, tx, deed{actor: admin.ID, action: ActionRemoveModerator, account: &subject}); err != nil {
+	if err := record(ctx, tx, deed{actor: admin.ID, action: ActionRemoveModerator, caseSubject: caseSubject{account: &subject}}); err != nil {
 		return uuid.Nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {

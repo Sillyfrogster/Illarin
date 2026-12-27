@@ -18,10 +18,9 @@ const recordPage = 50
 var ErrEntryNotFound = errors.New("staff record entry not found")
 
 type deed struct {
-	actor    uuid.UUID
-	action   Action
-	account  *uuid.UUID
-	work     *uuid.UUID
+	actor  uuid.UUID
+	action Action
+	caseSubject
 	workName string
 	reason   string
 	until    *time.Time
@@ -31,10 +30,10 @@ type deed struct {
 // record writes a staff decision in the transaction that makes it, so neither exists without the other
 func record(ctx context.Context, tx pgx.Tx, done deed) error {
 	if _, err := tx.Exec(ctx, `
-		insert into staff_record (actor_id, action, account_id, work_id, work_name, reason, until, request_about)
-		select $1, $2, $3, $4, $5, $6, $7, coalesce(array_agg(distinct account_id), '{}')
+		insert into staff_record (actor_id, action, account_id, work_id, work_name, reason, until, request_about, setup_id)
+		select $1, $2, $3, $4, $5, $6, $7, coalesce(array_agg(distinct account_id), '{}'), $9
 		  from takedown_places where request = $8 and account_id is not null
-	`, done.actor, done.action, done.account, done.work, done.workName, done.reason, done.until, done.request); err != nil {
+	`, done.actor, done.action, done.account, done.work, done.workName, done.reason, done.until, done.request, done.setup); err != nil {
 		return fmt.Errorf("record a staff decision: %w", err)
 	}
 	return nil
@@ -62,7 +61,7 @@ func (s *Service) Record(ctx context.Context, reader api.Account, search RecordS
 	}
 	rows, err := s.pool.Query(ctx, `
 		select entry.id, entry.recorded_at, entry.action, coalesce(actor.username, ''),
-		       coalesce(person.username, ''), entry.work_id, entry.work_name, entry.reason, entry.until
+		       coalesce(person.username, ''), entry.work_id, entry.setup_id, entry.work_name, entry.reason, entry.until
 		  from staff_record entry
 		  left join users actor on actor.id = entry.actor_id
 		  left join users person on person.id = entry.account_id
@@ -70,7 +69,7 @@ func (s *Service) Record(ctx context.Context, reader api.Account, search RecordS
 		   and ($2 = '' or strpos(lower(concat_ws(' ', person.username, entry.work_name, entry.reason)), lower($2)) > 0)
 		   and ($3::uuid is null or entry.account_id = $3)
 		   and ($4::timestamptz is null or (entry.recorded_at, entry.id) < ($4, $5::uuid))
-		   and ($6::uuid is null or entry.work_id = $6)
+		   and ($6::uuid is null or coalesce(entry.work_id, entry.setup_id) = $6)
 		   and ($7 or not $8 = any(entry.request_about))
 		 order by entry.recorded_at desc, entry.id desc limit $9
 	`, search.By, search.Find, search.Account, before, search.After, search.Work,
@@ -81,7 +80,7 @@ func (s *Service) Record(ctx context.Context, reader api.Account, search RecordS
 	page := Record{}
 	page.Entries, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (RecordEntry, error) {
 		var entry RecordEntry
-		err := row.Scan(&entry.ID, &entry.At, &entry.Action, &entry.By, &entry.Handle, &entry.WorkID, &entry.WorkName, &entry.Reason, &entry.Until)
+		err := row.Scan(&entry.ID, &entry.At, &entry.Action, &entry.By, &entry.Handle, &entry.WorkID, &entry.SetupID, &entry.WorkName, &entry.Reason, &entry.Until)
 		return entry, err
 	})
 	if err != nil {

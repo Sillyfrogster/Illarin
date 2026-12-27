@@ -87,7 +87,7 @@ func (s *Service) ReportWork(ctx context.Context, reporter, id uuid.UUID, sent R
 	if err != nil {
 		return err
 	}
-	return s.keepReport(ctx, reporter, &id, sent, `
+	return s.keepReport(ctx, reporter, caseSubject{work: &id}, sent, `
 		select owner_id from works where id = $1 and id in (select id from linked_works) for update
 	`, id)
 }
@@ -97,36 +97,38 @@ func (s *Service) ReportProfile(ctx context.Context, reporter uuid.UUID, handle 
 	if err != nil {
 		return err
 	}
-	return s.keepReport(ctx, reporter, nil, sent, `select id from users where username = $1 for update`, handle)
+	return s.keepReport(ctx, reporter, caseSubject{}, sent, `select id from users where username = $1 for update`, handle)
 }
 
 // keepReport adds to the open case, where a second report from one person replaces their first
 func (s *Service) keepReport(
-	ctx context.Context, reporter uuid.UUID, work *uuid.UUID, sent ReportRequest, about string, key any,
+	ctx context.Context, reporter uuid.UUID, about caseSubject, sent ReportRequest, find string, key any,
 ) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin a report: %w", err)
 	}
 	defer tx.Rollback(ctx)
-	var account *uuid.UUID
-	err = tx.QueryRow(ctx, about, key).Scan(&account)
+	err = tx.QueryRow(ctx, find, key).Scan(&about.account)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNothingReported
 	}
 	if err != nil {
 		return fmt.Errorf("read what is reported: %w", err)
 	}
-	if account != nil && *account == reporter {
+	if about.account != nil && *about.account == reporter {
 		return ErrOwnReport
 	}
 	var open uuid.UUID
 	err = tx.QueryRow(ctx, `
 		select id from cases
-		 where closed_at is null and work_id is not distinct from $1 and ($1::uuid is not null or account_id = $2)
-	`, work, account).Scan(&open)
+		 where closed_at is null and work_id is not distinct from $1 and setup_id is not distinct from $3
+		   and (coalesce($1::uuid, $3::uuid) is not null or account_id = $2)
+	`, about.work, about.account, about.setup).Scan(&open)
 	if errors.Is(err, pgx.ErrNoRows) {
-		err = tx.QueryRow(ctx, `insert into cases (work_id, account_id) values ($1, $2) returning id`, work, account).Scan(&open)
+		err = tx.QueryRow(ctx, `
+			insert into cases (work_id, account_id, setup_id) values ($1, $2, $3) returning id
+		`, about.work, about.account, about.setup).Scan(&open)
 	}
 	if err != nil {
 		return fmt.Errorf("find the case for a report: %w", err)
@@ -148,6 +150,21 @@ func (s *Service) keepReport(
 }
 
 func (s *Service) AskAgain(ctx context.Context, owner, id uuid.UUID, rawNote string) error {
+	return s.askAgain(ctx, caseSubject{account: &owner, work: &id}, rawNote, `
+		update works set takedown_asked_at = now()
+		 where id = $1 and owner_id = $2 and deleted_at is null
+		   and taken_down_at is not null and takedown_asked_at is null and not takedown_final
+		   and not exists (select from takedown_places where work_id = works.id and state in ('disputed', 'court', 'final'))
+	`, id, func(tx pgx.Tx) (bool, error) {
+		drafted, err := s.works.DraftedChanges(ctx, tx, id)
+		return drafted.Any, err
+	})
+}
+
+// a creator can ask once per takedown
+func (s *Service) askAgain(
+	ctx context.Context, about caseSubject, rawNote, mark string, id uuid.UUID, waiting func(tx pgx.Tx) (bool, error),
+) error {
 	note, err := cleanNote(rawNote)
 	if err != nil {
 		return err
@@ -160,29 +177,24 @@ func (s *Service) AskAgain(ctx context.Context, owner, id uuid.UUID, rawNote str
 		return fmt.Errorf("begin asking for another look: %w", err)
 	}
 	defer tx.Rollback(ctx)
-	asked, err := tx.Exec(ctx, `
-		update works set takedown_asked_at = now()
-		 where id = $1 and owner_id = $2 and deleted_at is null
-		   and taken_down_at is not null and takedown_asked_at is null and not takedown_final
-		   and not exists (select from takedown_places where work_id = works.id and state in ('disputed', 'court', 'final'))
-	`, id, owner)
+	asked, err := tx.Exec(ctx, mark, id, about.account)
 	if err != nil {
 		return fmt.Errorf("ask for another look: %w", err)
 	}
 	if asked.RowsAffected() == 0 {
 		return ErrCannotAsk
 	}
-	drafted, err := s.works.DraftedChanges(ctx, tx, id)
+	unpublished, err := waiting(tx)
 	if err != nil {
 		return fmt.Errorf("read unpublished changes: %w", err)
 	}
-	if drafted.Any {
+	if unpublished {
 		return ErrPublishFirst
 	}
 	var opened uuid.UUID
 	if err := tx.QueryRow(ctx, `
-		insert into cases (work_id, account_id, again_note) values ($1, $2, $3) returning id
-	`, id, owner, note).Scan(&opened); err != nil {
+		insert into cases (work_id, account_id, setup_id, again_note) values ($1, $2, $3, $4) returning id
+	`, about.work, about.account, about.setup, note).Scan(&opened); err != nil {
 		return fmt.Errorf("open a case for another look: %w", err)
 	}
 	if err := tellStaff(ctx, tx, opened, "Look again", "The creator changed it and wants it back."); err != nil {
@@ -236,7 +248,9 @@ func (h *Handlers) report(c *gin.Context, missing, own string, keep func(uuid.UU
 	}
 }
 
-func (h *Handlers) AskAgain(c *gin.Context) {
+func (h *Handlers) AskAgain(c *gin.Context) { h.askAgain(c, h.staff.AskAgain) }
+
+func (h *Handlers) askAgain(c *gin.Context, ask func(ctx context.Context, owner, id uuid.UUID, note string) error) {
 	id, ok := api.PathID(c, "id")
 	if !ok {
 		return
@@ -250,7 +264,7 @@ func (h *Handlers) AskAgain(c *gin.Context) {
 		api.Refuse(c, http.StatusBadRequest, "Send the note as JSON.")
 		return
 	}
-	err := h.staff.AskAgain(c.Request.Context(), owner.ID, id, request.Note)
+	err := ask(c.Request.Context(), owner.ID, id, request.Note)
 	var field fieldError
 	switch {
 	case err == nil:

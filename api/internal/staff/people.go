@@ -198,7 +198,7 @@ func (s *Service) TurnOffTwoStep(ctx context.Context, admin api.Account, handle,
 	if err := account.RemoveTwoStep(ctx, queries, subject); err != nil {
 		return uuid.Nil, err
 	}
-	if err := record(ctx, tx, deed{actor: admin.ID, action: ActionTurnOffTwoStep, account: &subject, reason: reason}); err != nil {
+	if err := record(ctx, tx, deed{actor: admin.ID, action: ActionTurnOffTwoStep, caseSubject: caseSubject{account: &subject}, reason: reason}); err != nil {
 		return uuid.Nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {

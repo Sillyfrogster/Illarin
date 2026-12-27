@@ -16,13 +16,14 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// decision changes a work and returns its owner and name, or pgx.ErrNoRows when it does not apply
+// change returns pgx.ErrNoRows when it doesn't apply
 type decision struct {
 	action  Action
 	outcome Outcome
 	notice  notify.Type
 	change  func(ctx context.Context, tx pgx.Tx) (pgtype.UUID, string, error)
 	answers *requestAnswer
+	setup   bool
 }
 
 // set only for a decision that answers a takedown request
@@ -142,7 +143,11 @@ func carryOut(ctx context.Context, tx pgx.Tx, actor api.Account, id uuid.UUID, r
 	if own(actor, account) {
 		return ErrOwnWork
 	}
-	done := deed{actor: actor.ID, action: made.action, account: account, work: &id, workName: name, reason: reason}
+	about := caseSubject{account: account, work: &id}
+	if made.setup {
+		about = caseSubject{account: account, setup: &id}
+	}
+	done := deed{actor: actor.ID, action: made.action, caseSubject: about, workName: name, reason: reason}
 	words := notify.Words{WorkName: name, Reason: reason}
 	if made.answers != nil {
 		done.request, done.reason = made.answers.number, made.answers.onRecord
@@ -153,14 +158,14 @@ func carryOut(ctx context.Context, tx pgx.Tx, actor api.Account, id uuid.UUID, r
 		return err
 	}
 	if made.outcome != "" {
-		if err := finish(ctx, tx, actor.ID, account, &id, made.outcome); err != nil {
+		if err := finish(ctx, tx, actor.ID, about, made.outcome); err != nil {
 			return err
 		}
 	}
 	if account == nil {
 		return nil
 	}
-	return notify.Record(ctx, tx, notify.Event{Type: made.notice, Account: account, Work: &id, Words: words})
+	return notify.Record(ctx, tx, notify.Event{Type: made.notice, Account: account, Work: about.work, Setup: about.setup, Words: words})
 }
 
 func own(actor api.Account, subject *uuid.UUID) bool {
@@ -174,15 +179,15 @@ func (s *Service) Takedowns(ctx context.Context, show, find string, skip int) (T
 	if err := s.pool.QueryRow(ctx, `
 		select count(*)::int, count(*) filter (where takedown_asked_at is not null and not takedown_final)::int,
 		       count(*) filter (where takedown_final)::int
-		  from works where taken_down_at is not null
+		  from staff_subjects where taken_down_at is not null
 	`).Scan(&found.All, &found.Asked, &found.Final); err != nil {
 		return Takedowns{}, fmt.Errorf("count takedowns: %w", err)
 	}
 	rows, err := s.pool.Query(ctx, `
 		select `+workColumns+`, work.taken_down_reason, coalesce(actor.username, ''), work.taken_down_at,
 		       case when work.takedown_final then 'final' when work.takedown_asked_at is not null then 'asked' else 'open' end,
-		       (select id from cases where work_id = work.id and closed_at is null)
-		  from shown_works work
+		       (select id from cases where coalesce(work_id, setup_id) = work.id and closed_at is null)
+		  from staff_subjects work
 		  left join users creator on creator.id = work.owner_id
 		  left join users actor on actor.id = work.taken_down_by
 		 where work.taken_down_at is not null

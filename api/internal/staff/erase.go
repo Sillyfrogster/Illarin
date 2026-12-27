@@ -59,7 +59,7 @@ func (s *Service) Erase(ctx context.Context, admin api.Account, id uuid.UUID, ty
 	if err != nil {
 		return fmt.Errorf("list the files to erase: %w", err)
 	}
-	if err := finish(ctx, tx, admin.ID, owner, &id, OutcomeTakenDown); err != nil {
+	if err := finish(ctx, tx, admin.ID, caseSubject{account: owner, work: &id}, OutcomeTakenDown); err != nil {
 		return err
 	}
 	if err := storage.Block(ctx, tx, files, string(ActionEraseWork), admin.ID); err != nil {
@@ -69,7 +69,7 @@ func (s *Service) Erase(ctx context.Context, admin api.Account, id uuid.UUID, ty
 		return err
 	}
 	if err := record(ctx, tx, deed{
-		actor: admin.ID, action: ActionEraseWork, account: owner, workName: name, reason: reason,
+		actor: admin.ID, action: ActionEraseWork, caseSubject: caseSubject{account: owner}, workName: name, reason: reason,
 	}); err != nil {
 		return err
 	}
