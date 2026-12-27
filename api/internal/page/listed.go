@@ -50,8 +50,7 @@ func (s *Service) Listed(ctx context.Context, ids []uuid.UUID, preference work.N
 func (s *Service) Getting(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Getting, error) {
 	rows, err := s.pool.Query(ctx, `
 		select work.id, work.type, work.name, work.formats,
-		       exists (select from work_parts held where held.version_id = work.version_id and held.type = 'prompt_list'
-		                  and jsonb_path_exists(held.content, '$.fragments[*] ? (@.private == true)')),
+		       exists (select from work_private_prompts kept where kept.version_id = work.version_id),
 		       latest.id, latest.number, latest.recorded_at, latest.initial_recorded, latest.version_label, latest.summary, latest.notes
 		  from listed_works work join work_versions latest on latest.id = work.published_version_id
 		 where work.id = any($1)
