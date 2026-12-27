@@ -9,9 +9,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/mail"
-	"net/url"
-	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -40,11 +37,7 @@ const (
 var (
 	ErrRequestNotFound = errors.New("takedown request not found")
 	ErrRequestMoved    = errors.New("the takedown request has moved on")
-
-	workPath    = regexp.MustCompile(`^/a/([0-9a-fA-F-]{36})(?:/|$)`)
-	profilePath = regexp.MustCompile(`^/@([A-Za-z0-9._-]+)(?:/|$)`)
-	postPath    = regexp.MustCompile(`^/blog/([^/]+)/?$`)
-	knownHosts  = []string{"illarin.com", "www.illarin.com", "illarin.xyz", "www.illarin.xyz"}
+	ErrDraftCopy       = errors.New("a copy of the picture is an unpublished draft")
 )
 
 func (s *Service) requestKey(number int) string {
@@ -64,13 +57,13 @@ type rule struct {
 	value *string
 	most  int
 	need  string
+	lines bool
 }
 
-// line breaks survive only where most is over 200
 func cleanFields(rules ...rule) error {
 	for _, one := range rules {
 		value := *one.value
-		if one.most <= 200 {
+		if !one.lines {
 			value = oneLine(value)
 		}
 		value, err := cleanText(one.field, value, one.most)
@@ -100,8 +93,8 @@ func cleanForm(sent RequestForm) (RequestForm, error) {
 		return sent, fieldError{"places", fmt.Sprintf("Send between 1 and %d links.", mostPlaces)}
 	}
 	if err := cleanFields(
-		rule{"signed", &sent.Signed, 200, needSigned},
-		rule{"email", &sent.Email, 320, "Enter an email address we can write to."},
+		rule{"signed", &sent.Signed, 200, needSigned, false},
+		rule{"email", &sent.Email, 320, "Enter an email address we can write to.", false},
 	); err != nil {
 		return sent, err
 	}
@@ -113,18 +106,18 @@ func cleanForm(sent RequestForm) (RequestForm, error) {
 	}
 	if sent.About == RequestAboutPicture {
 		sent.Name, sent.Address, sent.Phone, sent.WhatLink = sent.Signed, "", "", ""
-		return sent, cleanFields(rule{"what", &sent.What, 500, ""}, rule{"forWhom", &sent.ForWhom, 200, ""})
+		return sent, cleanFields(rule{"what", &sent.What, 500, "", true}, rule{"forWhom", &sent.ForWhom, 200, "", false})
 	}
 	if !sent.Truth {
 		return sent, fieldError{"truth", mustBeTrue}
 	}
 	sent.ForWhom = ""
 	if err := cleanFields(
-		rule{"what", &sent.What, 1000, "Say what your work is."},
-		rule{"whatLink", &sent.WhatLink, addressLimit, ""},
-		rule{"name", &sent.Name, 200, "Enter your full name."},
-		rule{"address", &sent.Address, 500, "Enter your address."},
-		rule{"phone", &sent.Phone, 50, "Enter your phone number."},
+		rule{"what", &sent.What, 1000, "Say what your work is.", true},
+		rule{"whatLink", &sent.WhatLink, addressLimit, "", false},
+		rule{"name", &sent.Name, 200, "Enter your full name.", false},
+		rule{"address", &sent.Address, 500, "Enter your address.", true},
+		rule{"phone", &sent.Phone, 50, "Enter your phone number.", false},
 	); err != nil {
 		return sent, err
 	}
@@ -134,104 +127,11 @@ func cleanForm(sent RequestForm) (RequestForm, error) {
 	return sent, cleanSignature(sent.Name, sent.Signed)
 }
 
-type foundPlace struct {
-	Place
-	account *uuid.UUID
-}
-
-// nil means the address is not on Illarin
-func (s *Service) findPlace(ctx context.Context, q db.DBTX, works, typed string) (*foundPlace, error) {
-	typed = strings.TrimSpace(typed)
-	bare := strings.TrimPrefix(strings.TrimPrefix(typed, "https://"), "http://")
-	address, err := url.Parse("https://" + bare)
-	home, homeErr := url.Parse(s.works.SiteURL())
-	if err != nil || homeErr != nil || len(typed) > addressLimit {
-		return nil, nil
-	}
-	if host := strings.ToLower(address.Host); host == "" || (host != home.Host && !slices.Contains(knownHosts, host)) {
-		return nil, nil
-	}
-	link := s.works.SiteURL() + address.EscapedPath()
-	if address.RawQuery != "" {
-		link += "?" + address.RawQuery
-	}
-	found := foundPlace{Place: Place{Link: link, State: PlaceStateWaiting}}
-	if named := profilePath.FindStringSubmatch(address.Path); named != nil {
-		var id uuid.UUID
-		var handle string
-		err := q.QueryRow(ctx, `select id, username from users where username = lower($1)`, named[1]).Scan(&id, &handle)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return &found, nil
-		}
-		found.Profile, found.account = handle, &id
-		return &found, wrap("find a profile someone asked about", err)
-	}
-	if named := postPath.FindStringSubmatch(address.Path); named != nil {
-		err := q.QueryRow(ctx, `select author_id from posts where slug = $1`, named[1]).Scan(&found.account)
-		if errors.Is(err, pgx.ErrNoRows) {
-			err = nil
-		}
-		return &found, wrap("find a post someone asked about", err)
-	}
-	named := workPath.FindStringSubmatch(address.Path)
-	if named == nil {
-		return &found, nil
-	}
-	id, err := uuid.Parse(named[1])
-	if err != nil {
-		return &found, nil
-	}
-	found.Link = s.works.SiteURL() + "/a/" + id.String()
-	err = q.QueryRow(ctx, `select owner_id from works where id = $1`, id).Scan(&found.account)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return &found, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("find a work someone asked about: %w", err)
-	}
-	work := PlaceWork{ID: id}
-	var cover *uuid.UUID
-	err = q.QueryRow(ctx, `
-		select work.name, work.type, work.is_nsfw, work.cover_media_id, coalesce(creator.username, '')
-		  from `+works+` work left join users creator on creator.id = work.owner_id where work.id = $1
-	`, id).Scan(&work.Name, &work.Type, &work.Adult, &cover, &work.Creator)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return &found, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("read a work someone asked about: %w", err)
-	}
-	work.Cover = s.coverOf(cover, work.Adult)
-	found.Work = &work
-	return &found, nil
-}
-
-func (s *Service) coverOf(cover *uuid.UUID, adult bool) string {
-	if cover == nil {
-		return ""
-	}
-	return s.works.ImageAddress(*cover, "thumb", adult, false)
-}
-
 func wrap(doing string, err error) error {
 	if err == nil {
 		return nil
 	}
 	return fmt.Errorf("%s: %w", doing, err)
-}
-
-func addPlace(ctx context.Context, tx pgx.Tx, number int, place foundPlace) error {
-	var work *uuid.UUID
-	var name, kind string
-	if place.Work != nil {
-		work, name, kind = &place.Work.ID, place.Work.Name, place.Work.Type
-	}
-	_, err := tx.Exec(ctx, `
-		insert into takedown_places (request, position, link, profile, work_id, work_name, work_type, account_id)
-		select $1, count(*) + 1, $2, $3, $4, $5, $6, $7 from takedown_places where request = $1
-		on conflict (request, link) do nothing
-	`, number, place.Link, place.Profile, work, name, kind, place.account)
-	return wrap("keep a place in a takedown request", err)
 }
 
 func (s *Service) SendRequest(ctx context.Context, sent RequestForm) (SentRequest, error) {
@@ -248,7 +148,7 @@ func (s *Service) SendRequest(ctx context.Context, sent RequestForm) (SentReques
 		return SentRequest{}, fmt.Errorf("keep a takedown request: %w", err)
 	}
 	for _, link := range sent.Links {
-		place, err := s.findPlace(ctx, tx, "linked_works", link)
+		place, err := s.findPlace(ctx, tx, link)
 		if err != nil {
 			return SentRequest{}, err
 		}
@@ -316,11 +216,12 @@ func (s *Service) readRequests(ctx context.Context, q db.DBTX, works, which stri
 		numbers = append(numbers, found[i].Number)
 	}
 	rows, err = q.Query(ctx, `
-		select place.request, place.link, place.state, place.profile, place.work_id, place.work_name, place.work_type,
+		select place.request, place.link, place.state, place.profile, place.work_id,
+		       coalesce(nullif(place.work_name, ''), work.name, ''), coalesce(nullif(place.work_type, ''), work.type, ''),
 		       coalesce(owner.username, ''), coalesce(work.is_nsfw, false), work.cover_media_id,
 		       place.dispute_name, place.dispute_address, place.dispute_phone, place.disputed_at, place.back_at,
 		       place.court_name, place.court_number, place.court_at,
-		       (select count(*)::int from upheld_claims where account_id = place.account_id)
+		       (select count(distinct request)::int from upheld_claims where account_id = place.account_id)
 		  from takedown_places place
 		  left join users owner on owner.id = place.account_id
 		  left join `+works+` work on work.id = place.work_id
@@ -342,7 +243,7 @@ func (s *Service) readRequests(ctx context.Context, q db.DBTX, works, which stri
 			&court, &caseNumber, &courtAt, &claims); err != nil {
 			return nil, fmt.Errorf("read a place of a takedown request: %w", err)
 		}
-		if id != nil {
+		if id != nil && work.Name != "" {
 			work.ID, work.Cover = *id, s.coverOf(cover, work.Adult)
 			place.Work = &work
 			if work.Creator != "" {
@@ -380,8 +281,12 @@ func (s *Service) requestForSender(ctx context.Context, q db.DBTX, number int, k
 	return one, nil
 }
 
+// a refusal can cover every request of one sender
 func lockRequest(ctx context.Context, tx pgx.Tx, number int) error {
-	_, err := tx.Exec(ctx, `select from takedown_requests where number = $1 for update`, number)
+	_, err := tx.Exec(ctx, `
+		select from takedown_requests
+		 where lower(email) = (select lower(email) from takedown_requests where number = $1) order by number for update
+	`, number)
 	return wrap("lock a takedown request", err)
 }
 
@@ -427,7 +332,7 @@ func (s *Service) TakeBack(ctx context.Context, number int, key string) error {
 }
 
 func (s *Service) Answer(ctx context.Context, number int, key string, sent AnswerRequest) error {
-	if err := cleanFields(rule{"words", &sent.Words, 2000, "Write your answer first."}); err != nil {
+	if err := cleanFields(rule{"words", &sent.Words, 2000, "Write your answer first.", true}); err != nil {
 		return err
 	}
 	return s.changeOwn(ctx, number, key, func(tx pgx.Tx, one TakedownRequest) error {
@@ -444,15 +349,15 @@ func (s *Service) Answer(ctx context.Context, number int, key string, sent Answe
 
 func (s *Service) SendCourt(ctx context.Context, number int, key string, sent CourtRequest) error {
 	if err := cleanFields(
-		rule{"name", &sent.Name, 200, "Enter the court's name."},
-		rule{"number", &sent.Number, 100, "Enter the case number."},
+		rule{"name", &sent.Name, 200, "Enter the court's name.", false},
+		rule{"number", &sent.Number, 100, "Enter the case number.", false},
 	); err != nil {
 		return err
 	}
 	return s.changeOwn(ctx, number, key, func(tx pgx.Tx, _ TakedownRequest) error {
 		moved, err := tx.Exec(ctx, `
 			update takedown_places set state = 'court', court_name = $3, court_number = $4, court_at = now()
-			 where request = $1 and link = $2 and state = 'disputed'
+			 where request = $1 and link = $2 and state = 'disputed' and back_at > now()
 		`, number, sent.Link, sent.Name, sent.Number)
 		if err != nil {
 			return fmt.Errorf("keep a court case: %w", err)
@@ -465,19 +370,6 @@ func (s *Service) SendCourt(ctx context.Context, number int, key string, sent Co
 		}
 		return tellRequest(ctx, tx, number, "Court case to check", "The work stays down until staff decide.")
 	})
-}
-
-func (h *Handlers) FindPlace(c *gin.Context) {
-	found, err := h.staff.findPlace(c.Request.Context(), h.staff.pool, "linked_works", c.Query("link"))
-	if err != nil {
-		api.Fail(c, err, "Could not look that link up.")
-		return
-	}
-	if found == nil {
-		c.JSON(http.StatusOK, FoundPlace{})
-		return
-	}
-	c.JSON(http.StatusOK, FoundPlace{Place: &found.Place})
 }
 
 func (h *Handlers) SendRequest(c *gin.Context) {
@@ -568,7 +460,7 @@ func refuseRequest(c *gin.Context, err error) bool {
 	case errors.Is(err, ErrRequestMoved):
 		api.Refuse(c, http.StatusConflict, "This request has changed. Open it again.")
 	default:
-		api.Fail(c, err, "Illarin could not do that. Try again.")
+		api.Fail(c, err, "That didn't work. Try again.")
 	}
 	return true
 }

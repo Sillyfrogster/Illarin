@@ -31,8 +31,9 @@ type deed struct {
 // record writes a staff decision in the transaction that makes it, so neither exists without the other
 func record(ctx context.Context, tx pgx.Tx, done deed) error {
 	if _, err := tx.Exec(ctx, `
-		insert into staff_record (actor_id, action, account_id, work_id, work_name, reason, until, request)
-		values ($1, $2, $3, $4, $5, $6, $7, nullif($8, 0))
+		insert into staff_record (actor_id, action, account_id, work_id, work_name, reason, until, request_about)
+		select $1, $2, $3, $4, $5, $6, $7, coalesce(array_agg(distinct account_id), '{}')
+		  from takedown_places where request = $8 and account_id is not null
 	`, done.actor, done.action, done.account, done.work, done.workName, done.reason, done.until, done.request); err != nil {
 		return fmt.Errorf("record a staff decision: %w", err)
 	}
@@ -70,8 +71,7 @@ func (s *Service) Record(ctx context.Context, reader api.Account, search RecordS
 		   and ($3::uuid is null or entry.account_id = $3)
 		   and ($4::timestamptz is null or (entry.recorded_at, entry.id) < ($4, $5::uuid))
 		   and ($6::uuid is null or entry.work_id = $6)
-		   and ($7 or entry.request is null or not exists (
-		       select from takedown_places where request = entry.request and account_id = $8))
+		   and ($7 or not $8 = any(entry.request_about))
 		 order by entry.recorded_at desc, entry.id desc limit $9
 	`, search.By, search.Find, search.Account, before, search.After, search.Work,
 		reader.Role == api.RoleAdmin, reader.ID, recordPage+1)

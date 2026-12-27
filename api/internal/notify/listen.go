@@ -115,7 +115,7 @@ func requestWords(event Type, words Words) (subject, line, note string) {
 	case 2:
 		note = "You have two upheld claims. An account with three is closed."
 	default:
-		note = "This is your third upheld claim, so an admin will close your account. A claim you dispute doesn't count once your work is back."
+		note = fmt.Sprintf("You have %d upheld claims", words.Claims) + ", so an admin will close your account. A claim you dispute doesn't count once your work is back."
 	}
 	return words.WorkName + " was taken down", words.Claimant +
 		" says it uses their work. You can dispute the claim, or fix it and ask staff to look again.", note

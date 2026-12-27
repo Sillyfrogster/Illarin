@@ -31,6 +31,11 @@ const mayRead = ` where ($1 or (
 	not exists (select from takedown_places where request = one.number and account_id = $2)
 	and (one.passed_at is null or one.settled_at is not null or one.withdrawn_at is not null)))`
 
+// a claim on a work staff removed for another reason can't be disputed
+const claimTookDown = `exists (
+	select from takedown_places cause join takedown_requests asked on asked.number = cause.request
+	 where cause.work_id = $1 and cause.took_down and cause.` + standing + ` and asked.about = 'copyright')`
+
 func (s *Service) Requests(ctx context.Context, reader api.Account) ([]StaffRequest, error) {
 	return s.readRequests(ctx, s.pool, "shown_works", mayRead+`
 		 order by (one.withdrawn_at is null and (one.settled_at is null or exists (
@@ -133,7 +138,7 @@ func (s *Service) RefuseRequest(ctx context.Context, actor api.Account, number i
 		if sent.Others {
 			refused, err = s.readRequests(ctx, tx, "shown_works", mayRead+`
 				 and lower(one.email) = lower($3) and one.complete_at is not null
-				 and one.settled_at is null and one.withdrawn_at is null for update of one`,
+				 and one.settled_at is null and one.withdrawn_at is null`,
 				actor.Role == api.RoleAdmin, actor.ID, one.Sender.Email)
 			if err != nil {
 				return err
@@ -157,6 +162,12 @@ func (s *Service) RefuseRequest(ctx context.Context, actor api.Account, number i
 	})
 }
 
+// lock order is request, then works, then places
+func lockWorks(ctx context.Context, tx pgx.Tx, works ...uuid.UUID) error {
+	_, err := tx.Exec(ctx, `select from works where id = any($1) order by id for update`, works)
+	return wrap("lock the works of a takedown request", err)
+}
+
 func settleRequest(ctx context.Context, tx pgx.Tx, actor api.Account, number int, note string) error {
 	return updateRequest(ctx, tx, number, `settled_by = $2, settled_note = $3, settled_at = now()`, actor.ID, note)
 }
@@ -167,22 +178,41 @@ func (s *Service) TakeDownRequested(ctx context.Context, actor api.Account, numb
 		if !isOpen(one) || len(links) == 0 || len(links) > 2*mostPlaces {
 			return ErrCaseNotFound
 		}
+		added := false
 		for _, link := range links {
 			if slices.ContainsFunc(one.Places, func(place Place) bool { return place.Link == link }) {
 				continue
 			}
-			copied, err := s.findPlace(ctx, tx, "shown_works", link)
+			copied, err := s.findPlace(ctx, tx, link)
 			if err != nil {
 				return err
 			}
-			if one.About != RequestAboutPicture || copied == nil || copied.Work == nil {
+			if one.About != RequestAboutPicture || copied == nil {
 				return ErrCaseNotFound
+			}
+			if copied.work == nil {
+				return ErrDraftCopy
 			}
 			if err := addPlace(ctx, tx, number, *copied); err != nil {
 				return err
 			}
-			one.Places = append(one.Places, copied.Place)
-			links = append(links, copied.Link)
+			links, added = append(links, copied.Link), true
+		}
+		if added {
+			again, err := s.readRequests(ctx, tx, "shown_works", ` where one.number = $1`, number)
+			if err != nil {
+				return err
+			}
+			one = again[0]
+		}
+		works := make([]uuid.UUID, 0, len(one.Places))
+		for _, place := range one.Places {
+			if place.Work != nil {
+				works = append(works, place.Work.ID)
+			}
+		}
+		if err := lockWorks(ctx, tx, works...); err != nil {
+			return err
 		}
 		var down []Place
 		recorded := false
@@ -244,11 +274,11 @@ func (s *Service) takeDownFor(
 			return nil
 		}
 		if _, err := tx.Exec(ctx, `
-			insert into upheld_claims (account_id, request) values ($1, $2) on conflict do nothing
-		`, owner, one.Number); err != nil {
+			insert into upheld_claims (account_id, request, work_id) values ($1, $2, $3) on conflict do nothing
+		`, owner, one.Number, work); err != nil {
 			return fmt.Errorf("count an upheld claim: %w", err)
 		}
-		if err := tx.QueryRow(ctx, `select count(*) from upheld_claims where account_id = $1`, owner).Scan(&answers.words.Claims); err != nil {
+		if err := tx.QueryRow(ctx, `select count(distinct request) from upheld_claims where account_id = $1`, owner).Scan(&answers.words.Claims); err != nil {
 			return fmt.Errorf("read upheld claims: %w", err)
 		}
 		claims[owner.Bytes] = answers.words.Claims
@@ -269,7 +299,9 @@ func (s *Service) takeDownFor(
 	}
 	var owner pgtype.UUID
 	var name string
-	err = tx.QueryRow(ctx, `select owner_id, name from shown_works where id = $1 and taken_down_at is not null`, work).Scan(&owner, &name)
+	err = tx.QueryRow(ctx, `
+		select owner_id, name from shown_works where id = $1 and taken_down_at is not null and ($2 or `+claimTookDown+`)
+	`, work, one.About == RequestAboutPicture).Scan(&owner, &name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}

@@ -178,8 +178,9 @@ func TestSecondClaimKeepsWorkDown(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	workID := apitest.PublishedCharacter(t, stack.router, stack.owner)
-	first, second := stack.ask(t, claimOn(workID, "mara@quill.example")), stack.ask(t, claimOn(workID, "dana@whitlock.example"))
+	first := stack.ask(t, claimOn(workID, "mara@quill.example"))
 	stack.takeDown(t, stack.admin, first)
+	second := stack.ask(t, claimOn(workID, "dana@whitlock.example"))
 	stack.takeDown(t, stack.admin, second)
 	stack.dispute(t, workID, second.Number, http.StatusNoContent)
 	stack.bringBack(t, 15)
@@ -191,6 +192,26 @@ func TestSecondClaimKeepsWorkDown(t *testing.T) {
 	if !stack.isUp(t, workID) {
 		t.Fatal("the work did not come back after both disputes")
 	}
+}
+
+func TestOldPictureRequestKeepsWorkDown(t *testing.T) {
+	t.Parallel()
+	stack := newRestrictedStack(t)
+	workID := apitest.PublishedCharacter(t, stack.router, stack.owner)
+	claim := stack.ask(t, claimOn(workID, "mara@quill.example"))
+	stack.takeDown(t, stack.admin, claim)
+	stack.takeDown(t, stack.admin, stack.ask(t, pictureOf(workID, "nora@whitfield.example")))
+	stack.dispute(t, workID, claim.Number, http.StatusNoContent)
+	for _, days := range []int{370, 400, 800} {
+		if err := stack.staff.Rollup(t.Context(), time.Now().AddDate(0, 0, days)); err != nil {
+			t.Fatal(err)
+		}
+		stack.bringBack(t, days)
+		if stack.isUp(t, workID) {
+			t.Fatalf("the work with the picture came back after %d days", days)
+		}
+	}
+	stack.own(t, claim, http.MethodGet, "", nil, http.StatusNotFound)
 }
 
 func TestDisputeCannotUndoStaffTakedown(t *testing.T) {
@@ -304,7 +325,7 @@ func TestIncompleteRequestsRefused(t *testing.T) {
 	}
 }
 
-func TestRequestLimits(t *testing.T) {
+func TestTooManyRequestsRefused(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	workID := apitest.PublishedCharacter(t, stack.router, stack.owner)

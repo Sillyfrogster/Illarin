@@ -235,9 +235,7 @@ func (w *workRow) shown(s *Service) *CaseWork {
 		ID: *w.id, Name: *w.name, Type: *w.kind, Creator: w.creator,
 		Adult: w.adult != nil && *w.adult, Deleted: *w.deleted,
 	}
-	if w.cover != nil {
-		work.Cover = s.works.ImageAddress(*w.cover, "thumb", work.Adult, false)
-	}
+	work.Cover = s.coverOf(w.cover, work.Adult)
 	return &work
 }
 
@@ -295,6 +293,8 @@ func answerDecision(c *gin.Context, err error) {
 		api.Refuse(c, http.StatusForbidden, "Someone else on staff has to decide this one, because it's about you.")
 	case errors.Is(err, ErrWorkNotFound), errors.Is(err, ErrCaseNotFound):
 		api.Refuse(c, http.StatusNotFound, "Someone may have decided it already. Look at it again.")
+	case errors.Is(err, ErrDraftCopy):
+		api.Refuse(c, http.StatusConflict, "One of those copies is an unpublished draft. Only an admin can erase it.")
 	default:
 		api.Fail(c, err, "Illarin could not save that. Try again.")
 	}

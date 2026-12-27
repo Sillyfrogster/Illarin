@@ -1,6 +1,6 @@
 -- +goose Up
 
--- a request without complete_at waits for its sender to answer what staff asked
+-- without complete_at, staff wait for the sender's answer
 create table takedown_requests (
     number       integer primary key generated always as identity (start with 1001),
     about        text not null constraint takedown_requests_about_check check (about in ('picture', 'copyright')),
@@ -28,7 +28,7 @@ create table takedown_requests (
 );
 create index takedown_requests_email_idx on takedown_requests (lower(email));
 
--- work_id may name a work that is gone. took_down is false when the work was already down.
+-- took_down is false when the work was already down
 create table takedown_places (
     request         integer not null references takedown_requests (number) on delete cascade,
     position        integer not null,
@@ -56,12 +56,13 @@ create index takedown_places_work_id_idx on takedown_places (work_id);
 create index takedown_places_account_id_idx on takedown_places (account_id);
 create index takedown_places_back_at_idx on takedown_places (back_at) where state = 'disputed';
 
--- one claim counts once for each creator, and still counts after its request is deleted
+-- outlives its request, which is deleted after a year
 create table upheld_claims (
     account_id uuid not null references users (id) on delete cascade,
     request    integer not null,
+    work_id    uuid not null,
     upheld_at  timestamptz not null default now(),
-    primary key (account_id, request)
+    primary key (account_id, request, work_id)
 );
 
 create table takedown_emails (
@@ -76,7 +77,7 @@ create table takedown_emails (
 );
 create index takedown_emails_due_at_idx on takedown_emails (due_at);
 
-alter table staff_record add column request integer;
+alter table staff_record add column request_about uuid[] not null default '{}';
 alter table staff_record drop constraint staff_record_action_check;
 alter table staff_record add constraint staff_record_action_check check (action in (
     'restrict_profile', 'restore_profile', 'take_down', 'restore_work', 'turn_off_two_step',
@@ -96,7 +97,7 @@ alter table staff_record add constraint staff_record_action_check check (action 
     'suspend', 'end_suspension', 'close_account', 'reopen_account',
     'add_moderator', 'remove_moderator', 'change_alerts', 'erase_work'
 ));
-alter table staff_record drop column request;
+alter table staff_record drop column request_about;
 drop table takedown_emails;
 drop table upheld_claims;
 drop table takedown_places;

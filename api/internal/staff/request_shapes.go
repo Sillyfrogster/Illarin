@@ -106,7 +106,7 @@ type TakedownRequest struct {
 	WithdrawnAt *time.Time    `json:"withdrawnAt,omitempty"`
 }
 
-// claims holds the upheld claims of each creator by handle
+// each creator by handle, with their upheld claims
 type StaffRequest struct {
 	TakedownRequest `tstype:",extends"`
 	Passed          *CaseNote      `json:"passed,omitempty"`

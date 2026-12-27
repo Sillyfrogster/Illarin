@@ -21,14 +21,13 @@ func (s *Service) ClaimOn(ctx context.Context, owner, work uuid.UUID) (Claim, er
 	var claim Claim
 	err := s.pool.QueryRow(ctx, `
 		select request.number, request.name, request.what, request.what_link, place.state, place.back_at,
-		       (select count(*)::int from upheld_claims where account_id = $2)
+		       (select count(distinct request)::int from upheld_claims where account_id = $2)
 		  from takedown_places place
 		  join takedown_requests request on request.number = place.request
 		  join works work on work.id = place.work_id
 		 where work.id = $1 and work.owner_id = $2 and work.taken_down_at is not null
 		   and request.about = 'copyright' and place.`+standing+`
-		   and exists (select from takedown_places cause join takedown_requests asked on asked.number = cause.request
-		                where cause.work_id = $1 and cause.took_down and cause.`+standing+` and asked.about = 'copyright')
+		   and `+claimTookDown+`
 		 order by place.state = 'down' desc, place.state = 'final' desc, place.state = 'court' desc,
 		          place.back_at desc, request.number desc limit 1
 	`, work, owner).Scan(&claim.Request, &claim.Claimant, &claim.What, &claim.WhatLink, &claim.State, &claim.Until, &claim.Count)
@@ -46,10 +45,10 @@ func cleanDispute(sent DisputeForm) (DisputeForm, error) {
 		return sent, fieldError{"court", "You can only dispute a claim if you accept this."}
 	}
 	if err := cleanFields(
-		rule{"name", &sent.Name, 200, "Enter your full name."},
-		rule{"address", &sent.Address, 500, "Enter your address."},
-		rule{"phone", &sent.Phone, 50, "Enter your phone number."},
-		rule{"signed", &sent.Signed, 200, needSigned},
+		rule{"name", &sent.Name, 200, "Enter your full name.", false},
+		rule{"address", &sent.Address, 500, "Enter your address.", true},
+		rule{"phone", &sent.Phone, 50, "Enter your phone number.", false},
+		rule{"signed", &sent.Signed, 200, needSigned, false},
 	); err != nil {
 		return sent, err
 	}
@@ -105,21 +104,10 @@ func (s *Service) Dispute(ctx context.Context, owner, work uuid.UUID, raw Disput
 
 func endClaims(ctx context.Context, tx pgx.Tx, work uuid.UUID) error {
 	if _, err := tx.Exec(ctx, `
-		with ended as (
-			update takedown_places set state = 'back' where work_id = $1 and `+standing+`
-			returning request, account_id
-		)
-		update takedown_requests set changed_at = now() where number in (select request from ended)
+		with ended as (delete from upheld_claims where work_id = $1)
+		update takedown_places set state = 'back' where work_id = $1 and `+standing+`
 	`, work); err != nil {
 		return fmt.Errorf("end the claims on a work: %w", err)
-	}
-	if _, err := tx.Exec(ctx, `
-		delete from upheld_claims claim
-		 where request in (select request from takedown_places where work_id = $1)
-		   and not exists (select from takedown_places place
-		                    where place.request = claim.request and place.account_id = claim.account_id and place.`+standing+`)
-	`, work); err != nil {
-		return fmt.Errorf("stop counting the claims on a work: %w", err)
 	}
 	return nil
 }
@@ -152,6 +140,9 @@ func (s *Service) bringBack(ctx context.Context, work uuid.UUID, now time.Time) 
 		return fmt.Errorf("begin bringing a work back: %w", err)
 	}
 	defer tx.Rollback(ctx)
+	if err := lockWorks(ctx, tx, work); err != nil {
+		return err
+	}
 	type claim struct {
 		Request  int
 		Claimant string
@@ -160,7 +151,7 @@ func (s *Service) bringBack(ctx context.Context, work uuid.UUID, now time.Time) 
 	rows, err := tx.Query(ctx, `
 		select request.number, request.name, place.state = 'disputed' and place.back_at <= $2
 		  from takedown_places place join takedown_requests request on request.number = place.request
-		 where place.work_id = $1 and place.`+standing+` order by request.number desc for update
+		 where place.work_id = $1 and place.`+standing+` order by request.number desc for update of place
 	`, work, now)
 	if err != nil {
 		return fmt.Errorf("lock the claims on a work: %w", err)
@@ -206,15 +197,22 @@ func (s *Service) bringBack(ctx context.Context, work uuid.UUID, now time.Time) 
 	return wrap("commit bringing a work back", tx.Commit(ctx))
 }
 
+// deleting a claim must not let a newer dispute bring the work back
 func deleteSettled(ctx context.Context, tx pgx.Tx, now time.Time) error {
 	if _, err := tx.Exec(ctx, `delete from cases where closed_at < $1::timestamptz - $2::interval`, now, keptFor); err != nil {
 		return fmt.Errorf("delete settled reports: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `
 		delete from takedown_requests one
-		 where changed_at < $1::timestamptz - $2::interval
+		 where greatest(changed_at, (select max(back_at) from takedown_places where request = one.number)) < $1::timestamptz - $2::interval
 		   and (settled_at is not null or withdrawn_at is not null or complete_at is null)
-		   and not exists (select from takedown_places where request = one.number and state in ('disputed', 'court'))
+		   and not exists (select from takedown_places where request = one.number and state = 'court')
+		   and not exists (
+		       select from takedown_places mine
+		         join takedown_places other on other.work_id = mine.work_id and other.request <> mine.request
+		         join takedown_requests newer on newer.number = other.request
+		        where mine.request = one.number and mine.`+standing+` and other.`+standing+`
+		          and greatest(newer.changed_at, other.back_at) >= $1::timestamptz - $2::interval)
 	`, now, keptFor); err != nil {
 		return fmt.Errorf("delete settled takedown requests: %w", err)
 	}

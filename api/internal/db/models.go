@@ -797,16 +797,16 @@ type SignInFailure struct {
 }
 
 type StaffRecord struct {
-	ID         pgtype.UUID
-	ActorID    pgtype.UUID
-	Action     string
-	AccountID  pgtype.UUID
-	WorkID     pgtype.UUID
-	WorkName   string
-	Reason     string
-	RecordedAt pgtype.Timestamptz
-	Until      pgtype.Timestamptz
-	Request    pgtype.Int4
+	ID           pgtype.UUID
+	ActorID      pgtype.UUID
+	Action       string
+	AccountID    pgtype.UUID
+	WorkID       pgtype.UUID
+	WorkName     string
+	Reason       string
+	RecordedAt   pgtype.Timestamptz
+	Until        pgtype.Timestamptz
+	RequestAbout []pgtype.UUID
 }
 
 type StoppedNotification struct {
@@ -875,6 +875,7 @@ type TakedownRequest struct {
 type UpheldClaim struct {
 	AccountID pgtype.UUID
 	Request   int32
+	WorkID    pgtype.UUID
 	UpheldAt  pgtype.Timestamptz
 }
 
