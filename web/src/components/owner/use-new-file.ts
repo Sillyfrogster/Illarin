@@ -73,7 +73,7 @@ export function useNewFile({
     if (!reading) return;
     const timer = setTimeout(() => {
       readUploadOperation(reading.url).then(setOperation, () =>
-        setTrouble("Illarin could not be reached. Close this and try again."),
+        setTrouble("Illarin didn't answer. Close this and try again."),
       );
     }, POLL_MS);
     return () => clearTimeout(timer);
@@ -92,7 +92,7 @@ export function useNewFile({
         setTrouble(
           error instanceof Error
             ? error.message
-            : "Illarin could not be reached. Check your connection and try again.",
+            : "Illarin didn't answer. Check your connection and try again.",
         );
     } finally {
       working.current = false;

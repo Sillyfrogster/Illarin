@@ -232,7 +232,7 @@ export async function fetchProfile(
     { headers: cookie ? { cookie } : undefined },
   );
   if (response.status === 404) return null;
-  if (error || !data) throw new Error("Could not load the profile");
+  if (error || !data) throw new Error("The profile didn't load");
   return data;
 }
 
@@ -246,7 +246,7 @@ export async function fetchWorks(
     headers: cookie ? { cookie } : undefined,
     signal,
   });
-  if (error || !data) throw new Error("Could not load works");
+  if (error || !data) throw new Error("The works didn't load");
   return data;
 }
 
@@ -264,7 +264,7 @@ export async function fetchSuggestions(
       signal,
     },
   );
-  if (error || !data) throw new Error("Could not load suggestions");
+  if (error || !data) throw new Error("The suggestions didn't load");
   return data;
 }
 
@@ -311,7 +311,7 @@ export async function fetchWorkConnectedApps(
 /** fetchApps lists the apps a reader can pick as theirs. */
 export async function fetchApps(): Promise<AppName[]> {
   const { data, error } = await api<AppList>("GET", "/v1/apps");
-  if (error || !data) throw new Error("Could not load the apps");
+  if (error || !data) throw new Error("The apps didn't load");
   return data.apps;
 }
 
@@ -320,7 +320,7 @@ export async function fetchPreferences(): Promise<ReaderPreferences> {
     "GET",
     "/v1/account/preferences",
   );
-  if (error || !data) throw new Error("Could not load your preferences");
+  if (error || !data) throw new Error("Your preferences didn't load");
   return data;
 }
 
@@ -334,14 +334,14 @@ export async function saveAppPreference(app: string, signedIn: boolean) {
   const { response } = await api<void>("PUT", "/v1/account/app-preference", {
     body: { app },
   });
-  if (!response.ok) throw new Error("Could not save your app");
+  if (!response.ok) throw new Error("Your app wasn't saved");
 }
 
 export async function saveNsfwPreference(preference: NsfwPreference) {
   const { error } = await api<void>("PUT", "/v1/account/nsfw-preference", {
     body: { preference },
   });
-  if (error) throw new Error("Could not save your adult content setting");
+  if (error) throw new Error("Your adult content setting wasn't saved");
 }
 
 export async function saveWorkVisibility(
@@ -351,7 +351,7 @@ export async function saveWorkVisibility(
   const { error } = await api<void>("PUT", `/v1/works/${id}/visibility`, {
     body: { visibility },
   });
-  if (error) throw writeRefusal(error, "Could not save the visibility");
+  if (error) throw writeRefusal(error, "Who can see this didn't change");
 }
 
 export async function saveWorkPart(
@@ -405,12 +405,12 @@ export async function addWorkImage(
     throw writeRefusal(
       error,
       response.status === 413
-        ? "That image is larger than Illarin accepts."
-        : "The image could not be added. Try again.",
+        ? "That picture is too large to upload."
+        : "The picture wasn't added. Try again.",
     );
   }
   if (typeof added?.id !== "string") {
-    throw new Error("The image could not be added. Try again.");
+    throw new Error("The picture wasn't added. Try again.");
   }
   return added.id;
 }
@@ -435,7 +435,7 @@ export async function saveWorkDetails(
     body: details,
   });
   if (error) {
-    throw writeRefusal(error, "The details could not be saved. Try again.");
+    throw writeRefusal(error, "The details weren't saved. Try again.");
   }
 }
 
@@ -461,7 +461,7 @@ export async function publishWork(
     error:
       typeof refusal?.error === "string"
         ? refusal.error
-        : "The work could not be published. Try again.",
+        : "The work wasn't published. Try again.",
     readiness: refusal?.readiness,
   };
 }
@@ -497,7 +497,7 @@ export async function uploadWorkReplacement(
       readRefusal(error),
       response.status === 413
         ? "That file is larger than Illarin accepts."
-        : "That file could not be accepted. Try again.",
+        : "That file wasn't uploaded. Try again.",
     );
   }
   return data;
@@ -509,7 +509,7 @@ export async function readUploadOperation(
   const { data } = await api<UploadOperation>("GET", url, {
     cache: "no-store",
   });
-  if (!data) throw new Error("Illarin could not read this upload yet.");
+  if (!data) throw new Error("The upload didn't load.");
   return data;
 }
 
@@ -529,7 +529,7 @@ export async function acceptWorkReplacement(
     },
   );
   if (error || !data) {
-    throw writeRefusal(error, "That file could not be applied. Try again.");
+    throw writeRefusal(error, "The new file wasn't used. Try again.");
   }
   return data;
 }
@@ -540,7 +540,7 @@ export async function cancelWorkReplacement(id: string, operationId: string) {
     `/v1/works/${id}/original-file/${operationId}`,
   );
   if (error)
-    throw writeRefusal(error, "That file could not be discarded. Try again.");
+    throw writeRefusal(error, "The new file wasn't discarded. Try again.");
 }
 
 export async function publishWorkVersion(
@@ -580,7 +580,7 @@ export async function publishWorkVersion(
     error:
       typeof refusal?.error === "string"
         ? refusal.error
-        : "The version could not be published. Try again.",
+        : "The version wasn't published. Try again.",
     code: typeof refusal?.code === "string" ? refusal.code : undefined,
     field: typeof refusal?.field === "string" ? refusal.field : undefined,
     readiness: refusal?.readiness,
@@ -619,7 +619,7 @@ export async function restoreWorkVersion(
     `/v1/works/${id}/versions/${number}/restore`,
     { candidate },
   );
-  if (error) throw writeRefusal(error, "That version could not be restored.");
+  if (error) throw writeRefusal(error, "That version wasn't restored.");
 }
 
 export async function discardDraftedChanges(candidate: Candidate, id: string) {
@@ -642,7 +642,7 @@ export async function correctWorkVersionNotes(
     `/v1/works/${id}/versions/${number}/notes`,
     { body: correction },
   );
-  if (error) throw writeRefusal(error, "Those notes could not be corrected.");
+  if (error) throw writeRefusal(error, "Your notes weren't saved.");
 }
 
 export async function withdrawWorkVersion(
@@ -655,7 +655,7 @@ export async function withdrawWorkVersion(
     `/v1/works/${id}/versions/${number}/withdraw`,
     { body: { explanation } },
   );
-  if (error) throw writeRefusal(error, "That version could not be withdrawn.");
+  if (error) throw writeRefusal(error, "That version wasn't withdrawn.");
 }
 
 /** Loads the formats and media available for a historical download. */
@@ -668,7 +668,7 @@ export async function fetchRecordedVersionDownloads(
 > {
   const unreadable = {
     offered: null,
-    refusal: "Illarin could not load this version's download options.",
+    refusal: "This version's downloads didn't load.",
     retry: true,
   } as const;
   let data: RecordedVersionDownloads | undefined;
@@ -703,7 +703,7 @@ export async function deletePreservedData(
     { candidate },
   );
   if (error) {
-    throw writeRefusal(error, "That data could not be deleted. Try again.");
+    throw writeRefusal(error, "Those details weren't deleted. Try again.");
   }
 }
 
@@ -728,7 +728,7 @@ export async function fetchPostArchive(query: {
     query,
   });
   if (response.status === 404) return null;
-  if (error || !data) throw new Error("Could not load blog posts.");
+  if (error || !data) throw new Error("The posts didn't load.");
   return data;
 }
 
@@ -757,7 +757,7 @@ export async function restrictProfile(handle: string, reason: string) {
     `/v1/profiles/${encodeURIComponent(handle)}/restricted`,
     { body: { reason } },
   );
-  if (error || !data) throw new Error("Could not restrict the profile");
+  if (error || !data) throw new Error("The profile wasn't restricted");
   return data;
 }
 
@@ -766,15 +766,15 @@ export async function restoreProfile(handle: string) {
     "DELETE",
     `/v1/profiles/${encodeURIComponent(handle)}/restricted`,
   );
-  if (error) throw new Error("Could not restore the profile");
+  if (error) throw new Error("The profile wasn't restored");
 }
 
 export async function deleteWork(id: string) {
   const { error } = await api<void>("DELETE", `/v1/works/${id}`);
-  if (error) throw writeRefusal(error, "Could not delete the work");
+  if (error) throw writeRefusal(error, "The work wasn't deleted");
 }
 
 export async function restoreWork(id: string) {
   const { error } = await api<void>("POST", `/v1/works/${id}/restore`);
-  if (error) throw writeRefusal(error, "Could not restore the work");
+  if (error) throw writeRefusal(error, "The work wasn't restored");
 }

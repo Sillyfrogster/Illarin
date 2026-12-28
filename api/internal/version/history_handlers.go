@@ -26,7 +26,7 @@ func (h *Handlers) ListWorkVersions(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Fail(c, err, "Could not read the version history.")
+		api.Fail(c, err, "The version history didn't load. Try again.")
 		return
 	}
 	items := make([]page.RecordedVersion, 0, len(history))
@@ -67,7 +67,7 @@ func (h *Handlers) RestoreWorkVersion(c *gin.Context) {
 	case errors.Is(err, work.ErrNotFound):
 		api.Refuse(c, http.StatusNotFound, "No such version.")
 	case err != nil:
-		api.Fail(c, err, "Could not restore the version.")
+		api.Fail(c, err, "The version wasn't restored. Try again.")
 	default:
 		c.Status(http.StatusNoContent)
 	}
@@ -88,20 +88,20 @@ func (h *Handlers) CorrectWorkVersionNotes(c *gin.Context) {
 	}
 	var request WorkVersionNotesRequest
 	if err := api.DecodeOneJSON(c.Request.Body, &request); err != nil {
-		api.Refuse(c, http.StatusBadRequest, "The corrected notes could not be read.")
+		api.Refuse(c, http.StatusBadRequest, "Send the corrected notes as JSON.")
 		return
 	}
 	err := h.versions.CorrectVersionNotes(c.Request.Context(), owner.ID, id, number,
 		request.Summary, valueOrEmpty(request.Notes))
 	switch {
 	case errors.Is(err, ErrSummaryTooLong):
-		api.Refuse(c, http.StatusBadRequest, "The summary or notes are too long.")
+		api.Refuse(c, http.StatusBadRequest, "The short description or notes are too long.")
 	case errors.Is(err, work.ErrNotFound):
 		api.Refuse(c, http.StatusNotFound, "No such version.")
 	case errors.Is(err, work.ErrWorkFrozen):
 		api.Refuse(c, http.StatusConflict, "This work is frozen while it is taken down.")
 	case err != nil:
-		api.Fail(c, err, "Could not correct the notes.")
+		api.Fail(c, err, "Your notes weren't saved. Try again.")
 	default:
 		c.Status(http.StatusNoContent)
 	}
@@ -132,7 +132,7 @@ func (h *Handlers) WithdrawWorkVersion(c *gin.Context) {
 	case errors.Is(err, ErrWithdrawalExplanationTooLong):
 		api.Refuse(c, http.StatusBadRequest, "Keep the explanation under 1,000 characters.")
 	case errors.Is(err, ErrCurrentVersionWithdrawal):
-		api.Refuse(c, http.StatusConflict, "Publish a replacement before withdrawing the current version.")
+		api.Refuse(c, http.StatusConflict, "Publish a new version before withdrawing this one.")
 	case errors.Is(err, ErrVersionAlreadyWithdrawn):
 		api.Refuse(c, http.StatusConflict, "This version is already withdrawn.")
 	case errors.Is(err, work.ErrWorkFrozen):
@@ -140,7 +140,7 @@ func (h *Handlers) WithdrawWorkVersion(c *gin.Context) {
 	case errors.Is(err, work.ErrNotFound):
 		api.Refuse(c, http.StatusNotFound, "No such version.")
 	case err != nil:
-		api.Fail(c, err, "Could not withdraw the version.")
+		api.Fail(c, err, "The version wasn't withdrawn. Try again.")
 	default:
 		c.Status(http.StatusNoContent)
 	}

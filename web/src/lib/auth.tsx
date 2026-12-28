@@ -117,7 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     const { response } = await api<void>("POST", "/v1/auth/sign-out");
-    if (!response.ok) throw new Error("Could not sign out");
+    if (!response.ok) throw new Error("You're still signed in");
     window.location.assign("/");
   }, []);
 

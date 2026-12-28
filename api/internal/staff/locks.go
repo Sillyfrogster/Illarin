@@ -229,7 +229,7 @@ func refuseAccountChange(c *gin.Context, err error) bool {
 	case errors.Is(err, ErrNotClosed):
 		api.Refuse(c, http.StatusConflict, "Staff didn't close that account.")
 	default:
-		api.Fail(c, err, "Could not change that account.")
+		api.Fail(c, err, "That account didn't change. Try again.")
 	}
 	return true
 }

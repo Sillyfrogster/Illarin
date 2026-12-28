@@ -84,7 +84,7 @@ export function PublishStep({
           })
       : {
           published: false as const,
-          error: "Your last change could not be saved. Try again.",
+          error: "Your last change wasn't saved. Try again.",
           readiness: undefined,
         };
     setBusy(false);

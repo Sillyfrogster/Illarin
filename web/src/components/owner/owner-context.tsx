@@ -129,7 +129,7 @@ export function useOwner(): Owner {
 const said = (error: unknown) =>
   error instanceof Error
     ? error.message
-    : "Illarin could not be reached. Check your connection and try again.";
+    : "Illarin didn't answer. Check your connection and try again.";
 
 // pictures uploaded before a work had a gallery join it, or the page would stop showing them
 const loosePictures = (work: WorkDetail) =>
@@ -362,7 +362,7 @@ export function OwnerProvider({
 
   async function publish() {
     const now = await fetchWork(work.id, undefined, true);
-    if (!now) throw new Error("Illarin could not read this page. Try again.");
+    if (!now) throw new Error("This page didn't load. Try again.");
     if (isDraft || now.unpublishedChanges === "work") return setStep(now);
     if (!now.unpublishedChanges) return router.refresh();
     const answer = await publishWorkVersion(candidate, work.id, {
@@ -446,7 +446,7 @@ export function OwnerProvider({
     opened,
     readParts: async (tool) => {
       const now = await fetchWork(work.id, undefined, true);
-      if (!now) throw new Error("Illarin could not read this work.");
+      if (!now) throw new Error("This work didn't load.");
       const found = partsIn(now, tool).map((one) => {
         const content = heldPart(one.id) ?? one.content;
         parts.current[one.id] = content;

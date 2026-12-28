@@ -169,12 +169,12 @@ func (h *Handlers) GetTeam(c *gin.Context) {
 	}
 	members, err := h.staff.Team(c.Request.Context())
 	if err != nil {
-		api.Fail(c, err, "Could not list the team.")
+		api.Fail(c, err, "The team didn't load. Try again.")
 		return
 	}
 	channels, err := h.alerts.Channels(c.Request.Context())
 	if err != nil {
-		api.Fail(c, err, "Could not read where alerts go.")
+		api.Fail(c, err, "The alert address didn't load. Try again.")
 		return
 	}
 	team := Team{Members: members, Alerts: make([]AlertChannel, len(channels))}
@@ -242,7 +242,7 @@ func (h *Handlers) SetAlerts(c *gin.Context) {
 	case errors.Is(err, alert.ErrNotEmail):
 		api.RefuseField(c, http.StatusBadRequest, "address", "That isn't an email address.")
 	default:
-		api.Fail(c, err, "Could not save that. Try again.")
+		api.Fail(c, err, "That wasn't saved. Try again.")
 	}
 }
 
@@ -265,6 +265,6 @@ func (h *Handlers) TestAlerts(c *gin.Context) {
 	case errors.Is(err, alert.ErrNotTaken):
 		api.Refuse(c, http.StatusBadGateway, "The email wasn't sent.")
 	default:
-		api.Fail(c, err, "Could not send a test.")
+		api.Fail(c, err, "The test wasn't sent. Try again.")
 	}
 }

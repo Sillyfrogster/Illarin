@@ -9,7 +9,7 @@ import (
 func ViewerID(c *gin.Context) (*uuid.UUID, bool) {
 	current, err := Current(c)
 	if err != nil {
-		Fail(c, err, "Could not read the signed-in account.")
+		Fail(c, err, "Your account didn't load. Try again.")
 		return nil, false
 	}
 	if current == nil {

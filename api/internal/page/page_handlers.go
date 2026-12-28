@@ -25,7 +25,7 @@ func ReaderNSFWPreference(
 	}
 	preference, err := accounts.NSFWPreference(c.Request.Context(), api.SessionToken(c))
 	if err != nil {
-		api.Fail(c, err, "could not read the content preference")
+		api.Fail(c, err, "Your adult content setting didn't load. Try again.")
 		return "", false
 	}
 	if current, err := api.Current(c); err == nil && current == nil {
@@ -51,7 +51,7 @@ func ReaderApp(c *gin.Context, accounts *account.Service, requested *string) (*s
 	}
 	preferences, err := accounts.Preferences(c.Request.Context(), api.SessionToken(c))
 	if err != nil {
-		api.Fail(c, err, "could not read the app preference")
+		api.Fail(c, err, "Your app didn't load. Try again.")
 		return nil, false
 	}
 	if preferences.App != nil {
@@ -99,17 +99,17 @@ func (h *Handlers) GetWork(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Fail(c, err, "could not read the work")
+		api.Fail(c, err, "The work didn't load. Try again.")
 		return
 	}
 	page, err := ToPage(found, preference)
 	if err != nil {
-		api.Fail(c, err, "could not read the work")
+		api.Fail(c, err, "The work didn't load. Try again.")
 		return
 	}
 	page.InstalledAppVersions, err = h.sends.InstalledAppVersions(c.Request.Context(), found.ID, found.InstallCapabilities)
 	if err != nil {
-		api.Fail(c, err, "could not read the work")
+		api.Fail(c, err, "The work didn't load. Try again.")
 		return
 	}
 	if page.ReaderApp, ok = ReaderApp(c, h.accounts, nil); !ok {
@@ -121,7 +121,7 @@ func (h *Handlers) GetWork(c *gin.Context) {
 	if viewerID != nil && !found.IsOwner && found.Lifecycle != work.LifecycleDraft {
 		follow, err := h.notifications.FollowOf(c.Request.Context(), *viewerID, found.ID)
 		if err != nil {
-			api.Fail(c, err, "could not read the work")
+			api.Fail(c, err, "The work didn't load. Try again.")
 			return
 		}
 		shown := notify.ToAPIFollow(follow)

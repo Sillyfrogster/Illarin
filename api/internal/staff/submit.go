@@ -244,7 +244,7 @@ func (h *Handlers) report(c *gin.Context, missing, own string, keep func(uuid.UU
 	case errors.Is(err, ErrOwnReport):
 		api.Refuse(c, http.StatusForbidden, own)
 	default:
-		api.Fail(c, err, "Illarin could not send your report. Try again.")
+		api.Fail(c, err, "Your report wasn't sent. Try again.")
 	}
 }
 
@@ -276,6 +276,6 @@ func (h *Handlers) askAgain(c *gin.Context, ask func(ctx context.Context, owner,
 	case errors.Is(err, ErrCannotAsk), errors.Is(err, work.ErrNotFound):
 		api.Refuse(c, http.StatusConflict, "You can't ask about this one any more.")
 	default:
-		api.Fail(c, err, "Illarin could not send that. Try again.")
+		api.Fail(c, err, "That wasn't sent. Try again.")
 	}
 }

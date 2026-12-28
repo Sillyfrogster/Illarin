@@ -82,11 +82,11 @@ func RefuseFile(c *gin.Context, err error, maxUploadBytes int64) {
 		return
 	}
 	if errors.Is(err, storage.ErrInsufficientSpace) {
-		api.Refuse(c, http.StatusServiceUnavailable, "Uploads are temporarily unavailable because storage is low.")
+		api.Refuse(c, http.StatusServiceUnavailable, "Uploads are paused because storage is almost full. Try again later.")
 		return
 	}
 	if errors.Is(err, format.ErrInvariant) {
-		api.Fail(c, err, "could not create the work")
+		api.Fail(c, err, "This work wasn't uploaded. Try again.")
 		return
 	}
 
@@ -103,7 +103,7 @@ func RefuseFile(c *gin.Context, err error, maxUploadBytes int64) {
 		api.Refuse(c, http.StatusBadRequest, refused.Error())
 		return
 	}
-	api.Refuse(c, http.StatusBadRequest, "could not create the work")
+	api.Refuse(c, http.StatusBadRequest, "This work wasn't uploaded. Try again.")
 }
 
 func readableSize(bytes int64) string {

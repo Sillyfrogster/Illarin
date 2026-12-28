@@ -90,7 +90,7 @@ function ChangeRow({ change, subject }: { change: Change; subject: string }) {
               aria-hidden="true"
               className="transition-transform duration-80 group-aria-expanded/change:rotate-90 motion-reduce:transition-none"
             />
-            {hasImage ? "Show the images" : "Show the wording"}
+            {hasImage ? "Show the pictures" : "Show the wording"}
           </CollapsibleTrigger>
           <CollapsibleContent>
             {hasImage ? (

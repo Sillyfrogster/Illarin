@@ -138,7 +138,7 @@ func (s *Service) emailed(ctx context.Context, failed error) {
 	if failed == nil {
 		err = s.good(ctx, emailRecord)
 	} else {
-		s.failures.Note(ctx, api.Failure{What: "An email could not be sent.", Place: "Email", Err: failed})
+		s.failures.Note(ctx, api.Failure{What: "An email wasn't sent.", Place: "Email", Err: failed})
 		err = s.bad(ctx, emailRecord, emailFails, "email", "Emails aren't sending",
 			fmt.Sprintf("The last %d or more failed. Nobody can sign up or reset a password by email.", emailFails))
 	}

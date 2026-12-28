@@ -301,7 +301,7 @@ func answerDecision(c *gin.Context, err error) {
 	case errors.Is(err, ErrDraftCopy):
 		api.Refuse(c, http.StatusConflict, "One of those copies is an unpublished draft. Only an admin can erase it.")
 	default:
-		api.Fail(c, err, "Illarin could not save that. Try again.")
+		api.Fail(c, err, "That wasn't saved. Try again.")
 	}
 }
 
@@ -315,7 +315,7 @@ func (h *Handlers) GetTakedowns(c *gin.Context) {
 	}
 	found, err := h.staff.Takedowns(c.Request.Context(), c.Query("show"), c.Query("find"), skip)
 	if err != nil {
-		api.Fail(c, err, "Could not read the takedowns.")
+		api.Fail(c, err, "The takedowns didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, found)

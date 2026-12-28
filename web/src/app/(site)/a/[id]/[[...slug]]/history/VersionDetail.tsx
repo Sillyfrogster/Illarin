@@ -160,9 +160,7 @@ function VersionManagement({
       done();
     } catch (error) {
       setMessage(
-        error instanceof Error
-          ? error.message
-          : "That change could not be saved.",
+        error instanceof Error ? error.message : "That change wasn't saved.",
       );
     } finally {
       setBusy(false);
@@ -277,10 +275,10 @@ function VersionManagement({
       {mode === "withdraw" ? (
         <div className="grid gap-4 pt-4 pb-1">
           <p className="text-meta text-mute">
-            Readers see the version number, the date and this reason. Only you
+            Visitors see the version number, the date and this reason. Only you
             can still read or download it, and this can’t be undone.
           </p>
-          <Field label="Reason readers see">
+          <Field label="Reason visitors see">
             <Textarea
               maxLength={1000}
               onChange={(event) => setExplanation(event.target.value)}

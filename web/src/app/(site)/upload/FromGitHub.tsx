@@ -19,7 +19,7 @@ const said = (error: unknown) => {
   const { error: words } = (error ?? {}) as { error?: unknown };
   return typeof words === "string"
     ? words
-    : "Illarin could not reach that repository. Try again.";
+    : "That repository didn't load. Try again.";
 };
 
 // an extension can come from a repository's latest release, once a file in it shows whose it is

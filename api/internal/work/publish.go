@@ -98,7 +98,7 @@ func (s *Service) CandidateReadiness(
 	items = append(items, ReadinessItem{
 		ID:     mediaRequirement,
 		Label:  "Images",
-		Detail: "An image on this page is missing its file.",
+		Detail: "A picture on this page is missing its file.",
 		Met:    pictures,
 	})
 	reviewed, err := uploadReviewed(ctx, tx, workID)

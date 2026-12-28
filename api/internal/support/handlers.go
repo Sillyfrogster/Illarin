@@ -28,7 +28,7 @@ func Register(routes api.Routes, support *Service) {
 func (h *Handlers) GetSupporters(c *gin.Context) {
 	found, err := h.support.Supporters(c.Request.Context())
 	if err != nil {
-		api.Fail(c, err, "Could not read who supports Illarin.")
+		api.Fail(c, err, "The supporters didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, found)
@@ -37,7 +37,7 @@ func (h *Handlers) GetSupporters(c *gin.Context) {
 func (h *Handlers) GetBill(c *gin.Context) {
 	bill, err := h.support.Bill(c.Request.Context())
 	if err != nil {
-		api.Fail(c, err, "Could not read the bill.")
+		api.Fail(c, err, "The bill didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, bill)
@@ -50,7 +50,7 @@ func (h *Handlers) GetOwn(c *gin.Context) {
 	}
 	own, err := h.support.Own(c.Request.Context(), current.ID)
 	if err != nil {
-		api.Fail(c, err, "Could not read your support.")
+		api.Fail(c, err, "Your support didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, own)

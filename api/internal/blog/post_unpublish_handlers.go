@@ -68,7 +68,7 @@ func (h *Handlers) unpublishedPost(c *gin.Context, slug string) bool {
 		return false
 	}
 	if err != nil {
-		api.Fail(c, err, "Could not read the address.")
+		api.Fail(c, err, "The address didn't load. Try again.")
 		return true
 	}
 	c.JSON(http.StatusGone, UnpublishedPost{Slug: found.Slug, Explanation: found.Explanation})

@@ -25,7 +25,7 @@ func (h *Handlers) PublishWorkVersion(c *gin.Context) {
 	}
 	var request WorkVersionRequest
 	if err := api.DecodeOneJSON(c.Request.Body, &request); err != nil {
-		api.Refuse(c, http.StatusBadRequest, "The publish request could not be read.")
+		api.Refuse(c, http.StatusBadRequest, "Send what to publish as JSON.")
 		return
 	}
 	candidate := &work.Candidate{Version: draftedChangesVersion}
@@ -39,7 +39,7 @@ func (h *Handlers) PublishWorkVersion(c *gin.Context) {
 	}
 	switch {
 	case errors.Is(err, ErrSummaryTooLong):
-		api.Refuse(c, http.StatusBadRequest, "The summary, notes or version label is too long.")
+		api.Refuse(c, http.StatusBadRequest, "The short description, notes or version name is too long.")
 	case errors.Is(err, work.ErrPublishFloor):
 		notReady := page.PublishRefusalCodeNotReady
 		c.JSON(http.StatusConflict, page.PublishRefusal{
@@ -57,7 +57,7 @@ func (h *Handlers) PublishWorkVersion(c *gin.Context) {
 	case errors.Is(err, work.ErrNotFound):
 		api.Refuse(c, http.StatusNotFound, "No such work.")
 	case err != nil:
-		api.Fail(c, err, "Could not publish the version.")
+		api.Fail(c, err, "The version wasn't published. Try again.")
 	default:
 		c.JSON(http.StatusOK, WorkVersion{
 			Id: recorded.ID, Number: recorded.Number,

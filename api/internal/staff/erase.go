@@ -155,7 +155,7 @@ func (h *Handlers) GetSharedFiles(c *gin.Context) {
 	}
 	found, err := h.staff.SharedFiles(c.Request.Context(), id)
 	if err != nil {
-		api.Fail(c, err, "Could not check where else its files are used.")
+		api.Fail(c, err, "That didn't show where else its files are used. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, found)

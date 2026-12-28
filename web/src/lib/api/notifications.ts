@@ -17,7 +17,7 @@ export const notificationKeys = {
   stopped: (handle: string) => ["notifications", handle, "stopped"] as const,
 };
 
-const UNREADABLE = "Your notifications could not be loaded.";
+const UNREADABLE = "Your notifications didn't load.";
 
 /** Reads one page of the signed-in account's inbox, newest first. */
 export async function readNotifications(
@@ -77,7 +77,9 @@ async function changeFollow(
     `/works/${encodeURIComponent(workId)}/follow`,
   );
   if (answer.value) return answer.value;
-  throw new Error(answer.error ?? "Following could not be changed.");
+  throw new Error(
+    answer.error ?? "That didn't change whether you follow this.",
+  );
 }
 
 export async function markAllNotificationsRead(): Promise<void> {

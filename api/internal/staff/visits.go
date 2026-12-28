@@ -35,7 +35,7 @@ func (h *Handlers) RecordVisit(c *gin.Context) {
 	if agent := c.Request.UserAgent(); api.CountsAsReader(agent) {
 		reader := readerkey.Reader{Address: api.RequestSource(c), Agent: agent}
 		if err := h.staff.RecordVisit(c.Request.Context(), reader, time.Now()); err != nil {
-			api.Fail(c, err, "could not count the visit")
+			api.Fail(c, err, "The visit wasn't counted.")
 			return
 		}
 	}

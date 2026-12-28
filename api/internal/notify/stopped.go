@@ -47,7 +47,7 @@ func (h *Handlers) GetStoppedNotifications(c *gin.Context) {
 	}
 	stopped, err := h.notifications.Stopped(c.Request.Context(), current.ID)
 	if err != nil {
-		api.Fail(c, err, "Could not read which notifications you stopped.")
+		api.Fail(c, err, "The notifications you stopped didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, StoppedNotifications{Types: stopped})
@@ -66,7 +66,7 @@ func (h *Handlers) setStopped(c *gin.Context, stopped bool) {
 	case errors.Is(err, ErrCannotStop):
 		api.Refuse(c, http.StatusBadRequest, "These notifications can't be turned off.")
 	case err != nil:
-		api.Fail(c, err, "Could not change your notifications.")
+		api.Fail(c, err, "Your notifications didn't change. Try again.")
 	default:
 		c.Status(http.StatusNoContent)
 	}

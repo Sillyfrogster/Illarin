@@ -19,7 +19,7 @@ func (h *Handlers) Stats(c *gin.Context) {
 	since := today.AddDate(0, 0, 1-statsDays)
 	days, versions, err := h.pages.CreatorStats(c.Request.Context(), owner.ID, since)
 	if err != nil {
-		api.Fail(c, err, "Could not read your numbers.")
+		api.Fail(c, err, "Your numbers didn't load. Try again.")
 		return
 	}
 	shown := CreatorStats{

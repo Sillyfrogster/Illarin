@@ -13,6 +13,6 @@ export default async function YourWork() {
       cache: "no-store",
     },
   );
-  if (error) throw new Error("Could not read your account");
+  if (error) throw new Error("Your account didn't load");
   redirect(session?.user ? `/@${session.user.handle}` : signInHref("/work"));
 }

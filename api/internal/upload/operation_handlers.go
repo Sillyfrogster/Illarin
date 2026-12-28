@@ -51,7 +51,7 @@ func (h *Handlers) CreateWork(c *gin.Context) {
 		c.Request.Context(), uploadInput(metadata, file.FileName(), limitedFile, owner.ID),
 	)
 	if errors.Is(err, storage.ErrTombstoned) {
-		api.Refuse(c, http.StatusUnprocessableEntity, "This file cannot be accepted.")
+		api.Refuse(c, http.StatusUnprocessableEntity, "This file can't be used.")
 		return
 	}
 	if err != nil {
@@ -110,7 +110,7 @@ func (h *Handlers) AddWorkOriginalFile(c *gin.Context) {
 		api.Refuse(c, http.StatusNotFound, "no such work")
 		return
 	case errors.Is(err, storage.ErrTombstoned):
-		api.Refuse(c, http.StatusUnprocessableEntity, "This file cannot be accepted.")
+		api.Refuse(c, http.StatusUnprocessableEntity, "This file can't be used.")
 		return
 	case err != nil:
 		RefuseFile(c, err, limit)
@@ -146,7 +146,7 @@ func (h *Handlers) GetWorkReplacement(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Fail(c, err, "Could not load the replacement file. Try again.")
+		api.Fail(c, err, "The new file didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, toAPIUpload(operation))
@@ -205,7 +205,7 @@ func (h *Handlers) AcceptWorkOriginalFile(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Fail(c, err, "Could not apply the replacement file. Try again.")
+		api.Fail(c, err, "The new file wasn't used. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, toAPIUpload(operation))
@@ -230,7 +230,7 @@ func (h *Handlers) CancelWorkOriginalFile(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Fail(c, err, "Could not discard the replacement file. Try again.")
+		api.Fail(c, err, "The new file wasn't discarded. Try again.")
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -251,7 +251,7 @@ func (h *Handlers) GetUpload(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Fail(c, err, "Could not load import status. Try again.")
+		api.Fail(c, err, "The upload didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, toAPIUpload(operation))

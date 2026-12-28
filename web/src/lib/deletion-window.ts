@@ -6,7 +6,7 @@ export function remainingDeletionWindow(
   now = new Date(),
 ): string {
   const remaining = new Date(deadline).getTime() - now.getTime();
-  if (remaining <= 0) return "Recovery window ended";
+  if (remaining <= 0) return "Too late to restore";
   if (remaining >= day) {
     const days = Math.ceil(remaining / day);
     return `${days} ${days === 1 ? "day" : "days"} remaining`;

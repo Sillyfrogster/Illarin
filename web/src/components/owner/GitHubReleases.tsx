@@ -34,7 +34,7 @@ function failure(error: unknown): string {
   const detail = error as { error?: unknown } | null;
   return typeof detail?.error === "string"
     ? detail.error
-    : "Illarin could not update GitHub releases. Try again.";
+    : "The GitHub releases weren't changed. Try again.";
 }
 
 export function GitHubReleases({ workId }: { workId: string }) {
@@ -61,7 +61,7 @@ export function GitHubReleases({ workId }: { workId: string }) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "Illarin could not load GitHub releases.",
+          : "The GitHub releases didn't load.",
       );
     });
   }, [refresh]);
@@ -76,7 +76,7 @@ export function GitHubReleases({ workId }: { workId: string }) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "Illarin could not update GitHub releases.",
+          : "The GitHub releases weren't changed.",
       );
     } finally {
       setBusy(false);
@@ -184,7 +184,7 @@ export function GitHubReleases({ workId }: { workId: string }) {
                   >
                     {one.failure ||
                       {
-                        failed: "Could not be read",
+                        failed: "Can't be opened",
                         held: "Waiting until you publish or discard your changes",
                         published: `Version ${one.versionNumber}`,
                         queued: "On its way",

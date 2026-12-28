@@ -39,9 +39,9 @@ func answerFollow(c *gin.Context, follow FollowState, err error) {
 	case errors.Is(err, ErrNothingToFollow):
 		api.Refuse(c, http.StatusNotFound, "no such work")
 	case errors.Is(err, ErrOwnWork):
-		api.Refuse(c, http.StatusForbidden, "You cannot follow your own work.")
+		api.Refuse(c, http.StatusForbidden, "You can't follow your own work.")
 	case err != nil:
-		api.Fail(c, err, "Could not change whether you follow this work. Try again.")
+		api.Fail(c, err, "That didn't change whether you follow this work. Try again.")
 	default:
 		c.JSON(http.StatusOK, ToAPIFollow(follow))
 	}

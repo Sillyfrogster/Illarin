@@ -28,7 +28,7 @@ func NextPart(parts *multipart.Reader, name string) (*multipart.Part, error) {
 		return nil, FormRefusal{Reason: "the " + name + " part is missing", Cause: err}
 	}
 	if err != nil {
-		return nil, FormRefusal{Reason: "the form data could not be read", Cause: err}
+		return nil, FormRefusal{Reason: "the form data can't be read", Cause: err}
 	}
 	if part.FormName() != name {
 		return nil, FormRefusal{

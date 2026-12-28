@@ -164,10 +164,10 @@ func (h *Handlers) blogError(c *gin.Context, err error) {
 			"Name every one of them exactly once to set the order.")
 	case errors.Is(err, storage.ErrInsufficientSpace):
 		refuseBlog(c, http.StatusServiceUnavailable, BlogErrorCodeServerError,
-			"Uploads are temporarily unavailable because storage is low.")
+			"Uploads are paused because storage is almost full. Try again later.")
 	default:
 		refuseBlog(c, http.StatusInternalServerError, BlogErrorCodeServerError,
-			api.Noted(c, err, "Could not change the blog."))
+			api.Noted(c, err, "The blog didn't change."))
 	}
 }
 
@@ -207,7 +207,7 @@ func (h *Handlers) withProfiles(c *gin.Context, found []Writer) ([]WriterRespons
 	for _, one := range found {
 		shown, err := h.accounts.PublicProfile(c.Request.Context(), one.Handle)
 		if err != nil {
-			api.Fail(c, err, "Could not read a writer.")
+			api.Fail(c, err, "The writer didn't load. Try again.")
 			return nil, err
 		}
 		listed = append(listed, toAPIWriter(one, shown))

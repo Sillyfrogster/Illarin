@@ -64,7 +64,7 @@ async function read<T>(
 ): Promise<T> {
   const answer = await ask<T>("GET", path, { query, signal });
   if (answer.value) return answer.value;
-  throw new Error(answer.error ?? "That could not be loaded.");
+  throw new Error(answer.error ?? "That didn't load.");
 }
 
 export const readReport = (days: number, signal?: AbortSignal) =>

@@ -128,7 +128,7 @@ export function Works() {
           ))}
         </ul>
       ) : query.isError ? (
-        <Nothing words="These works could not load.">
+        <Nothing words="These works didn’t load.">
           <Button onClick={() => void query.refetch()}>Try again</Button>
         </Nothing>
       ) : narrowed ? (

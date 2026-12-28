@@ -130,7 +130,7 @@ func (s *Service) replacementPreview(ctx context.Context, tx pgx.Tx, workID uuid
 		return Preview{}, err
 	}
 	groups := compareContent(working, arriving, names)
-	groups = addGroup(groups, preservedSubject, "File extras",
+	groups = addGroup(groups, preservedSubject, "Other details",
 		comparePreserved(asVersionPreserved(currentRemainder), asVersionPreserved(prepared.Remainder)))
 	groups = addGroup(groups, picturesSubject, "Pictures", comparePictureSets(currentImages, incomingImages))
 	s.addressPictures(groups)

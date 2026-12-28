@@ -3,7 +3,7 @@ import { readUploadOperation, type UploadOperation } from "@/lib/api/query";
 
 const POLL_MS = 400;
 const UNREACHABLE =
-  "Illarin could not be reached. Check your connection and try again.";
+  "Illarin didn't answer. Check your connection and try again.";
 
 export type Made = NonNullable<UploadOperation["work"]>;
 type Sent = { work: Made } | { error: string };
@@ -30,8 +30,7 @@ function send(
         | (UploadOperation & { error?: string })
         | null;
       if (request.status < 300 && answer) resolve(answer);
-      else
-        reject(new Error(answer?.error ?? "Illarin could not take this file."));
+      else reject(new Error(answer?.error ?? "This file wasn't uploaded."));
     };
     request.send(body);
   });
@@ -55,8 +54,7 @@ export async function sendFile(
     return operation.work
       ? { work: operation.work }
       : {
-          error:
-            operation.failure?.message ?? "Illarin could not read this file.",
+          error: operation.failure?.message ?? "This file can't be opened.",
         };
   } catch (error) {
     return { error: error instanceof Error ? error.message : UNREACHABLE };

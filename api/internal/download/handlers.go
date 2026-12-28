@@ -101,14 +101,14 @@ func Refuse(c *gin.Context, err error) {
 	case errors.Is(err, ErrExportImageUnreadable):
 		api.Refuse(c, http.StatusServiceUnavailable, unreadableDownloadImage)
 	default:
-		api.Fail(c, err, "could not read the file")
+		api.Fail(c, err, "The file didn't load. Try again.")
 	}
 }
 
 const (
-	oversizedDownload = "Those images make a file larger than Illarin will produce. " +
+	oversizedDownload = "Those pictures make the file too large. " +
 		"Leave some of them out and try again."
-	unreadableDownloadImage = "One of this work's images could not be read, " +
+	unreadableDownloadImage = "One of this work's pictures can't be read, " +
 		"so Illarin made no file rather than one missing a picture. Try again in a moment."
 )
 
@@ -165,12 +165,12 @@ func (h *Handlers) GetRecordedVersionDownloads(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Fail(c, err, "Could not read the version's downloads.")
+		api.Fail(c, err, "This version's downloads didn't load. Try again.")
 		return
 	}
 	parts, err := part.ServeParts(offered.Type, offered.Parts)
 	if err != nil {
-		api.Fail(c, err, "Could not read the version's downloads.")
+		api.Fail(c, err, "This version's downloads didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, RecordedVersionDownloads{

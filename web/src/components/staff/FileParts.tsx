@@ -22,15 +22,6 @@ const NAME_KEYS = [
 ];
 const SKIP = new Set(["id", "mediaId", "schema", "order", "position"]);
 
-const CALLED: Record<string, string> = {
-  completion_settings: "Settings",
-  lorebook_entries: "Entries",
-  prompt_fragments: "Prompts",
-  prompt_nudges: "Lines the app adds",
-  sampler_settings: "Settings",
-  theme_tokens: "Colors",
-};
-
 // what a person would read first; the rest follow
 const FIRST = [
   "description",
@@ -88,7 +79,7 @@ function partsOf(work: WorkFile): Part[] {
     .filter(([, one]) => !one.isEmpty)
     .sort(([a], [b]) => placeOf(a) - placeOf(b))
     .map(([role, one]) => ({
-      name: CALLED[role] || one.label || "Text",
+      name: one.label || "Text",
       pieces: piecesOf(one.content),
       unseen: one.hidden,
     }));

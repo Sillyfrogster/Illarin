@@ -41,8 +41,8 @@ var contentFloors = map[string][]Requirement{
 	"preset": {
 		{
 			ID:     "prompt_fragments",
-			Label:  "Prompt fragment",
-			Detail: "Write at least one prompt fragment.",
+			Label:  "Prompt",
+			Detail: "Write at least one prompt.",
 			Role:   RolePromptFragments,
 		},
 	},
@@ -59,7 +59,7 @@ var contentFloors = map[string][]Requirement{
 		{
 			ID:     "items",
 			Label:  "Item",
-			Detail: "Add at least one item to the pack.",
+			Detail: "Add at least one character or Loom item to the pack.",
 			Role:   RolePackItems,
 		},
 	},

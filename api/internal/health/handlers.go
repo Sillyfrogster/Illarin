@@ -14,7 +14,7 @@ func Register(routes api.Routes, s *Service) {
 		}
 		now, err := s.Read(c.Request.Context())
 		if err != nil {
-			api.Fail(c, err, "Could not check how the site is running.")
+			api.Fail(c, err, "The site's checks didn't load. Try again.")
 			return
 		}
 		c.JSON(http.StatusOK, now)

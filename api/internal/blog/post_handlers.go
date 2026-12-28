@@ -95,7 +95,7 @@ func (h *Handlers) SavePost(c *gin.Context) {
 	}
 	var request SavePostRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
-		refuseBlog(c, http.StatusBadRequest, BlogErrorCodeInvalid, "Send the drafted changes as JSON.")
+		refuseBlog(c, http.StatusBadRequest, BlogErrorCodeInvalid, "Send the unpublished changes as JSON.")
 		return
 	}
 	saved, err := h.blog.SavePost(c.Request.Context(), editor, id,
@@ -175,7 +175,7 @@ func (h *Handlers) PublishPost(c *gin.Context) {
 	var request PublishPostRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
 		refuseField(c, http.StatusBadRequest, BlogErrorCodeInvalid,
-			"Include the current drafted changes version.", "version")
+			"Include the current version of the unpublished changes.", "version")
 		return
 	}
 	published, err := h.blog.PublishPost(
@@ -240,7 +240,7 @@ func (h *Handlers) CorrectPostByline(c *gin.Context) {
 func (h *Handlers) ListPostCategories(c *gin.Context) {
 	found, err := h.blog.ReadableCategories(c.Request.Context())
 	if err != nil {
-		api.Fail(c, err, "Could not read the categories.")
+		api.Fail(c, err, "The categories didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, BlogCategoryList{Categories: toAPICategories(found)})
@@ -272,7 +272,7 @@ func (h *Handlers) ListPublishedPosts(c *gin.Context) {
 		api.Refuse(c, http.StatusNotFound, "No such blog category.")
 		return
 	case err != nil:
-		api.Fail(c, err, "Could not load blog posts. Try again.")
+		api.Fail(c, err, "The posts didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, toAPIArchive(found))
@@ -289,7 +289,7 @@ func (h *Handlers) GetPublishedPost(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Fail(c, err, "Could not read the post.")
+		api.Fail(c, err, "The post didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, toAPIPublicPost(found))
@@ -303,10 +303,10 @@ func (h *Handlers) refusePostMedia(c *gin.Context, err error) {
 			"That picture is larger than the upload limit.", api.FilePart)
 	case errors.Is(err, storage.ErrInsufficientSpace):
 		refuseBlog(c, http.StatusServiceUnavailable, BlogErrorCodeServerError,
-			"Uploads are temporarily unavailable because storage is low.")
+			"Uploads are paused because storage is almost full. Try again later.")
 	default:
 		refuseField(c, http.StatusBadRequest, BlogErrorCodeInvalid,
-			"That picture could not be read. Use a PNG, JPEG, WebP or GIF.", api.FilePart)
+			"That picture can't be opened. Use a PNG, JPEG, WebP or GIF.", api.FilePart)
 	}
 }
 
@@ -358,7 +358,7 @@ func (h *Handlers) postError(c *gin.Context, err error) {
 			"This post has not been deleted.")
 	case errors.Is(err, ErrRecoveryExpired):
 		refuseBlog(c, http.StatusBadRequest, BlogErrorCodeInvalid,
-			"The recovery deadline has passed. This post cannot be restored.")
+			"It's too late to restore this post.")
 	case errors.Is(err, ErrSchedulePublishing):
 		c.AbortWithStatusJSON(http.StatusConflict, PostConflict{
 			Error: "This revision is being published and can no longer be changed.",

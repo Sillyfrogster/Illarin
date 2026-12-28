@@ -80,7 +80,7 @@ export async function cutOut(
   canvas.width = Math.round(frame.width * naturalWidth);
   canvas.height = Math.round(frame.height * naturalHeight);
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("The picture could not be cropped.");
+  if (!context) throw new Error("The picture wasn't cropped.");
   context.drawImage(
     image,
     frame.x * naturalWidth,
@@ -96,7 +96,7 @@ export async function cutOut(
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, type, 0.92),
   );
-  if (!blob) throw new Error("The picture could not be cropped.");
+  if (!blob) throw new Error("The picture wasn't cropped.");
   const stem = file.name.replace(/\.[^.]+$/, "") || "picture";
   return new File([blob], `${stem}.${type.slice(6).replace("jpeg", "jpg")}`, {
     type,

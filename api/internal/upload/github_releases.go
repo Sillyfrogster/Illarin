@@ -171,7 +171,7 @@ func (s *GitHubReleases) Verify(ctx context.Context, ownerID, workID uuid.UUID) 
 	}
 	found, err := s.github.proof(ctx, repository)
 	if err != nil {
-		return releaseSourceError("Illarin could not read .illarin-proof. Check that the file is public and try again.")
+		return releaseSourceError(".illarin-proof can't be opened. Check that the file is public and try again.")
 	}
 	if found != proof {
 		return releaseSourceError(".illarin-proof does not contain the code shown here.")
@@ -227,12 +227,12 @@ func (s *GitHubReleases) Retry(ctx context.Context, ownerID, workID uuid.UUID, r
 		return err
 	}
 	if status != "failed" {
-		return releaseSourceError("This release is not waiting for a retry.")
+		return releaseSourceError("This release isn't waiting to be tried again.")
 	}
 	if attachment != nil && assetID == nil {
 		releases, err := s.github.releases(ctx, repository)
 		if err != nil {
-			return releaseSourceError("Illarin could not check the attachment on GitHub. Try again.")
+			return releaseSourceError("GitHub didn't show the release's files. Try again.")
 		}
 		for _, release := range releases {
 			if id, found := release.asset(*attachment); release.ID == releaseID && found {
@@ -552,15 +552,15 @@ func refuseReleaseSource(c *gin.Context, err error, fallback string) {
 		return
 	}
 	if errors.Is(err, work.ErrNotFound) || errors.Is(err, pgx.ErrNoRows) {
-		api.Refuse(c, 404, "This extension or release is not available.")
+		api.Refuse(c, 404, "That extension or release isn't here.")
 		return
 	}
 	if errors.Is(err, work.ErrWorkFrozen) {
-		api.Refuse(c, 409, "This extension is unavailable while it is taken down.")
+		api.Refuse(c, 409, "This extension was taken down.")
 		return
 	}
 	if errors.Is(err, errWrongType) {
-		api.Refuse(c, 422, "Only extensions can import GitHub releases.")
+		api.Refuse(c, 422, "Only extensions can use GitHub releases.")
 		return
 	}
 	var databaseError *pgconn.PgError
@@ -578,7 +578,7 @@ func (s *GitHubReleases) getSource(c *gin.Context) {
 	}
 	source, err := s.source(c.Request.Context(), owner, id)
 	if err != nil {
-		api.Refuse(c, 500, "Illarin could not load GitHub releases. Try again.")
+		api.Refuse(c, 500, "The GitHub releases didn't load. Try again.")
 		return
 	}
 	c.JSON(200, source)
@@ -599,7 +599,7 @@ func (s *GitHubReleases) configureSource(c *gin.Context) {
 		return
 	}
 	if err := s.Configure(c.Request.Context(), owner, id, body.Repository, body.Attachment, body.IncludePrereleases); err != nil {
-		refuseReleaseSource(c, err, "Illarin could not connect this repository. Try again.")
+		refuseReleaseSource(c, err, "The repository wasn't connected. Try again.")
 		return
 	}
 	s.getSource(c)
@@ -611,7 +611,7 @@ func (s *GitHubReleases) verifySource(c *gin.Context) {
 		return
 	}
 	if err := s.Verify(c.Request.Context(), owner, id); err != nil {
-		refuseReleaseSource(c, err, "Illarin could not verify this repository. Try again.")
+		refuseReleaseSource(c, err, "The repository wasn't verified. Try again.")
 		return
 	}
 	s.getSource(c)
@@ -635,7 +635,7 @@ func (s *GitHubReleases) checkSource(c *gin.Context) {
 		return
 	}
 	if err := s.CheckSoon(c.Request.Context(), owner, id); err != nil {
-		api.Refuse(c, 500, "Illarin could not check GitHub. Try again.")
+		api.Refuse(c, 500, "GitHub didn't answer. Try again.")
 		return
 	}
 	s.getSource(c)
@@ -652,7 +652,7 @@ func (s *GitHubReleases) retryRelease(c *gin.Context) {
 		return
 	}
 	if err := s.Retry(c.Request.Context(), owner, id, releaseID); err != nil {
-		refuseReleaseSource(c, err, "Illarin could not retry this release. Try again.")
+		refuseReleaseSource(c, err, "The release didn't start again. Try again.")
 		return
 	}
 	s.getSource(c)

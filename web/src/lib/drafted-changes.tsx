@@ -50,7 +50,7 @@ export function DraftedChangesProvider({
 export function useDraftedChanges() {
   const candidate = useContext(DraftedChangesContext);
   if (!candidate)
-    throw new Error("The drafted changes are unavailable. Reload the page.");
+    throw new Error("Your unpublished changes didn't load. Reload the page.");
   return candidate;
 }
 

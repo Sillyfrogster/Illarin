@@ -103,7 +103,7 @@ func (h *Handlers) GetReport(c *gin.Context) {
 	}
 	report, err := h.staff.Report(c.Request.Context(), time.Now(), days)
 	if err != nil {
-		api.Fail(c, err, "Could not read the report.")
+		api.Fail(c, err, "The report didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, report)
@@ -163,7 +163,7 @@ func restrictedProfileError(c *gin.Context, err error) {
 	case errors.Is(err, ErrNotRestricted):
 		api.Refuse(c, http.StatusNotFound, "That profile is not restricted.")
 	default:
-		api.Fail(c, err, "Could not change whether the profile is restricted.")
+		api.Fail(c, err, "That didn't change whether the profile is restricted. Try again.")
 	}
 }
 

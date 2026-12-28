@@ -121,7 +121,7 @@ func (h *Handlers) workingVersion(c *gin.Context) (int, bool) {
 	var request PostVersionRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
 		refuseField(c, http.StatusBadRequest, BlogErrorCodeInvalid,
-			"Include the current drafted changes version.", "version")
+			"Include the current version of the unpublished changes.", "version")
 		return 0, false
 	}
 	return request.Version, true

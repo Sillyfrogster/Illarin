@@ -73,7 +73,7 @@ export function SetupMenu() {
                 void navigator.clipboard
                   .writeText(address)
                   .then(() => toast.success("Link copied"))
-                  .catch(() => toast.error(`Could not copy. ${address}`));
+                  .catch(() => toast.error(`That wasn't copied. ${address}`));
               }}
             >
               <Link2 aria-hidden="true" /> Copy link

@@ -144,7 +144,7 @@ func (h *Handlers) GetRecord(c *gin.Context) {
 		page.Actors, err = h.staff.recordActors(c.Request.Context(), reader)
 	}
 	if err != nil {
-		api.Fail(c, err, "Could not read the staff record.")
+		api.Fail(c, err, "The staff record didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, page)

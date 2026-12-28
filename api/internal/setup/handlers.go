@@ -233,6 +233,6 @@ func refuse(c *gin.Context, err error) {
 	case errors.Is(err, ErrTooFew):
 		api.Refuse(c, http.StatusUnprocessableEntity, "A setup needs a name and at least two public works.")
 	default:
-		api.Fail(c, err, "Illarin could not do that. Try again.")
+		api.Fail(c, err, "That didn't work. Try again.")
 	}
 }

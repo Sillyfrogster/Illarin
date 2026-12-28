@@ -77,7 +77,7 @@ function Review() {
                 ? "Nothing in this file is new"
                 : "What this file changes"
               : failed || file.trouble
-                ? "This file could not be used"
+                ? "This file can't be used"
                 : "Reading your file"}
           </DialogTitle>
           {file.name || preview ? (

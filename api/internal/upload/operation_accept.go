@@ -103,11 +103,11 @@ func (s *Service) GetUpload(ctx context.Context, ownerID, id uuid.UUID) (Operati
 func (s *Service) uploadFailureMessage(reason string) string {
 	switch reason {
 	case "malformed_input":
-		return "The file is malformed and could not be read."
+		return "This file is damaged or isn't what its name says."
 	case "unsupported_format":
 		return "Illarin found no character, lorebook, preset, theme, pack or extension in this file."
 	case "unsupported_version":
-		return "The file uses a version Illarin cannot read safely."
+		return "This file is from a newer version than Illarin can open."
 	case "safety_violation":
 		return "The file breaks an archive safety rule."
 	case "limit_exceeded":
@@ -115,6 +115,6 @@ func (s *Service) uploadFailureMessage(reason string) string {
 	case "wrong_type":
 		return "This file is a different type from the work it would update."
 	default:
-		return "Illarin could not finish this upload. Please try again."
+		return "This file wasn't uploaded. Try again."
 	}
 }

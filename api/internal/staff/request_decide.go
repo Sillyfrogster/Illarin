@@ -379,7 +379,7 @@ func (h *Handlers) GetRequests(c *gin.Context) {
 	}
 	found, err := h.staff.Requests(c.Request.Context(), reader)
 	if err != nil {
-		api.Fail(c, err, "Could not read the takedown requests.")
+		api.Fail(c, err, "The takedown requests didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, StaffRequests{Requests: found})

@@ -313,7 +313,7 @@ func (s *Service) ProcessNextUpload(ctx context.Context) (bool, error) {
 		}
 		var conflict *work.VersionConflict
 		if errors.As(err, &conflict) || errors.Is(err, work.ErrVersionRequired) {
-			return true, s.failUpload(ctx, job, "drafted_changes_conflict", "The drafted changes changed. Review it before accepting the upload again.")
+			return true, s.failUpload(ctx, job, "drafted_changes_conflict", "This work changed while the file was being read. Look at the changes again before you accept it.")
 		}
 		if errors.Is(err, work.ErrWorkFrozen) || errors.Is(err, work.ErrNotFound) {
 			return true, s.failUpload(ctx, job, "work_unavailable", "This work is no longer available for changes.")

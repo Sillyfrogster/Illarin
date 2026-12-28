@@ -122,7 +122,7 @@ export function BrowseSurface({
     save(async () => {
       await saveAppPreference(app, Boolean(account));
       await queryClient.invalidateQueries({ queryKey: workKeys.all });
-    }, "Your app could not be saved. Try again.");
+    }, "Your app wasn't saved. Try again.");
 
   const asksAge = (choice: NsfwPreference) =>
     age !== "yes" &&
@@ -141,7 +141,7 @@ export function BrowseSurface({
         writeSessionPreference(next);
         setPreferenceOverride(next);
       }
-    }, "Your adult content setting could not be saved. Try again.");
+    }, "Your adult content setting wasn't saved. Try again.");
 
   return (
     <Shell
@@ -198,7 +198,7 @@ export function BrowseSurface({
               </Button>
             }
             body="Check your connection, then try again."
-            title="Browse could not load"
+            title="Browse didn’t load"
           />
         ) : null}
 
@@ -239,7 +239,7 @@ export function BrowseSurface({
           <div className="mt-14 flex flex-col items-center gap-3">
             {query.isFetchNextPageError ? (
               <p className="text-meta text-stop" role="alert">
-                More works could not load. Try again.
+                More works didn’t load. Try again.
               </p>
             ) : null}
             <Button

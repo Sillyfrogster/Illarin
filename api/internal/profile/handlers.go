@@ -30,7 +30,7 @@ func (h *Handlers) GetProfile(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Fail(c, err, "Could not read the profile.")
+		api.Fail(c, err, "The profile didn't load. Try again.")
 		return
 	}
 	h.showProfile(c, found)
@@ -155,15 +155,15 @@ func (h *Handlers) setCreatorFollow(
 		return
 	}
 	if err != nil {
-		api.Fail(c, err, "Could not read the profile.")
+		api.Fail(c, err, "The profile didn't load. Try again.")
 		return
 	}
 	follow, err := change(c.Request.Context(), current.ID, found.ID)
 	switch {
 	case errors.Is(err, notify.ErrOwnProfile):
-		api.Refuse(c, http.StatusForbidden, "You cannot follow yourself.")
+		api.Refuse(c, http.StatusForbidden, "You can't follow yourself.")
 	case err != nil:
-		api.Fail(c, err, "Could not change whether you follow this creator. Try again.")
+		api.Fail(c, err, "That didn't change whether you follow this creator. Try again.")
 	default:
 		c.JSON(http.StatusOK, CreatorFollow{Followers: follow.Followers, Following: follow.Following != nil && *follow.Following})
 	}
@@ -177,7 +177,7 @@ func refuseProfile(c *gin.Context, err error) {
 	case errors.Is(err, account.ErrProfileRestricted):
 		api.Refuse(c, http.StatusForbidden, restrictedOwnerMessage)
 	default:
-		api.Fail(c, err, "Could not save the profile.")
+		api.Fail(c, err, "Your profile wasn't saved. Try again.")
 	}
 }
 
@@ -185,13 +185,13 @@ func refuseImage(c *gin.Context, err error) {
 	var tooLarge *http.MaxBytesError
 	switch {
 	case errors.As(err, &tooLarge):
-		api.Refuse(c, http.StatusRequestEntityTooLarge, "That image is larger than the upload limit.")
+		api.Refuse(c, http.StatusRequestEntityTooLarge, "That picture is too large to upload.")
 	case errors.Is(err, mediaproc.ErrTooHeavyToMove):
 		api.Refuse(c, http.StatusRequestEntityTooLarge, mediaproc.TooHeavyToMove)
 	case errors.Is(err, storage.ErrInsufficientSpace):
-		api.Refuse(c, http.StatusServiceUnavailable, "Uploads are temporarily unavailable because storage is low.")
+		api.Refuse(c, http.StatusServiceUnavailable, "Uploads are paused because storage is almost full. Try again later.")
 	default:
-		api.Refuse(c, http.StatusBadRequest, "That image could not be read. Use a PNG, JPEG, WebP or GIF.")
+		api.Refuse(c, http.StatusBadRequest, "That picture can't be opened. Use a PNG, JPEG, WebP or GIF.")
 	}
 }
 
@@ -210,14 +210,14 @@ func (h *Handlers) showProfile(c *gin.Context, found account.PublicProfile) {
 	shown.IsOwner = viewer != nil && *viewer == found.ID
 	follow, err := h.notifications.CreatorFollowOf(ctx, viewer, found.ID)
 	if err != nil {
-		api.Fail(c, err, "Could not read the profile.")
+		api.Fail(c, err, "The profile didn't load. Try again.")
 		return
 	}
 	shown.Followers, shown.Following = follow.Followers, follow.Following
 	if !found.Restricted && len(found.FeaturedWorkIDs) > 0 {
 		featured, err := h.pages.Featured(ctx, found.ID, preference)
 		if err != nil {
-			api.Fail(c, err, "Could not read the profile.")
+			api.Fail(c, err, "The profile didn't load. Try again.")
 			return
 		}
 		shown.Featured = page.ToAPIBrowseWorks(featured)
@@ -225,7 +225,7 @@ func (h *Handlers) showProfile(c *gin.Context, found account.PublicProfile) {
 	if !found.Restricted {
 		recommended, count, err := h.pages.Recommendations(ctx, found.ID, preference)
 		if err != nil {
-			api.Fail(c, err, "Could not read the profile.")
+			api.Fail(c, err, "The profile didn't load. Try again.")
 			return
 		}
 		shown.Recommendations = page.ToAPIBrowseWorks(recommended)
@@ -240,7 +240,7 @@ func (h *Handlers) showProfile(c *gin.Context, found account.PublicProfile) {
 	}
 	recent, err := h.versions.RecentByCreator(ctx, found.ID, preference, recentVersionsRead)
 	if err != nil {
-		api.Fail(c, err, "Could not read the profile.")
+		api.Fail(c, err, "The profile didn't load. Try again.")
 		return
 	}
 	for _, one := range recent {

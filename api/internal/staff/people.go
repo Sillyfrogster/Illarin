@@ -221,7 +221,7 @@ func (h *Handlers) GetPeople(c *gin.Context) {
 		Skip: skip, Admin: reader.Role == api.RoleAdmin,
 	})
 	if err != nil {
-		api.Fail(c, err, "Could not list people.")
+		api.Fail(c, err, "The accounts didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, found)
@@ -238,7 +238,7 @@ func (h *Handlers) GetPerson(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Fail(c, err, "Could not read that account.")
+		api.Fail(c, err, "That account didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, found)
@@ -265,7 +265,7 @@ func (h *Handlers) TurnOffTwoStep(c *gin.Context) {
 	case errors.Is(err, account.ErrTwoStepOff):
 		api.Refuse(c, http.StatusConflict, "Two-step sign-in is already off for them.")
 	case err != nil:
-		api.Fail(c, err, "Could not turn off two-step sign-in.")
+		api.Fail(c, err, "Two-step sign-in is still on. Try again.")
 	default:
 		h.accounts.TellStaffTurnedOffTwoStep(c.Request.Context(), subject)
 		c.Status(http.StatusNoContent)

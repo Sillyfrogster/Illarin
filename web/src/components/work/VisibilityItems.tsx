@@ -64,7 +64,7 @@ export function VisibilityItems({
       router.refresh();
     } catch {
       setVisibility(before);
-      setMessage("Illarin could not change the visibility. Try again.");
+      setMessage("Who can see this didn't change. Try again.");
     } finally {
       setPending(false);
     }

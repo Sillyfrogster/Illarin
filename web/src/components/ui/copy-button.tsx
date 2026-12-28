@@ -46,7 +46,7 @@ export function CopyButton({
       }}
     >
       <span className="sr-only">
-        {failed ? `${label} could not be copied` : copied ? "Copied" : label}
+        {failed ? `${label} wasn't copied` : copied ? "Copied" : label}
       </span>
       <Icon aria-hidden="true" className={cn(copied && "text-accent")} />
       {children ? (

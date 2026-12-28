@@ -140,7 +140,7 @@ func addPlace(ctx context.Context, tx pgx.Tx, number int, place foundPlace) erro
 func (h *Handlers) FindPlace(c *gin.Context) {
 	found, err := h.staff.findPlace(c.Request.Context(), h.staff.pool, c.Query("link"))
 	if err != nil {
-		api.Fail(c, err, "Could not look that link up.")
+		api.Fail(c, err, "That link didn't load. Try again.")
 		return
 	}
 	if found == nil {

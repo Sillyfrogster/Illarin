@@ -91,7 +91,7 @@ export function Numbers() {
       </div>
       {isError ? (
         <p className="text-ui text-mute" role="alert">
-          Illarin could not load your numbers. Reload the page to try again.
+          Your numbers didn’t load. Reload the page to try again.
         </p>
       ) : drawn ? (
         <div className="numbers" key={`${range}-${work}`}>

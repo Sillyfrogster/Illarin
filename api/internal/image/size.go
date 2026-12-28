@@ -54,11 +54,11 @@ func (h *Handlers) GetImageSize(c *gin.Context) {
 		return
 	}
 	if errors.Is(err, storage.ErrInsufficientSpace) {
-		api.Refuse(c, http.StatusServiceUnavailable, "The image is temporarily unavailable.")
+		api.Refuse(c, http.StatusServiceUnavailable, "The picture isn't ready. Try again.")
 		return
 	}
 	if err != nil {
-		api.Fail(c, err, "could not read the image")
+		api.Fail(c, err, "The picture didn't load. Try again.")
 		return
 	}
 	cache := "public, max-age=31536000, immutable"
@@ -103,10 +103,10 @@ func (h *Handlers) sharedImageSize(
 			errors.Is(err, photo.ErrNotFound):
 			continue
 		case errors.Is(err, storage.ErrInsufficientSpace):
-			api.Refuse(c, http.StatusServiceUnavailable, "The image is temporarily unavailable.")
+			api.Refuse(c, http.StatusServiceUnavailable, "The picture isn't ready. Try again.")
 			return
 		case err != nil:
-			api.Fail(c, err, "could not read the image")
+			api.Fail(c, err, "The picture didn't load. Try again.")
 			return
 		}
 		cache := "public, max-age=31536000, immutable"

@@ -52,12 +52,12 @@ func (h *Handlers) ListWorks(c *gin.Context) {
 			return
 		}
 		if err != nil {
-			api.Fail(c, err, "Could not read the profile.")
+			api.Fail(c, err, "The profile didn't load. Try again.")
 			return
 		}
 		current, err := api.Current(c)
 		if err != nil {
-			api.Fail(c, err, "Could not read the signed-in account.")
+			api.Fail(c, err, "Your account didn't load. Try again.")
 			return
 		}
 		f.Profile = &ProfileListingScope{CreatorID: creator.ID}
@@ -111,7 +111,7 @@ func (h *Handlers) ListWorks(c *gin.Context) {
 	}
 	found, err := h.works.Browse(c.Request.Context(), f, preference)
 	if err != nil {
-		api.Fail(c, err, "could not list works")
+		api.Fail(c, err, "The works didn't load. Try again.")
 		return
 	}
 
@@ -183,7 +183,7 @@ func (h *Handlers) Suggest(c *gin.Context) {
 	}
 	found, err := h.works.Suggest(c.Request.Context(), typed, preference)
 	if err != nil {
-		api.Fail(c, err, "could not search")
+		api.Fail(c, err, "The search didn't work. Try again.")
 		return
 	}
 	creators := make([]SuggestedCreator, 0, len(found.Creators))

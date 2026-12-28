@@ -130,7 +130,7 @@ func (s *Service) WriteAccountCopy(ctx context.Context, owner uuid.UUID, out io.
 		missing = append(missing, left...)
 	}
 	if len(missing) > 0 {
-		if err := put(archive, "not-included.txt", []byte("These could not be read:\n"+strings.Join(missing, "\n")+"\n")); err != nil {
+		if err := put(archive, "not-included.txt", []byte("These files are missing:\n"+strings.Join(missing, "\n")+"\n")); err != nil {
 			return err
 		}
 	}

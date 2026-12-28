@@ -50,12 +50,12 @@ func (h *Handlers) ListNotifications(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Fail(c, err, "Could not read your notifications.")
+		api.Fail(c, err, "Your notifications didn't load. Try again.")
 		return
 	}
 	sends, err := h.sendAppsFor(c, current.ID, page.Entries)
 	if err != nil {
-		api.Fail(c, err, "Could not read your notifications.")
+		api.Fail(c, err, "Your notifications didn't load. Try again.")
 		return
 	}
 	listed := NotificationList{Items: make([]Notification, 0, len(page.Entries))}
@@ -71,7 +71,7 @@ func (h *Handlers) ListNotifications(c *gin.Context) {
 func (h *Handlers) preference(c *gin.Context) (work.NSFWPreference, bool) {
 	preference, err := h.notifications.accounts.NSFWPreference(c.Request.Context(), api.SessionToken(c))
 	if err != nil {
-		api.Fail(c, err, "Could not read your notifications.")
+		api.Fail(c, err, "Your notifications didn't load. Try again.")
 	}
 	return work.NSFWPreference(preference), err == nil
 }
@@ -87,7 +87,7 @@ func (h *Handlers) CountUnreadNotifications(c *gin.Context) {
 	}
 	count, err := h.notifications.Unread(c.Request.Context(), current.ID, preference)
 	if err != nil {
-		api.Fail(c, err, "Could not count your notifications.")
+		api.Fail(c, err, "Your notifications didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, UnreadNotifications{Count: count})
@@ -99,7 +99,7 @@ func (h *Handlers) MarkAllNotificationsRead(c *gin.Context) {
 		return
 	}
 	if err := h.notifications.MarkAllRead(c.Request.Context(), current.ID); err != nil {
-		api.Fail(c, err, "Could not mark your notifications read.")
+		api.Fail(c, err, "Your notifications weren't marked as read. Try again.")
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -117,7 +117,7 @@ func (h *Handlers) RemoveNotification(c *gin.Context) {
 	found, err := h.notifications.Remove(c.Request.Context(), current.ID, id)
 	switch {
 	case err != nil:
-		api.Fail(c, err, "Could not remove the notification.")
+		api.Fail(c, err, "The notification wasn't removed. Try again.")
 	case !found:
 		api.Refuse(c, http.StatusNotFound, "no such notification")
 	default:
@@ -131,7 +131,7 @@ func (h *Handlers) ClearNotifications(c *gin.Context) {
 		return
 	}
 	if err := h.notifications.Clear(c.Request.Context(), current.ID); err != nil {
-		api.Fail(c, err, "Could not clear your notifications.")
+		api.Fail(c, err, "Your notifications weren't cleared. Try again.")
 		return
 	}
 	c.Status(http.StatusNoContent)

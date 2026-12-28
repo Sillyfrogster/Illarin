@@ -147,7 +147,7 @@ function Deleted() {
       await query.invalidateQueries({ queryKey: workKeys.all });
       router.refresh();
     } catch {
-      setTrouble(`${one.name} could not be restored. Try again.`);
+      setTrouble(`${one.name} wasn't restored. Try again.`);
     } finally {
       setPending(undefined);
     }

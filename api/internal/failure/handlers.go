@@ -86,7 +86,7 @@ func (h *Handlers) list(c *gin.Context) {
 	find := strings.TrimPrefix(strings.TrimSpace(c.Query("find")), "Error ")
 	found, err := h.failures.List(c.Request.Context(), c.Query("show") == "fixed", strings.TrimSuffix(find, "."))
 	if err != nil {
-		api.Fail(c, err, "Could not list the errors.")
+		api.Fail(c, err, "The errors didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, found)
@@ -107,7 +107,7 @@ func (h *Handlers) fix(c *gin.Context) {
 	case errors.Is(err, ErrNotFound):
 		api.Refuse(c, http.StatusNotFound, "That error is gone.")
 	default:
-		api.Fail(c, err, "Could not mark that as fixed.")
+		api.Fail(c, err, "That wasn't marked as fixed. Try again.")
 	}
 }
 
@@ -129,7 +129,7 @@ func (h *Handlers) pageFailed(c *gin.Context) {
 		code = sent.Digest
 	}
 	kept := h.failures.keep(c.Request.Context(), failure{
-		what: "A page could not load.", place: "Site page", page: pagePath(sent.Page), why: clean(sent.Why), onSite: true,
+		what: "A page didn't load.", place: "Site page", page: pagePath(sent.Page), why: clean(sent.Why), onSite: true,
 	}, code)
 	c.JSON(http.StatusOK, PageFailureCode{Code: kept})
 }

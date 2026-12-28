@@ -36,7 +36,7 @@ func (h *Handlers) CollectSends(c *gin.Context) {
 		return
 	}
 	if collected.Trouble != nil {
-		api.Noted(c, collected.Trouble, "A work could not be prepared for an app.")
+		api.Noted(c, collected.Trouble, "A work wasn't ready for an app.")
 	}
 	if len(collected.Work) == 0 && len(collected.Takedowns) == 0 {
 		c.Status(http.StatusNoContent)
@@ -185,7 +185,7 @@ func (h *Handlers) DownloadSendFile(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Fail(c, err, "could not read the file")
+		api.Fail(c, err, "The file didn't load. Try again.")
 		return
 	}
 	h.files.ServeSendFile(c, file)
@@ -223,7 +223,7 @@ func (h *Handlers) sendError(c *gin.Context, err error) {
 	case errors.Is(err, ErrAcknowledgement):
 		api.Refuse(c, http.StatusBadRequest, "Report at most 32 deliveries in one request.")
 	default:
-		api.Fail(c, err, "Could not complete the request.")
+		api.Fail(c, err, "That didn't work. Try again.")
 	}
 }
 

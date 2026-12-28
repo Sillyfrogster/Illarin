@@ -302,7 +302,7 @@ func (h *Handlers) GetCases(c *gin.Context) {
 	}
 	found, err := h.staff.Cases(c.Request.Context(), reader, c.Query("show"), c.Query("find"), skip)
 	if err != nil {
-		api.Fail(c, err, "Could not read the reports.")
+		api.Fail(c, err, "The reports didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, found)
@@ -323,7 +323,7 @@ func (h *Handlers) GetCase(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Fail(c, err, "Could not read the report.")
+		api.Fail(c, err, "The report didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, found)

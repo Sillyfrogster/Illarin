@@ -97,9 +97,7 @@ function CropBody({
       onDone(await cutOut(image.current, frame, file));
     } catch (error) {
       setTrouble(
-        error instanceof Error
-          ? error.message
-          : "The picture could not be cropped.",
+        error instanceof Error ? error.message : "The picture wasn't cropped.",
       );
       setBusy(false);
     }

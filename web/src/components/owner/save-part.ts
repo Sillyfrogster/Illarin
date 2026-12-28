@@ -17,27 +17,6 @@ export function partIn(work: WorkDetail, part: string): PartContent | null {
   return work.parts[part]?.content ?? null;
 }
 
-const NAMES: Record<string, string> = {
-  advanced_settings: "More settings",
-  completion_settings: "Replies",
-  creator_notes: "Notes",
-  description: "Description",
-  example_dialogue: "Example dialogue",
-  expressions: "Expressions",
-  gallery: "Pictures",
-  greetings: "Greetings",
-  group_greetings: "Group greetings",
-  personality: "Personality",
-  prompt_variables: "Options",
-  post_history_instructions: "Post-history instructions",
-  prompt_fragments: "Prompts",
-  prompt_nudges: "Lines the app adds",
-  sampler_settings: "Settings",
-  scenario: "Scenario",
-  system_prompt: "System prompt",
-  theme_controls: "Details",
-};
-
 export type EditPart = { id: string; name: string; content: PartContent };
 
 export function partsIn(work: WorkDetail, { parts }: Tool): EditPart[] {
@@ -53,7 +32,7 @@ export function partsIn(work: WorkDetail, { parts }: Tool): EditPart[] {
       ? !held.fromFile && held.content
       : part === NOTES && EMPTY_NOTES;
     return content
-      ? [{ id: part, name: NAMES[part] || held.label, content }]
+      ? [{ id: part, name: part === NOTES ? "Notes" : held.label, content }]
       : [];
   });
 }

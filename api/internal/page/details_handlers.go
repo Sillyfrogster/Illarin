@@ -55,7 +55,7 @@ func (h *Handlers) SetWorkDetails(c *gin.Context) {
 	case errors.Is(err, ErrNameTooLong):
 		api.Refuse(c, http.StatusBadRequest, "The name is too long.")
 	case errors.Is(err, ErrBlurbTooLong):
-		api.RefuseField(c, http.StatusBadRequest, "blurb", "The blurb must be 400 characters or fewer.")
+		api.RefuseField(c, http.StatusBadRequest, "blurb", "The short description can be up to 400 characters.")
 	case errors.Is(err, ErrInvalidLook):
 		api.RefuseField(c, http.StatusBadRequest, "look", "This page has more on it than Illarin can save.")
 	case errors.Is(err, format.ErrInvalidTags):
@@ -63,7 +63,7 @@ func (h *Handlers) SetWorkDetails(c *gin.Context) {
 	case errors.Is(err, ErrRatingUnanswerable):
 		api.Refuse(c, http.StatusBadRequest, "A published work needs an adult content answer.")
 	case err != nil:
-		api.Fail(c, err, "Could not save the details.")
+		api.Fail(c, err, "The details weren't saved. Try again.")
 	default:
 		c.Status(http.StatusNoContent)
 	}

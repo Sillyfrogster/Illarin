@@ -37,7 +37,7 @@ export function useOlderDownload(workId: string, number: number | null): Older {
               state: "refused",
               refusal:
                 ("refusal" in answer && answer.refusal) ||
-                "This version cannot be written in any format Illarin offers.",
+                "This version can't be downloaded.",
             },
       );
     });

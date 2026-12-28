@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useAuth } from "@/lib/auth";
 
 export const SIGN_OUT_FAILURE =
-  "Could not sign out. Check your connection and try again.";
+  "You're still signed in. Check your connection and try again.";
 
 // signing out loads the home page afresh, so nothing of the account stays on screen
 export function useSignOut() {

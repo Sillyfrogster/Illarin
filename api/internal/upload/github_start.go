@@ -44,14 +44,14 @@ func (s *GitHubReleases) Start(ctx context.Context, ownerID uuid.UUID, repositor
 	parsed, _ := githubRepository(repository)
 	found, err := s.github.proof(ctx, parsed)
 	if err != nil {
-		return Started{}, releaseSourceError("Illarin could not read .illarin-proof. Check that the file is public and try again.")
+		return Started{}, releaseSourceError(".illarin-proof can't be opened. Check that the file is public and try again.")
 	}
 	if !hmac.Equal([]byte(found), []byte(proof)) {
 		return Started{}, releaseSourceError(".illarin-proof does not contain the code shown here.")
 	}
 	releases, err := s.github.releases(ctx, parsed)
 	if err != nil {
-		return Started{}, releaseSourceError("Illarin could not read the repository's releases on GitHub. Try again.")
+		return Started{}, releaseSourceError("GitHub didn't show the repository's releases. Try again.")
 	}
 	var latest *githubRelease
 	for i, release := range releases {
@@ -75,7 +75,7 @@ func (s *GitHubReleases) Start(ctx context.Context, ownerID uuid.UUID, repositor
 	}
 	archive, filename, err := s.github.archive(ctx, parsed, latest.Tag, assetID)
 	if err != nil {
-		return Started{}, releaseSourceError("Illarin could not download release " + latest.Tag + " from GitHub. Try again.")
+		return Started{}, releaseSourceError("GitHub didn't send release " + latest.Tag + ". Try again.")
 	}
 	if attachment != nil {
 		filename = *attachment
@@ -117,7 +117,7 @@ func (s *GitHubReleases) Start(ctx context.Context, ownerID uuid.UUID, repositor
 func startRefusal(err error) error {
 	switch {
 	case errors.Is(err, errWrongType), errors.Is(err, format.ErrUnsupportedFormat):
-		return releaseSourceError("This release's archive is not an extension Illarin can read.")
+		return releaseSourceError("This release's file isn't an extension.")
 	case errors.Is(err, work.ErrStorageCap):
 		return releaseSourceError("This release would take your account past its storage cap.")
 	}
@@ -141,7 +141,7 @@ func (s *GitHubReleases) startProof(c *gin.Context) {
 	}
 	proof, err := s.StartProof(owner.ID, body.Repository)
 	if err != nil {
-		refuseReleaseSource(c, err, "Illarin could not make a proof code. Try again.")
+		refuseReleaseSource(c, err, "The proof code wasn't made. Try again.")
 		return
 	}
 	c.JSON(200, gin.H{"proof": proof})
@@ -163,7 +163,7 @@ func (s *GitHubReleases) start(c *gin.Context) {
 	}
 	started, err := s.Start(c.Request.Context(), owner.ID, body.Repository, body.Attachment, body.IncludePrereleases)
 	if err != nil {
-		refuseReleaseSource(c, err, "Illarin could not start the extension. Try again.")
+		refuseReleaseSource(c, err, "The extension wasn't added. Try again.")
 		return
 	}
 	c.Header("Location", "/v1/works/"+started.ID.String())

@@ -30,11 +30,11 @@ func (h *Handlers) SetWorkVisibility(c *gin.Context) {
 	case errors.Is(err, work.ErrNotFound):
 		api.Refuse(c, http.StatusNotFound, "no such work")
 	case errors.Is(err, work.ErrWorkFrozen):
-		api.Refuse(c, http.StatusConflict, "A taken-down work cannot be changed.")
+		api.Refuse(c, http.StatusConflict, "This work was taken down, so it can't be changed.")
 	case errors.Is(err, work.ErrWorkIsDraft):
 		api.Refuse(c, http.StatusConflict, "Visibility applies once the work is published.")
 	case err != nil:
-		api.Fail(c, err, "Could not save the visibility. Try again.")
+		api.Fail(c, err, "Who can see this didn't change. Try again.")
 	default:
 		c.Status(http.StatusNoContent)
 	}
@@ -56,7 +56,7 @@ func (h *Handlers) PublishWork(c *gin.Context) {
 	var request PublishWorkRequest
 	if c.Request.ContentLength != 0 {
 		if err := api.DecodeOneJSON(c.Request.Body, &request); err != nil {
-			api.Refuse(c, http.StatusBadRequest, "The publish request could not be read.")
+			api.Refuse(c, http.StatusBadRequest, "Send what to publish as JSON.")
 			return
 		}
 	}
@@ -93,7 +93,7 @@ func (h *Handlers) PublishWork(c *gin.Context) {
 		api.Refuse(c, http.StatusNotFound, "No such draft.")
 		return
 	case err != nil:
-		api.Fail(c, err, "Could not publish the work.")
+		api.Fail(c, err, "The work wasn't published. Try again.")
 		return
 	}
 
@@ -103,12 +103,12 @@ func (h *Handlers) PublishWork(c *gin.Context) {
 	}
 	found, err := h.works.Detail(c.Request.Context(), id, &owner.ID, preference)
 	if err != nil {
-		api.Fail(c, err, "Could not read the published work.")
+		api.Fail(c, err, "The work is published, but it didn't load. Reload the page.")
 		return
 	}
 	page, err := ToPage(found, preference)
 	if err != nil {
-		api.Fail(c, err, "Could not read the published work.")
+		api.Fail(c, err, "The work is published, but it didn't load. Reload the page.")
 		return
 	}
 	c.JSON(http.StatusOK, page)

@@ -187,7 +187,7 @@ func (h *Handlers) BeginDiscord(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Fail(c, err, "Could not begin Discord sign-in.")
+		api.Fail(c, err, "Discord sign-in didn't start. Try again.")
 		return
 	}
 	setOAuthStateCookie(c, authorization.State, authorization.Expires)
@@ -267,7 +267,7 @@ func (h *Handlers) CompleteDiscord(c *gin.Context) {
 func (h *Handlers) SignOut(c *gin.Context) {
 	token := api.SessionToken(c)
 	if err := h.accounts.SignOut(c.Request.Context(), token); err != nil {
-		api.Fail(c, err, "Could not sign out.")
+		api.Fail(c, err, "You're still signed in. Try again.")
 		return
 	}
 	api.ClearSession(c)
@@ -277,7 +277,7 @@ func (h *Handlers) SignOut(c *gin.Context) {
 func (h *Handlers) GetSession(c *gin.Context) {
 	current, err := api.Current(c)
 	if err != nil {
-		api.Fail(c, err, "Could not read the signed-in account.")
+		api.Fail(c, err, "Your account didn't load. Try again.")
 		return
 	}
 	if current == nil {
@@ -286,12 +286,12 @@ func (h *Handlers) GetSession(c *gin.Context) {
 	}
 	writer, err := h.blog.IsWriter(c.Request.Context(), current.ID)
 	if err != nil {
-		api.Fail(c, err, "Could not read the signed-in account.")
+		api.Fail(c, err, "Your account didn't load. Try again.")
 		return
 	}
 	own, err := h.accounts.ReadOwnIdentity(c.Request.Context(), current.ID)
 	if err != nil {
-		api.Fail(c, err, "Could not read the signed-in account.")
+		api.Fail(c, err, "Your account didn't load. Try again.")
 		return
 	}
 	if expires, err := h.accounts.RenewSession(c.Request.Context(), api.SessionToken(c), device(c)); err == nil {
@@ -508,7 +508,7 @@ func (h *Handlers) SetNsfwPreference(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Fail(c, err, "Could not save the content preference.")
+		api.Fail(c, err, "Your adult content setting wasn't saved. Try again.")
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -517,7 +517,7 @@ func (h *Handlers) SetNsfwPreference(c *gin.Context) {
 func (h *Handlers) GetPreferences(c *gin.Context) {
 	current, err := api.Current(c)
 	if err != nil {
-		api.Fail(c, err, "Could not read the signed-in account.")
+		api.Fail(c, err, "Your account didn't load. Try again.")
 		return
 	}
 	if current == nil {
@@ -526,7 +526,7 @@ func (h *Handlers) GetPreferences(c *gin.Context) {
 	}
 	preferences, err := h.accounts.Preferences(c.Request.Context(), api.SessionToken(c))
 	if err != nil {
-		api.Fail(c, err, "Could not read your preferences.")
+		api.Fail(c, err, "Your preferences didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, ReaderPreferences{
@@ -549,7 +549,7 @@ func (h *Handlers) SetAppPreference(c *gin.Context) {
 	case errors.Is(err, ErrUnauthorized):
 		api.Refuse(c, http.StatusUnauthorized, "Sign in before saving an app preference.")
 	case err != nil:
-		api.Fail(c, err, "Could not save the app preference.")
+		api.Fail(c, err, "Your app wasn't saved. Try again.")
 	default:
 		c.Status(http.StatusNoContent)
 	}

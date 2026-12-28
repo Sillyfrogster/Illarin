@@ -133,7 +133,7 @@ func (h *Handlers) ListMedia(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Fail(c, err, "could not list the images")
+		api.Fail(c, err, "The pictures didn't load. Try again.")
 		return
 	}
 	items := make([]Media, 0, len(found))

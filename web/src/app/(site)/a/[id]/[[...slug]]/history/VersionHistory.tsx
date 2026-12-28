@@ -251,7 +251,7 @@ function HistoryVersions({
     return (
       <div className="grid justify-items-start gap-3 px-3 py-2">
         <p className="text-meta text-mute" role="alert">
-          Illarin could not load the versions of this {typeName}.
+          The versions of this {typeName} didn’t load.
         </p>
         <Button onClick={onRetry} size="compact">
           Try again

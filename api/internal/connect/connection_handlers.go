@@ -394,10 +394,10 @@ func (h *Handlers) connectedApp(c *gin.Context, needs Permission) (ConnectedApp,
 		refuseSuspendedApp(c)
 		return ConnectedApp{}, false
 	case errors.Is(err, ErrMissingPermission):
-		api.Refuse(c, http.StatusForbidden, "This connected app was not granted that permission.")
+		api.Refuse(c, http.StatusForbidden, "This linked app wasn't given that permission.")
 		return ConnectedApp{}, false
 	case err != nil:
-		api.Fail(c, err, "Could not read the connected app.")
+		api.Fail(c, err, "The linked app didn't load. Try again.")
 		return ConnectedApp{}, false
 	}
 	return found, true
@@ -429,7 +429,7 @@ func (h *Handlers) connectionError(c *gin.Context, err error) {
 		api.Refuse(c, http.StatusTooManyRequests, "Too many codes were entered. Try again later.")
 	case errors.As(err, &limited):
 		c.Header("Retry-After", strconv.Itoa(limited.Seconds()))
-		api.Refuse(c, http.StatusTooManyRequests, "Too many connection requests. Try again later.")
+		api.Refuse(c, http.StatusTooManyRequests, "Too many requests to link an app. Try again later.")
 	case errors.Is(err, ErrInvalidName):
 		api.Refuse(c, http.StatusBadRequest, "Give appName and name, each 64 characters or fewer.")
 	case errors.Is(err, ErrInvalidCapabilities):
@@ -449,13 +449,13 @@ func (h *Handlers) connectionError(c *gin.Context, err error) {
 	case errors.Is(err, ErrAccountSuspended):
 		refuseSuspendedApp(c)
 	case errors.Is(err, ErrRefreshReuse):
-		api.Refuse(c, http.StatusUnauthorized, "This connected app was revoked because a replaced refresh token was reused.")
+		api.Refuse(c, http.StatusUnauthorized, "This linked app was unlinked because it used an old refresh token twice.")
 	case errors.Is(err, ErrNotLive):
 		api.Refuse(c, http.StatusUnauthorized, "This token is not live.")
 	case errors.Is(err, ErrAppNotFound):
-		api.Refuse(c, http.StatusNotFound, "No live connected app has that id.")
+		api.Refuse(c, http.StatusNotFound, "No linked app has that ID.")
 	default:
-		api.Fail(c, err, "Could not complete the connection request.")
+		api.Fail(c, err, "The app wasn't linked. Try again.")
 	}
 }
 

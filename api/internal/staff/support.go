@@ -152,7 +152,7 @@ func (h *Handlers) GetSupport(c *gin.Context) {
 	}
 	found, err := h.staff.Support(c.Request.Context())
 	if err != nil {
-		api.Fail(c, err, "Could not list who supports Illarin.")
+		api.Fail(c, err, "The supporters didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, found)
@@ -199,7 +199,7 @@ func answerSupport(c *gin.Context, err error) {
 	case errors.Is(err, ErrNotGiven):
 		api.Refuse(c, http.StatusConflict, "They have no support from you. Paid support is ended on Patreon.")
 	default:
-		api.Fail(c, err, "Could not change their support.")
+		api.Fail(c, err, "Their support didn't change. Try again.")
 	}
 }
 

@@ -169,7 +169,7 @@ func TestErasedFileCannotBeUploaded(t *testing.T) {
 	if err := json.Unmarshal(reupload.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode refusal: %v", err)
 	}
-	if body["error"] != "This file cannot be accepted." {
+	if body["error"] != "This file can't be used." {
 		t.Fatalf("purged re-upload error = %q", body["error"])
 	}
 }

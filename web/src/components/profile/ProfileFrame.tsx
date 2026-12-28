@@ -118,7 +118,7 @@ export function ProfileFrame({
     if (!answer.value) {
       setFailed({
         field: answer.refusal?.field ?? "",
-        words: answer.error ?? "Illarin could not save that. Try again.",
+        words: answer.error ?? "That wasn't saved. Try again.",
       });
       return false;
     }
@@ -383,7 +383,7 @@ function Others() {
               void navigator.clipboard
                 .writeText(address)
                 .then(() => toast.success("Link copied"))
-                .catch(() => toast.error(`Could not copy. ${address}`));
+                .catch(() => toast.error(`That wasn't copied. ${address}`));
             }}
           >
             <Link2 aria-hidden="true" /> Copy link

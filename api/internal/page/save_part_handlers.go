@@ -57,9 +57,9 @@ func (h *Handlers) SavePart(c *gin.Context) {
 	case errors.Is(err, work.ErrStorageCap):
 		api.Refuse(c, http.StatusRequestEntityTooLarge, "Your account does not have enough storage left for this file.")
 	case errors.Is(err, storage.ErrInsufficientSpace):
-		api.Refuse(c, http.StatusServiceUnavailable, "Uploads are temporarily unavailable because storage is low.")
+		api.Refuse(c, http.StatusServiceUnavailable, "Uploads are paused because storage is almost full. Try again later.")
 	case err != nil:
-		api.Fail(c, err, "Could not save the part.")
+		api.Fail(c, err, "Your changes weren't saved. Try again.")
 	default:
 		c.JSON(http.StatusOK, saved)
 	}

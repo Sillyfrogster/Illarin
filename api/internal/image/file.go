@@ -25,7 +25,7 @@ func (h *Handlers) GetFile(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		api.Fail(c, err, "could not read the file")
+		api.Fail(c, err, "The file didn't load. Try again.")
 		return
 	}
 	cache := "private, no-store"

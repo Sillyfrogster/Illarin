@@ -48,7 +48,7 @@ export function OwnerMenu({
       await onDelete();
       setDialog(null);
     } catch {
-      setMessage(`Illarin could not delete this ${noun}. Try again.`);
+      setMessage(`This ${noun} wasn't deleted. Try again.`);
     } finally {
       setPending(false);
     }

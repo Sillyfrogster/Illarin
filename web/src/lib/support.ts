@@ -50,7 +50,7 @@ export function monthOf({ month }: Bill, ahead = 0): string {
 
 async function read<T>(path: string): Promise<T> {
   const { data } = await api<T>("GET", path, { cache: "no-store" });
-  if (!data) throw new Error("Could not load who supports Illarin");
+  if (!data) throw new Error("The supporters didn't load");
   return data;
 }
 

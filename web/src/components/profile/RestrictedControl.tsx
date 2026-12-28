@@ -70,7 +70,7 @@ export function RestrictedControl({
       setReason("");
       router.refresh();
     } catch {
-      setMessage("The profile could not be restricted. Try again.");
+      setMessage("The profile wasn't restricted. Try again.");
     } finally {
       setPending(false);
     }
@@ -85,7 +85,7 @@ export function RestrictedControl({
       await restoreProfile(handle);
       router.refresh();
     } catch {
-      setMessage("The profile could not be restored. Try again.");
+      setMessage("The profile wasn't restored. Try again.");
     } finally {
       setPending(false);
     }
@@ -126,7 +126,7 @@ export function RestrictedControl({
           <p className="mt-3 max-w-[70ch] text-meta text-mute">
             {reading
               ? "Loading the reason…"
-              : "The reason could not be read. Reload the page to see it."}
+              : "The reason didn't load. Reload the page to see it."}
           </p>
         )}
         <div className="mt-5">
