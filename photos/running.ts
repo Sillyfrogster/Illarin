@@ -14,7 +14,7 @@ export async function whileRunning<Result>(
     stderr: "inherit",
   });
   try {
-    await answering(app.site, server);
+    await waitForApp(app.site, server);
     return await work();
   } finally {
     server.kill("SIGKILL");
@@ -22,7 +22,7 @@ export async function whileRunning<Result>(
   }
 }
 
-async function answering(site: string, server: Bun.Subprocess) {
+async function waitForApp(site: string, server: Bun.Subprocess) {
   for (let tries = 0; tries < 240; tries++) {
     if (server.exitCode !== null)
       throw new Error("the app stopped as it started");

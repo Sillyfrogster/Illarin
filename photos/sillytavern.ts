@@ -41,14 +41,14 @@ async function photograph(
 ): Promise<Photo[]> {
   const theme = JSON.parse(new TextDecoder().decode(file));
   await addCharacter();
-  await wear(theme, home);
+  await applyTheme(theme, home);
   const photos: Photo[] = [];
-  for (const one of DEVICES) photos.push(await look(browser, one));
+  for (const one of DEVICES) photos.push(await photographDevice(browser, one));
   return photos;
 }
 
 // SillyTavern can't save a chat that is open in two places
-async function look(
+async function photographDevice(
   browser: Browser,
   { device, screen }: (typeof DEVICES)[number],
 ): Promise<Photo> {
@@ -89,7 +89,7 @@ async function look(
   await reply.evaluate((line) =>
     line.closest(".mes")?.scrollIntoView({ block: "start" }),
   );
-  await page.evaluate(lookConnected);
+  await page.evaluate(hideNoModelWarnings);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(300);
   const image = await shoot(page);
@@ -97,8 +97,7 @@ async function look(
   return { screen: "chat", device, mode: "dark", image };
 }
 
-// hides the two warnings about no connected model
-function lookConnected() {
+function hideNoModelWarnings() {
   document
     .querySelector("#send_textarea")
     ?.setAttribute("placeholder", "Type a message, or /? for help");
@@ -122,7 +121,7 @@ async function addCharacter() {
     );
 }
 
-async function wear(theme: Record<string, unknown>, home: string) {
+async function applyTheme(theme: Record<string, unknown>, home: string) {
   const { name, ...choices } = theme;
   const settings = await Bun.file(`${home}/settings.json`).json();
   Object.assign(settings, {

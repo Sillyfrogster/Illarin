@@ -85,15 +85,12 @@ func (s *Service) TakeNext(ctx context.Context) (uuid.UUID, error) {
 	}
 	next, err := s.claim(ctx, apps)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, nil
+		return uuid.Nil, s.dropOutdated(ctx)
 	}
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("find a theme to photograph: %w", err)
 	}
-	if err := s.photograph(ctx, next); err != nil {
-		return next.Work, errors.Join(err, s.dropOutdated(ctx, next))
-	}
-	return next.Work, nil
+	return next.Work, s.photograph(ctx, next)
 }
 
 // a theme that crashes the container still uses up a try
@@ -107,7 +104,11 @@ func (s *Service) claim(ctx context.Context, apps map[string]string) (wanted, er
 			       tried.version_id is not distinct from work.version_id
 			           and tried.app_version = running.version as again
 			  from linked_works work
-			  join running on work.formats @> jsonb_build_array(jsonb_build_object('format', running.format))
+			  join lateral (
+			      select * from running
+			       where work.formats @> jsonb_build_array(jsonb_build_object('format', running.format))
+			       order by running.app limit 1
+			  ) running on true
 			  left join theme_photo_tries tried on tried.work_id = work.id
 			 where work.type = 'theme'
 			   and (tried.work_id is null
@@ -188,12 +189,12 @@ func (s *Service) replace(ctx context.Context, next wanted, photos []stored) err
 }
 
 // earlier photos stay up until the last try fails
-func (s *Service) dropOutdated(ctx context.Context, next wanted) error {
+func (s *Service) dropOutdated(ctx context.Context) error {
 	_, err := s.pool.Exec(ctx, `
 		delete from theme_photos photo using theme_photo_tries tried
-		 where photo.work_id = $1 and tried.work_id = photo.work_id
-		   and tried.tries >= $2 and photo.version_id <> tried.version_id
-	`, next.Work, maxTries)
+		 where tried.work_id = photo.work_id and photo.version_id <> tried.version_id
+		   and not tried.taken and tried.tries >= $1 and tried.tried_at < now() - interval '10 minutes'
+	`, maxTries)
 	if err != nil {
 		return fmt.Errorf("drop outdated theme photos: %w", err)
 	}

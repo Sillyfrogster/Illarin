@@ -37,14 +37,16 @@ async function photograph(theme: Uint8Array, browser: Browser) {
   const app = await signIn();
   const chat = await startChat(app);
   const bundleId = await addFiles(app, read.pack);
-  const modes: Photo["mode"][] = read.pack.theme.baseColorsByMode?.light
+  const modes: Photo["mode"][] = read.pack.theme?.baseColorsByMode?.light
     ? ["dark", "light"]
-    : ["dark"];
+    : [read.pack.theme?.mode === "light" ? "light" : "dark"];
   const photos: Photo[] = [];
   for (const mode of modes) {
-    await wear(app, read.pack, bundleId, mode);
+    await applyTheme(app, read.pack, bundleId, mode);
     const both = await Promise.all(
-      DEVICES.map((one) => look(browser, app.cookie, chat, mode, one)),
+      DEVICES.map((one) =>
+        photographDevice(browser, app.cookie, chat, mode, one),
+      ),
     );
     photos.push(...both.flat());
   }
@@ -141,7 +143,7 @@ const withoutCode = (components: Pack["components"]) =>
     ]),
   );
 
-const wear = (
+const applyTheme = (
   { call }: App,
   pack: Pack,
   bundleId: string,
@@ -158,7 +160,7 @@ const wear = (
     componentOverrides: withoutCode(pack.components),
   });
 
-async function look(
+async function photographDevice(
   browser: Browser,
   cookie: string,
   chat: string,

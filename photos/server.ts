@@ -26,6 +26,15 @@ async function photograph(app: keyof typeof APPS, theme: Uint8Array) {
   }
 }
 
+let last: Promise<unknown> = Promise.resolve();
+
+// each app has one fixed port
+function inTurn<Result>(work: () => Promise<Result>): Promise<Result> {
+  const mine = last.then(work);
+  last = mine.catch(() => {});
+  return mine;
+}
+
 const tooLong = () =>
   Bun.sleep(LONGEST).then(() => {
     throw new TooLong(`it took longer than ${LONGEST / 1000} seconds`);
@@ -50,10 +59,13 @@ Bun.serve({
         try {
           const theme = new Uint8Array(await request.arrayBuffer());
           return Response.json(
-            await Promise.race([
-              photograph(app as keyof typeof APPS, theme),
-              tooLong(),
-            ]),
+            await inTurn(() => {
+              request.signal.throwIfAborted();
+              return Promise.race([
+                photograph(app as keyof typeof APPS, theme),
+                tooLong(),
+              ]);
+            }),
           );
         } catch (error) {
           if (error instanceof TooLong) startAgain();

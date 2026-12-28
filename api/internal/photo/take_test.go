@@ -26,7 +26,6 @@ import (
 type apps struct {
 	version string
 	broken  string
-	asked   int
 }
 
 func (a *apps) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -34,7 +33,6 @@ func (a *apps) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, `{"sillytavern": %q}`, a.version)
 		return
 	}
-	a.asked++
 	body, _ := io.ReadAll(r.Body)
 	if a.broken != "" && strings.Contains(string(body), a.broken) {
 		http.Error(w, "nothing to see", http.StatusUnprocessableEntity)
@@ -88,12 +86,13 @@ func kept(t *testing.T, works *work.Service, id uuid.UUID) (photoID uuid.UUID, m
 	return photoID, many
 }
 
-func TestPhotosFollowThemeAndApp(t *testing.T) {
-	works, photos, running := start(t)
+func TestNewVersionReplacesPhotos(t *testing.T) {
+	works, photos, _ := start(t)
 	owner := apitest.Owner(t, works, "maker")
 	id := publishTheme(t, works, owner, "Midnight")
 	takeNext(t, photos, id)
 	takeNext(t, photos, uuid.Nil)
+	first, _ := kept(t, works, id)
 
 	apitest.WritePart(t, works, owner, id, part.RoleStylesheets, part.StylesheetSet{
 		Global: ".mes { color: red; }", Stylesheets: []part.Stylesheet{}, Files: []part.StylesheetFile{},
@@ -104,14 +103,58 @@ func TestPhotosFollowThemeAndApp(t *testing.T) {
 		t.Fatal(err)
 	}
 	takeNext(t, photos, id)
+	if second, many := kept(t, works, id); many != 1 || second == first {
+		t.Errorf("%d photos kept, want only the new version's", many)
+	}
+}
 
+func TestFailedVersionDropsOldPhotos(t *testing.T) {
+	works, photos, running := start(t)
+	owner := apitest.Owner(t, works, "maker")
+	id := publishTheme(t, works, owner, "Midnight")
+	takeNext(t, photos, id)
+	apitest.WritePart(t, works, owner, id, part.RoleStylesheets, part.StylesheetSet{
+		Global: "broken", Stylesheets: []part.Stylesheet{}, Files: []part.StylesheetFile{},
+	})
+	if _, _, err := version.NewService(works.Pool(), works).PublishVersion(t.Context(),
+		version.PublishRequest{OwnerID: owner, WorkID: id}, apitest.CurrentCandidate(t, works, id)); err != nil {
+		t.Fatal(err)
+	}
+	running.broken = "broken"
+	for range 3 {
+		if _, many := kept(t, works, id); many != 1 {
+			t.Fatalf("%d photos kept while a try is left, want the earlier one", many)
+		}
+		if _, err := photos.TakeNext(t.Context()); !errors.Is(err, photo.ErrRefused) {
+			t.Fatalf("the broken version answered %v", err)
+		}
+		if _, err := works.Pool().Exec(t.Context(), `update theme_photo_tries set tried_at = now() - interval '1 hour'`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	takeNext(t, photos, uuid.Nil)
+	if _, many := kept(t, works, id); many != 0 {
+		t.Errorf("%d photos of the earlier version stayed up", many)
+	}
+}
+
+func TestAppUpdateRetakesPhotos(t *testing.T) {
+	works, photos, running := start(t)
+	id := publishTheme(t, works, apitest.Owner(t, works, "maker"), "Midnight")
+	takeNext(t, photos, id)
+	first, _ := kept(t, works, id)
 	running.version = "2"
 	takeNext(t, photos, id)
 	takeNext(t, photos, uuid.Nil)
-	if _, many := kept(t, works, id); many != 1 || running.asked != 3 {
-		t.Errorf("%d photos kept after asking %d times, want 1 after 3", many, running.asked)
+	if second, many := kept(t, works, id); many != 1 || second == first {
+		t.Errorf("%d photos kept, want only the ones from the new app", many)
 	}
+}
 
+func TestCleanupKeepsPhotosInUse(t *testing.T) {
+	works, photos, _ := start(t)
+	id := publishTheme(t, works, apitest.Owner(t, works, "maker"), "Midnight")
+	takeNext(t, photos, id)
 	later := func() time.Time { return time.Now().Add(72 * time.Hour) }
 	for range 2 {
 		if _, err := apitest.CleanupAt(works, later).Cleanup(t.Context()); err != nil {

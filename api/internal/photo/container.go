@@ -14,7 +14,7 @@ import (
 
 const (
 	longestAnswer = 40 << 20
-	longestWait   = 3 * time.Minute
+	longestWait   = 6 * time.Minute
 )
 
 var ErrRefused = errors.New("the theme could not be photographed")

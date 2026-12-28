@@ -42,7 +42,7 @@ func (s *Service) addressed(one ThemePhoto, id uuid.UUID, blurred bool) ThemePho
 	return one
 }
 
-// no photos on the card once the creator hides either
+// dark photos come first unless the creator hid either
 func (s *Service) addThemePhotos(ctx context.Context, q db.DBTX, items []BrowseItem, preference work.NSFWPreference) error {
 	at := make(map[uuid.UUID]*BrowseItem)
 	var ids []uuid.UUID
@@ -56,11 +56,11 @@ func (s *Service) addThemePhotos(ctx context.Context, q db.DBTX, items []BrowseI
 		return nil
 	}
 	rows, err := q.Query(ctx, `
-		select photo.work_id, photo.id, screen, device, mode, width, height
+		select distinct on (photo.work_id, device) photo.work_id, photo.id, screen, device, mode, width, height
 		  from theme_photos photo join shown_works work on work.id = photo.work_id
-		 where photo.work_id = any($1) and screen = 'chat' and mode = 'dark'
-		   and not coalesce(work.look -> 'hidden' ?| array['shot-chat-desktop-dark', 'shot-chat-phone-dark'], false)
-		 order by device
+		 where photo.work_id = any($1) and screen = 'chat'
+		   and not coalesce(work.look -> 'hidden' ?| array['shot-chat-desktop-' || mode, 'shot-chat-phone-' || mode], false)
+		 order by photo.work_id, device, mode
 	`, ids)
 	if err != nil {
 		return fmt.Errorf("read theme photos: %w", err)
