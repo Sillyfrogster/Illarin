@@ -4,7 +4,7 @@ import { Download, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState, ViewTransition } from "react";
 import { SupporterName } from "@/components/support/SupporterName";
-import type { BrowseWork, NsfwPreference, ThemePhoto } from "@/lib/api/query";
+import type { BrowseWork, NsfwPreference } from "@/lib/api/query";
 import { appOnly } from "@/lib/apps";
 import { useMoving } from "@/lib/moving";
 import { workDisplayName } from "@/lib/work-name";
@@ -72,64 +72,6 @@ export function Listing({
           </p>
         ) : null}
         <Foot app={app} work={work} />
-      </div>
-    </li>
-  );
-}
-
-export function Screen({
-  eager,
-  photos,
-  preference,
-  work,
-}: {
-  eager: boolean;
-  photos: ThemePhoto[];
-  preference: NsfwPreference;
-  work: BrowseWork;
-}) {
-  const desktop = photos.find((one) => one.device === "desktop");
-  const phone = photos.find((one) => one.device === "phone");
-  const { open, opening } = useOpening(work.id);
-  return (
-    <li
-      className="group/card relative flex min-w-0 flex-col"
-      data-opening={opening}
-    >
-      <div className="relative">
-        {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
-        <img
-          alt=""
-          className="block aspect-[2160/1350] h-auto w-full rounded-control bg-inset object-cover object-top"
-          height={1350}
-          loading={eager ? "eager" : "lazy"}
-          sizes="(min-width: 64rem) 26rem, (min-width: 40rem) 50vw, 90vw"
-          src={desktop?.mediumUrl}
-          srcSet={
-            desktop &&
-            `${desktop.smallUrl} 640w, ${desktop.mediumUrl} 1200w, ${desktop.fullUrl} 2160w`
-          }
-          width={2160}
-        />
-        {phone ? (
-          <span className="screen-phone">
-            {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
-            <img
-              alt=""
-              height={phone.height}
-              loading="lazy"
-              src={phone.smallUrl}
-              width={phone.width}
-            />
-          </span>
-        ) : null}
-        {work.isNsfw && preference !== "shown" ? <AdultMark /> : null}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col pt-3.5">
-        <h3 className="line-clamp-1 text-article leading-snug font-semibold [overflow-wrap:anywhere]">
-          <Name open={open} work={work} />
-        </h3>
-        <Foot app={appOnly(work)} work={work} />
       </div>
     </li>
   );

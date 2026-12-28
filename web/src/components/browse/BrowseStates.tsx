@@ -14,7 +14,6 @@ import { FORM_GRIDS, FORMS, type Form } from "./WorkList";
 const SHAPES: Record<Form, string> = {
   covers: "aspect-3/4",
   listings: "h-36",
-  screens: "aspect-[2160/1350]",
 };
 
 export function BrowseLoading({ type }: { type?: BrowseType }) {
