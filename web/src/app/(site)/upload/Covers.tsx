@@ -1,11 +1,12 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { File, X } from "lucide-react";
 import Link from "next/link";
 import { BareCover } from "@/components/browse/BareCover";
 import { Button } from "@/components/ui/button";
-import type { BrowseType } from "@/lib/api/query";
+import { type BrowseType, fetchWork } from "@/lib/api/query";
 import { cn } from "@/lib/cn";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
@@ -44,7 +45,13 @@ export function Covers({
 
 function Cover({ onAway, one }: { onAway: () => void; one: Going }) {
   const { error, file, sent, work } = one;
-  const picture = usePicture(file);
+  const local = usePicture(file);
+  const { data: draft } = useQuery({
+    enabled: Boolean(work) && !local,
+    queryFn: () => fetchWork(work?.id ?? "", undefined, true),
+    queryKey: ["upload", work?.id],
+  });
+  const picture = local || draft?.media.find((one) => one.isCover)?.mediumUrl;
   const type = work?.type as BrowseType | undefined;
   const risen = {
     clipPath: `inset(${error ? 100 : work ? 0 : 100 - Math.round(sent * 90)}% 0 0 0)`,
