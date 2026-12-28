@@ -239,3 +239,64 @@ func TestBadReleaseKeepsOldDownload(t *testing.T) {
 		t.Fatalf("published archive changed: %d", download.Code)
 	}
 }
+
+func TestStalledReleaseWaitsItsTurn(t *testing.T) {
+	t.Parallel()
+	router, session, works, pool := harness.NewExtensionRouter(t)
+	next := apitest.ExtensionZip(t, map[string]string{
+		"spindle.json":     strings.Replace(apitest.ToolboxManifest, "1.0.0", "2.0.0", 1),
+		"dist/frontend.js": "two",
+	})
+	client := &http.Client{Timeout: 200 * time.Millisecond, Transport: githubRoundTrip(func(request *http.Request) (*http.Response, error) {
+		if strings.Contains(request.URL.Path, "/stalled/") {
+			<-request.Context().Done()
+			return nil, request.Context().Err()
+		}
+		return githubAnswer(next), nil
+	})}
+	service := upload.NewGitHubReleases(upload.NewService(pool, works, apitest.NoPictures), version.NewService(pool, works), apitest.ProofKey, client)
+
+	queue := func(name, repository, age string) string {
+		first := apitest.ExtensionZip(t, map[string]string{
+			"spindle.json":     strings.Replace(apitest.ToolboxManifest, "quiet_toolbox", name, 1),
+			"dist/frontend.js": name,
+		})
+		id := apitest.PublishExtension(t, router, session, works, name, first)
+		if _, err := pool.Exec(t.Context(), `insert into extension_release_sources (work_id, repository, proof, verified_at)
+			values ($1, $2, 'proof', now())`, id, repository); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(t.Context(), `insert into extension_release_imports (work_id, release_id, tag, published_at)
+			values ($1, 1, 'v2', now() - $2::interval)`, id, age); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	stalled := queue("stalled", "example/stalled", "2 days")
+	healthy := queue("healthy", "example/healthy", "1 day")
+
+	for range 2 {
+		if _, err := service.ProcessNext(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if number := apitest.VersionNumber(t, pool, healthy); number != 2 {
+		t.Fatalf("the healthy extension is on version %d, want 2", number)
+	}
+
+	var status string
+	for range 2 {
+		if _, err := pool.Exec(t.Context(), `update extension_release_imports set tried_at = now() - interval '11 minutes' where work_id = $1`, stalled); err != nil {
+			t.Fatal(err)
+		}
+		if err := pool.QueryRow(t.Context(), `select status from extension_release_imports where work_id = $1`, stalled).Scan(&status); err != nil || status != "queued" {
+			t.Fatalf("the stalled release is %s, want queued: %v", status, err)
+		}
+		if _, err := service.ProcessNext(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := pool.QueryRow(t.Context(), `select status from extension_release_imports where work_id = $1`, stalled).Scan(&status); err != nil || status != "failed" {
+		t.Fatalf("the stalled release is %s after three tries, want failed: %v", status, err)
+	}
+}

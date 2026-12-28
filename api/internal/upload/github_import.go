@@ -34,11 +34,8 @@ func (s *Service) readRelease(ctx context.Context, ownerID uuid.UUID, target *or
 	return job, prepared, err
 }
 
-func (s *Service) importGitHubRelease(ctx context.Context, tx pgx.Tx, versions *version.Service, ownerID, workID uuid.UUID, filename, tag string, archive []byte) (version.Version, error) {
-	job, prepared, err := s.readRelease(ctx, ownerID, &originalFileTarget{WorkID: workID, Type: "extension"}, filename, archive)
-	if err != nil {
-		return version.Version{}, err
-	}
+func (s *Service) importGitHubRelease(ctx context.Context, tx pgx.Tx, versions *version.Service, job uploadJob, prepared preparedUpload, tag string) (version.Version, error) {
+	ownerID, workID := job.OwnerID, job.Target.WorkID
 	if err := s.works.EnsureAccountStorage(ctx, tx, ownerID, uploadBlobIDs(job, prepared)); err != nil {
 		return version.Version{}, err
 	}

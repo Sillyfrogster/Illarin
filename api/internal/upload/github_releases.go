@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
-	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
 	"github.com/Sillyfrogster/Illarin/api/internal/version"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -34,7 +33,7 @@ type releaseSourceError string
 
 func (e releaseSourceError) Error() string { return string(e) }
 
-var errGitHubImportHeld = errors.New("unpublished edits exist")
+const maxReleaseTries = 3
 
 func NewGitHubReleases(uploads *Service, versions *version.Service, proofKey []byte, clients ...*http.Client) *GitHubReleases {
 	client := newGitHubClient()
@@ -244,7 +243,7 @@ func (s *GitHubReleases) Retry(ctx context.Context, ownerID, workID uuid.UUID, r
 			return releaseSourceError("This release still has no attachment named " + *attachment + ".")
 		}
 	}
-	if _, err := tx.Exec(ctx, `update extension_release_imports set status = 'queued', failure = null, asset_id = $3 where work_id = $1 and release_id = $2`, workID, releaseID, assetID); err != nil {
+	if _, err := tx.Exec(ctx, `update extension_release_imports set status = 'queued', failure = null, tries = 0, tried_at = null, asset_id = $3 where work_id = $1 and release_id = $2`, workID, releaseID, assetID); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
@@ -278,7 +277,7 @@ func (s *GitHubReleases) ResumeHeld(ctx context.Context) error {
 		if drafted {
 			continue
 		}
-		if _, err := tx.Exec(ctx, `update extension_release_imports set status = 'queued', failure = null
+		if _, err := tx.Exec(ctx, `update extension_release_imports set status = 'queued', failure = null, tries = 0, tried_at = null
 			where work_id = $1 and status = 'held'`, workID); err != nil {
 			return err
 		}
@@ -287,24 +286,23 @@ func (s *GitHubReleases) ResumeHeld(ctx context.Context) error {
 }
 
 func (s *GitHubReleases) CheckNext(ctx context.Context) (bool, error) {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return false, err
-	}
-	defer tx.Rollback(ctx)
 	var workID uuid.UUID
-	var repository string
+	var repository, proof string
 	var attachment *string
 	var includePrereleases bool
 	var verifiedAt time.Time
-	err = tx.QueryRow(ctx, `
-		select source.work_id, source.repository, source.attachment, source.include_prereleases, source.verified_at
-		  from extension_release_sources source join works work on work.id = source.work_id
-		 where source.verified_at is not null and source.next_check_at <= now()
-		   and work.deleted_at is null and work.taken_down_at is null
-		   and not exists (select from active_locks held where held.user_id = work.owner_id)
-		 order by source.next_check_at for update of source skip locked limit 1
-	`).Scan(&workID, &repository, &attachment, &includePrereleases, &verifiedAt)
+	err := s.pool.QueryRow(ctx, `
+		update extension_release_sources source set next_check_at = now() + interval '1 hour'
+		 where source.work_id = (
+		       select due.work_id
+		         from extension_release_sources due join works work on work.id = due.work_id
+		        where due.verified_at is not null and due.next_check_at <= now()
+		          and work.deleted_at is null and work.taken_down_at is null
+		          and not exists (select from active_locks held where held.user_id = work.owner_id)
+		        order by due.next_check_at for update of due skip locked limit 1
+		 )
+		returning source.work_id, source.repository, source.proof, source.attachment, source.include_prereleases, source.verified_at
+	`).Scan(&workID, &repository, &proof, &attachment, &includePrereleases, &verifiedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
@@ -312,137 +310,187 @@ func (s *GitHubReleases) CheckNext(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	releases, checkErr := s.github.releases(ctx, repository)
-	if checkErr == nil {
-		for _, release := range releases {
-			if !release.eligible(includePrereleases) || !release.PublishedAt.After(verifiedAt) {
-				continue
-			}
-			var assetID *int64
-			var failure *string
-			if attachment != nil {
-				if id, found := release.asset(*attachment); found {
-					assetID = &id
-				} else {
-					message := "This release has no attachment named " + *attachment + "."
-					failure = &message
-				}
-			}
-			status := "queued"
-			if failure != nil {
-				status = "failed"
-			}
-			if _, err := tx.Exec(ctx, `insert into extension_release_imports (work_id, release_id, tag, published_at, asset_id, status, failure)
-				values ($1, $2, $3, $4, $5, $6, $7) on conflict do nothing`, workID, release.ID, release.Tag, release.PublishedAt, assetID, status, failure); err != nil {
-				return true, err
-			}
-		}
+	if ctx.Err() != nil {
+		return true, ctx.Err()
 	}
 	var message *string
 	if checkErr != nil {
-		text := checkErr.Error()
+		text := "GitHub didn't list this repository's releases. Illarin tries again within the hour."
 		message = &text
 	}
-	if _, err := tx.Exec(ctx, `update extension_release_sources set next_check_at = now() + interval '1 hour', last_error = $2 where work_id = $1`, workID, message); err != nil {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
 		return true, err
+	}
+	defer tx.Rollback(ctx)
+	unchanged, err := tx.Exec(ctx, `update extension_release_sources set last_error = $3 where work_id = $1 and proof = $2`, workID, proof, message)
+	if err != nil || unchanged.RowsAffected() == 0 {
+		return true, err
+	}
+	for _, release := range releases {
+		if !release.eligible(includePrereleases) || !release.PublishedAt.After(verifiedAt) {
+			continue
+		}
+		var assetID *int64
+		var failure *string
+		status := "queued"
+		if attachment != nil {
+			if id, found := release.asset(*attachment); found {
+				assetID = &id
+			} else {
+				message := "This release has no attachment named " + *attachment + "."
+				failure, status = &message, "failed"
+			}
+		}
+		if _, err := tx.Exec(ctx, `insert into extension_release_imports (work_id, release_id, tag, published_at, asset_id, status, failure)
+			values ($1, $2, $3, $4, $5, $6, $7) on conflict do nothing`, workID, release.ID, release.Tag, release.PublishedAt, assetID, status, failure); err != nil {
+			return true, err
+		}
 	}
 	return true, tx.Commit(ctx)
 }
 
+type queuedRelease struct {
+	WorkID     uuid.UUID
+	OwnerID    uuid.UUID
+	ID         int64
+	Tag        string
+	Repository string
+	AssetID    int64
+	Attachment *string
+	Tries      int
+}
+
+func (s *GitHubReleases) claim(ctx context.Context) (queuedRelease, error) {
+	var next queuedRelease
+	err := s.pool.QueryRow(ctx, `
+		with next as (
+			select item.work_id, item.release_id, work.owner_id, source.repository, source.attachment
+			  from extension_release_imports item
+			  join extension_release_sources source on source.work_id = item.work_id
+			  join works work on work.id = item.work_id
+			 where item.status = 'queued' and work.deleted_at is null and work.taken_down_at is null
+			   and (item.tried_at is null or item.tried_at < now() - interval '10 minutes')
+			   and not exists (select from active_locks held where held.user_id = work.owner_id)
+			   and not exists (
+			       select 1 from extension_release_imports earlier
+			        where earlier.work_id = item.work_id and earlier.status in ('held', 'queued')
+			          and (earlier.published_at, earlier.release_id) < (item.published_at, item.release_id)
+			   )
+			 order by item.tried_at nulls first, item.published_at, item.release_id
+			 for update of item skip locked limit 1
+		)
+		update extension_release_imports item set tries = item.tries + 1, tried_at = now()
+		  from next where item.work_id = next.work_id and item.release_id = next.release_id
+		returning item.work_id, next.owner_id, item.release_id, item.tag, next.repository,
+		          coalesce(item.asset_id, 0), next.attachment, item.tries
+	`).Scan(&next.WorkID, &next.OwnerID, &next.ID, &next.Tag, &next.Repository, &next.AssetID, &next.Attachment, &next.Tries)
+	return next, err
+}
+
 func (s *GitHubReleases) ProcessNext(ctx context.Context) (bool, error) {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return false, err
-	}
-	defer tx.Rollback(ctx)
-	var workID, ownerID uuid.UUID
-	var releaseID, assetID int64
-	var tag, repository, filename, workName, lifecycle string
-	var attachment *string
-	err = tx.QueryRow(ctx, `
-		select item.work_id, work.owner_id, draft.name, work.lifecycle, item.release_id, item.tag, source.repository,
-		       coalesce(item.asset_id, 0), source.attachment
-		  from extension_release_imports item
-		  join extension_release_sources source on source.work_id = item.work_id
-		  join works work on work.id = item.work_id
-		  join drafted_works draft on draft.id = work.id
-		 where item.status = 'queued' and work.deleted_at is null and work.taken_down_at is null
-		   and not exists (select from active_locks held where held.user_id = work.owner_id)
-		   and not exists (
-		       select 1 from extension_release_imports earlier
-		        where earlier.work_id = item.work_id and earlier.status = 'held'
-		          and (earlier.published_at, earlier.release_id) < (item.published_at, item.release_id)
-		   )
-		 order by item.published_at, item.release_id
-		 for update of work, item skip locked limit 1
-	`).Scan(&workID, &ownerID, &workName, &lifecycle, &releaseID, &tag, &repository, &assetID, &attachment)
+	next, err := s.claim(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
-	if attachment != nil {
-		filename = *attachment
+	archive, filename, err := s.github.archive(ctx, next.Repository, next.Tag, next.AssetID)
+	if ctx.Err() != nil {
+		return true, ctx.Err()
 	}
-	var archive []byte
-	var fetchedName string
-	workType, importErr := work.LockEditable(ctx, tx, ownerID, workID)
-	if importErr == nil && workType != "extension" {
-		importErr = errWrongType
+	if err != nil {
+		if next.Tries < maxReleaseTries {
+			return true, nil
+		}
+		return true, s.failRelease(ctx, next, "GitHub didn't send this release. Try again.")
 	}
-	if importErr == nil {
-		var drafted bool
-		drafted, importErr = s.uploads.works.UnpublishedChanges(ctx, tx, workID)
-		if drafted || work.Lifecycle(lifecycle) == work.LifecycleDraft {
-			importErr = errGitHubImportHeld
-		}
+	if next.Attachment != nil {
+		filename = *next.Attachment
 	}
-	if importErr == nil {
-		if attachment != nil && assetID == 0 {
-			importErr = fmt.Errorf("this release has no attachment named %s", *attachment)
-		} else {
-			archive, fetchedName, importErr = s.github.archive(ctx, repository, tag, assetID)
-		}
-	}
-	if filename == "" {
-		filename = fetchedName
-	}
-	if importErr == nil {
-		if _, err := tx.Exec(ctx, `savepoint before_release_import`); err != nil {
-			return true, err
-		}
-		var published version.Version
-		published, importErr = s.uploads.importGitHubRelease(ctx, tx, s.versions, ownerID, workID, filename, tag, archive)
-		if importErr == nil {
-			if _, err := tx.Exec(ctx, `update extension_release_imports set status = 'published', failure = null, version_number = $3
-				where work_id = $1 and release_id = $2`, workID, releaseID, published.Number); err != nil {
-				return true, err
-			}
-			return true, tx.Commit(ctx)
-		}
-		if _, err := tx.Exec(ctx, `rollback to savepoint before_release_import`); err != nil {
-			return true, err
-		}
-	}
-	status := "failed"
-	message := importErr.Error()
-	if errors.Is(importErr, errGitHubImportHeld) {
-		status = "held"
-		message = "This release goes out once you publish or discard your changes."
-		if work.Lifecycle(lifecycle) == work.LifecycleDraft {
-			message = "This release goes out once you publish the draft."
-		}
-		if err := notify.Record(ctx, tx, notify.Event{Type: notify.GitHubReleaseHeld, Account: &ownerID, Work: &workID,
-			Words: notify.Words{WorkName: workName}}); err != nil {
-			return true, err
-		}
-	} else if _, _, classified := format.Explain(importErr); !classified {
-		message = "Illarin could not import this release. Retry it after checking the archive."
-	}
-	if _, err := tx.Exec(ctx, `update extension_release_imports set status = $3, failure = $4 where work_id = $1 and release_id = $2`, workID, releaseID, status, message); err != nil {
+	job, prepared, readErr := s.uploads.readRelease(ctx, next.OwnerID, &originalFileTarget{WorkID: next.WorkID, Type: "extension"}, filename, archive)
+	err = s.publishRelease(ctx, next, job, prepared, readErr)
+	if err == nil || ctx.Err() != nil {
 		return true, err
 	}
-	return true, tx.Commit(ctx)
+	if errors.Is(err, work.ErrNotFound) || errors.Is(err, work.ErrWorkFrozen) {
+		return true, nil
+	}
+	var visible releaseSourceError
+	if errors.As(startRefusal(err), &visible) {
+		return true, s.failRelease(ctx, next, visible.Error())
+	}
+	return true, errors.Join(err, s.failRelease(ctx, next, "This release wasn't imported. Try again."))
+}
+
+func (s *GitHubReleases) failRelease(ctx context.Context, release queuedRelease, message string) error {
+	_, err := s.pool.Exec(ctx, `update extension_release_imports set status = 'failed', failure = $3
+		where work_id = $1 and release_id = $2 and status = 'queued'`, release.WorkID, release.ID, message)
+	return err
+}
+
+// unpublished edits hold back even an archive that can't be read
+func (s *GitHubReleases) publishRelease(ctx context.Context, release queuedRelease, job uploadJob, prepared preparedUpload, readErr error) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	workType, err := work.LockEditable(ctx, tx, release.OwnerID, release.WorkID)
+	if err != nil {
+		return err
+	}
+	if workType != "extension" {
+		return errWrongType
+	}
+	var workName, lifecycle string
+	err = tx.QueryRow(ctx, `
+		select draft.name, work.lifecycle
+		  from extension_release_imports item
+		  join works work on work.id = item.work_id
+		  join drafted_works draft on draft.id = work.id
+		 where item.work_id = $1 and item.release_id = $2 and item.status = 'queued' and work.taken_down_at is null
+		   and not exists (select from active_locks held where held.user_id = work.owner_id)
+		   for update of item
+	`, release.WorkID, release.ID).Scan(&workName, &lifecycle)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	held := ""
+	if work.Lifecycle(lifecycle) == work.LifecycleDraft {
+		held = "This release goes out once you publish the draft."
+	} else if drafted, err := s.uploads.works.UnpublishedChanges(ctx, tx, release.WorkID); err != nil {
+		return err
+	} else if drafted {
+		held = "This release goes out once you publish or discard your changes."
+	}
+	if held != "" {
+		if err := notify.Record(ctx, tx, notify.Event{Type: notify.GitHubReleaseHeld, Account: &release.OwnerID, Work: &release.WorkID,
+			Words: notify.Words{WorkName: workName}}); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `update extension_release_imports set status = 'held', failure = $3
+			where work_id = $1 and release_id = $2`, release.WorkID, release.ID, held); err != nil {
+			return err
+		}
+		return tx.Commit(ctx)
+	}
+	if readErr != nil {
+		return readErr
+	}
+	published, err := s.uploads.importGitHubRelease(ctx, tx, s.versions, job, prepared, release.Tag)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `update extension_release_imports set status = 'published', failure = null, version_number = $3
+		where work_id = $1 and release_id = $2`, release.WorkID, release.ID, published.Number); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func (s *GitHubReleases) Run(ctx context.Context, report func(error)) {
