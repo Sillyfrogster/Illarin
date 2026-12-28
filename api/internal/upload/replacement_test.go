@@ -233,3 +233,25 @@ func TestCancelledReplacementDoesNothing(t *testing.T) {
 		t.Fatalf("working description after cancellation = %q, want Before", text)
 	}
 }
+
+func TestReplacementKeepsPictureNames(t *testing.T) {
+	t.Parallel()
+	city, hall := part.NewItemID(), part.NewItemID()
+	gallery := func(images ...part.ImageItem) []part.Part {
+		return []part.Part{{Type: part.TypeImageSet, Role: part.RoleGallery, Content: part.ImageSet{Images: images}}}
+	}
+	existing := gallery(
+		part.ImageItem{ID: part.NewItemID(), MediaID: city, Name: "The city", OmitFromDownloads: true},
+		part.ImageItem{ID: part.NewItemID(), MediaID: hall, Name: "The hall"},
+	)
+	arriving := gallery(
+		part.ImageItem{ID: part.NewItemID(), MediaID: hall, Name: "The great hall"},
+		part.ImageItem{ID: part.NewItemID(), MediaID: city},
+	)
+	keepPictureDetails(existing, arriving)
+
+	got := arriving[0].Content.(part.ImageSet).Images
+	if got[0].Name != "The great hall" || got[1].Name != "The city" || !got[1].OmitFromDownloads {
+		t.Fatalf("pictures after a new file = %+v", got)
+	}
+}

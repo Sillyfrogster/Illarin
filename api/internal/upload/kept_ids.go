@@ -49,7 +49,34 @@ func keepIDs(ctx context.Context, tx pgx.Tx, workID uuid.UUID, existing []part.P
 	if err != nil {
 		return preparedUpload{}, err
 	}
+	keepPictureDetails(existing, paired.Parts)
 	return keepUnreadPictures(ctx, tx, existing, paired)
+}
+
+// most files hold no names for their pictures
+func keepPictureDetails(existing, arriving []part.Part) {
+	held := make(map[uuid.UUID]part.ImageItem)
+	for _, one := range existing {
+		if set, ok := one.Content.(part.ImageSet); ok {
+			for _, image := range set.Images {
+				held[image.MediaID] = image
+			}
+		}
+	}
+	for _, one := range arriving {
+		set, _ := one.Content.(part.ImageSet)
+		for at := range set.Images {
+			image := &set.Images[at]
+			was, had := held[image.MediaID]
+			if !had {
+				continue
+			}
+			image.ID, image.OmitFromDownloads = was.ID, was.OmitFromDownloads
+			if image.Name == "" {
+				image.Name = was.Name
+			}
+		}
+	}
 }
 
 // pairItems never matches prompts by name or wording, since a prompt stays private by its id
