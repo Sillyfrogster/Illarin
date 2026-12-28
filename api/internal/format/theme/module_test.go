@@ -236,6 +236,42 @@ func TestLumiverseThemeOpensWithoutKeptData(t *testing.T) {
 	}
 }
 
+func TestLumiverseStylesOpenInTheApp(t *testing.T) {
+	t.Parallel()
+	written, err := LumiverseModule{}.Write(context.Background(), format.ExportWork{
+		ID: uuid.New(), Type: Type, Header: format.Header{Name: "Lanterns"},
+		Parts: []part.Part{{
+			ID: uuid.New(), Type: part.TypeStylesheetSet, Role: part.RoleStylesheets,
+			Content: part.StylesheetSet{
+				Global: `.chat { background: url('./assets/Lantern.svg'); }`,
+				Stylesheets: []part.Stylesheet{{
+					ID: part.NewItemID(), Name: "home", CSS: `.home { background: url(assets/hall.png); }`, Enabled: true,
+				}},
+				Files: []part.StylesheetFile{
+					{ID: part.NewItemID(), Path: "assets/001-lantern.svg", Data: []byte("lantern")},
+					{ID: part.NewItemID(), Path: "assets/002-hall.png", Data: []byte("hall")},
+				},
+			},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document struct {
+		Assets     []struct{ Slug string }
+		Components map[string]struct{ TSX *string }
+	}
+	if err := json.Unmarshal(archiveEntries(t, written.Body)["theme.json"], &document); err != nil {
+		t.Fatal(err)
+	}
+	if len(document.Assets) != 2 || document.Assets[0].Slug != "assets/Lantern.svg" || document.Assets[1].Slug != "assets/hall.png" {
+		t.Errorf("files are named %+v, want the names the stylesheets use", document.Assets)
+	}
+	if document.Components["home"].TSX == nil {
+		t.Error("a component has no code field, and Lumiverse fails to open it")
+	}
+}
+
 func TestStylesheetLossIsShown(t *testing.T) {
 	t.Parallel()
 	registry := format.NewRegistry()

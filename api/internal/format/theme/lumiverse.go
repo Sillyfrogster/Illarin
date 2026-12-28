@@ -3,6 +3,7 @@ package theme
 import (
 	"archive/zip"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -291,11 +292,15 @@ func (LumiverseModule) Write(_ context.Context, work format.ExportWork) (format.
 		fields := held.item(lumiverseComponentNamespace, sheet.ID)
 		fields["css"] = raw(sheet.CSS)
 		fields["enabled"] = raw(sheet.Enabled)
+		if _, present := fields["tsx"]; !present {
+			fields["tsx"] = raw("")
+		}
 		components[sheet.Name] = raw(fields)
 	}
 	body["components"] = raw(components)
 	descriptors := preservedWorkDescriptors(body["assets"])
 	files := slices.Clone(styles.Files)
+	named := namesInStyles(styles)
 	for at, attached := range files {
 		if !safeArchivePath(attached.Path) {
 			return format.MainFile{}, format.SafetyViolation(fmt.Errorf(
@@ -311,12 +316,35 @@ func (LumiverseModule) Write(_ context.Context, work format.ExportWork) (format.
 		}
 		var slug string
 		if json.Unmarshal(fields["slug"], &slug) != nil || slug == "" {
-			fields["slug"] = raw(attached.Path)
+			fields["slug"] = raw(cmp.Or(named[unnumbered(attached.Path)], attached.Path))
 		}
 		descriptors = append(descriptors, raw(fields))
 	}
 	body["assets"] = raw(descriptors)
 	return writeLumiverseBundle(body, files)
+}
+
+var (
+	fileInStyles = regexp.MustCompile(`url\(\s*["']?(?:\./)?(assets/[^)"'?#]+)`)
+	fileNumber   = regexp.MustCompile(`^\d{3}-`)
+)
+
+// Lumiverse matches files to the names in the CSS
+func namesInStyles(styles part.StylesheetSet) map[string]string {
+	css := styles.Global
+	for _, sheet := range styles.Stylesheets {
+		css += "\n" + sheet.CSS
+	}
+	named := make(map[string]string)
+	for _, found := range fileInStyles.FindAllStringSubmatch(css, -1) {
+		name := strings.TrimSpace(found[1])
+		named[unnumbered(name)] = name
+	}
+	return named
+}
+
+func unnumbered(name string) string {
+	return fileNumber.ReplaceAllString(strings.ToLower(path.Base(name)), "")
 }
 
 func writeLumiversePalette(theme map[string]json.RawMessage, palette part.ColorSet) {
