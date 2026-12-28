@@ -228,8 +228,11 @@ func Write(as Layout, entries []part.Entry, kept map[uuid.UUID]Kept) []map[strin
 		fields := held.in(as)
 		named.writeName(fields, entry.Name, layouts[held.Layout].name(held.Fields) != entry.Name)
 		named.write(fields, entry)
-		if as == Card {
+		switch {
+		case as == Card:
 			fillExtensions(fields)
+		case as == Lumiverse && held.Layout != Lumiverse:
+			switchPatterns(fields, named)
 		}
 		written = append(written, fields)
 	}

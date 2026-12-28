@@ -3,6 +3,8 @@ package book
 import (
 	"encoding/json"
 	"maps"
+	"regexp"
+	"strings"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
@@ -162,4 +164,35 @@ func FolderLoss(count int) []format.KeptLoss {
 		return nil
 	}
 	return []format.KeptLoss{{ID: "lorebook_folders", Label: "Lorebook folders and tags", Count: count}}
+}
+
+var tavernPattern = regexp.MustCompile(`^/((?:[^/\\]|\\.)+)/([gi]*)$`)
+
+// Lumiverse has one pattern switch and one case switch for all keywords
+func switchPatterns(fields map[string]json.RawMessage, named layout) {
+	bare := make(map[string][]string)
+	var ignoresCase []bool
+	for _, name := range []string{named.keys, named.secondary} {
+		var words []string
+		_ = json.Unmarshal(fields[name], &words)
+		for _, word := range words {
+			found := tavernPattern.FindStringSubmatch(word)
+			if found == nil {
+				return
+			}
+			bare[name] = append(bare[name], found[1])
+			ignoresCase = append(ignoresCase, strings.Contains(found[2], "i"))
+			if ignoresCase[0] != ignoresCase[len(ignoresCase)-1] {
+				return
+			}
+		}
+	}
+	if len(ignoresCase) == 0 {
+		return
+	}
+	for name, words := range bare {
+		fields[name] = keys.Must(words)
+	}
+	fields["use_regex"] = keys.Must(true)
+	fields[named.caseSensitive] = keys.Must(!ignoresCase[0])
 }

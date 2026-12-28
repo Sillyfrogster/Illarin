@@ -97,3 +97,30 @@ func TestEditReachesBothPlaces(t *testing.T) {
 		t.Error("the case switch was not written to both places")
 	}
 }
+
+func TestLumiverseGetsBarePatterns(t *testing.T) {
+	t.Parallel()
+	for keys, want := range map[string]string{
+		`["/bell\\/tower/i","/ring(s|ing)/gi"]`: `["bell\\/tower","ring(s|ing)"] true false`,
+		`["/Bell/"]`:                            `["Bell"] true true`,
+		`["/bell/i","tower"]`:                   `["/bell/i","tower"]  `,
+		`["/bell/i","/Tower/"]`:                 `["/bell/i","/Tower/"]  `,
+		`["/bell/s"]`:                           `["/bell/s"]  `,
+	} {
+		parsed := parse(t, `{"entries":{"0":{"uid":0,"key":`+keys+`,"content":"x","caseSensitive":false}}}`)
+		written, err := Lumiverse.Write(t.Context(), exportOf(parsed))
+		if err != nil {
+			t.Fatalf("write: %v", err)
+		}
+		var file struct {
+			Entries []map[string]json.RawMessage
+		}
+		if err := json.Unmarshal(written.Body, &file); err != nil || len(file.Entries) != 1 {
+			t.Fatalf("wrote %s: %v", written.Body, err)
+		}
+		entry := file.Entries[0]
+		if got := string(entry["key"]) + " " + string(entry["use_regex"]) + " " + string(entry["case_sensitive"]); got != want {
+			t.Errorf("%s: wrote %s, want %s", keys, got, want)
+		}
+	}
+}
