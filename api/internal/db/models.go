@@ -245,6 +245,15 @@ type DeliveredWork struct {
 	DeliveredAt    pgtype.Timestamptz
 }
 
+type DisplayCover struct {
+	VersionID pgtype.UUID
+	MediaID   pgtype.UUID
+	Width     pgtype.Int4
+	Height    pgtype.Int4
+	Moves     bool
+	Shown     interface{}
+}
+
 type DownloadRecord struct {
 	ID             int64
 	WorkID         pgtype.UUID
@@ -703,6 +712,7 @@ type ProfileMedium struct {
 	Width     int32
 	Height    int32
 	CreatedAt pgtype.Timestamptz
+	Moves     bool
 }
 
 type ProfileRecommendation struct {
@@ -1058,6 +1068,7 @@ type User struct {
 	IsOwner                        bool
 	NameStyle                      string
 	NamedAsSupporter               bool
+	SiteColor                      string
 }
 
 type Work struct {
@@ -1151,6 +1162,7 @@ type WorkMedium struct {
 	BlobID      pgtype.UUID
 	IsExtracted bool
 	IsCurrent   bool
+	Moves       bool
 }
 
 type WorkOriginalFile struct {

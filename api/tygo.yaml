@@ -9,8 +9,13 @@ packages:
     output_path: "../web/src/lib/api/shapes/account.ts"
     enum_style: "union"
     preserve_comments: "none"
+    frontmatter: |
+      import type { SiteColor, Standing } from "./support";
     type_mappings:
+      time.Time: "string"
       uuid.UUID: "string"
+      support.SiteColor: "SiteColor"
+      support.Standing: "Standing"
     include_files:
       - "shapes.go"
   - path: "github.com/Sillyfrogster/Illarin/api/internal/profile"
@@ -205,6 +210,7 @@ packages:
     preserve_comments: "none"
     frontmatter: |
       import type { WorkConnectedApp } from "./connect";
+      import type { NameStyle } from "./support";
       import type {
         AppFormat,
         BrowseWork,
@@ -217,6 +223,7 @@ packages:
     type_mappings:
       time.Time: "string"
       uuid.UUID: "string"
+      support.NameStyle: "NameStyle"
       connect.WorkConnectedApp: "WorkConnectedApp"
       page.AppFormat: "AppFormat"
       page.BrowseWork: "BrowseWork"

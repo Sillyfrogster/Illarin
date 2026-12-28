@@ -32,7 +32,8 @@ func (r Reader) covers() work.NSFWPreference {
 
 // $1 is the reader, $2 is true for the live page only
 const heads = `
-	select setup.id, mine.own, maker.username, page.live, page.name, page.note, setup.place,
+	select setup.id, mine.own, maker.username,
+	       coalesce((select name_style from supporters where user_id = maker.id), '') as style, page.live, page.name, page.note, setup.place,
 	       setup.taken_down_at, coalesce(setup.taken_down_reason, '') as reason,
 	       setup.takedown_asked_at is not null as asked, setup.takedown_final,
 	       mine.own and setup_has_edits(setup.id) as waiting
@@ -50,7 +51,7 @@ type headRow struct {
 }
 
 func (h *headRow) into() []any {
-	return []any{&h.ID, &h.IsOwner, &h.Maker, &h.live, &h.Name, &h.Note, &h.Place,
+	return []any{&h.ID, &h.IsOwner, &h.Maker, &h.MakerStyle, &h.live, &h.Name, &h.Note, &h.Place,
 		&h.takenDown, &h.reason, &h.asked, &h.final, &h.Waiting}
 }
 

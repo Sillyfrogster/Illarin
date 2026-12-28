@@ -85,7 +85,8 @@ func run() error {
 	}
 
 	svc := work.NewServiceForSite(
-		pool, registry, blob, cfg.ProbeLimits, cfg.SiteURL, cfg.AccountStorageCapBytes,
+		pool, registry, blob, cfg.ProbeLimits, cfg.SiteURL,
+		cfg.AccountStorageCapBytes, cfg.SupporterStorageCapBytes,
 	)
 	uploads := upload.NewService(pool, svc, outside.NewPictures().Read)
 	recomputed, err := summary.RecomputeStaleFormats(runtimeContext, pool, registry)

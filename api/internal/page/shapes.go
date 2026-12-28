@@ -54,6 +54,7 @@ type WorkDetail struct {
 	Lifecycle             WorkDetailLifecycle      `json:"lifecycle"`
 	HasPrivatePrompts     bool                     `json:"hasPrivatePrompts"`
 	Media                 []WorkImage              `json:"media"`
+	DisplayCover          *DisplayCover            `json:"displayCover,omitempty"`
 	Name                  string                   `json:"name"`
 	Original              *OriginalUpload          `json:"original" tstype:"OriginalUpload | null,required"`
 	Parts                 map[string]part.WorkPart `json:"parts"`
@@ -137,6 +138,17 @@ type WorkImage struct {
 	Role      WorkImageRole `json:"role"`
 	ThumbUrl  string        `json:"thumbUrl"`
 	Width     int           `json:"width"`
+}
+
+// Paused stays unset for everyone but the owner
+type DisplayCover struct {
+	DetailUrl string `json:"detailUrl"`
+	MediumUrl string `json:"mediumUrl"`
+	ThumbUrl  string `json:"thumbUrl"`
+	MovingUrl string `json:"movingUrl,omitempty"`
+	Width     int    `json:"width"`
+	Height    int    `json:"height"`
+	Paused    bool   `json:"paused,omitempty"`
 }
 
 type WorkImageRole string
@@ -272,9 +284,11 @@ const (
 )
 
 type BrowseCover struct {
-	Height int    `json:"height"`
-	Url    string `json:"url"`
-	Width  int    `json:"width"`
+	Height    int    `json:"height"`
+	Url       string `json:"url"`
+	OwnUrl    string `json:"ownUrl"`
+	MovingUrl string `json:"movingUrl,omitempty"`
+	Width     int    `json:"width"`
 }
 
 type BrowseCursor struct {

@@ -46,12 +46,13 @@ func (s *Service) BeginReadSnapshot(ctx context.Context) (pgx.Tx, error) {
 }
 
 type UploadSettings struct {
-	ProbeLimits            format.Limits
-	LeaseDuration          time.Duration
-	RetryBase              time.Duration
-	MaxAttempts            int
-	MediaWorkers           int
-	AccountStorageCapBytes int64
+	ProbeLimits              format.Limits
+	LeaseDuration            time.Duration
+	RetryBase                time.Duration
+	MaxAttempts              int
+	MediaWorkers             int
+	AccountStorageCapBytes   int64
+	SupporterStorageCapBytes int64
 }
 
 type MediaProcessor = mediaproc.Renderer
@@ -76,11 +77,12 @@ func NewServiceForSite(
 	store storage.Store,
 	limits format.Limits,
 	siteURL string,
-	accountStorageCapBytes int64,
+	accountStorageCapBytes, supporterStorageCapBytes int64,
 ) *Service {
 	settings := DefaultUploadSettings()
 	settings.ProbeLimits = limits
 	settings.AccountStorageCapBytes = accountStorageCapBytes
+	settings.SupporterStorageCapBytes = supporterStorageCapBytes
 	service := NewServiceWithUploadSettings(pool, reg, store, settings)
 	service.siteURL = strings.TrimRight(siteURL, "/")
 	return service
@@ -138,9 +140,14 @@ func (s *Service) EnsureAccountStorage(
 	if capBytes <= 0 || len(candidates) == 0 {
 		return nil
 	}
-	var locked uuid.UUID
-	if err := tx.QueryRow(ctx, `select id from users where id = $1 for update`, ownerID).Scan(&locked); err != nil {
+	var supports bool
+	if err := tx.QueryRow(ctx, `
+		select exists (select from supporters where supporters.user_id = users.id and active) from users where id = $1 for update
+	`, ownerID).Scan(&supports); err != nil {
 		return fmt.Errorf("lock account storage: %w", err)
+	}
+	if supports {
+		capBytes = max(capBytes, s.upload.SupporterStorageCapBytes)
 	}
 	var usedBytes, additionalBytes int64
 	err := tx.QueryRow(ctx, `

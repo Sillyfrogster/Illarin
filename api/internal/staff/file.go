@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
+	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -45,7 +46,7 @@ func (s *Service) File(ctx context.Context, id uuid.UUID) (File, error) {
 		return File{}, err
 	}
 	rows, err := tx.Query(ctx, `
-		select media.id from work_media media join work_version_media kept on kept.media_id = media.id
+		select media.id, media.moves and media.role = 'display_cover' from work_media media join work_version_media kept on kept.media_id = media.id
 		 where kept.version_id = $1 and media.blob_id is not null and media.width is not null
 		 order by media.created_at, media.id
 	`, version)
@@ -54,10 +55,15 @@ func (s *Service) File(ctx context.Context, id uuid.UUID) (File, error) {
 	}
 	file.Pictures, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (FilePicture, error) {
 		var picture uuid.UUID
-		err := row.Scan(&picture)
+		var moves bool
+		err := row.Scan(&picture, &moves)
+		detail := "detail"
+		if moves {
+			detail = mediaproc.Moving
+		}
 		return FilePicture{
 			Thumb:  s.works.ImageAddress(picture, "thumb", false, false),
-			Detail: s.works.ImageAddress(picture, "detail", false, false),
+			Detail: s.works.ImageAddress(picture, detail, false, false),
 		}, err
 	})
 	if err != nil {

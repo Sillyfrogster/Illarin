@@ -22,6 +22,10 @@ var nameStyles = []NameStyle{
 	NameStylePlain, NameStyleViolet, NameStyleDusk, NameStyleRose, NameStyleEmber, NameStyleGold, NameStyleMint, NameStyleFrost, NameStyleSilver,
 }
 
+var siteColors = []SiteColor{
+	SiteColorViolet, SiteColorIndigo, SiteColorBlue, SiteColorSky, SiteColorTeal, SiteColorGreen, SiteColorOlive, SiteColorAmber, SiteColorOrange, SiteColorRed, SiteColorRose, SiteColorOrchid,
+}
+
 type Service struct {
 	pool    *pgxpool.Pool
 	now     func() time.Time
@@ -110,27 +114,33 @@ func (s *Service) Supporters(ctx context.Context) (Supporters, error) {
 func (s *Service) Own(ctx context.Context, account uuid.UUID) (OwnSupport, error) {
 	var own OwnSupport
 	err := s.pool.QueryRow(ctx, `
-		select coalesce(one.active, false), coalesce(one.months, 0), person.name_style, person.named_as_supporter,
+		select coalesce(one.active, false), coalesce(one.months, 0), person.name_style, person.named_as_supporter, person.site_color,
 		       case when payer.id is null then 'none' when payer.standing = 'declined' then 'declined' when one.paid then 'paying' else 'stopped' end
 		  from users person left join supporters one on one.user_id = person.id
 		  left join patreon_accounts payer on payer.user_id = person.id and payer.disconnected_on is null
 		 where person.id = $1
-	`, account).Scan(&own.Active, &own.Months, &own.NameStyle, &own.Named, &own.Patreon)
+	`, account).Scan(&own.Active, &own.Months, &own.NameStyle, &own.Named, &own.SiteColor, &own.Patreon)
 	if err != nil {
 		return OwnSupport{}, fmt.Errorf("read someone's support: %w", err)
 	}
 	return own, nil
 }
 
-var ErrNameStyle = errors.New("no such name style")
+var (
+	ErrNameStyle = errors.New("no such name style")
+	ErrSiteColor = errors.New("no such site color")
+)
 
 func (s *Service) Save(ctx context.Context, account uuid.UUID, choice SaveSupportRequest) error {
 	if !slices.Contains(nameStyles, choice.NameStyle) {
 		return ErrNameStyle
 	}
+	if !slices.Contains(siteColors, choice.SiteColor) {
+		return ErrSiteColor
+	}
 	if _, err := s.pool.Exec(ctx, `
-		update users set name_style = $2, named_as_supporter = $3 where id = $1
-	`, account, choice.NameStyle, choice.Named); err != nil {
+		update users set name_style = $2, named_as_supporter = $3, site_color = $4 where id = $1
+	`, account, choice.NameStyle, choice.Named, choice.SiteColor); err != nil {
 		return fmt.Errorf("save a supporter's choices: %w", err)
 	}
 	return nil

@@ -21,6 +21,7 @@ import (
 var (
 	ErrMediaNotFound    = errors.New("media not found")
 	ErrInvalidMediaRole = errors.New("invalid media role")
+	ErrSupportersOnly   = errors.New("only supporters may do this")
 )
 
 type MediaRole = mediaproc.Role
@@ -30,6 +31,8 @@ const (
 	MediaGallery   = mediaproc.Gallery
 	MediaAvatarAlt = mediaproc.AvatarAlt
 	MediaPackItem  = mediaproc.PackItem
+
+	MediaDisplayCover = mediaproc.DisplayCover
 )
 
 type Media struct {
@@ -72,6 +75,7 @@ type PreparedMedia struct {
 	Width    int
 	Height   int
 	Seeded   bool
+	Moves    bool
 }
 
 type sourceErrorReader struct {
@@ -91,12 +95,12 @@ func (s *Service) AddMedia(ctx context.Context, in AddMediaInput, candidate *Can
 	if !in.Role.Valid() {
 		return Media{}, ErrInvalidMediaRole
 	}
-	var frozen bool
+	var frozen, supports bool
 	err := s.pool.QueryRow(ctx, `
-		select takedown_final
+		select takedown_final, exists (select from supporters where user_id = $2 and active)
 		  from works
 		 where id = $1 and owner_id = $2 and deleted_at is null
-	`, in.WorkID, in.OwnerID).Scan(&frozen)
+	`, in.WorkID, in.OwnerID).Scan(&frozen, &supports)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Media{}, ErrMediaNotFound
 	}
@@ -106,10 +110,18 @@ func (s *Service) AddMedia(ctx context.Context, in AddMediaInput, candidate *Can
 	if frozen {
 		return Media{}, ErrWorkFrozen
 	}
+	if in.Role == MediaDisplayCover && !supports {
+		return Media{}, ErrSupportersOnly
+	}
 
 	stored, prepared, err := s.media.Accept(ctx, in.File)
 	if err != nil {
 		return Media{}, err
+	}
+	if in.Role == MediaDisplayCover {
+		if err := prepared.FitToMove(); err != nil {
+			return Media{}, err
+		}
 	}
 
 	tx, err := s.pool.Begin(ctx)
@@ -126,11 +138,15 @@ func (s *Service) AddMedia(ctx context.Context, in AddMediaInput, candidate *Can
 	}
 	id := uuid.New()
 	if err := insertWorkMedia(ctx, tx, in.WorkID, []PreparedMedia{{
-		ID: id, BlobID: stored.ID, Role: in.Role, Width: prepared.Width, Height: prepared.Height, Seeded: true,
+		ID: id, BlobID: stored.ID, Role: in.Role, Width: prepared.Width, Height: prepared.Height, Seeded: true, Moves: prepared.Moves,
 	}}); err != nil {
 		return Media{}, err
 	}
 	switch in.Role {
+	case MediaDisplayCover:
+		if err := dropDisplayCover(ctx, tx, in.WorkID, id); err != nil {
+			return Media{}, err
+		}
 	case MediaAvatar:
 		if err := supersedeCoverMedia(ctx, tx, in.WorkID, id); err != nil {
 			return Media{}, err
@@ -167,7 +183,7 @@ func (s *Service) ListMedia(ctx context.Context, workID uuid.UUID, viewerID *uui
 		select media.id, media.work_id, media.role, media.width, media.height
 		  from work_media media
 		  join work_version_media kept on kept.media_id = media.id
-		 where kept.version_id = $1
+		 where kept.version_id = $1 and media.role <> 'display_cover'
 		 order by media.created_at, media.id
 	`, versionID)
 	if err != nil {
@@ -333,9 +349,9 @@ func insertWorkMedia(
 	for _, item := range media {
 		_, err := tx.Exec(ctx, `
 			insert into work_media
-			  (id, work_id, role, width, height, blob_id, is_extracted)
-			values ($1, $2, $3, $4, $5, $6, $7) on conflict (id) do nothing
-		`, item.ID, workID, item.Role, item.Width, item.Height, item.BlobID, !item.Seeded)
+			  (id, work_id, role, width, height, blob_id, is_extracted, moves)
+			values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (id) do nothing
+		`, item.ID, workID, item.Role, item.Width, item.Height, item.BlobID, !item.Seeded, item.Moves)
 		if err != nil {
 			return fmt.Errorf("record a picture: %w", err)
 		}
@@ -344,6 +360,32 @@ func insertWorkMedia(
 		`, workID, item.ID); err != nil {
 			return fmt.Errorf("add a picture to the draft: %w", err)
 		}
+	}
+	return nil
+}
+
+func (s *Service) RemoveDisplayCover(ctx context.Context, ownerID, workID uuid.UUID, candidate *Candidate) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin display cover removal: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := candidate.LockDraft(ctx, tx, ownerID, workID); err != nil {
+		return err
+	}
+	if err := dropDisplayCover(ctx, tx, workID, uuid.Nil); err != nil {
+		return err
+	}
+	return candidate.Commit(ctx, tx, workID)
+}
+
+func dropDisplayCover(ctx context.Context, tx pgx.Tx, workID, keep uuid.UUID) error {
+	if _, err := tx.Exec(ctx, `
+		delete from work_version_media kept using work_media media
+		 where kept.version_id = draft_of($1) and media.id = kept.media_id
+		   and media.id <> $2 and media.role = 'display_cover'
+	`, workID, keep); err != nil {
+		return fmt.Errorf("drop a display cover: %w", err)
 	}
 	return nil
 }
@@ -384,12 +426,13 @@ func MediaUploadFailure(err error) format.FailureReason {
 func (s *Service) ImageSize(ctx context.Context, in MediaRequest) (MediaDownload, error) {
 	_, ordinary := mediaproc.ImageSizeByName(in.Size)
 	_, composed := mediaproc.LinkCardByName(in.Size)
-	if (!ordinary && !composed) || !mediaproc.KnownVersion(in.Version) {
+	moving := in.Size == mediaproc.Moving
+	if (!ordinary && !composed && !moving) || !mediaproc.KnownVersion(in.Version) {
 		return MediaDownload{}, ErrMediaNotFound
 	}
 	var blobID uuid.UUID
 	var digestBytes []byte
-	var private, owner, draft, removed bool
+	var private, owner, draft, hidden bool
 	err := s.pool.QueryRow(ctx, `
 		select media.blob_id, blob.sha256,
 		       work.lifecycle = 'draft' or not exists (
@@ -398,13 +441,18 @@ func (s *Service) ImageSize(ctx context.Context, in MediaRequest) (MediaDownload
 		           where recorded.work_id = work.id and recorded.media_id = media.id
 		             and version.number is not null and version.withdrawn_at is null
 		       ), coalesce(work.owner_id = $2, false), work.lifecycle = 'draft',
-		       work.taken_down_at is not null or work.deleted_at is not null
+		       work.taken_down_at is not null or work.deleted_at is not null or not seen.shown
 		  from work_media media
 		  join works work on work.id = media.work_id
 		  join blobs blob on blob.id = media.blob_id
+		 cross join lateral (
+		       select media.role <> 'display_cover'
+		              or exists (select from display_covers cover where cover.media_id = media.id and cover.shown) as shown
+		 ) seen
 		 where media.id = $1
-		   and (work.deleted_at is null and (work.taken_down_at is null or work.owner_id = $2) or reads_taken_down($2))
-	`, in.MediaID, in.ViewerID).Scan(&blobID, &digestBytes, &private, &owner, &draft, &removed)
+		   and (not $3 or media.role = 'display_cover' and media.moves)
+		   and (work.deleted_at is null and (work.taken_down_at is null and seen.shown or work.owner_id = $2) or reads_taken_down($2))
+	`, in.MediaID, in.ViewerID, moving).Scan(&blobID, &digestBytes, &private, &owner, &draft, &hidden)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return MediaDownload{}, ErrMediaNotFound
 	}
@@ -429,7 +477,7 @@ func (s *Service) ImageSize(ctx context.Context, in MediaRequest) (MediaDownload
 	return MediaDownload{
 		InternalRedirect: redirect,
 		MediaType:        mediaType,
-		Private:          private || removed,
+		Private:          private || hidden,
 	}, nil
 }
 

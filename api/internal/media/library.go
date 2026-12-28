@@ -137,6 +137,8 @@ func (l *Library) render(ctx context.Context, blobID uuid.UUID, id storage.Image
 	var renderErr error
 	if _, composed := LinkCardByName(id.Size); composed {
 		rendered, renderErr = l.renderer.ComposeLinkCard(ctx, source, id.Size)
+	} else if id.Size == Moving {
+		rendered.Bytes, _, renderErr = copyFrames(source)
 	} else {
 		rendered, renderErr = l.renderer.Render(ctx, source, id.Size)
 	}

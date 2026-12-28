@@ -5,6 +5,7 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/connect"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
+	"github.com/Sillyfrogster/Illarin/api/internal/support"
 	"github.com/google/uuid"
 )
 
@@ -18,14 +19,15 @@ const (
 
 // Waiting means edits visitors can't see yet
 type SetupHead struct {
-	ID       uuid.UUID          `json:"id"`
-	IsOwner  bool               `json:"isOwner"`
-	Maker    string             `json:"maker"`
-	Name     string             `json:"name"`
-	Note     string             `json:"note"`
-	Place    SetupPlace         `json:"place"`
-	Takedown *page.WorkTakedown `json:"takedown,omitempty"`
-	Waiting  bool               `json:"waiting"`
+	ID         uuid.UUID          `json:"id"`
+	IsOwner    bool               `json:"isOwner"`
+	Maker      string             `json:"maker"`
+	MakerStyle support.NameStyle  `json:"makerStyle,omitempty"`
+	Name       string             `json:"name"`
+	Note       string             `json:"note"`
+	Place      SetupPlace         `json:"place"`
+	Takedown   *page.WorkTakedown `json:"takedown,omitempty"`
+	Waiting    bool               `json:"waiting"`
 }
 
 type Setup struct {

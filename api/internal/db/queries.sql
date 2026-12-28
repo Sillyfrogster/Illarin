@@ -236,7 +236,8 @@ select a.id, a.type, version.name, version.blurb, version.tags,
        coalesce(original.identifier, '')::text as identifier,
        coalesce(owner.username, 'unknown') as creator,
        coalesce(a.owner_id = sqlc.narg('viewer_id')::uuid, false)::boolean as is_owner,
-       a.taken_down_reason, a.taken_down_at, a.takedown_asked_at, a.takedown_final
+       a.taken_down_reason, a.taken_down_at, a.takedown_asked_at, a.takedown_final,
+       exists (select from supporters where supporters.user_id = a.owner_id and supporters.active) as supported
   from work_versions version
   join works a on a.id = version.work_id
   left join users owner on owner.id = a.owner_id
@@ -253,6 +254,7 @@ select media.id, media.role, media.width, media.height, blob.byte_size,
  where version.id = $1
    and media.width is not null
    and media.height is not null
+   and media.role <> 'display_cover'
  order by (media.id = version.cover_media_id) desc,
           case media.role
             when 'avatar' then 1

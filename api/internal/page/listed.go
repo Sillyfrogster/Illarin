@@ -40,8 +40,14 @@ func (s *Service) Listed(ctx context.Context, ids []uuid.UUID, preference work.N
 	if err != nil {
 		return nil, fmt.Errorf("read listed works: %w", err)
 	}
+	items := make([]BrowseItem, 0, len(rows))
 	for _, row := range rows {
-		item := s.browseItem(row, false, preference)
+		items = append(items, s.browseItem(row, false, preference))
+	}
+	if err := s.wearDisplayCovers(ctx, tx, items, preference); err != nil {
+		return nil, err
+	}
+	for _, item := range items {
 		found[item.ID] = item
 	}
 	return found, nil

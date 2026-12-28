@@ -95,6 +95,15 @@ type Prepared struct {
 	Height int
 	Tint   string
 	Sizes  []Rendered
+	Moves  bool
+	bytes  int
+}
+
+func (p Prepared) FitToMove() error {
+	if p.Moves && (p.bytes > maxMovingBytes || max(p.Width, p.Height) > maxMovingSide) {
+		return ErrTooHeavyToMove
+	}
+	return nil
 }
 
 type Processor struct {
@@ -106,11 +115,23 @@ func NewProcessor(limits Limits) *Processor {
 }
 
 func (p *Processor) Prepare(ctx context.Context, source io.Reader) (Prepared, error) {
-	decoded, width, height, err := p.decode(ctx, source)
+	encoded, err := io.ReadAll(source)
+	if err != nil {
+		return Prepared{}, fmt.Errorf("read image: %w", err)
+	}
+	decoded, width, height, err := p.decode(ctx, bytes.NewReader(encoded))
 	if err != nil {
 		return Prepared{}, err
 	}
+	frames := 1
+	if isGIF(encoded) {
+		if _, frames, err = copyFrames(bytes.NewReader(encoded)); err != nil {
+			frames = 1
+		}
+	}
 	prepared := Prepared{
+		Moves:  frames > 1,
+		bytes:  len(encoded),
 		Width:  width,
 		Height: height,
 		Tint:   Tint(decoded),

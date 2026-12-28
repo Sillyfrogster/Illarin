@@ -234,7 +234,8 @@ func ToAPIBrowseWorks(found []BrowseItem) []BrowseWork {
 		var cover *BrowseCover
 		if item.Cover != nil {
 			cover = &BrowseCover{
-				Url: item.Cover.URL, Width: item.Cover.Width, Height: item.Cover.Height,
+				Url: item.Cover.URL, OwnUrl: item.Cover.OwnURL, MovingUrl: item.Cover.MovingURL,
+				Width: item.Cover.Width, Height: item.Cover.Height,
 			}
 		}
 		var ownerState *BrowseWorkOwnerState

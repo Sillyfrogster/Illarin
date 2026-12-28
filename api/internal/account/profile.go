@@ -56,6 +56,14 @@ func (p Picture) size() string {
 	return "grid"
 }
 
+// empty unless the picture moves and its owner is a supporter
+func (p ProfilePicture) MovingURL(owner *support.Standing) string {
+	if !p.Moves || owner == nil || !owner.Active {
+		return ""
+	}
+	return fmt.Sprintf("/media/%s/%s/%d", p.MediaID, mediaproc.Moving, p.ImageSizeVersion)
+}
+
 func PictureURL(picture Picture, mediaID uuid.UUID, version uint32) string {
 	return fmt.Sprintf("/media/%s/%s/%d", mediaID, picture.size(), version)
 }
@@ -70,6 +78,7 @@ type ProfilePicture struct {
 	Width            int
 	Height           int
 	ImageSizeVersion uint32
+	Moves            bool
 }
 
 type PublicProfile struct {
@@ -112,8 +121,8 @@ func (s *Service) PublicProfile(ctx context.Context, handle string) (PublicProfi
 		       restricted.user_id is not null,
 		       coalesce(profile.display_name, ''), coalesce(profile.biography, ''),
 		       coalesce(profile.contact_email, ''), coalesce(profile.status, ''), coalesce(profile.look, '{}'), profile.banner_tint,
-		       avatar.id, avatar.width, avatar.height,
-		       banner.id, banner.width, banner.height,
+		       avatar.id, avatar.width, avatar.height, coalesce(avatar.moves, false),
+		       banner.id, banner.width, banner.height, coalesce(banner.moves, false),
 		       (select count(*) from listed_works where owner_id = account.id),
 		       array(select work_id from profile_featured_works
 		              where user_id = account.id order by position),
@@ -132,8 +141,8 @@ func (s *Service) PublicProfile(ctx context.Context, handle string) (PublicProfi
 	`, handle).Scan(
 		&found.ID, &found.Handle, &found.ShowNSFWContributionsOnProfile, &found.Restricted,
 		&found.DisplayName, &found.Biography, &found.ContactEmail, &found.Status, &found.Look, &tint,
-		&avatar.id, &avatar.width, &avatar.height,
-		&banner.id, &banner.width, &banner.height,
+		&avatar.id, &avatar.width, &avatar.height, &avatar.moves,
+		&banner.id, &banner.width, &banner.height, &banner.moves,
 		&found.Works, &found.FeaturedWorkIDs, &found.Reviews, &found.Support,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -168,26 +177,28 @@ func (s *Service) PublicProfile(ctx context.Context, handle string) (PublicProfi
 	return found, nil
 }
 
-// OwnIdentity is the display name and avatar an account sees on itself in the header.
 type OwnIdentity struct {
 	DisplayName string
 	Avatar      *ProfilePicture
+	Support     *support.Standing
+	SiteColor   support.SiteColor
 }
 
-// ReadOwnIdentity reads an account's own display name and avatar, both empty before it has a profile.
 func (s *Service) ReadOwnIdentity(ctx context.Context, ownerID uuid.UUID) (OwnIdentity, error) {
 	var found OwnIdentity
 	var avatar storedPicture
 	err := s.pool.QueryRow(ctx, `
-		select coalesce(profile.display_name, ''), avatar.id, avatar.width, avatar.height
-		  from public_profiles profile
+		select coalesce(profile.display_name, ''), avatar.id, avatar.width, avatar.height,
+		       case when supporter.active then account.site_color else '' end,
+		       case when supporter.active then
+		           jsonb_build_object('active', true, 'months', supporter.months, 'nameStyle', supporter.name_style) end
+		  from users account
+		  left join supporters supporter on supporter.user_id = account.id
+		  left join public_profiles profile on profile.user_id = account.id
 		  left join profile_media avatar
 		         on avatar.id = profile.avatar_media_id and avatar.blob_id is not null
-		 where profile.user_id = $1
-	`, ownerID).Scan(&found.DisplayName, &avatar.id, &avatar.width, &avatar.height)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return OwnIdentity{}, nil
-	}
+		 where account.id = $1
+	`, ownerID).Scan(&found.DisplayName, &avatar.id, &avatar.width, &avatar.height, &found.SiteColor, &found.Support)
 	if err != nil {
 		return OwnIdentity{}, fmt.Errorf("read own identity: %w", err)
 	}
@@ -263,11 +274,19 @@ func (s *Service) SetPicture(ctx context.Context, owner api.Account, picture Pic
 	if err := lockProfileForEdit(ctx, tx, owner.ID); err != nil {
 		return PublicProfile{}, err
 	}
+	var supports bool
+	if err := tx.QueryRow(ctx, `select exists (select from supporters where user_id = $1 and active)`, owner.ID).Scan(&supports); err != nil {
+		return PublicProfile{}, fmt.Errorf("read who may move a picture: %w", err)
+	}
+	tooHeavy := prepared.FitToMove()
+	if tooHeavy != nil && supports {
+		return PublicProfile{}, tooHeavy
+	}
 	mediaID := uuid.New()
 	_, err = tx.Exec(ctx, `
-		insert into profile_media (id, user_id, blob_id, width, height)
-		values ($1, $2, $3, $4, $5)
-	`, mediaID, owner.ID, stored.ID, prepared.Width, prepared.Height)
+		insert into profile_media (id, user_id, blob_id, width, height, moves)
+		values ($1, $2, $3, $4, $5, $6)
+	`, mediaID, owner.ID, stored.ID, prepared.Width, prepared.Height, prepared.Moves && tooHeavy == nil)
 	if err != nil {
 		return PublicProfile{}, fmt.Errorf("record %s: %w", picture, err)
 	}
@@ -327,7 +346,9 @@ func (s *Service) AvatarImageSize(
 	size string,
 	version uint32,
 ) (string, string, error) {
-	if _, known := mediaproc.ImageSizeByName(size); !known || !mediaproc.KnownVersion(version) {
+	_, known := mediaproc.ImageSizeByName(size)
+	moving := size == mediaproc.Moving
+	if (!known && !moving) || !mediaproc.KnownVersion(version) {
 		return "", "", ErrProfileMediaNotFound
 	}
 	var blobID uuid.UUID
@@ -337,7 +358,8 @@ func (s *Service) AvatarImageSize(
 		  from profile_media media
 		  join blobs blob on blob.id = media.blob_id
 		 where media.id = $1
-	`, mediaID).Scan(&blobID, &digestBytes)
+		   and (not $2 or media.moves and media.user_id in (select user_id from supporters where active))
+	`, mediaID, moving).Scan(&blobID, &digestBytes)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", "", ErrProfileMediaNotFound
 	}
@@ -381,6 +403,7 @@ func replacePicture(ctx context.Context, tx pgx.Tx, ownerID uuid.UUID, picture P
 type storedPicture struct {
 	id            *uuid.UUID
 	width, height *int
+	moves         bool
 }
 
 func (p storedPicture) picture() *ProfilePicture {
@@ -388,7 +411,7 @@ func (p storedPicture) picture() *ProfilePicture {
 		return nil
 	}
 	return &ProfilePicture{
-		MediaID: *p.id, Width: *p.width, Height: *p.height, ImageSizeVersion: mediaproc.ImageSizeVersion,
+		MediaID: *p.id, Width: *p.width, Height: *p.height, ImageSizeVersion: mediaproc.ImageSizeVersion, Moves: p.moves,
 	}
 }
 

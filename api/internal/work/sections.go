@@ -44,8 +44,8 @@ func AddSections[Section any](look json.RawMessage, sections []Section, hidden [
 	return json.Marshal(kept)
 }
 
-// ReaderLook leaves out the added sections a creator has hidden, which only they may read
-func ReaderLook(look json.RawMessage) (json.RawMessage, error) {
+// readers never get hidden sections or a theme that needs support
+func ReaderLook(look json.RawMessage, supported bool) (json.RawMessage, error) {
 	kept := map[string]json.RawMessage{}
 	if err := json.Unmarshal(look, &kept); err != nil {
 		return nil, fmt.Errorf("read a look: %w", err)
@@ -54,7 +54,15 @@ func ReaderLook(look json.RawMessage) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
+	_, themed := kept["worn"]
+	unthemed := themed && !supported
+	if unthemed {
+		delete(kept, "worn")
+	}
 	if len(added) == 0 || len(away) == 0 {
+		if unthemed {
+			return json.Marshal(kept)
+		}
 		return look, nil
 	}
 	shown := slices.DeleteFunc(added, func(section json.RawMessage) bool {

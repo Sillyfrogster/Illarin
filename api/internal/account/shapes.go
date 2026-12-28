@@ -1,6 +1,7 @@
 package account
 
 import (
+	"github.com/Sillyfrogster/Illarin/api/internal/support"
 	"time"
 
 	"github.com/google/uuid"
@@ -124,15 +125,17 @@ type RenameHandleRequest struct {
 }
 
 type SessionState struct {
-	User        *Account     `json:"user" tstype:"Account | null,required"`
-	Owner       bool         `json:"owner"`
-	TwoStep     bool         `json:"twoStep"`
-	Adult       bool         `json:"adult"`
-	Writer      bool         `json:"writer"`
-	DisplayName string       `json:"displayName,omitempty"`
-	AvatarUrl   string       `json:"avatarUrl,omitempty"`
-	ClosesAt    *time.Time   `json:"closesAt,omitempty"`
-	Lock        *AccountLock `json:"lock,omitempty"`
+	User        *Account          `json:"user" tstype:"Account | null,required"`
+	Owner       bool              `json:"owner"`
+	TwoStep     bool              `json:"twoStep"`
+	Adult       bool              `json:"adult"`
+	Writer      bool              `json:"writer"`
+	DisplayName string            `json:"displayName,omitempty"`
+	AvatarUrl   string            `json:"avatarUrl,omitempty"`
+	Support     *support.Standing `json:"support,omitempty"`
+	SiteColor   support.SiteColor `json:"siteColor,omitempty"`
+	ClosesAt    *time.Time        `json:"closesAt,omitempty"`
+	Lock        *AccountLock      `json:"lock,omitempty"`
 }
 
 type SignInRequest struct {

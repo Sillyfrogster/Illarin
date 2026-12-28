@@ -46,9 +46,11 @@ type Cursor struct {
 }
 
 type Cover struct {
-	URL    string
-	Width  int
-	Height int
+	URL       string
+	OwnURL    string
+	MovingURL string
+	Width     int
+	Height    int
 }
 
 // Takedown is what the owner of a taken-down work reads, which never names the staff member who acted
@@ -187,6 +189,9 @@ func (s *Service) Browse(
 	for _, row := range rows[:min(len(rows), f.Limit)] {
 		page.Items = append(page.Items, s.browseItem(row, ownProfile, preference))
 	}
+	if err := s.wearDisplayCovers(ctx, tx, page.Items, preference); err != nil {
+		return BrowsePage{}, err
+	}
 	if len(rows) > f.Limit && len(page.Items) > 0 {
 		last := rows[f.Limit-1]
 		page.Next = &Cursor{
@@ -262,6 +267,9 @@ func (s *Service) Suggest(ctx context.Context, typed string, preference work.NSF
 	for _, row := range works {
 		found.Works = append(found.Works, s.browseItem(row, false, preference))
 	}
+	if err := s.wearDisplayCovers(ctx, tx, found.Works, preference); err != nil {
+		return found, err
+	}
 	creators, err := queries.SuggestCreators(ctx, db.SuggestCreatorsParams{
 		NsfwPreference: string(preference), Typed: typed, PageSize: suggestedCreators,
 	})
@@ -299,7 +307,7 @@ func (s *Service) Featured(ctx context.Context, creatorID uuid.UUID, preference 
 	for _, row := range rows {
 		items = append(items, s.browseItem(db.BrowseWorksRow(row), false, preference))
 	}
-	return items, nil
+	return items, s.wearDisplayCovers(ctx, s.pool, items, preference)
 }
 
 func (s *Service) Recommendations(ctx context.Context, creatorID uuid.UUID, preference work.NSFWPreference) ([]BrowseItem, int, error) {
@@ -314,7 +322,7 @@ func (s *Service) Recommendations(ctx context.Context, creatorID uuid.UUID, pref
 		}
 		items = append(items, s.browseItem(db.BrowseWorksRow(row), false, preference))
 	}
-	return items, len(rows), nil
+	return items, len(rows), s.wearDisplayCovers(ctx, s.pool, items, preference)
 }
 
 func (s *Service) browseItem(row db.BrowseWorksRow, ownProfile bool, preference work.NSFWPreference) BrowseItem {
@@ -343,11 +351,11 @@ func (s *Service) browseItem(row db.BrowseWorksRow, ownProfile bool, preference 
 	}
 	if row.CoverID.Valid && row.CoverWidth.Valid && row.CoverHeight.Valid {
 		flagged := item.IsNSFW != nil && *item.IsNSFW
+		url := s.works.ImageAddress(
+			uuidFromPgtype(row.CoverID), "grid", preference != work.NSFWShown && flagged, draft,
+		)
 		item.Cover = &Cover{
-			URL: s.works.ImageAddress(
-				uuidFromPgtype(row.CoverID), "grid",
-				preference != work.NSFWShown && flagged, draft,
-			),
+			URL: url, OwnURL: url,
 			Width: int(row.CoverWidth.Int32), Height: int(row.CoverHeight.Int32),
 		}
 	}

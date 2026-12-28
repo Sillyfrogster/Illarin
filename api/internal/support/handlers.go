@@ -70,6 +70,8 @@ func (h *Handlers) SaveOwn(c *gin.Context) {
 	switch {
 	case errors.Is(err, ErrNameStyle):
 		api.RefuseField(c, http.StatusBadRequest, "nameStyle", "Choose one of the listed styles.")
+	case errors.Is(err, ErrSiteColor):
+		api.RefuseField(c, http.StatusBadRequest, "siteColor", "Choose one of the listed colors.")
 	case err != nil:
 		api.Fail(c, err, "That wasn't saved. Try again.")
 	default:

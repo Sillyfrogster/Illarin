@@ -42,7 +42,7 @@ func run(ctx context.Context, offline bool) error {
 	if err != nil {
 		return err
 	}
-	works := work.NewServiceForSite(pool, registry, store, cfg.ProbeLimits, cfg.SiteURL, 0)
+	works := work.NewServiceForSite(pool, registry, store, cfg.ProbeLimits, cfg.SiteURL, 0, 0)
 	uploads := upload.NewService(pool, works, outside.NewPictures().Read)
 	done, err := uploads.Repair(ctx, offline)
 	if err != nil {

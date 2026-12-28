@@ -31,6 +31,7 @@ type AddMediaRequestRole string
 const (
 	AddMediaRequestRoleAvatar           AddMediaRequestRole = "avatar"
 	AddMediaRequestRoleAvatarAlt        AddMediaRequestRole = "avatar_alt"
+	AddMediaRequestRoleDisplayCover     AddMediaRequestRole = "display_cover"
 	AddMediaRequestRoleExpression       AddMediaRequestRole = "expression"
 	AddMediaRequestRoleGallery          AddMediaRequestRole = "gallery"
 	AddMediaRequestRoleNotes            AddMediaRequestRole = "notes"

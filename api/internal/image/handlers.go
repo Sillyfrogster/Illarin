@@ -66,6 +66,32 @@ func (h *Handlers) AddMedia(c *gin.Context) {
 	c.JSON(http.StatusCreated, toAPIMedia(added))
 }
 
+func (h *Handlers) RemoveDisplayCover(c *gin.Context) {
+	id, ok := api.PathID(c, "id")
+	if !ok {
+		return
+	}
+	version, ok := api.DraftedChangesVersion(c)
+	if !ok {
+		return
+	}
+	owner, ok := api.Verified(c, "removing a display cover")
+	if !ok {
+		return
+	}
+	candidate := &work.Candidate{Version: version}
+	err := h.works.RemoveDisplayCover(c.Request.Context(), owner.ID, id, candidate)
+	switch {
+	case page.CandidateResult(c, candidate, err):
+	case errors.Is(err, work.ErrNotFound):
+		api.Refuse(c, http.StatusNotFound, "No such work.")
+	case err != nil:
+		api.Fail(c, err, "Your display cover wasn't removed. Try again.")
+	default:
+		c.Status(http.StatusNoContent)
+	}
+}
+
 // CopyPicture hands a picture on another site to the browser, which can't read it from there itself
 func (h *Handlers) CopyPicture(c *gin.Context) {
 	if _, ok := api.Verified(c, "adding pictures"); !ok {

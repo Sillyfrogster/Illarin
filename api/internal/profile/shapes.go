@@ -58,9 +58,10 @@ type Profile struct {
 }
 
 type ProfilePicture struct {
-	Height int    `json:"height"`
-	Url    string `json:"url"`
-	Width  int    `json:"width"`
+	Height    int    `json:"height"`
+	Url       string `json:"url"`
+	MovingUrl string `json:"movingUrl,omitempty"`
+	Width     int    `json:"width"`
 }
 
 type RecentVersion struct {

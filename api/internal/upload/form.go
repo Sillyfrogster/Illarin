@@ -11,6 +11,7 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/gin-gonic/gin"
@@ -70,6 +71,14 @@ func RefuseFile(c *gin.Context, err error, maxUploadBytes int64) {
 	}
 	if errors.Is(err, work.ErrStorageCap) {
 		api.Refuse(c, http.StatusRequestEntityTooLarge, "Your account does not have enough storage left for this file.")
+		return
+	}
+	if errors.Is(err, work.ErrSupportersOnly) {
+		api.Refuse(c, http.StatusForbidden, "Only supporters can add a display cover.")
+		return
+	}
+	if errors.Is(err, mediaproc.ErrTooHeavyToMove) {
+		api.Refuse(c, http.StatusRequestEntityTooLarge, mediaproc.TooHeavyToMove)
 		return
 	}
 	if errors.Is(err, storage.ErrInsufficientSpace) {

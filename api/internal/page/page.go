@@ -46,6 +46,7 @@ type Detail struct {
 	CreatedAt             time.Time
 	Parts                 []part.Part
 	Media                 []work.DetailImage
+	DisplayCover          *DisplayCover
 	Preview               *string
 	LatestVersion         *work.Version
 	Readiness             []work.ReadinessItem
@@ -113,7 +114,7 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 		Media:        []work.DetailImage{},
 	}
 	if !found.IsOwner {
-		if found.Look, err = work.ReaderLook(found.Look); err != nil {
+		if found.Look, err = work.ReaderLook(found.Look, row.Supported); err != nil {
 			return Detail{}, err
 		}
 	}
@@ -188,6 +189,12 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 			Height:    int(image.Height.Int32),
 			Bytes:     image.ByteSize,
 		})
+	}
+	if found.DisplayCover, err = s.displayCover(ctx, tx, versionID, blurred, draft || working); err != nil {
+		return Detail{}, err
+	}
+	if found.DisplayCover != nil && found.DisplayCover.Paused && !working {
+		found.DisplayCover = nil
 	}
 	if found.IsOwner {
 		if err := private.RestorePrompts(ctx, tx, versionID, found.Parts); err != nil {

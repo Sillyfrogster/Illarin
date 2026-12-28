@@ -61,15 +61,17 @@ func (s *Service) workDigest(ctx context.Context, tx pgx.Tx, version FullVersion
 
 func digestDetails(ctx context.Context, tx pgx.Tx, version FullVersion, into hash.Hash) error {
 	about := version.Metadata
-	var cover *uuid.UUID
+	var cover, display *uuid.UUID
 	var look string
 	var adultByStaff bool
 	err := tx.QueryRow(ctx, `
 		select version.look::text, work.adult_by_staff,
-		       (select blob_id from work_media where id = version.cover_media_id)
+		       (select blob_id from work_media where id = version.cover_media_id),
+		       (select media.blob_id from display_covers shown join work_media media on media.id = shown.media_id
+		         where shown.version_id = version.id)
 		  from work_versions version join works work on work.id = version.work_id
 		 where version.id = $1
-	`, version.ID).Scan(&look, &adultByStaff, &cover)
+	`, version.ID).Scan(&look, &adultByStaff, &cover, &display)
 	if err != nil {
 		return fmt.Errorf("read the details to compare: %w", err)
 	}
@@ -82,6 +84,9 @@ func digestDetails(ctx context.Context, tx pgx.Tx, version FullVersion, into has
 	}
 	fmt.Fprintf(into, "catalog\x00%s\x00%s\x00%s\x00%s\x00%s\x00%s\n",
 		about.Name, about.Blurb, strings.Join(about.Tags, "\x00"), nsfw, cover, look)
+	if display != nil {
+		fmt.Fprintf(into, "display cover\x00%s\n", display)
+	}
 	return nil
 }
 

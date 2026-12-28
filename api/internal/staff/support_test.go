@@ -68,11 +68,11 @@ func TestSupportPageLeavesOut(t *testing.T) {
 	t.Parallel()
 	stack := newOwnedStack(t)
 	stack.act(t, stack.admin, http.MethodPut, ownerSupport, `{"months":3,"reason":"Drew the banner."}`, http.StatusNoContent)
-	stack.act(t, stack.owner, http.MethodPut, "/v1/account/support", `{"nameStyle":"gold","named":false}`, http.StatusNoContent)
+	stack.act(t, stack.owner, http.MethodPut, "/v1/account/support", `{"nameStyle":"gold","named":false,"siteColor":"teal"}`, http.StatusNoContent)
 	if shown := stack.supporters(t); len(shown.People) != 0 || shown.Unnamed != 1 {
 		t.Errorf("an unnamed supporter is shown: %+v", shown)
 	}
-	stack.act(t, stack.owner, http.MethodPut, "/v1/account/support", `{"nameStyle":"gold","named":true}`, http.StatusNoContent)
+	stack.act(t, stack.owner, http.MethodPut, "/v1/account/support", `{"nameStyle":"gold","named":true,"siteColor":"teal"}`, http.StatusNoContent)
 	if shown := stack.supporters(t); len(shown.People) != 1 || shown.People[0].NameStyle != support.NameStyleGold {
 		t.Errorf("a named supporter is missing: %+v", shown)
 	}

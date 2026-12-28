@@ -113,6 +113,7 @@ func (s *Service) recordedPictures(
 		  join blobs blob on blob.id = media.blob_id
 		 where kept.version_id = $1
 		   and media.width is not null and media.height is not null
+		   and media.role <> 'display_cover'
 		 order by (media.id = $2) desc,
 		          case media.role
 		            when 'avatar' then 1

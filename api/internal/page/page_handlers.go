@@ -170,6 +170,7 @@ func ToPage(found Detail, preference work.NSFWPreference) (WorkDetail, error) {
 		CreatedAt:             found.CreatedAt,
 		Parts:                 parts,
 		Media:                 media,
+		DisplayCover:          found.DisplayCover,
 		Preview:               found.Preview,
 		Readiness:             ToReadiness(found.Readiness),
 		PreservedPrompts:      countOrAbsent(found.PreservedPrompts),

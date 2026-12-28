@@ -7,6 +7,7 @@ type MediaRole string
 const (
 	MediaRoleAvatar           MediaRole = "avatar"
 	MediaRoleAvatarAlt        MediaRole = "avatar_alt"
+	MediaRoleDisplayCover     MediaRole = "display_cover"
 	MediaRoleExpression       MediaRole = "expression"
 	MediaRoleGallery          MediaRole = "gallery"
 	MediaRoleNotes            MediaRole = "notes"

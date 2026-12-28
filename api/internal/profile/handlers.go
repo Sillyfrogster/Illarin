@@ -7,9 +7,11 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
+	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
+	"github.com/Sillyfrogster/Illarin/api/internal/support"
 	"github.com/Sillyfrogster/Illarin/api/internal/version"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -184,6 +186,8 @@ func refuseImage(c *gin.Context, err error) {
 	switch {
 	case errors.As(err, &tooLarge):
 		api.Refuse(c, http.StatusRequestEntityTooLarge, "That image is larger than the upload limit.")
+	case errors.Is(err, mediaproc.ErrTooHeavyToMove):
+		api.Refuse(c, http.StatusRequestEntityTooLarge, mediaproc.TooHeavyToMove)
 	case errors.Is(err, storage.ErrInsufficientSpace):
 		api.Refuse(c, http.StatusServiceUnavailable, "Uploads are temporarily unavailable because storage is low.")
 	default:
@@ -258,8 +262,8 @@ func toAPIProfile(found account.PublicProfile) Profile {
 		ContactEmail:    found.ContactEmail,
 		Links:           links,
 		Look:            found.Look,
-		Avatar:          toAPIPicture(account.Avatar, found.Avatar),
-		Banner:          toAPIPicture(account.Banner, found.Banner),
+		Avatar:          toAPIPicture(account.Avatar, found.Avatar, found.Support),
+		Banner:          toAPIPicture(account.Banner, found.Banner, found.Support),
 		Tint:            found.Tint,
 		Featured:        []page.BrowseWork{},
 		Recommendations: []page.BrowseWork{},
@@ -272,14 +276,15 @@ func toAPIProfile(found account.PublicProfile) Profile {
 	}
 }
 
-func toAPIPicture(picture account.Picture, stored *account.ProfilePicture) *ProfilePicture {
+func toAPIPicture(picture account.Picture, stored *account.ProfilePicture, owner *support.Standing) *ProfilePicture {
 	if stored == nil {
 		return nil
 	}
 	return &ProfilePicture{
-		Url:    account.PictureURL(picture, stored.MediaID, stored.ImageSizeVersion),
-		Width:  stored.Width,
-		Height: stored.Height,
+		Url:       account.PictureURL(picture, stored.MediaID, stored.ImageSizeVersion),
+		MovingUrl: stored.MovingURL(owner),
+		Width:     stored.Width,
+		Height:    stored.Height,
 	}
 }
 

@@ -19,6 +19,7 @@ const (
 	defaultMaxUploadBytes               = 32 << 20
 	defaultStorageFreeSpaceReserveBytes = 5 << 30
 	defaultAccountStorageCapBytes       = 1 << 30
+	defaultSupporterStorageCapBytes     = 5 << 30
 )
 
 type Config struct {
@@ -33,6 +34,7 @@ type Config struct {
 	MaxUploadBytes               int64
 	StorageFreeSpaceReserveBytes int64
 	AccountStorageCapBytes       int64
+	SupporterStorageCapBytes     int64
 	LinkingHMACKey               []byte
 	IntegrationSecretKey         []byte
 	ProbeLimits                  format.Limits
@@ -134,6 +136,9 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	cfg.AccountStorageCapBytes = accountCap
+	if cfg.SupporterStorageCapBytes, err = bytesOrDefault("SUPPORTER_STORAGE_CAP_BYTES", defaultSupporterStorageCapBytes); err != nil {
+		return Config{}, err
+	}
 	linkingKey, err := base64.RawURLEncoding.DecodeString(get("LINKING_HMAC_KEY", ""))
 	if err != nil || len(linkingKey) != 32 {
 		return Config{}, fmt.Errorf("LINKING_HMAC_KEY must be 32 bytes encoded as unpadded base64url")

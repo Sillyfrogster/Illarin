@@ -104,7 +104,7 @@ func (s *Service) sendPictures(
 		  from work_media media join work_version_media kept on kept.media_id = media.id
 		 where kept.version_id = $1
 		   and media.blob_id is not null
-		   and media.role <> 'notes'
+		   and media.role not in ('notes', 'display_cover')
 		 order by media.created_at desc, media.id desc
 	`, versionID)
 	if err != nil {

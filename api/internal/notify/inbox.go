@@ -84,12 +84,13 @@ func (s *Service) Inbox(
 	}
 	rows, err := s.pool.Query(ctx, `
 		select entry.id, entry.type, entry.work_id, entry.words, entry.update_count, entry.created_at, entry.read_at,
-		       coalesce(subject.type, ''), cover.id, coalesce(subject.is_nsfw, false),
+		       coalesce(subject.type, ''), coalesce(display.media_id, cover.id), coalesce(subject.is_nsfw, false),
 		       coalesce(person.username, ''), coalesce(profile.display_name, ''), portrait.id,
 		       coalesce(recommendation.review, ''), coalesce(post.slug, ''), coalesce(edition.title, ''), header.id,
 		       entry.setup_id, coalesce(setup.name, '')
 		  from `+shownEntries+`
 		  left join work_media cover on cover.id = subject.cover_media_id and cover.blob_id is not null
+		  left join display_covers display on display.version_id = subject.version_id and display.shown
 		  left join users person on person.id = coalesce(entry.by_id, case when entry.type = 'work_published' then subject.owner_id end)
 		  left join public_profiles profile on profile.user_id = person.id
 		  left join profile_media portrait on portrait.id = profile.avatar_media_id and portrait.blob_id is not null

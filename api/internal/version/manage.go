@@ -86,15 +86,18 @@ func (s *Service) RestoreVersion(ctx context.Context, ownerID, workID uuid.UUID,
 // restorePictures keeps the pictures the page itself uses beside the recorded ones
 func restorePictures(ctx context.Context, tx pgx.Tx, workID, recordedID uuid.UUID) error {
 	if _, err := tx.Exec(ctx, `
-		delete from work_version_media kept using work_versions draft
+		delete from work_version_media kept using work_versions draft, work_media media
 		 where draft.id = draft_of($1) and kept.version_id = draft.id
+		   and media.id = kept.media_id and media.role <> 'display_cover'
 		   and position(kept.media_id::text in draft.look::text || draft.creator_notes) = 0
 	`, workID); err != nil {
 		return fmt.Errorf("clear the pictures to restore: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `
 		insert into work_version_media (version_id, work_id, media_id)
-		select draft_of($1), $1, media_id from work_version_media where version_id = $2 on conflict do nothing
+		select draft_of($1), $1, media.id
+		  from work_version_media kept join work_media media on media.id = kept.media_id
+		 where kept.version_id = $2 and media.role <> 'display_cover' on conflict do nothing
 	`, workID, recordedID); err != nil {
 		return fmt.Errorf("restore the recorded pictures: %w", err)
 	}
