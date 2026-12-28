@@ -101,7 +101,7 @@ export function Art({ shown }: { shown: Picture }) {
           </AnimatePresence>
           {clear || view.asksAge ? null : (
             <Button
-              className="absolute top-1/2 left-1/2 z-2 -translate-1/2"
+              className="absolute top-1/2 left-1/2 z-4 -translate-1/2"
               onClick={show}
             >
               <Eye aria-hidden="true" /> Show picture
