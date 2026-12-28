@@ -229,7 +229,7 @@ func (h *Handlers) GetClaim(c *gin.Context) {
 		return
 	}
 	claim, err := h.staff.ClaimOn(c.Request.Context(), owner.ID, id)
-	if refuseRequest(c, err) {
+	if refuseRequest(c, err, "The claim didn't load. Try again.") {
 		return
 	}
 	c.JSON(http.StatusOK, claim)
@@ -248,7 +248,7 @@ func (h *Handlers) DisputeClaim(c *gin.Context) {
 	if !api.ReadBoundedJSON(c, &sent, formBytes, "That's too long to send.") {
 		return
 	}
-	if !refuseRequest(c, h.staff.Dispute(c.Request.Context(), owner.ID, id, sent)) {
+	if !refuseRequest(c, h.staff.Dispute(c.Request.Context(), owner.ID, id, sent), "Your answer wasn't sent. Try again.") {
 		c.Status(http.StatusNoContent)
 	}
 }

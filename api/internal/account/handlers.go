@@ -150,7 +150,7 @@ func refuseCode(c *gin.Context, err error) bool {
 	case errors.Is(err, ErrTwoStepOn):
 		api.Refuse(c, http.StatusConflict, "Two-step sign-in is already on.")
 	default:
-		api.Fail(c, err, "That didn't work. Try again.")
+		api.Fail(c, err, "Your code wasn't checked. Try again.")
 	}
 	return true
 }

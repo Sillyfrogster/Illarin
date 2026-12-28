@@ -32,7 +32,7 @@ func (h *Handlers) CollectSends(c *gin.Context) {
 		c.Request.Context(), app, CollectReport{Installed: request.Acknowledge, Failed: failed},
 	)
 	if err != nil {
-		h.sendError(c, err)
+		h.sendError(c, err, "The deliveries weren't collected. Try again.")
 		return
 	}
 	if collected.Trouble != nil {
@@ -63,7 +63,7 @@ func (h *Handlers) SyncLibrary(c *gin.Context) {
 	}
 	result, err := h.sends.Sync(c.Request.Context(), app, toLibraryReport(request))
 	if err != nil {
-		h.sendError(c, err)
+		h.sendError(c, err, "The library report wasn't saved. Try again.")
 		return
 	}
 	entries := make([]LibraryWorkVersion, 0, len(result.Entries))
@@ -90,7 +90,7 @@ func (h *Handlers) GetWorkConnectedApps(c *gin.Context) {
 	}
 	found, err := h.sends.WorkApps(c.Request.Context(), creator.ID, id)
 	if err != nil {
-		h.sendError(c, err)
+		h.sendError(c, err, "Your linked apps didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, WorkConnectedAppList{
@@ -110,7 +110,7 @@ func (h *Handlers) ReceiveWork(c *gin.Context) {
 	}
 	queued, err := h.sends.Queue(c.Request.Context(), app.UserID, app.ID, id)
 	if err != nil {
-		h.sendError(c, err)
+		h.sendError(c, err, "The work wasn't sent. Try again.")
 		return
 	}
 	c.JSON(http.StatusAccepted, toAPIQueuedSend(queued))
@@ -135,7 +135,7 @@ func (h *Handlers) SendWork(c *gin.Context) {
 	}
 	queued, err := h.sends.Queue(c.Request.Context(), creator.ID, request.ConnectedAppId, id)
 	if err != nil {
-		h.sendError(c, err)
+		h.sendError(c, err, "The work wasn't sent. Try again.")
 		return
 	}
 	c.JSON(http.StatusAccepted, toAPIQueuedSend(queued))
@@ -155,7 +155,7 @@ func (h *Handlers) DiscardSend(c *gin.Context) {
 		return
 	}
 	if err := h.sends.Discard(c.Request.Context(), creator.ID, id); err != nil {
-		h.sendError(c, err)
+		h.sendError(c, err, "The delivery wasn't canceled. Try again.")
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -191,7 +191,7 @@ func (h *Handlers) DownloadSendFile(c *gin.Context) {
 	h.files.ServeSendFile(c, file)
 }
 
-func (h *Handlers) sendError(c *gin.Context, err error) {
+func (h *Handlers) sendError(c *gin.Context, err error, failed string) {
 	var limited *limit.Reached
 	switch {
 	case errors.As(err, &limited):
@@ -223,7 +223,7 @@ func (h *Handlers) sendError(c *gin.Context, err error) {
 	case errors.Is(err, ErrAcknowledgement):
 		api.Refuse(c, http.StatusBadRequest, "Report at most 32 deliveries in one request.")
 	default:
-		api.Fail(c, err, "That didn't work. Try again.")
+		api.Fail(c, err, failed)
 	}
 }
 

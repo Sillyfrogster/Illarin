@@ -381,7 +381,7 @@ func (h *Handlers) SendRequest(c *gin.Context) {
 		return
 	}
 	sent, err := cleanForm(sent)
-	if refuseRequest(c, err) {
+	if refuseRequest(c, err, "The request wasn't sent. Try again.") {
 		return
 	}
 	ctx := c.Request.Context()
@@ -394,7 +394,7 @@ func (h *Handlers) SendRequest(c *gin.Context) {
 		return
 	}
 	kept, err := h.staff.SendRequest(ctx, sent)
-	if refuseRequest(c, err) {
+	if refuseRequest(c, err, "The request wasn't sent. Try again.") {
 		return
 	}
 	c.JSON(http.StatusCreated, kept)
@@ -406,7 +406,7 @@ func (h *Handlers) GetOwnRequest(c *gin.Context) {
 		return
 	}
 	found, err := h.staff.requestForSender(c.Request.Context(), h.staff.pool, number, c.GetHeader(requestKeyHeader))
-	if refuseRequest(c, err) {
+	if refuseRequest(c, err, "The request didn't load. Try again.") {
 		return
 	}
 	c.JSON(http.StatusOK, found)
@@ -437,18 +437,18 @@ func (h *Handlers) changeOwn(c *gin.Context, body any, change func(ctx context.C
 	}
 	key := c.GetHeader(requestKeyHeader)
 	if !h.staff.opens(number, key) {
-		refuseRequest(c, ErrRequestNotFound)
+		api.Refuse(c, http.StatusNotFound, "No such request.")
 		return
 	}
 	if body != nil && !api.ReadBoundedJSON(c, body, formBytes, "That's too long to send.") {
 		return
 	}
-	if !refuseRequest(c, change(c.Request.Context(), number, key)) {
+	if !refuseRequest(c, change(c.Request.Context(), number, key), "The request didn't change. Try again.") {
 		c.Status(http.StatusNoContent)
 	}
 }
 
-func refuseRequest(c *gin.Context, err error) bool {
+func refuseRequest(c *gin.Context, err error, failed string) bool {
 	var field fieldError
 	switch {
 	case err == nil:
@@ -460,7 +460,7 @@ func refuseRequest(c *gin.Context, err error) bool {
 	case errors.Is(err, ErrRequestMoved):
 		api.Refuse(c, http.StatusConflict, "This request has changed. Open it again.")
 	default:
-		api.Fail(c, err, "That didn't work. Try again.")
+		api.Fail(c, err, failed)
 	}
 	return true
 }

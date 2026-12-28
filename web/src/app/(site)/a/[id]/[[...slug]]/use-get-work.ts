@@ -102,7 +102,9 @@ export function useGetWork({
             "error" in error &&
             typeof error.error === "string"
             ? error.error
-            : "That didn't work. Try again.",
+            : method === "POST"
+              ? "The work wasn't sent. Try again."
+              : "The delivery wasn't canceled. Try again.",
         );
         return false;
       }

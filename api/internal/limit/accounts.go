@@ -80,7 +80,7 @@ func Accounts(limits *Service) gin.HandlerFunc {
 func Refuse(c *gin.Context, err error, said string) {
 	var reached *Reached
 	if !errors.As(err, &reached) {
-		api.Fail(c, err, "That didn't work. Try again.")
+		api.Fail(c, err, "Nothing was saved. Try again.")
 		return
 	}
 	c.Header("Retry-After", strconv.Itoa(reached.Seconds()))

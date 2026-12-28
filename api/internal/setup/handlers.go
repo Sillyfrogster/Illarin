@@ -136,7 +136,7 @@ func (h *Handlers) Create(c *gin.Context) {
 	}
 	id, err := h.setups.Create(c.Request.Context(), maker.ID, sent)
 	if err != nil {
-		refuse(c, err)
+		refuse(c, err, "The setup wasn't saved. Try again.")
 		return
 	}
 	c.JSON(http.StatusCreated, NewSetup{ID: id})
@@ -203,7 +203,7 @@ func (h *Handlers) change(c *gin.Context, sent any, edit func(ctx context.Contex
 		return
 	}
 	if err := edit(c.Request.Context(), who.ID, id); err != nil {
-		refuse(c, err)
+		refuse(c, err, "The setup wasn't saved. Try again.")
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -211,13 +211,13 @@ func (h *Handlers) change(c *gin.Context, sent any, edit func(ctx context.Contex
 
 func answer(c *gin.Context, found any, err error) {
 	if err != nil {
-		refuse(c, err)
+		refuse(c, err, "The setups didn't load. Try again.")
 		return
 	}
 	c.JSON(http.StatusOK, found)
 }
 
-func refuse(c *gin.Context, err error) {
+func refuse(c *gin.Context, err error, failed string) {
 	var field fieldError
 	switch {
 	case errors.As(err, &field):
@@ -233,6 +233,6 @@ func refuse(c *gin.Context, err error) {
 	case errors.Is(err, ErrTooFew):
 		api.Refuse(c, http.StatusUnprocessableEntity, "A setup needs a name and at least two public works.")
 	default:
-		api.Fail(c, err, "That didn't work. Try again.")
+		api.Fail(c, err, failed)
 	}
 }
