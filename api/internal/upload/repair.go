@@ -391,11 +391,11 @@ func keepPictures(ctx context.Context, tx pgx.Tx, workID, versionID uuid.UUID, p
 	for _, one := range pictures {
 		if _, err := tx.Exec(ctx, `
 			with kept as (
-				insert into work_media (id, work_id, role, blob_id, width, height, is_extracted)
-				values ($1, $2, $3, $4, $5, $6, true) on conflict (id) do nothing
+				insert into work_media (id, work_id, role, blob_id, width, height, is_extracted, copied_from)
+				values ($1, $2, $3, $4, $5, $6, true, nullif($8, '')) on conflict (id) do nothing
 			)
 			insert into work_version_media (media_id, work_id, version_id) values ($1, $2, $7) on conflict do nothing
-		`, one.ID, workID, string(one.Role), one.BlobID, one.Width, one.Height, versionID); err != nil {
+		`, one.ID, workID, string(one.Role), one.BlobID, one.Width, one.Height, versionID, one.CopiedFrom); err != nil {
 			return fmt.Errorf("keep a linked picture: %w", err)
 		}
 	}

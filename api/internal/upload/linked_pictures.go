@@ -97,6 +97,7 @@ func (s *Service) linkedPicture(ctx, reading context.Context, ownerID uuid.UUID,
 	if err != nil {
 		return nil, fmt.Errorf("copy a linked picture: %w", err)
 	}
+	picture.CopiedFrom = address
 	return &picture, nil
 }
 
@@ -140,36 +141,39 @@ func keepUnreadPictures(ctx context.Context, tx pgx.Tx, existing []part.Part, pr
 		for at := range list.Records {
 			record := &list.Records[at]
 			id, had := held[record.ID]
-			if !had || record.AvatarURL != nil || !hasLink(prepared.Remainder, record.ID) {
+			link := linkOf(prepared.Remainder, record.ID)
+			if !had || record.AvatarURL != nil || link == "" {
 				continue
 			}
-			record.AvatarURL = &id
-			prepared.Remainder = withoutField(prepared.Remainder, format.LinkedPicture{ItemID: record.ID, KeptField: pictureLink})
-			if slices.ContainsFunc(prepared.Media, func(media work.PreparedMedia) bool { return media.ID == id }) {
-				continue
-			}
-			picture := work.PreparedMedia{ID: id, Role: work.MediaPackItem}
+			picture := work.PreparedMedia{ID: id, Role: work.MediaPackItem, CopiedFrom: link}
 			err := tx.QueryRow(ctx, `
-				select blob_id, width, height from work_media where id = $1 and is_extracted and blob_id is not null
-			`, id).Scan(&picture.BlobID, &picture.Width, &picture.Height)
+				select blob_id, width, height from work_media
+				 where id = $1 and is_extracted and blob_id is not null and copied_from = $2
+			`, id, link).Scan(&picture.BlobID, &picture.Width, &picture.Height)
 			if errors.Is(err, pgx.ErrNoRows) {
 				continue
 			}
 			if err != nil {
 				return preparedUpload{}, fmt.Errorf("keep a picture whose link died: %w", err)
 			}
-			prepared.Media = append(prepared.Media, picture)
+			record.AvatarURL = &id
+			prepared.Remainder = withoutField(prepared.Remainder, format.LinkedPicture{ItemID: record.ID, KeptField: pictureLink})
+			if !slices.ContainsFunc(prepared.Media, func(media work.PreparedMedia) bool { return media.ID == id }) {
+				prepared.Media = append(prepared.Media, picture)
+			}
 		}
 	}
 	return prepared, nil
 }
 
-func hasLink(rows []format.Remainder, id uuid.UUID) bool {
-	return slices.ContainsFunc(rows, func(row format.Remainder) bool {
-		if row.Owner != format.OwnerItem || row.OwnerID != id {
-			return false
+func linkOf(rows []format.Remainder, id uuid.UUID) string {
+	for _, row := range rows {
+		if row.Owner == format.OwnerItem && row.OwnerID == id {
+			var address string
+			if json.Unmarshal(keys.Object(row.Payload)[pictureLink], &address) == nil {
+				return address
+			}
 		}
-		var address string
-		return json.Unmarshal(keys.Object(row.Payload)[pictureLink], &address) == nil && address != ""
-	})
+	}
+	return ""
 }

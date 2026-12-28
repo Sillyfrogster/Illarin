@@ -193,11 +193,11 @@ func TestDeadLinkKeepsPackPicture(t *testing.T) {
 		}
 		return apitest.PNG(t, 96, 96), "image/png", nil
 	})
-	pack := func(behavior string) *strings.Reader {
+	pack := func(behavior, link string) *strings.Reader {
 		return strings.NewReader(`{"packName":"Night shift","loomItems":[],"lumiaItems":[
-			{"lumiaName":"Selene","lumiaBehavior":"` + behavior + `","avatarUrl":"https://images.example/selene.png"}]}`)
+			{"lumiaName":"Selene","lumiaBehavior":"` + behavior + `","avatarUrl":"https://images.example/` + link + `"}]}`)
 	}
-	started, err := uploads.AcceptUpload(t.Context(), upload.UploadInput{OwnerID: owner, Filename: "night.json", File: pack("Waits.")})
+	started, err := uploads.AcceptUpload(t.Context(), upload.UploadInput{OwnerID: owner, Filename: "night.json", File: pack("Waits.", "selene.png")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,8 +211,8 @@ func TestDeadLinkKeepsPackPicture(t *testing.T) {
 	picture := func() string {
 		var id string
 		if err := works.Pool().QueryRow(t.Context(), `
-			select kept.media_id::text from work_parts part
-			  join work_version_media kept on kept.version_id = part.version_id
+			select coalesce(kept.media_id::text, '') from work_parts part
+			  left join work_version_media kept on kept.version_id = part.version_id
 			   and kept.media_id::text = part.content #>> '{records,0,avatarUrl}'
 			 where part.role = 'pack_items' and part.version_id = draft_of($1)`, workID).Scan(&id); err != nil {
 			t.Fatalf("read the item's picture: %v", err)
@@ -222,23 +222,31 @@ func TestDeadLinkKeepsPackPicture(t *testing.T) {
 	before := picture()
 
 	dead = true
-	candidate := &work.Candidate{}
-	if err := works.Pool().QueryRow(t.Context(), `select drafted_changes_version from works where id = $1`, workID).Scan(&candidate.Version); err != nil {
-		t.Fatal(err)
+	replace := func(link string) {
+		t.Helper()
+		candidate := &work.Candidate{}
+		if err := works.Pool().QueryRow(t.Context(), `select drafted_changes_version from works where id = $1`, workID).Scan(&candidate.Version); err != nil {
+			t.Fatal(err)
+		}
+		staged, err := uploads.AcceptOriginalFile(t.Context(), upload.OriginalFileInput{
+			OwnerID: owner, WorkID: workID, Filename: "night.json", File: pack("Listens.", link),
+		}, candidate)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := uploads.ProcessNextUpload(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := uploads.AcceptReplacement(t.Context(), owner, workID, staged.ID, candidate, nil, false); err != nil {
+			t.Fatal(err)
+		}
 	}
-	staged, err := uploads.AcceptOriginalFile(t.Context(), upload.OriginalFileInput{
-		OwnerID: owner, WorkID: workID, Filename: "night.json", File: pack("Listens."),
-	}, candidate)
-	if err != nil {
-		t.Fatal(err)
+	replace("selene.png")
+	if after := picture(); before == "" || after != before {
+		t.Errorf("picture = %q, want %q kept", after, before)
 	}
-	if _, err := uploads.ProcessNextUpload(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := uploads.AcceptReplacement(t.Context(), owner, workID, staged.ID, candidate, nil, false); err != nil {
-		t.Fatal(err)
-	}
-	if after := picture(); after != before {
-		t.Errorf("picture = %s, want %s kept", after, before)
+	replace("new.png")
+	if after := picture(); after != "" {
+		t.Errorf("a new dead link shows the old picture %s", after)
 	}
 }

@@ -76,6 +76,8 @@ type PreparedMedia struct {
 	Height   int
 	Seeded   bool
 	Moves    bool
+
+	CopiedFrom string
 }
 
 type sourceErrorReader struct {
@@ -349,9 +351,9 @@ func insertWorkMedia(
 	for _, item := range media {
 		_, err := tx.Exec(ctx, `
 			insert into work_media
-			  (id, work_id, role, width, height, blob_id, is_extracted, moves)
-			values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (id) do nothing
-		`, item.ID, workID, item.Role, item.Width, item.Height, item.BlobID, !item.Seeded, item.Moves)
+			  (id, work_id, role, width, height, blob_id, is_extracted, moves, copied_from)
+			values ($1, $2, $3, $4, $5, $6, $7, $8, nullif($9, '')) on conflict (id) do nothing
+		`, item.ID, workID, item.Role, item.Width, item.Height, item.BlobID, !item.Seeded, item.Moves, item.CopiedFrom)
 		if err != nil {
 			return fmt.Errorf("record a picture: %w", err)
 		}
