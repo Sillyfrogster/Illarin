@@ -63,13 +63,13 @@ function Cover({ onAway, one }: { onAway: () => void; one: Going }) {
       <div className="relative aspect-3/4 overflow-hidden rounded-control bg-inset">
         {picture ? (
           <>
-            {/* biome-ignore lint/performance/noImgElement: The picture is still on this device. */}
+            {/* biome-ignore lint/performance/noImgElement: The picture is on this device or already sized. */}
             <img
               alt=""
               className="absolute inset-0 size-full object-cover object-top opacity-20"
               src={picture}
             />
-            {/* biome-ignore lint/performance/noImgElement: The picture is still on this device. */}
+            {/* biome-ignore lint/performance/noImgElement: The picture is on this device or already sized. */}
             <img
               alt=""
               className={cn(rise, "object-cover object-top")}
