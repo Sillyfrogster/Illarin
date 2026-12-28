@@ -1,7 +1,9 @@
+// server and browser must write the same day
 export function readableDate(value: string): string {
   return new Date(value).toLocaleDateString("en-US", {
     day: "numeric",
     month: "long",
+    timeZone: "UTC",
     year: "numeric",
   });
 }

@@ -20,6 +20,7 @@ const PICTURES = "image/png,image/jpeg,image/webp,image/gif";
 const DAY = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
   month: "short",
+  timeZone: "UTC",
   year: "numeric",
 });
 

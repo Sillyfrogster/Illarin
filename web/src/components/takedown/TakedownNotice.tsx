@@ -12,15 +12,10 @@ import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/input";
 import type { BrowseType, WorkDetail } from "@/lib/api/query";
 import { ask } from "@/lib/api/request";
+import { readableDate } from "@/lib/dates";
 import { takedownPath } from "@/lib/takedown";
 import { CLAIMS_ALLOWED, type Claim } from "@/lib/takedowns";
 import { TYPE_LABELS } from "@/lib/work-types";
-
-const DAY = new Intl.DateTimeFormat("en-US", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
 
 export function TakedownNotice({
   claim,
@@ -69,7 +64,7 @@ export function TakedownNotice({
         </p>
       )}
       <p className="mt-2 text-meta text-ink/75">
-        {DAY.format(new Date(takedown.at))}.{" "}
+        {readableDate(takedown.at)}.{" "}
         {isOwner
           ? "Only you and Illarin staff can open it."
           : "Only its creator and staff can open it."}

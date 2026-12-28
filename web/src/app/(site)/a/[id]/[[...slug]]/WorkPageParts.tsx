@@ -41,6 +41,7 @@ import { VersionsProvider } from "./history/versions";
 const DAY = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
   month: "short",
+  timeZone: "UTC",
 });
 export const COUNT = new Intl.NumberFormat("en-US");
 export const COMPACT = new Intl.NumberFormat("en-US", {

@@ -57,7 +57,11 @@ const OPEN_MS = 90_000;
 // signing in on the way to linking comes back to the page with this in the address
 const LINKING = "link";
 const names = new Intl.ListFormat("en-US", { type: "conjunction" });
-const DAY = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "long" });
+const DAY = new Intl.DateTimeFormat("en-US", {
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
 const ROW =
   "flex w-full min-h-control items-center gap-3 rounded-control px-3 py-2 text-left";
 const PRESS = cn(ROW, "cursor-pointer hover:bg-fill", focusRing);

@@ -1,4 +1,5 @@
 import type { RecordedVersion } from "@/lib/api/query";
+import { readableDate } from "@/lib/dates";
 import { versionTag } from "@/lib/version-label";
 
 export function versionTitle(version: RecordedVersion): string {
@@ -33,11 +34,7 @@ export function versionSummary(
 }
 
 export function versionDate(version: RecordedVersion): string {
-  return new Date(version.recordedAt).toLocaleDateString("en-US", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  return readableDate(version.recordedAt);
 }
 
 const NOTE_FOLD = 280;

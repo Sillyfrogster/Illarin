@@ -15,6 +15,7 @@ import {
 } from "@/lib/api/query";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
+import { readableDate } from "@/lib/dates";
 
 const REASON_LIMIT = 500;
 
@@ -111,11 +112,7 @@ export function RestrictedControl({
         {inForce ? (
           <>
             <p className="mt-2 text-meta text-mute">
-              {new Date(inForce.restrictedAt).toLocaleDateString(undefined, {
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-              })}
+              {readableDate(inForce.restrictedAt)}
               {inForce.restrictedBy ? ` by @${inForce.restrictedBy}` : null}
             </p>
             <p className="mt-3 max-w-[70ch] text-ui text-ink">
