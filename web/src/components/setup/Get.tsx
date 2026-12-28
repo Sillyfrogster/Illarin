@@ -60,7 +60,7 @@ function useLaunch() {
 export function SendAll() {
   const { link, send } = useSetup();
   const launch = useLaunch();
-  const { app, apps, busy, called, going, off } = send;
+  const { app, apps, busy, called, going, off, unable } = send;
   if (!send.works.length) return null;
   if (off && !app)
     return (
@@ -80,7 +80,10 @@ export function SendAll() {
         onClick={() => link(true)}
         variant="primary"
       >
-        <Send aria-hidden="true" /> Send all {send.works.length} to your app
+        <Send aria-hidden="true" />{" "}
+        {unable
+          ? "Link another app"
+          : `Send all ${send.works.length} to your app`}
       </Button>
     );
   const all = send.works.map(send.standing);
@@ -150,7 +153,7 @@ export function SendAll() {
 
 export function SendAllLine() {
   const { send } = useSetup();
-  const { app, called, off, standing, trouble, works } = send;
+  const { app, called, off, standing, trouble, unable, works } = send;
   if (trouble)
     return (
       <p className="text-ui text-stop" role="alert">
@@ -159,6 +162,7 @@ export function SendAllLine() {
     );
   if (!works.length) return null;
   if (off && !app) return <Line>{off.appName} isn’t taking deliveries.</Line>;
+  if (unable) return <Line>{unable.appName} can’t open anything here.</Line>;
   if (!app)
     return (
       <Line>Link your app once, and one press sends the whole setup.</Line>
@@ -166,7 +170,13 @@ export function SendAllLine() {
   const all = works.map(standing);
   const count = (...these: Standing[]) =>
     all.filter((one) => one && these.includes(one)).length;
-  if (count("waiting")) return <Line>Open {called} and they will arrive.</Line>;
+  const waiting = count("waiting");
+  if (waiting)
+    return (
+      <Line>
+        Open {called} and {waiting === 1 ? "it" : "they"} will arrive.
+      </Line>
+    );
   const failed = works.filter((_, at) => all[at] === "failed");
   if (failed.length)
     return (
@@ -180,7 +190,9 @@ export function SendAllLine() {
     return (
       <Line>
         {there === works.length
-          ? "They’re"
+          ? there === 1
+            ? "It’s"
+            : "They’re"
           : `${there} of ${works.length} ${there === 1 ? "is" : "are"}`}{" "}
         in {called}.{" "}
         <a

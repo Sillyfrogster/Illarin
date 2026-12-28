@@ -39,7 +39,7 @@ export function useSetupSending(id: string, items: ShownItem[]) {
     (work: SetupGet) => fresh[work.id] ?? work.apps,
     [fresh],
   );
-  const apps = useMemo(() => {
+  const linked = useMemo(() => {
     const seen = new Map<string, WorkConnectedApp>();
     for (const work of works)
       for (const app of appsOf(work)) {
@@ -47,8 +47,9 @@ export function useSetupSending(id: string, items: ShownItem[]) {
         if (!known || (!opens(known) && opens(app)))
           seen.set(app.connectedAppId, app);
       }
-    return [...seen.values()].filter(opens);
+    return [...seen.values()];
   }, [appsOf, works]);
+  const apps = linked.filter(opens);
   const receiving = apps.filter((one) => one.receivePermission);
   const app =
     receiving.find((one) => one.connectedAppId === chosen) ??
@@ -57,6 +58,7 @@ export function useSetupSending(id: string, items: ShownItem[]) {
     ) ??
     receiving[0];
   const off = app ? undefined : apps.find((one) => !one.receivePermission);
+  const unable = apps.length ? undefined : linked[0];
   const called = app ? appCalled(app, apps) : "";
 
   const read = useCallback(async () => {
@@ -165,6 +167,7 @@ export function useSetupSending(id: string, items: ShownItem[]) {
     standing,
     trouble,
     turnOn,
+    unable,
     works,
   };
 }
