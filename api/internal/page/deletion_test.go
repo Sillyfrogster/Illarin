@@ -77,8 +77,8 @@ func TestDeletedWorkCanBeRestored(t *testing.T) {
 	if got := apitest.FetchWorkPage(t, router, "/v1/works/"+workID); got.ID != workID {
 		t.Fatalf("restored work id = %q, want %q", got.ID, workID)
 	}
-	download := apitest.Send(t, router, httptest.NewRequest(http.MethodGet, "/download/"+workID, nil))
-	if download.Code != http.StatusOK || download.Header().Get("X-Accel-Redirect") == "" {
+	download := apitest.Send(t, router, httptest.NewRequest(http.MethodGet, "/download/"+workID+"/test_opaque", nil))
+	if download.Code != http.StatusOK {
 		t.Fatalf("restored download = %d, headers %v", download.Code, download.Header())
 	}
 }

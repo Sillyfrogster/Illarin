@@ -5,7 +5,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/google/uuid"
 )
 
@@ -149,7 +148,7 @@ type Collected struct {
 	Trouble   error
 }
 
-func chooseFormat(accepted []string, offered []SendFormat, hasOriginal bool) (string, string, bool) {
+func chooseFormat(accepted []string, offered []SendFormat) (string, string, bool) {
 	byID := make(map[string]SendFormat, len(offered))
 	for _, one := range offered {
 		byID[one.Format] = one
@@ -158,17 +157,9 @@ func chooseFormat(accepted []string, offered []SendFormat, hasOriginal bool) (st
 		if one, offers := byID[wanted]; offers {
 			return one.Format, one.Label, true
 		}
-		if wanted == format.Raw && hasOriginal {
-			return format.Raw, rawLabel, true
-		}
-	}
-	if hasOriginal {
-		return format.Raw, rawLabel, true
 	}
 	return "", "", false
 }
-
-const rawLabel = "The creator's own file"
 
 // installs says whether the connected app declared one of the capabilities the work needs, or the work needs none.
 func installs(declared []string, sendable Sendable) bool {

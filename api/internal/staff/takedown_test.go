@@ -122,7 +122,7 @@ func TestOwnerStillSeesTakenDownWork(t *testing.T) {
 		t.Fatalf("takedown shown to owner = %+v", page.Takedown)
 	}
 
-	downloadRequest, err := http.NewRequest(http.MethodGet, "/download/"+workID, nil)
+	downloadRequest, err := http.NewRequest(http.MethodGet, "/download/"+workID+"/test_opaque", nil)
 	if err != nil {
 		t.Fatalf("make owner download request: %v", err)
 	}
@@ -176,9 +176,9 @@ func TestHiddenWorksLookMissing(t *testing.T) {
 			"/v1/works/" + missingWorkID,
 		},
 		"download": {
-			"/download/" + takenDownID,
-			"/download/" + deletedID,
-			"/download/" + missingWorkID,
+			"/download/" + takenDownID + "/test_opaque",
+			"/download/" + deletedID + "/test_opaque",
+			"/download/" + missingWorkID + "/test_opaque",
 		},
 		"media list": {
 			"/v1/works/" + takenDownID + "/media",

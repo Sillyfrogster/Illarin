@@ -55,12 +55,9 @@ func TestDownloadOutlastsPageDeadline(t *testing.T) {
 		t.Fatal("completed upload has no work")
 	}
 	rec = httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/download/"+created.Work.ID, nil))
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/download/"+created.Work.ID+"/test_opaque", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200. body: %s", rec.Code, rec.Body.String())
-	}
-	if rec.Header().Get("X-Accel-Redirect") == "" {
-		t.Fatal("download was not handed to nginx")
 	}
 }

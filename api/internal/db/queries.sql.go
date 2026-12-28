@@ -2328,50 +2328,6 @@ func (q *Queries) OpenWork(ctx context.Context, arg OpenWorkParams) (pgtype.UUID
 	return version_id, err
 }
 
-const originalFileLocation = `-- name: OriginalFileLocation :one
-select a.id as work_id, r.id as original_file_id, r.blob_id, r.media_type, r.filename, r.format, a.owner_id,
-       a.version_number
-  from shown_works a
-  join work_original_files r on r.id = a.original_file_id
- where a.id = $1
-   and a.type <> 'preset'
-   and r.blob_id is not null
-   and (exists (select from linked_works linked where linked.id = a.id)
-        or (a.lifecycle = 'published' and a.deleted_at is null and a.owner_id = $2::uuid))
-`
-
-type OriginalFileLocationParams struct {
-	ID       pgtype.UUID
-	ViewerID pgtype.UUID
-}
-
-type OriginalFileLocationRow struct {
-	WorkID         pgtype.UUID
-	OriginalFileID pgtype.UUID
-	BlobID         pgtype.UUID
-	MediaType      string
-	Filename       pgtype.Text
-	Format         string
-	OwnerID        pgtype.UUID
-	VersionNumber  pgtype.Int4
-}
-
-func (q *Queries) OriginalFileLocation(ctx context.Context, arg OriginalFileLocationParams) (OriginalFileLocationRow, error) {
-	row := q.db.QueryRow(ctx, originalFileLocation, arg.ID, arg.ViewerID)
-	var i OriginalFileLocationRow
-	err := row.Scan(
-		&i.WorkID,
-		&i.OriginalFileID,
-		&i.BlobID,
-		&i.MediaType,
-		&i.Filename,
-		&i.Format,
-		&i.OwnerID,
-		&i.VersionNumber,
-	)
-	return i, err
-}
-
 const passwordHashForUser = `-- name: PasswordHashForUser :one
 select password_hash from users where id = $1
 `

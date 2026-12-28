@@ -8,7 +8,6 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/connect"
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
-	"github.com/Sillyfrogster/Illarin/api/internal/format/preset"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/summary"
 	"github.com/google/uuid"
@@ -31,18 +30,17 @@ func (s *Service) SendableWork(
 		from = `drafted_works`
 	}
 	var found connect.Sendable
-	var published bool
 	var versionID uuid.UUID
-	var originalFileID, coverID *uuid.UUID
+	var coverID *uuid.UUID
 	var stored []byte
 	err = q.QueryRow(ctx, `
-		select work.version_id, work.type, work.name, coalesce(published.number, 0), work.lifecycle = 'published',
-		       work.original_file_id, work.cover_media_id, work.formats
+		select work.version_id, work.type, work.name, coalesce(published.number, 0),
+		       work.cover_media_id, work.formats
 		  from `+from+` work
 		  left join work_versions published on published.id = work.published_version_id
 		 where work.id = $1 and work.deleted_at is null and work.taken_down_at is null
 	`, workID).Scan(
-		&versionID, &found.Type, &found.Name, &found.PublishedNumber, &published, &originalFileID, &coverID, &stored)
+		&versionID, &found.Type, &found.Name, &found.PublishedNumber, &coverID, &stored)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return connect.Sendable{}, connect.ErrNotSendable
 	}
@@ -62,7 +60,6 @@ func (s *Service) SendableWork(
 	if err != nil {
 		return connect.Sendable{}, err
 	}
-	found.HasOriginal = originalFileID != nil && published && found.Type != preset.Type
 	found.Pictures, err = s.sendPictures(ctx, q, versionID, coverID, parts)
 	if err != nil {
 		return connect.Sendable{}, err

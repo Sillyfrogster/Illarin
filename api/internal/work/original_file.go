@@ -49,49 +49,6 @@ func setOriginalFile(ctx context.Context, tx pgx.Tx, workID, originalFileID uuid
 	return nil
 }
 
-type OriginalFileLocation struct {
-	WorkID         uuid.UUID
-	OriginalFileID uuid.UUID
-	BlobID         uuid.UUID
-	MediaType      string
-	Filename       string
-	Format         string
-	OwnerID        *uuid.UUID
-	VersionNumber  *int
-}
-
-// a preset's file may contain text that was marked private later
-func LocateOriginalFile(
-	ctx context.Context,
-	q db.DBTX,
-	workID uuid.UUID,
-	viewerID *uuid.UUID,
-) (OriginalFileLocation, error) {
-	queries := db.New(q)
-	row, err := queries.OriginalFileLocation(ctx, db.OriginalFileLocationParams{
-		ID: uuidToPgtype(workID), ViewerID: uuidToNullable(viewerID),
-	})
-	if err != nil {
-		return OriginalFileLocation{}, err
-	}
-	var ownerID *uuid.UUID
-	if row.OwnerID.Valid {
-		owner := uuidFromPgtype(row.OwnerID)
-		ownerID = &owner
-	}
-	var versionNumber *int
-	if row.VersionNumber.Valid {
-		number := int(row.VersionNumber.Int32)
-		versionNumber = &number
-	}
-	return OriginalFileLocation{
-		WorkID: uuidFromPgtype(row.WorkID), OriginalFileID: uuidFromPgtype(row.OriginalFileID),
-		BlobID: uuidFromPgtype(row.BlobID), MediaType: row.MediaType,
-		Filename: row.Filename.String, Format: row.Format,
-		OwnerID: ownerID, VersionNumber: versionNumber,
-	}, nil
-}
-
 func setCoverMedia(ctx context.Context, tx pgx.Tx, workID uuid.UUID, mediaID *uuid.UUID) error {
 	if _, err := tx.Exec(ctx,
 		`update work_versions set cover_media_id = $2 where work_id = $1 and number is null`, workID, mediaID,

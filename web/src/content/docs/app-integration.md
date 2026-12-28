@@ -254,8 +254,8 @@ Content-Type: application/json
 ```
 
 - **`200`.** Save both new tokens before you use either. Then repeat your request once.
-- **`401`.** The link is over, or the person's account is suspended. Stop all work for it, delete the tokens, keep the link's ID, and tell the person that Illarin is no longer linked and how to link it again.
-- **Anything else, or no answer.** Keep the link and both tokens, and try again later with the same refresh token. This covers a dropped connection, `429`, `502` and `503`, and your app closing halfway.
+- **`401`.** The link is over. Stop all work for it, delete the tokens, keep the link's ID, and tell the person that Illarin is no longer linked and how to link it again.
+- **Anything else, or no answer.** Keep the link and both tokens, and try again later with the same refresh token. This covers a dropped connection, `429`, `502` and `503`, and your app closing halfway. While the person's account is suspended, every request answers `503`, and the link works again afterwards.
 
 Trying again is safe. The old tokens keep working until one of the new ones is used for the first time. After that the old refresh token is spent, and using it ends the link, because it looks stolen. So only one part of your app may renew at a time, and no part may go on using a saved copy of old tokens.
 
@@ -369,7 +369,7 @@ One answer holds up to 10 deliveries. `takedowns` is explained under [takedown n
 
 **Finish everything you were handed before you check again.** Your next check is how Illarin learns what happened to it. Name a delivery in `acknowledge` only when the work is safely stored. If the same `id` arrives twice, don't save it twice. Acknowledge it again.
 
-`format` is the first of your `acceptedFormats` that Illarin can write for the work. If there is none, it can be `raw`, which is the file as its creator uploaded it. Report a `raw` file as failed if your app can't open it.
+`format` is the first of your `acceptedFormats` that Illarin can write for the work. A work that none of them fits isn't sent.
 
 **If the `export` address answers `404`,** the delivery changed after your check. Often a newer version came out first. Report nothing. Your next check brings the newer version, if there is still something to deliver.
 

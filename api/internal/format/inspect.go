@@ -162,15 +162,6 @@ func (i Inspection) InlineMediaType() string {
 	return inlineMediaTypes[i.Container]
 }
 
-func IsInlineMediaType(mediaType string) bool {
-	for _, known := range inlineMediaTypes {
-		if mediaType == known {
-			return true
-		}
-	}
-	return false
-}
-
 type PayloadLocation struct {
 	Container Container
 	Name      string

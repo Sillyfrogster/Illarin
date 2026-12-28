@@ -327,6 +327,8 @@ type ExtensionReleaseImport struct {
 	Failure       pgtype.Text
 	VersionNumber pgtype.Int4
 	CreatedAt     pgtype.Timestamptz
+	Tries         int32
+	TriedAt       pgtype.Timestamptz
 }
 
 type ExtensionReleaseSource struct {
@@ -1011,6 +1013,27 @@ type TakedownRequest struct {
 	SettledNote pgtype.Text
 	WithdrawnAt pgtype.Timestamptz
 	ChangedAt   pgtype.Timestamptz
+}
+
+type ThemePhoto struct {
+	ID        pgtype.UUID
+	WorkID    pgtype.UUID
+	VersionID pgtype.UUID
+	Screen    string
+	Device    string
+	Mode      string
+	BlobID    pgtype.UUID
+	Width     int32
+	Height    int32
+}
+
+type ThemePhotoTry struct {
+	WorkID     pgtype.UUID
+	VersionID  pgtype.UUID
+	AppVersion string
+	Tries      int32
+	TriedAt    pgtype.Timestamptz
+	Taken      bool
 }
 
 type UpheldClaim struct {

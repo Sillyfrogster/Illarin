@@ -129,17 +129,13 @@ func TestNewFileKeepsPublishedDownload(t *testing.T) {
 		t.Fatalf("revision count = %d, want 2", revisions)
 	}
 
-	source, err := svc.works.OpenSource(context.Background(), created.ID)
-	if err != nil {
-		t.Fatalf("OpenSource: %v", err)
+	var published uuid.UUID
+	if err := pool.QueryRow(context.Background(),
+		`select original_file_id from linked_works where id = $1`, created.ID).Scan(&published); err != nil {
+		t.Fatalf("read the published file: %v", err)
 	}
-	defer source.Close()
-	var served bytes.Buffer
-	if _, err := served.ReadFrom(source); err != nil {
-		t.Fatalf("read source: %v", err)
-	}
-	if served.String() != `{"spec":"x","take":1}` {
-		t.Fatalf("source = %s, want the published revision's bytes", served.String())
+	if published != created.OriginalFileID {
+		t.Fatal("an unpublished file replaced the published one")
 	}
 }
 

@@ -2,16 +2,13 @@ package download
 
 import (
 	"errors"
-	"mime"
 	"net/http"
-	"path"
 	"strings"
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/connect"
-	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/readerkey"
@@ -32,26 +29,8 @@ func NewHandlers(downloads *Service, accounts *account.Service) *Handlers {
 func Register(routes api.Routes, h *Handlers) {
 	d := routes.Deadlines
 	routes.Handle(http.MethodGet, "/v1/works/:id/versions/:number/downloads", d.JSON, h.GetRecordedVersionDownloads)
-	routes.Handle(http.MethodGet, "/download/:id", d.Download, h.DownloadSource)
 	routes.Handle(http.MethodGet, "/download/:id/:format", d.Download, h.DownloadExport)
 	routes.Handle(http.MethodGet, "/v1/account/copy", d.Download, h.DownloadAccountCopy)
-}
-
-func (h *Handlers) DownloadSource(c *gin.Context) {
-	id, ok := api.PathID(c, "id")
-	if !ok {
-		return
-	}
-	viewerID, ok := api.ViewerID(c)
-	if !ok {
-		return
-	}
-	download, err := h.downloads.Source(c.Request.Context(), id, viewerID)
-	if err != nil {
-		Refuse(c, err)
-		return
-	}
-	h.HandOffSource(c, download)
 }
 
 func (h *Handlers) DownloadExport(c *gin.Context) {
@@ -151,31 +130,6 @@ func (h *Handlers) HandOffExport(c *gin.Context, download Export) {
 	c.Data(http.StatusOK, download.MediaType, download.Body)
 }
 
-func (h *Handlers) HandOffSource(c *gin.Context, download Source) {
-	if err := h.downloads.Record(c.Request.Context(), download.Record, reader(c), time.Now()); err != nil {
-		Refuse(c, err)
-		return
-	}
-	disposition := "attachment"
-	mediaType := "application/octet-stream"
-	if download.Inline {
-		disposition = "inline"
-		mediaType = download.MediaType
-	}
-	filename := path.Base(strings.ReplaceAll(download.Filename, `\`, "/"))
-	if filename == "." || filename == "" {
-		filename = "original.bin"
-		if download.Format == "pack_lumiverse" {
-			filename = "original.json"
-		}
-	}
-	c.Header("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": filename}))
-	c.Header("Content-Type", mediaType)
-	c.Header("X-Content-Type-Options", "nosniff")
-	c.Header("X-Accel-Redirect", download.InternalRedirect)
-	c.Status(http.StatusOK)
-}
-
 func (h *Handlers) GetRecordedVersionDownloads(c *gin.Context) {
 	id, ok := api.PathID(c, "id")
 	if !ok {
@@ -232,15 +186,6 @@ func (h *Handlers) GetRecordedVersionDownloads(c *gin.Context) {
 
 // ServeSendFile hands a connected app the file it was sent
 func (h *Handlers) ServeSendFile(c *gin.Context, file connect.MainFile) {
-	if file.Format == format.Raw {
-		download, err := h.downloads.SourceForSend(c.Request.Context(), file.WorkID, file.PublishedNumber)
-		if err != nil {
-			Refuse(c, err)
-			return
-		}
-		h.HandOffSource(c, download)
-		return
-	}
 	download, err := h.downloads.OpenExportForSend(
 		c.Request.Context(), file.WorkID, file.ReceiverID, file.Format, file.PublishedNumber)
 	if err != nil {

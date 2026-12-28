@@ -9,6 +9,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +20,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/upload"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 func ExampleMetadata(name string) map[string]any {
@@ -307,4 +309,25 @@ func PublishExtension(t *testing.T, r http.Handler, session *http.Cookie, works 
 		t.Fatalf("publish %s = %d: %s", name, published.Code, published.Body.String())
 	}
 	return workID
+}
+
+func StoredUpload(t *testing.T, works *work.Service, workID uuid.UUID) []byte {
+	t.Helper()
+	var blob uuid.UUID
+	if err := works.Pool().QueryRow(t.Context(), `
+		select original.blob_id from linked_works work join work_original_files original on original.id = work.original_file_id
+		 where work.id = $1
+	`, workID).Scan(&blob); err != nil {
+		t.Fatalf("find the uploaded file: %v", err)
+	}
+	file, err := works.Store().Open(t.Context(), blob)
+	if err != nil {
+		t.Fatalf("open the uploaded file: %v", err)
+	}
+	defer file.Close()
+	stored, err := io.ReadAll(file)
+	if err != nil {
+		t.Fatalf("read the uploaded file: %v", err)
+	}
+	return stored
 }

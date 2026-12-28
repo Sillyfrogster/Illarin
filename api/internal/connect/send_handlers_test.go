@@ -92,7 +92,7 @@ func TestFetchedSendCountsAsDownload(t *testing.T) {
 	router, session, works, pool := harness.NewVerifiedUploadRouterWithPool(t, format.NewRegistry())
 	workID := apitest.UploadVisibilityTestWork(t, router, session, works, work.VisibilityListed)
 	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{apitest.ReceivePermission})
-	apitest.DeclareFormats(t, router, credentials.AccessToken, []string{"invented_by_the_client"})
+	apitest.DeclareFormats(t, router, credentials.AccessToken, []string{"test_opaque"})
 
 	if queued := apitest.SendToApp(t, router, session, workID, credentials.ConnectedApp.ID); queued.Code != http.StatusAccepted {
 		t.Fatalf("send status = %d, want 202: %s", queued.Code, queued.Body.String())
@@ -106,12 +106,9 @@ func TestFetchedSendCountsAsDownload(t *testing.T) {
 		t.Fatalf("collect status = %d, want 200: %s", rec.Code, rec.Body.String())
 	}
 	work := apitest.DecodeResponse[apitest.CollectedSends](t, rec).Sends[0]
-	if work.Format != format.Raw {
-		t.Fatalf("format = %q, want the creator's own file as raw", work.Format)
-	}
 	fetched := apitest.FetchSigned(t, router, work.Files[0].URL)
 
-	if fetched.Code != http.StatusOK || fetched.Header().Get("X-Accel-Redirect") == "" {
+	if fetched.Code != http.StatusOK {
 		t.Fatalf("fetch = %d, headers %v", fetched.Code, fetched.Header())
 	}
 	if got := apitest.DownloadRecordCount(t, pool, "app"); got != 1 {
@@ -208,10 +205,10 @@ func TestTakenDownWorkNotDelivered(t *testing.T) {
 
 func TestSendNeedsAcceptedFormat(t *testing.T) {
 	t.Parallel()
-	router, session, _ := harness.NewConnectRouter(t)
+	router, session, works, _ := harness.NewVerifiedUploadRouterWithPool(t, format.NewRegistry())
 	credentials := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk", []string{apitest.ReceivePermission})
 	apitest.DeclareFormats(t, router, credentials.AccessToken, []string{"invented_by_the_client"})
-	workID := apitest.PublishedCharacter(t, router, session)
+	workID := apitest.UploadVisibilityTestWork(t, router, session, works, work.VisibilityListed)
 
 	rec := apitest.SendToApp(t, router, session, workID, credentials.ConnectedApp.ID)
 

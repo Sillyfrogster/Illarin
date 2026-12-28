@@ -122,36 +122,6 @@ func TestPrivatePresetHasNoDownloads(t *testing.T) {
 	}
 }
 
-func TestPresetUploadIsNeverDownloaded(t *testing.T) {
-	t.Parallel()
-	router, owner, works, pool := harness.NewVerifiedUploadRouterWithPool(t, apitest.LumiverseRegistry(t))
-	metadata := apitest.ExampleMetadata("Private original")
-	metadata["filename"] = "private-original.json"
-	metadata["_keepDraft"] = true
-	workID := apitest.WorkIDFromUpload(t, apitest.UploadAndFinish(
-		t, router, owner, works, metadata, []byte(apitest.KeyedPrivatePreset),
-	))
-	removed := apitest.PartSave{Content: json.RawMessage(
-		`{"groups":[],"fragments":[{"name":"Public","role":"system","text":"All that is left.","enabled":true}]}`)}
-	if got := apitest.SavePartWith(t, router, owner, workID, "prompt_fragments", removed); got.Code != http.StatusOK {
-		t.Fatalf("remove the private prompt: %d %s", got.Code, got.Body.String())
-	}
-	apitest.PublishWork(t, router, owner, workID)
-
-	visitor := httptest.NewRequest(http.MethodGet, "/download/"+workID, nil)
-	for name, request := range map[string]*http.Request{
-		"visitor": visitor, "owner": apitest.Authorized(visitor.Clone(t.Context()), owner),
-	} {
-		got := apitest.Send(t, router, request)
-		if got.Code != http.StatusNotFound || got.Header().Get("X-Accel-Redirect") != "" {
-			t.Errorf("%s got the uploaded file: %d %v", name, got.Code, got.Header())
-		}
-	}
-	if events := apitest.DownloadRecordCount(t, pool, "owner"); events != 0 {
-		t.Fatalf("refused files recorded %d downloads, want 0", events)
-	}
-}
-
 func TestReplacementDropsPrivatePrompts(t *testing.T) {
 	t.Parallel()
 	_, router, session, works, pool := harness.NewVerifiedRoutersWithPool(t, 1<<20, api.DefaultDeadlines())

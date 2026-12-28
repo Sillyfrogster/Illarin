@@ -48,22 +48,13 @@ func TestCardKeepsExactBytes(t *testing.T) {
 		t.Fatalf("catalog seed = %q, %q", created.Name, created.Blurb)
 	}
 
-	source, err := svc.OpenSource(context.Background(), created.ID)
-	if err != nil {
-		t.Fatalf("OpenSource: %v", err)
-	}
-	defer source.Close()
-	var served bytes.Buffer
-	if _, err := served.ReadFrom(source); err != nil {
-		t.Fatalf("read source: %v", err)
-	}
-	if !bytes.Equal(served.Bytes(), card) {
+	if !bytes.Equal(apitest.StoredUpload(t, svc, created.ID), card) {
 		t.Fatal("the stored card is not the file that was uploaded")
 	}
 
 	var coverRole string
 	var coverWork uuid.UUID
-	err = pool.QueryRow(context.Background(), `
+	err := pool.QueryRow(context.Background(), `
 		select media.role, media.work_id
 		  from drafted_works work
 		  join work_media media on media.id = work.cover_media_id

@@ -405,7 +405,7 @@ func TestUploadNeedsVerifiedAccount(t *testing.T) {
 	}
 
 	viewer := apitest.SignUp(t, r, "viewer@example.com", "plain.viewer")
-	download := httptest.NewRequest(http.MethodGet, "/download/"+work.Work.ID, nil)
+	download := httptest.NewRequest(http.MethodGet, "/download/"+work.Work.ID+"/test_opaque", nil)
 	download.AddCookie(viewer)
 	if viewed := apitest.Send(t, r, download); viewed.Code != http.StatusOK {
 		t.Errorf("unverified view status = %d, want 200. body: %s", viewed.Code, viewed.Body.String())

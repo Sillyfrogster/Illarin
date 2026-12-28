@@ -17,7 +17,7 @@ func offered(ids ...string) []SendFormat {
 func TestAppsFirstFormatWins(t *testing.T) {
 	t.Parallel()
 	chosen, label, found := chooseFormat(
-		[]string{"card_v3", "card_v2"}, offered("card_v2", "card_v3"), false,
+		[]string{"card_v3", "card_v2"}, offered("card_v2", "card_v3"),
 	)
 
 	if !found || chosen != "card_v3" || label != "card_v3" {

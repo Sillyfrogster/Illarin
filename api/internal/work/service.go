@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"strings"
 	"time"
 
@@ -204,22 +203,6 @@ func (s *Service) EnsureAccountStorage(
 		return ErrStorageCap
 	}
 	return nil
-}
-
-func (s *Service) OpenSource(ctx context.Context, workID uuid.UUID) (io.ReadCloser, error) {
-	location, err := LocateOriginalFile(ctx, s.pool, workID, nil)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, ErrNotFound
-		}
-		return nil, fmt.Errorf("find the original file: %w", err)
-	}
-
-	rc, err := s.store.Open(ctx, location.BlobID)
-	if err != nil {
-		return nil, fmt.Errorf("open stored file: %w", err)
-	}
-	return rc, nil
 }
 
 func (s *Service) Now() time.Time {

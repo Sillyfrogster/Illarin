@@ -141,7 +141,7 @@ func (s *Sends) prepare(
 		return nil, err
 	}
 	chosenFormat, label, chosen := chooseFormat(
-		app.AcceptedFormats, sendable.Formats, sendable.HasOriginal,
+		app.AcceptedFormats, sendable.Formats,
 	)
 	if !chosen || !installs(app.Declared, sendable) {
 		if err := s.giveUp(ctx, tx, app, tried, ReasonUnsupported, ""); err != nil {

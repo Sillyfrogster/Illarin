@@ -68,11 +68,6 @@ func TestOldVersionsHidePrivatePrompts(t *testing.T) {
 		t.Fatal("readers lost the ordinary prompt")
 	}
 
-	source := apitest.Send(t, router, httptest.NewRequest(http.MethodGet, "/download/"+started.ID, nil))
-	if source.Code != http.StatusNotFound {
-		t.Fatalf("public source download = %d, want 404: %s", source.Code, source.Body.String())
-	}
-
 	owner = apitest.FetchStartedWork(t, router, session, started.ID)
 	core = apitest.PartSave{Content: owner.Parts["prompt_fragments"].Content}
 	core.Content = json.RawMessage(strings.ReplaceAll(

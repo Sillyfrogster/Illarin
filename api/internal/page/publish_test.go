@@ -57,16 +57,9 @@ func TestDraftHasNoDownload(t *testing.T) {
 	r, session := harness.NewVerifiedRouter(t)
 	started := apitest.StartCharacter(t, r, session)
 
-	for _, path := range []string{
-		"/download/" + started.ID,
-		"/download/" + started.ID + "/raw",
-	} {
-		response := apitest.Send(t, r, apitest.Authorized(
-			httptest.NewRequest(http.MethodGet, path, nil), session))
-		if response.Code != http.StatusNotFound {
-			t.Errorf("GET %s status = %d, want 404 while the work is a draft",
-				path, response.Code)
-		}
+	download := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, "/download/"+started.ID+"/test_opaque", nil))
+	if download.Code != http.StatusNotFound {
+		t.Errorf("a visitor's download of a draft = %d, want 404", download.Code)
 	}
 
 	visibility := httptest.NewRequest(http.MethodPut,

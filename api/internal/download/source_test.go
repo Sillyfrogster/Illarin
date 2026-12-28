@@ -2,9 +2,7 @@ package download_test
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
-	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -67,53 +65,8 @@ func TestUnpublishedEditsNotDownloaded(t *testing.T) {
 			card.Data.Extensions, sourceCard.Data.Extensions)
 	}
 
-	storedSource, err := works.OpenSource(context.Background(), uuid.MustParse(workID))
-	if err != nil {
-		t.Fatalf("OpenSource: %v", err)
-	}
-	storedBytes, readErr := io.ReadAll(storedSource)
-	closeErr := storedSource.Close()
-	if readErr != nil || closeErr != nil || !bytes.Equal(storedBytes, source) {
-		t.Fatalf("the upload changed: read %v, close %v", readErr, closeErr)
-	}
-}
-
-func TestUnknownFileNeverOpensInBrowser(t *testing.T) {
-	t.Parallel()
-	r, session, works := harness.NewVerifiedUploadRouter(t, format.NewRegistry())
-
-	payload := []byte(`<script>alert(1)</script>`)
-
-	metadata := apitest.ExampleMetadata("Evil")
-	metadata["filename"] = "evil.lumitheme"
-	rec := apitest.UploadAndFinish(t, r, session, works, metadata, payload)
-
-	var created struct {
-		Work *struct {
-			ID string `json:"id"`
-		} `json:"work"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if created.Work == nil {
-		t.Fatal("completed upload has no work")
-	}
-
-	rec = httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/download/"+created.Work.ID, nil))
-
-	if got := rec.Header().Get("Content-Type"); got != "application/octet-stream" {
-		t.Errorf("Content-Type = %q, want application/octet-stream", got)
-	}
-	if got := rec.Header().Get("Content-Disposition"); got != `attachment; filename=evil.lumitheme` {
-		t.Errorf("Content-Disposition = %q, want an attachment with the uploaded filename", got)
-	}
-	if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
-		t.Errorf("X-Content-Type-Options = %q, want nosniff", got)
-	}
-	if got := rec.Header().Get("Cache-Control"); got != "" {
-		t.Errorf("Cache-Control = %q, download URLs must not be immutable", got)
+	if !bytes.Equal(apitest.StoredUpload(t, works, uuid.MustParse(workID)), source) {
+		t.Fatal("the upload changed")
 	}
 }
 

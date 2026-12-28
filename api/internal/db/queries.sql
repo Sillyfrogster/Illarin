@@ -266,17 +266,6 @@ select media.id, media.role, media.width, media.height, blob.byte_size,
           end,
           media.created_at desc, media.id desc;
 
--- name: OriginalFileLocation :one
-select a.id as work_id, r.id as original_file_id, r.blob_id, r.media_type, r.filename, r.format, a.owner_id,
-       a.version_number
-  from shown_works a
-  join work_original_files r on r.id = a.original_file_id
- where a.id = $1
-   and a.type <> 'preset'
-   and r.blob_id is not null
-   and (exists (select from linked_works linked where linked.id = a.id)
-        or (a.lifecycle = 'published' and a.deleted_at is null and a.owner_id = sqlc.narg('viewer_id')::uuid));
-
 -- name: WorkByID :one
 select a.id, a.type, original.format, a.original_format,
        a.work_version, a.credited_author, a.nickname, a.lifecycle,

@@ -141,7 +141,7 @@ func (s *Sends) Queue(
 		return Send{}, ErrCannotInstall
 	}
 	if _, _, chosen := chooseFormat(
-		app.AcceptedFormats, sendable.Formats, sendable.HasOriginal,
+		app.AcceptedFormats, sendable.Formats,
 	); !chosen {
 		return Send{}, ErrNoFormat
 	}
@@ -221,7 +221,7 @@ func (s *Sends) WorkApps(
 	found := WorkApps{VersionNumber: max(sendable.PublishedNumber, 1), Items: []AppState{}}
 	for _, row := range rows {
 		_, _, hasFormat := chooseFormat(
-			row.AcceptedFormats, sendable.Formats, sendable.HasOriginal,
+			row.AcceptedFormats, sendable.Formats,
 		)
 		hasReceivePermission := holdsPermission(row.Permissions, PermissionReceiveWorks)
 		canInstall := installs(row.Capabilities, sendable)

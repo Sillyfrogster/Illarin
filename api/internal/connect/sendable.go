@@ -29,7 +29,6 @@ type Sendable struct {
 	Name                string
 	PublishedNumber     int
 	Formats             []SendFormat
-	HasOriginal         bool
 	Pictures            []SendPicture
 	InstallCapabilities []string
 }

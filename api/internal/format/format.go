@@ -516,6 +516,3 @@ func (t ValueType) known() bool {
 	return t == ValueString || t == ValueNumber || t == ValueBoolean ||
 		t == ValueObject || t == ValueArray
 }
-
-// Raw names the uploaded file itself as a download or send format
-const Raw = "raw"
