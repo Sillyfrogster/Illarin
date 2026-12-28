@@ -3,7 +3,7 @@ import type { Bill, NameStyle, OwnSupport, Supporters } from "./api/shapes";
 
 export const PRICE = 3;
 // hides everything about support while empty
-export const SUPPORT_PAGE: string = "";
+export const SUPPORT_PAGE: string = "https://www.patreon.com/Illarin";
 
 export const AGES = [
   { label: "First month", months: 1 },
