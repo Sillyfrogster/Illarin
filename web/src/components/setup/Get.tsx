@@ -167,10 +167,22 @@ export function SendAllLine() {
   const count = (...these: Standing[]) =>
     all.filter((one) => one && these.includes(one)).length;
   if (count("waiting")) return <Line>Open {called} and they will arrive.</Line>;
+  const failed = works.filter((_, at) => all[at] === "failed");
+  if (failed.length)
+    return (
+      <Line>
+        {failed.length === 1 ? failed[0].name : `${failed.length} of them`}{" "}
+        didn’t reach {called}.
+      </Line>
+    );
+  const there = count("has", "arrived");
   if (count("arrived"))
     return (
       <Line>
-        They’re in {called}.{" "}
+        {there === works.length
+          ? "They’re"
+          : `${there} of ${works.length} ${there === 1 ? "is" : "are"}`}{" "}
+        in {called}.{" "}
         <a
           className={cn(
             "rounded-chip font-semibold text-accent hover:underline",
@@ -178,15 +190,14 @@ export function SendAllLine() {
           )}
           href={`#${TURN_ON}`}
         >
-          Now turn them on
+          Now turn {there === 1 ? "it" : "them"} on
         </a>
       </Line>
     );
-  const has = count("has");
   const closed = works.filter((_, at) => all[at] === "unopened");
   const parts = [
-    has
-      ? `${called} already has ${has === works.length ? "them all" : has}.`
+    there
+      ? `${called} already has ${there === works.length ? "them all" : there}.`
       : "",
     closed.length
       ? `${called} can’t open ${closed.length === 1 ? closed[0].name : `${closed.length} of them`}.`
