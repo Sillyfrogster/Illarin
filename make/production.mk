@@ -30,6 +30,13 @@ prod-smoke: ## Check the production gateway, API and site
 prod-config-check: ## Check the production Compose configuration
 	@ILLARIN_ENV_FILE="$(PROD_ENV)" ./ops/compose.sh config --quiet
 
+.PHONY: prod-close prod-open
+prod-close:
+	@ILLARIN_ENV_FILE="$(PROD_ENV)" ./ops/close.sh close
+
+prod-open:
+	@ILLARIN_ENV_FILE="$(PROD_ENV)" ./ops/close.sh open
+
 .PHONY: prod-make-owner
 prod-make-owner:
 	@test -n "$$HANDLE" || { echo "Set HANDLE to your existing account handle."; exit 1; }

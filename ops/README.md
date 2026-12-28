@@ -146,6 +146,14 @@ make prod-restart SERVICE=api
 make prod-rollback
 ```
 
+## Close the site for a while
+
+`make prod-close` shows every visitor a closed page and prints a private link. Open the link to use the site as usual for a day. `make prod-open`
+opens the site to everyone and ends the link.
+
+The gateway tells visitors from its own checks by the `X-Forwarded-For` header, so the proxy in front has to send it. After closing, open the
+site in a private window to see the closed page yourself.
+
 ## Update the apps in theme photos
 
 Change the two image versions at the top of `photos/Dockerfile` and deploy. The

@@ -242,6 +242,7 @@ services:
     volumes:
       - ./nginx/production.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/down.html:/etc/nginx/down.html:ro
+      - "${ILLARIN_DATA_DIR:?Set ILLARIN_DATA_DIR}/closed:/etc/nginx/closed:ro"
       - "${ILLARIN_DATA_DIR:?Set ILLARIN_DATA_DIR}/uploads:/data/uploads:ro"
     read_only: true
     tmpfs:

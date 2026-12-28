@@ -38,6 +38,8 @@ if [[ -f "$ILLARIN_DATA_DIR/releases/current" ]]; then
   current="$(<"$ILLARIN_DATA_DIR/releases/current")"
 fi
 
+mkdir -p "$ILLARIN_DATA_DIR/closed"
+
 echo "Pulling Illarin $ILLARIN_VERSION."
 compose pull api web
 compose up -d --wait --wait-timeout 180 db
