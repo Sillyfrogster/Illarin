@@ -45,7 +45,14 @@ export function OptionForm({
           <Field label="Kind of answer">
             <Select
               onValueChange={(next) =>
-                onChange({ widget: next, default: undefined, value: undefined })
+                onChange({
+                  widget: next,
+                  default: undefined,
+                  value: undefined,
+                  ...(next === "range"
+                    ? { range: { min: 0, max: 100, ...item.range } }
+                    : {}),
+                })
               }
               options={WIDGETS}
               value={widget}
@@ -69,7 +76,7 @@ export function OptionForm({
                 value={range.step}
               />
               {ranged ? (
-                <>
+                <div className="col-span-3 grid grid-cols-2 gap-3">
                   <NumberField
                     label="Starts from"
                     onChange={(next = low) =>
@@ -84,7 +91,7 @@ export function OptionForm({
                     }
                     value={to}
                   />
-                </>
+                </div>
               ) : (
                 <NumberField
                   label="Starts at"

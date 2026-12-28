@@ -543,6 +543,9 @@ func TestNewOptionHasLabelAndStart(t *testing.T) {
 		if got := string(fields["defaultValue"]); got != want {
 			t.Errorf("a new %s starts at %s, want %s", widget, got, want)
 		}
+		if bounds := string(fields["min"]) + string(fields["max"]); widget == part.WidgetRange && bounds != "29" {
+			t.Errorf("a new range runs %s, want 2 and 9", bounds)
+		}
 		if got := string(fields["label"]); got != `"pace"` {
 			t.Errorf("a new %s is labeled %s, want its name", widget, got)
 		}

@@ -171,7 +171,6 @@ func writeLumiverseFragment(
 	return written
 }
 
-// Lumiverse refuses a preset with an option that has no label or start
 func writeLumiverseVariable(variable part.Variable, held kept) map[string]json.RawMessage {
 	fields := map[string]json.RawMessage{
 		lvVarID:     keys.Must(itemName(held, lumiverseVariableNamespace, variable.ID, lvVarID)),
@@ -209,9 +208,25 @@ func writeLumiverseVariable(variable part.Variable, held kept) map[string]json.R
 	}
 	keys.MergeAbsent(fields, preserved)
 	if unread == "" {
-		keys.MergeAbsent(fields, map[string]json.RawMessage{
-			lvVarLabel: keys.Must(variable.Name), lvVarDefault: writeFreeValue(usualStart(variable)),
-		})
+		keys.MergeAbsent(fields, needed(variable))
+	}
+	return fields
+}
+
+// Lumiverse refuses a whole preset when one option lacks these
+func needed(variable part.Variable) map[string]json.RawMessage {
+	start := usualStart(variable)
+	fields := map[string]json.RawMessage{
+		lvVarLabel: keys.Must(variable.Name), lvVarDefault: writeFreeValue(start),
+	}
+	switch variable.Widget {
+	case part.WidgetSelect, part.WidgetMultiSelect:
+		fields[lvVarOptions] = keys.Must([]string{})
+	case part.WidgetRange:
+		if variable.Default != nil && len(variable.Default.Numbers) == 2 {
+			start = *variable.Default
+		}
+		fields[lvVarMin], fields[lvVarMax] = keys.Must(start.Numbers[0]), keys.Must(start.Numbers[1])
 	}
 	return fields
 }
