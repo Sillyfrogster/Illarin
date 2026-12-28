@@ -48,6 +48,7 @@ services:
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL}"
       UPLOADS_DIR: /data/uploads
       BACKUP_WORK_DIR: /backup-work
+      TMPDIR: /backup-work
       BACKUP_TIMEOUT: "${BACKUP_TIMEOUT:-12h}"
       RESTIC_REPOSITORY: "${RESTIC_REPOSITORY:-}"
       RESTIC_PASSWORD_FILE: /run/secrets/restic_password
