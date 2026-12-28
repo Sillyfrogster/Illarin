@@ -3,6 +3,7 @@ package discord
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -56,6 +57,9 @@ func (r *Roles) Run(ctx context.Context, report func(error)) {
 	}
 }
 
+// one member's refusal says nothing about the others
+var errRefused = errors.New("Discord refused a role change")
+
 type roleChange struct {
 	DiscordID string
 	Give      bool
@@ -74,6 +78,7 @@ func (r *Roles) Settle(ctx context.Context) error {
 		    or known.tried_at < now() - case when known.held then interval '1 day' else interval '1 hour' end
 		union all
 		select discord_id, false from discord_roles where discord_id not in (select discord_id from entitled)
+		 order by 2
 	`)
 	if err != nil {
 		return fmt.Errorf("read whose Discord role changes: %w", err)
@@ -82,9 +87,15 @@ func (r *Roles) Settle(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("read whose Discord role changes: %w", err)
 	}
+	var refused error
 	for _, change := range changes {
 		held, err := r.change(ctx, change)
-		if err != nil {
+		if errors.Is(err, errRefused) {
+			refused = err
+			if !change.Give {
+				continue
+			}
+		} else if err != nil {
 			return err
 		}
 		if change.Give {
@@ -99,7 +110,7 @@ func (r *Roles) Settle(ctx context.Context) error {
 			return fmt.Errorf("keep whose Discord role changed: %w", err)
 		}
 	}
-	return nil
+	return refused
 }
 
 // false for someone outside the server
@@ -131,8 +142,10 @@ func (r *Roles) change(ctx context.Context, change roleChange) (bool, error) {
 			return true, nil
 		case response.StatusCode == http.StatusNotFound && (answer.Code == unknownMember || answer.Code == unknownUser):
 			return false, nil
+		case response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden:
+			return false, fmt.Errorf("Discord does not let the bot change roles, code %d", answer.Code)
 		case response.StatusCode != http.StatusTooManyRequests:
-			return false, fmt.Errorf("Discord refused a role change with status %d and code %d", response.StatusCode, answer.Code)
+			return false, fmt.Errorf("%w with status %d and code %d", errRefused, response.StatusCode, answer.Code)
 		}
 		wait := time.Duration(answer.RetryAfter * float64(time.Second))
 		if wait > longestWait {

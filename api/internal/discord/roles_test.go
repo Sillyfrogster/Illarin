@@ -1,9 +1,11 @@
 package discord
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/testdb"
@@ -59,4 +61,28 @@ func TestRoleFollowsSupport(t *testing.T) {
 	run(`delete from users where username = 'supporter'`)
 	settle("DELETE /guilds/7/members/11/roles/8")
 	settle()
+}
+
+func TestRefusedRoleSkipsOneMember(t *testing.T) {
+	t.Parallel()
+	pool := testdb.Connect(t)
+	if _, err := pool.Exec(t.Context(), `insert into discord_roles (discord_id, held, tried_at) values ('44', true, now()), ('55', true, now())`); err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/members/44/") {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	roles := NewRoles(pool, RoleSettings{BotToken: "secret", ServerID: "7", RoleID: "8", Endpoint: server.URL})
+	if err := roles.Settle(t.Context()); !errors.Is(err, errRefused) {
+		t.Fatalf("a refused role change answered %v", err)
+	}
+	var left string
+	if err := pool.QueryRow(t.Context(), `select string_agg(discord_id, ',') from discord_roles`).Scan(&left); err != nil || left != "44" {
+		t.Fatalf("members still to change are %q, %v, want 44", left, err)
+	}
 }
