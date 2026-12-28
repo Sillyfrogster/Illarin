@@ -55,6 +55,11 @@ func run(ctx context.Context, offline bool) error {
 	}
 	fmt.Printf("Filled blanks in %d versions of works without a file: %d lorebook entries, %d scripts and %d pictures. %d pictures stay links.\n",
 		filled.Versions, filled.Entries, filled.Scripts, filled.Pictures, filled.Skipped)
+	ranges, err := uploads.FillRanges(ctx)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Read %d number ranges in presets.\n", ranges)
 	_, err = summary.RecomputeStaleFormats(ctx, pool, registry)
 	return err
 }

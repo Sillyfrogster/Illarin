@@ -321,3 +321,31 @@ func TestFillBlanksFillsPresetScripts(t *testing.T) {
 		t.Errorf("download = %s, want what the script changes", file)
 	}
 }
+
+const rangedPreset = `{"schemaVersion":1,"name":"Dusk","blocks":[{"id":"a","name":"Main","content":"Stay.","role":"system","enabled":true,
+	"variables":[{"id":"pace","name":"pace","label":"Pace","type":"range","min":0,"max":20,"step":1,"defaultValue":[0,5]}]}]}`
+
+// as earlier readers stored rangedPreset
+var rangedPresetBefore = []string{
+	`update work_parts set content = jsonb_set(content, '{variables,0,widget}', '"text"')
+	        #- '{variables,0,default}' #- '{variables,0,value}' where role = 'prompt_variables'`,
+	`update work_kept_data set payload = (payload::jsonb || '{"type":"range","defaultValue":[0,5]}')::json
+	  where namespace = 'preset_lumiverse_variable'`,
+}
+
+func TestFillRangesReadsKeptOnes(t *testing.T) {
+	t.Parallel()
+	works, id := publishedFile(t, "dusk.json", rangedPreset)
+	setStored(t, works, rangedPresetBefore...)
+	if filled, err := apitest.Uploads(works).FillRanges(t.Context()); err != nil || filled != 1 {
+		t.Fatalf("filled %d, %v; want one range", filled, err)
+	}
+	var left int
+	if err := works.Pool().QueryRow(t.Context(), `select count(*) from work_parts where role = 'prompt_variables'
+		and (content #>> '{variables,0,widget}' <> 'range' or content #>> '{variables,0,default,numbers,1}' <> '5')`).Scan(&left); err != nil || left != 0 {
+		t.Errorf("%d versions still hold the range as text: %v", left, err)
+	}
+	if file := downloaded(t, works, id, "preset_lumiverse"); !strings.Contains(file, `"defaultValue":[0,5]`) {
+		t.Errorf("download = %s, want where the range starts", file)
+	}
+}

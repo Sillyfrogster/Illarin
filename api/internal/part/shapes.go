@@ -207,10 +207,11 @@ type StylesheetSetContent struct {
 }
 
 type TypedValue struct {
-	Boolean *bool     `json:"boolean,omitempty"`
-	Number  *float32  `json:"number,omitempty"`
-	Strings *[]string `json:"strings,omitempty"`
-	Text    *string   `json:"text,omitempty"`
+	Boolean *bool      `json:"boolean,omitempty"`
+	Number  *float32   `json:"number,omitempty"`
+	Strings *[]string  `json:"strings,omitempty"`
+	Numbers *[]float32 `json:"numbers,omitempty"`
+	Text    *string    `json:"text,omitempty"`
 }
 
 type VariableSchemaContent struct {
@@ -243,6 +244,7 @@ type VariableSchemaContentVariablesWidget string
 const (
 	VariableSchemaContentVariablesWidgetMultiselect VariableSchemaContentVariablesWidget = "multiselect"
 	VariableSchemaContentVariablesWidgetNumber      VariableSchemaContentVariablesWidget = "number"
+	VariableSchemaContentVariablesWidgetRange       VariableSchemaContentVariablesWidget = "range"
 	VariableSchemaContentVariablesWidgetSelect      VariableSchemaContentVariablesWidget = "select"
 	VariableSchemaContentVariablesWidgetSlider      VariableSchemaContentVariablesWidget = "slider"
 	VariableSchemaContentVariablesWidgetSwitch      VariableSchemaContentVariablesWidget = "switch"

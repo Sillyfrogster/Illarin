@@ -506,6 +506,11 @@ func TestLumiverseRangeVariableComesBackWhole(t *testing.T) {
 		`"min":0,"max":20,"step":1,"defaultValue":[0,5]}`
 	parsed := parse(t, `{"schemaVersion":1,"name":"Quiet Room","blocks":[`+
 		`{"id":"one","name":"Pace","content":"","variables":[`+variable+`]}]}`)
+	for _, one := range parsed.Parts {
+		if form, ok := one.Content.(part.VariableSchema); ok && form.Variables[0].Widget != part.WidgetRange {
+			t.Errorf("a range is read as %s", form.Variables[0].Widget)
+		}
+	}
 
 	var written struct {
 		Blocks []struct {
@@ -521,6 +526,26 @@ func TestLumiverseRangeVariableComesBackWhole(t *testing.T) {
 	}
 	if got := written.Blocks[0].Variables[0]; !reflect.DeepEqual(got, want) {
 		t.Errorf("variable = %v, want %v", got, want)
+	}
+}
+
+func TestNewOptionHasLabelAndStart(t *testing.T) {
+	t.Parallel()
+	low, high := 2.0, 9.0
+	for widget, want := range map[part.VariableWidget]string{
+		part.WidgetSwitch: "0", part.WidgetText: `""`, part.WidgetTextArea: `""`, part.WidgetMultiSelect: "[]",
+		part.WidgetNumber: "2", part.WidgetSlider: "2", part.WidgetRange: "[2,9]", part.WidgetSelect: `"soft"`,
+	} {
+		fields := writeLumiverseVariable(part.Variable{
+			ID: part.NewItemID(), Name: "pace", Widget: widget,
+			Range: &part.VariableRange{Min: &low, Max: &high}, Options: []part.VariableOption{{Label: "Soft", Value: "soft"}},
+		}, kept{})
+		if got := string(fields["defaultValue"]); got != want {
+			t.Errorf("a new %s starts at %s, want %s", widget, got, want)
+		}
+		if got := string(fields["label"]); got != `"pace"` {
+			t.Errorf("a new %s is labeled %s, want its name", widget, got)
+		}
 	}
 }
 

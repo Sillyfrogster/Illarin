@@ -15,6 +15,7 @@ const WIDGETS = [
   { value: "multiselect", label: "Any of a list" },
   { value: "number", label: "A number" },
   { value: "slider", label: "A slider" },
+  { value: "range", label: "A range of numbers" },
   { value: "text", label: "A line of text" },
   { value: "textarea", label: "Longer text" },
 ] as const;
@@ -27,7 +28,10 @@ export function OptionForm({
 }: FormProps<PresetVariable>) {
   const { options = [], range = {}, widget } = item;
   const listed = widget === "select" || widget === "multiselect";
-  const counted = widget === "number" || widget === "slider";
+  const ranged = widget === "range";
+  const counted = widget === "number" || widget === "slider" || ranged;
+  const low = range.min ?? 0;
+  const [from = low, to = range.max ?? low] = item.default?.numbers ?? [];
   const option = (at: number, part: Partial<(typeof options)[number]>) =>
     onChange({
       options: options.map((one, other) =>
@@ -40,7 +44,9 @@ export function OptionForm({
         <>
           <Field label="Kind of answer">
             <Select
-              onValueChange={(next) => onChange({ widget: next })}
+              onValueChange={(next) =>
+                onChange({ widget: next, default: undefined, value: undefined })
+              }
               options={WIDGETS}
               value={widget}
             />
@@ -62,6 +68,34 @@ export function OptionForm({
                 onChange={(step) => onChange({ range: { ...range, step } })}
                 value={range.step}
               />
+              {ranged ? (
+                <>
+                  <NumberField
+                    label="Starts from"
+                    onChange={(next = low) =>
+                      onChange({ default: { numbers: [next, to] } })
+                    }
+                    value={from}
+                  />
+                  <NumberField
+                    label="Starts to"
+                    onChange={(next = low) =>
+                      onChange({ default: { numbers: [from, next] } })
+                    }
+                    value={to}
+                  />
+                </>
+              ) : (
+                <NumberField
+                  label="Starts at"
+                  onChange={(number) =>
+                    onChange({
+                      default: number === undefined ? undefined : { number },
+                    })
+                  }
+                  value={item.default?.number}
+                />
+              )}
             </div>
           ) : null}
           {widget === "multiselect" ? (

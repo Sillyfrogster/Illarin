@@ -330,8 +330,10 @@ function askedOf(one: PresetVariable): Choice {
       option.key === set ||
       Boolean(start?.strings?.includes(option.value)),
   }));
+  const begins =
+    start?.numbers?.map(said).join(" to ") ?? said(set as number | undefined);
   const range = one.range
-    ? `${said(one.range.min)} to ${said(one.range.max)}, starts at ${said(set as number)}.`
+    ? `${said(one.range.min)} to ${said(one.range.max)}${begins && `, starts at ${begins}`}.`
     : "";
   const free =
     /^text/.test(one.widget) && !one.description ? "Your own words." : "";

@@ -278,6 +278,22 @@ func readLumiverseVariables(
 	return variables
 }
 
+// earlier imports kept a range as text beside its own fields
+func ReadKeptRange(variable part.Variable, kept json.RawMessage) (part.Variable, json.RawMessage, bool) {
+	fields := keys.Object(kept)
+	var widget part.VariableWidget
+	if variable.Widget != part.WidgetText || variable.Default != nil ||
+		!keys.Take(fields, lvVarWidget, &widget) || widget != part.WidgetRange {
+		return variable, kept, false
+	}
+	variable.Widget = widget
+	if start, readable := readFreeValue(fields[lvVarDefault]); readable {
+		delete(fields, lvVarDefault)
+		variable.Default = start
+	}
+	return variable, keys.Must(fields), true
+}
+
 func readLumiverseOptions(definition map[string]json.RawMessage) []part.VariableOption {
 	var listed []json.RawMessage
 	if !keys.Take(definition, lvVarOptions, &listed) {
@@ -337,10 +353,14 @@ func readFreeValue(raw json.RawMessage) (*part.Value, bool) {
 		return &part.Value{Text: &text}, true
 	case []any:
 		var strings []string
-		if json.Unmarshal(raw, &strings) != nil {
+		if json.Unmarshal(raw, &strings) == nil {
+			return &part.Value{Strings: strings}, true
+		}
+		var numbers []float64
+		if json.Unmarshal(raw, &numbers) != nil {
 			return nil, false
 		}
-		return &part.Value{Strings: strings}, true
+		return &part.Value{Numbers: numbers}, true
 	}
 	return nil, false
 }

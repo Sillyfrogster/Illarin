@@ -81,10 +81,11 @@ func PromptPlacements() []PromptPlacement {
 func (l PromptList) Empty() bool { return len(l.Fragments) == 0 }
 
 type Value struct {
-	Number  *float64 `json:"number,omitempty"`
-	Boolean *bool    `json:"boolean,omitempty"`
-	Text    *string  `json:"text,omitempty"`
-	Strings []string `json:"strings,omitempty"`
+	Number  *float64  `json:"number,omitempty"`
+	Boolean *bool     `json:"boolean,omitempty"`
+	Text    *string   `json:"text,omitempty"`
+	Strings []string  `json:"strings,omitempty"`
+	Numbers []float64 `json:"numbers,omitempty"`
 }
 
 type SettingType string
@@ -153,6 +154,7 @@ const (
 	WidgetMultiSelect VariableWidget = "multiselect"
 	WidgetNumber      VariableWidget = "number"
 	WidgetSlider      VariableWidget = "slider"
+	WidgetRange       VariableWidget = "range"
 	WidgetText        VariableWidget = "text"
 	WidgetTextArea    VariableWidget = "textarea"
 )
@@ -160,7 +162,7 @@ const (
 func (w VariableWidget) Known() bool {
 	switch w {
 	case WidgetSwitch, WidgetSelect, WidgetMultiSelect, WidgetNumber,
-		WidgetSlider, WidgetText, WidgetTextArea:
+		WidgetSlider, WidgetRange, WidgetText, WidgetTextArea:
 		return true
 	default:
 		return false
@@ -170,7 +172,7 @@ func (w VariableWidget) Known() bool {
 func VariableWidgets() []VariableWidget {
 	return []VariableWidget{
 		WidgetSwitch, WidgetSelect, WidgetMultiSelect, WidgetNumber,
-		WidgetSlider, WidgetText, WidgetTextArea,
+		WidgetSlider, WidgetRange, WidgetText, WidgetTextArea,
 	}
 }
 

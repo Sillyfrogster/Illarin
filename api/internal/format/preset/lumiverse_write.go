@@ -171,7 +171,7 @@ func writeLumiverseFragment(
 	return written
 }
 
-// unknown setting types are read as text
+// Lumiverse refuses a preset with an option that has no label or start
 func writeLumiverseVariable(variable part.Variable, held kept) map[string]json.RawMessage {
 	fields := map[string]json.RawMessage{
 		lvVarID:     keys.Must(itemName(held, lumiverseVariableNamespace, variable.ID, lvVarID)),
@@ -208,7 +208,44 @@ func writeLumiverseVariable(variable part.Variable, held kept) map[string]json.R
 		fields[lvVarWidget] = preserved[lvVarWidget]
 	}
 	keys.MergeAbsent(fields, preserved)
+	if unread == "" {
+		keys.MergeAbsent(fields, map[string]json.RawMessage{
+			lvVarLabel: keys.Must(variable.Name), lvVarDefault: writeFreeValue(usualStart(variable)),
+		})
+	}
 	return fields
+}
+
+func usualStart(variable part.Variable) part.Value {
+	bounds := part.VariableRange{}
+	if variable.Range != nil {
+		bounds = *variable.Range
+	}
+	var low float64
+	if bounds.Min != nil {
+		low = *bounds.Min
+	}
+	switch variable.Widget {
+	case part.WidgetSwitch:
+		return part.Value{Number: new(float64)}
+	case part.WidgetNumber, part.WidgetSlider:
+		return part.Value{Number: &low}
+	case part.WidgetRange:
+		high := low
+		if bounds.Max != nil {
+			high = *bounds.Max
+		}
+		return part.Value{Numbers: []float64{low, high}}
+	case part.WidgetSelect:
+		first := ""
+		if len(variable.Options) > 0 {
+			first = variable.Options[0].Named()
+		}
+		return part.Value{Text: &first}
+	case part.WidgetMultiSelect:
+		return part.Value{Strings: []string{}}
+	}
+	return part.Value{Text: new(string)}
 }
 
 func writeSavedValues(
@@ -272,6 +309,8 @@ func writeFreeValue(value part.Value) json.RawMessage {
 		return keys.Must(*value.Boolean)
 	case value.Text != nil:
 		return keys.Must(*value.Text)
+	case value.Numbers != nil:
+		return keys.Must(value.Numbers)
 	default:
 		return keys.Must(orEmptyStrings(value.Strings))
 	}
