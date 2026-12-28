@@ -123,7 +123,9 @@ func (l *Library) mediaType(ctx context.Context, id storage.ImageSizeID) (string
 	return http.DetectContentType(start), nil
 }
 
+// other visitors can be waiting for the same picture
 func (l *Library) render(ctx context.Context, blobID uuid.UUID, id storage.ImageSizeID) error {
+	ctx = context.WithoutCancel(ctx)
 	release, err := l.acquireSlot(ctx)
 	if err != nil {
 		return err
