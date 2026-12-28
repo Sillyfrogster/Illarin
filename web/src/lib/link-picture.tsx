@@ -233,6 +233,7 @@ const brand = () => {
     read("fonts/Onest-Medium.ttf"),
     read("brand/illarin-horizontal-white.svg"),
     read("brand/illarin-mark-on-dark.svg"),
+    read("fonts/NotoSansMath-Symbols.ttf"),
   ]).catch((error) => {
     kept = undefined;
     throw error;
@@ -252,11 +253,11 @@ async function face(portrait: Seen | undefined, size: number) {
   return source(file, "png");
 }
 
-// Onest has no emoji or symbols, so they would print as empty boxes
+// emoji and picture symbols would print as empty boxes
 const lettered = (text: string) =>
   text
     .normalize("NFKC")
-    .replace(/[^\p{L}\p{M}\p{N}\p{P}\p{Sc}\s+=<>|~^`]/gu, "")
+    .replace(/[^\p{L}\p{M}\p{N}\p{P}\p{Sc}\p{Sm}\s^`]/gu, "")
     .replace(/\s+/g, " ")
     .replace(/^[\s\-–—|·•:~]+|[\s\-–—|·•:~]+$/gu, "");
 
@@ -271,7 +272,9 @@ const ems = (text: string) =>
           ? 0.7
           : /[\u2e80-\uffef]/.test(letter)
             ? 1
-            : 0.56),
+            : /\p{Sm}/u.test(letter)
+              ? 0.8
+              : 0.56),
     0,
   );
 
@@ -348,7 +351,7 @@ function Words({
         color: "#fff",
         display: "flex",
         flexDirection: "column",
-        fontFamily: "Onest",
+        fontFamily: "Onest, Symbols",
         fontWeight: 500,
         height: "100%",
         justifyContent: "flex-end",
@@ -406,12 +409,13 @@ export async function drawLink(
   near = false,
 ): Promise<Buffer> {
   const byline = near ? BYLINE.near : BYLINE.far;
-  const [[semibold, medium, logo], covers, maker, own] = await Promise.all([
-    brand(),
-    Promise.all(picture.art.slice(0, MOST).map(see)),
-    picture.maker?.portrait ? see(picture.maker.portrait) : undefined,
-    picture.portrait ? see(picture.portrait) : undefined,
-  ]);
+  const [[semibold, medium, logo, , symbols], covers, maker, own] =
+    await Promise.all([
+      brand(),
+      Promise.all(picture.art.slice(0, MOST).map(see)),
+      picture.maker?.portrait ? see(picture.maker.portrait) : undefined,
+      picture.portrait ? see(picture.portrait) : undefined,
+    ]);
   const { back, room } = await scene({
     adult: picture.adult,
     covers: covers.filter((one) => one !== undefined),
@@ -497,6 +501,7 @@ export async function drawLink(
       fonts: [
         { name: "Onest", data: semibold, weight: 600 },
         { name: "Onest", data: medium, weight: 500 },
+        { name: "Symbols", data: symbols, weight: 600 },
       ],
     },
   );

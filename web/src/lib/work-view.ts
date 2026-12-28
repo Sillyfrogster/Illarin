@@ -50,11 +50,13 @@ export function fill(text: string, name: string): string {
     .replace(/\r/g, "");
 }
 
+// some names are a drawn face followed by the real name in brackets
 export function shortName(name: string): string {
   const clean = name
     .replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu, "")
     .trim();
-  return clean.split(/[,(|[]/)[0].trim() || clean || name;
+  const first = clean.split(/[,(|[]/)[0].trim();
+  return (/\p{L}{2}|^[\p{L}\p{N}]/u.test(first) && first) || clean || name;
 }
 
 export function openings(
