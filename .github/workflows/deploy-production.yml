@@ -74,7 +74,7 @@ jobs:
           release="$release_root/releases/$version"
           mkdir -p "$release"
           tar -xzf "/tmp/illarin-$version.tar.gz" -C "$release"
-          make -C "$release" prod-deploy VERSION="$version" PROD_ENV="$production_env_file"
+          make -C "$release" prod-deploy VERSION="$version" PROD_ENV="$production_env_file" </dev/null
           ln -sfn "$release" "$release_root/current"
           rm "/tmp/illarin-$version.tar.gz"
           REMOTE
