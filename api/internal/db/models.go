@@ -245,6 +245,12 @@ type DeliveredWork struct {
 	DeliveredAt    pgtype.Timestamptz
 }
 
+type DiscordRole struct {
+	DiscordID string
+	Held      bool
+	TriedAt   pgtype.Timestamptz
+}
+
 type DisplayCover struct {
 	VersionID pgtype.UUID
 	MediaID   pgtype.UUID

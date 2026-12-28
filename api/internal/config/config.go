@@ -72,6 +72,9 @@ type Microsoft365Settings struct {
 type DiscordSettings struct {
 	ClientID     string
 	ClientSecret string
+	BotToken     string
+	ServerID     string
+	RoleID       string
 }
 
 type PatreonSettings struct {
@@ -103,6 +106,9 @@ func Load() (Config, error) {
 		Discord: DiscordSettings{
 			ClientID:     get("DISCORD_CLIENT_ID", ""),
 			ClientSecret: get("DISCORD_CLIENT_SECRET", ""),
+			BotToken:     get("DISCORD_BOT_TOKEN", ""),
+			ServerID:     get("DISCORD_SERVER_ID", ""),
+			RoleID:       get("DISCORD_SUPPORTER_ROLE_ID", ""),
 		},
 		Patreon: PatreonSettings{
 			ClientID:     get("PATREON_CLIENT_ID", ""),
@@ -229,6 +235,10 @@ func Load() (Config, error) {
 	}
 	if (cfg.Discord.ClientID == "") != (cfg.Discord.ClientSecret == "") {
 		return Config{}, fmt.Errorf("DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET must be set together")
+	}
+	role := cfg.Discord
+	if set := role.BotToken != ""; set != (role.ServerID != "") || set != (role.RoleID != "") {
+		return Config{}, fmt.Errorf("DISCORD_BOT_TOKEN, DISCORD_SERVER_ID and DISCORD_SUPPORTER_ROLE_ID must be set together")
 	}
 	if (cfg.Patreon.ClientID == "") != (cfg.Patreon.ClientSecret == "") {
 		return Config{}, fmt.Errorf("PATREON_CLIENT_ID and PATREON_CLIENT_SECRET must be set together")

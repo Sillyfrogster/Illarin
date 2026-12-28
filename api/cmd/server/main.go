@@ -182,7 +182,14 @@ func run() error {
 		ClientID: cfg.Patreon.ClientID, ClientSecret: cfg.Patreon.ClientSecret, NoticeSecret: cfg.Patreon.NoticeSecret,
 		SiteURL: cfg.SiteURL, Sealing: sealing,
 	})
-	background.Add(9)
+	roles := discord.NewRoles(pool, discord.RoleSettings{
+		BotToken: cfg.Discord.BotToken, ServerID: cfg.Discord.ServerID, RoleID: cfg.Discord.RoleID,
+	})
+	background.Add(10)
+	go func() {
+		defer background.Done()
+		roles.Run(runtimeContext, failures.Job("Changing the supporter role on Discord failed."))
+	}()
 	go func() {
 		defer background.Done()
 		supporting.Run(runtimeContext, failures.Job("Reading payments from Patreon failed."))
