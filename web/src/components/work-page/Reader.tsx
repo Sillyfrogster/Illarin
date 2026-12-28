@@ -91,9 +91,12 @@ export function FullPageHeader({
       <Dialog.Title className="min-w-0 truncate text-article leading-normal font-semibold text-ink">
         {part ?? workDisplayName(view.name)}
         {part ? (
-          <span className="ml-2.5 font-normal text-mute max-sm:hidden">
-            {workDisplayName(view.name)}
-          </span>
+          <>
+            {" "}
+            <span className="ml-1.5 font-normal text-mute max-sm:hidden">
+              {workDisplayName(view.name)}
+            </span>
+          </>
         ) : null}
       </Dialog.Title>
       {children}
