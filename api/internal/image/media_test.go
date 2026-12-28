@@ -8,12 +8,14 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/apitest"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -250,5 +252,48 @@ func TestImageCannotPassStorageCap(t *testing.T) {
 	}
 	if mediaCount != 0 {
 		t.Fatalf("over-cap upload recorded %d media rows", mediaCount)
+	}
+}
+
+func TestPictureOutOfNotesIsRemoved(t *testing.T) {
+	t.Parallel()
+	r, session, works, pool := harness.NewCharacterUploadRouterWithPool(t)
+	workID := apitest.UploadedCharacterID(t, r, session, works, `{"spec":"chara_card_v2","spec_version":"2.0","data":{"name":"Ana","description":"Keeps bees."}}`)
+	var ids [2]string
+	for at := range ids {
+		added := apitest.Send(t, r, apitest.Authorized(apitest.MediaUploadRequest(
+			t, workID, "notes", apitest.PNG(t, 96+at, 96)), session))
+		var media struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal(added.Body.Bytes(), &media); err != nil || media.ID == "" {
+			t.Fatalf("add a picture = %d: %s", added.Code, added.Body.String())
+		}
+		ids[at] = media.ID
+	}
+	if _, err := pool.Exec(t.Context(), `update work_versions set creator_notes = $2 where id = draft_of($1)`,
+		workID, "![](/media/"+ids[0]+"/detail/3)"); err != nil {
+		t.Fatal(err)
+	}
+	stored := func() []string {
+		rows, err := pool.Query(t.Context(), `select id::text from work_media where work_id = $1 and role = 'notes'`, workID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	if _, err := apitest.CleanupAt(works, time.Now).Cleanup(t.Context()); err != nil || len(stored()) != 2 {
+		t.Fatalf("kept %v, %v; want both on the same day", stored(), err)
+	}
+	tomorrow := func() time.Time { return time.Now().Add(25 * time.Hour) }
+	if _, err := apitest.CleanupAt(works, tomorrow).Cleanup(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if left := stored(); len(left) != 1 || left[0] != ids[0] {
+		t.Errorf("kept %v, want only %s", left, ids[0])
 	}
 }

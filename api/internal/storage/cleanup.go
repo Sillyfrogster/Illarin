@@ -30,6 +30,9 @@ func (s *Cleanup) Cleanup(ctx context.Context) (CleanupResult, error) {
 	if err := s.deleteUnusedFiles(ctx, now); err != nil {
 		return CleanupResult{}, err
 	}
+	if err := s.dropUnusedNotePictures(ctx, now); err != nil {
+		return CleanupResult{}, err
+	}
 	if _, err := s.store.RecordOrphans(ctx); err != nil {
 		return CleanupResult{}, fmt.Errorf("record filesystem orphans: %w", err)
 	}
@@ -111,6 +114,37 @@ func (s *Cleanup) deleteUnusedFiles(ctx context.Context, now time.Time) error {
 	`, now.Add(-CleanupDelay))
 	if err != nil {
 		return fmt.Errorf("remove unused theme files: %w", err)
+	}
+	return nil
+}
+
+// a work left alone for a day can no longer undo taking a picture out
+func (s *Cleanup) dropUnusedNotePictures(ctx context.Context, now time.Time) error {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `set local illarin.updating_page = 'on'`); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `
+			delete from work_version_media kept
+			 using work_media media, work_versions version, works work
+			 where media.id = kept.media_id and version.id = kept.version_id and work.id = kept.work_id
+			   and media.role = 'notes' and media.created_at <= $1 and work.updated_at <= $1
+			   and position(media.id::text in version.creator_notes || version.notes || version.look::text) = 0
+			   and not exists (select from work_parts part
+			                    where part.version_id = version.id and position(media.id::text in part.content::text) > 0)
+		`, now.Add(-CleanupDelay)); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `
+			delete from work_media media using works work
+			 where work.id = media.work_id and media.role = 'notes'
+			   and media.created_at <= $1 and work.updated_at <= $1
+			   and not exists (select from work_version_media kept where kept.media_id = media.id)
+		`, now.Add(-CleanupDelay))
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("remove pictures taken out of notes: %w", err)
 	}
 	return nil
 }
