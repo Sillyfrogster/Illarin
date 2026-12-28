@@ -7,6 +7,7 @@ import {
   useContext,
   useId,
 } from "react";
+import { cn } from "@/lib/cn";
 
 type FieldIds = { id: string; describedBy?: string; invalid: boolean };
 
@@ -55,7 +56,10 @@ export function Field({
         className="relative grid min-w-0 content-start gap-2"
         data-invalid={trouble ? "" : undefined}
       >
-        <label className="text-ui font-medium text-ink" htmlFor={id}>
+        <label
+          className={cn("text-ui font-medium text-ink", trailing && "pr-32")}
+          htmlFor={id}
+        >
           {label}
         </label>
         {children}
