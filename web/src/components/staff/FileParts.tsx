@@ -78,7 +78,7 @@ function partsOf(work: WorkFile): Part[] {
   const parts = Object.entries(work.parts)
     .filter(([, one]) => !one.isEmpty)
     .sort(([a], [b]) => placeOf(a) - placeOf(b))
-    .map(([role, one]) => ({
+    .map(([, one]) => ({
       name: one.label || "Text",
       pieces: piecesOf(one.content),
       unseen: one.hidden,
