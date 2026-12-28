@@ -52,16 +52,16 @@ export function Field({
   return (
     <FieldContext.Provider value={{ id, describedBy, invalid: !!trouble }}>
       <div
-        className="grid min-w-0 content-start gap-2"
+        className="relative grid min-w-0 content-start gap-2"
         data-invalid={trouble ? "" : undefined}
       >
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <label className="text-ui font-medium text-ink" htmlFor={id}>
-            {label}
-          </label>
-          {trailing}
-        </div>
+        <label className="text-ui font-medium text-ink" htmlFor={id}>
+          {label}
+        </label>
         {children}
+        {trailing ? (
+          <div className="absolute top-0 right-0 text-ui">{trailing}</div>
+        ) : null}
         {trouble ? (
           <p className="text-meta text-stop" id={`${id}-trouble`} role="alert">
             {trouble}
