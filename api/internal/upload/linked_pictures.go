@@ -120,7 +120,7 @@ func withoutField(rows []format.Remainder, linked format.LinkedPicture) []format
 	return kept
 }
 
-// a dead link leaves the item the picture it had
+// a dead link doesn't mean the creator removed the picture
 func keepUnreadPictures(ctx context.Context, tx pgx.Tx, existing []part.Part, prepared preparedUpload) (preparedUpload, error) {
 	held := make(map[uuid.UUID]uuid.UUID)
 	for _, one := range existing {

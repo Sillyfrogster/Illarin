@@ -529,7 +529,7 @@ func TestLumiverseRangeVariableComesBackWhole(t *testing.T) {
 	}
 }
 
-func TestNewOptionHasLabelAndStart(t *testing.T) {
+func TestNewOptionHasNeededFields(t *testing.T) {
 	t.Parallel()
 	low, high := 2.0, 9.0
 	for widget, want := range map[part.VariableWidget]string{

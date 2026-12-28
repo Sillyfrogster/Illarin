@@ -167,7 +167,7 @@ func (s *Service) Browse(
 		f.Sort = "match"
 	}
 	creatorID, ownProfile := profileListingValues(f.Profile)
-	chosen := format.AppByID(f.App)
+	chosen, _ := format.AppByID(f.App)
 	params := db.BrowseWorksParams{
 		Type: f.Type, NsfwPreference: string(preference),
 		CreatorID:  uuidToNullable(creatorID),

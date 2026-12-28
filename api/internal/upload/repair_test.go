@@ -325,7 +325,7 @@ func TestFillBlanksFillsPresetScripts(t *testing.T) {
 const rangedPreset = `{"schemaVersion":1,"name":"Dusk","blocks":[{"id":"a","name":"Main","content":"Stay.","role":"system","enabled":true,
 	"variables":[{"id":"pace","name":"pace","label":"Pace","type":"range","min":0,"max":20,"step":1,"defaultValue":[0,5]}]}]}`
 
-// as earlier readers stored rangedPreset
+// turns rangedPreset into text beside its own fields
 var rangedPresetBefore = []string{
 	`update work_parts set content = jsonb_set(content, '{variables,0,widget}', '"text"')
 	        #- '{variables,0,default}' #- '{variables,0,value}' where role = 'prompt_variables'`,

@@ -12,15 +12,13 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const presetVariable = "preset_lumiverse_variable"
-
 // a range counts once for each version with it
 func (s *Service) FillRanges(ctx context.Context) (int, error) {
 	rows, err := s.pool.Query(ctx, `
 		select distinct version.work_id
 		  from work_kept_data kept join work_versions version on version.id = kept.version_id
 		 where kept.namespace = $1 and kept.payload ->> 'type' = $2
-	`, presetVariable, string(part.WidgetRange))
+	`, preset.LumiverseVariables, string(part.WidgetRange))
 	if err != nil {
 		return 0, fmt.Errorf("list presets with ranges: %w", err)
 	}
@@ -31,7 +29,7 @@ func (s *Service) FillRanges(ctx context.Context) (int, error) {
 	filled := 0
 	for _, workID := range works {
 		if err := inPlace(ctx, s.pool, workID, func(ctx context.Context, tx pgx.Tx) error {
-			versions, err := versionsWhere(ctx, tx, workID, `id in (select version_id from work_kept_data where namespace = $2)`, presetVariable)
+			versions, err := versionsWhere(ctx, tx, workID, `id in (select version_id from work_kept_data where namespace = $2)`, preset.LumiverseVariables)
 			if err != nil {
 				return err
 			}
@@ -59,7 +57,7 @@ func fillVersionRanges(ctx context.Context, tx pgx.Tx, workID uuid.UUID, version
 		}
 		for at, option := range options.Variables {
 			for _, row := range asRemainder(version.Preserved) {
-				if row.OwnerID != option.ID || row.Namespace != presetVariable {
+				if row.OwnerID != option.ID || row.Namespace != preset.LumiverseVariables {
 					continue
 				}
 				read, left, found := preset.ReadKeptRange(option, row.Payload)

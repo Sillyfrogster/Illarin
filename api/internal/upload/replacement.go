@@ -130,9 +130,9 @@ func (s *Service) replacementPreview(ctx context.Context, tx pgx.Tx, workID uuid
 		return Preview{}, err
 	}
 	groups := compareContent(working, arriving, names)
-	groups = addGroup(groups, preservedSubject, "Other details",
+	groups = addGroup(groups, preservedSubject, preservedName,
 		comparePreserved(asVersionPreserved(currentRemainder), asVersionPreserved(prepared.Remainder)))
-	groups = addGroup(groups, picturesSubject, "Pictures", comparePictureSets(currentImages, incomingImages))
+	groups = addGroup(groups, picturesSubject, picturesName, comparePictureSets(currentImages, incomingImages))
 	s.addressPictures(groups)
 
 	conflicts := replacementConflicts(working, public, arriving,
@@ -286,17 +286,17 @@ func replacementConflicts(
 			sameRoleValue(currentValue, edited, replacementValue, replaced) {
 			continue
 		}
-		conflicts = append(conflicts, string(role))
+		conflicts = append(conflicts, role.Label())
 	}
 	if !reflect.DeepEqual(currentRemainder, incomingRemainder) &&
 		!reflect.DeepEqual(publicRemainder, currentRemainder) {
-		conflicts = append(conflicts, preservedSubject)
+		conflicts = append(conflicts, preservedName)
 	}
 	if !sameImageSet(publicImages, currentImages) && !sameImageSet(currentImages, incomingImages) {
-		conflicts = append(conflicts, picturesSubject)
+		conflicts = append(conflicts, picturesName)
 	}
 	slices.Sort(conflicts)
-	return conflicts
+	return slices.Compact(conflicts)
 }
 
 func replacementImages(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (current, public []uuid.UUID, err error) {

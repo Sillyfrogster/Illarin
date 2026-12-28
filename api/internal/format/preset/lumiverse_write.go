@@ -173,7 +173,7 @@ func writeLumiverseFragment(
 
 func writeLumiverseVariable(variable part.Variable, held kept) map[string]json.RawMessage {
 	fields := map[string]json.RawMessage{
-		lvVarID:     keys.Must(itemName(held, lumiverseVariableNamespace, variable.ID, lvVarID)),
+		lvVarID:     keys.Must(itemName(held, LumiverseVariables, variable.ID, lvVarID)),
 		lvVarName:   keys.Must(variable.Name),
 		lvVarWidget: keys.Must(variable.Widget),
 	}
@@ -200,7 +200,7 @@ func writeLumiverseVariable(variable part.Variable, held kept) map[string]json.R
 		keys.WriteIfSet(fields, lvVarMax, bounds.Max != nil, bounds.Max)
 		keys.WriteIfSet(fields, lvVarStep, bounds.Step != nil, bounds.Step)
 	}
-	preserved := held.item(lumiverseVariableNamespace, variable.ID)
+	preserved := held.item(LumiverseVariables, variable.ID)
 	var unread string
 	if variable.Widget == part.WidgetText && variable.Default == nil &&
 		json.Unmarshal(preserved[lvVarWidget], &unread) == nil && unread != "" {
@@ -208,13 +208,13 @@ func writeLumiverseVariable(variable part.Variable, held kept) map[string]json.R
 	}
 	keys.MergeAbsent(fields, preserved)
 	if unread == "" {
-		keys.MergeAbsent(fields, needed(variable))
+		keys.MergeAbsent(fields, neededFields(variable))
 	}
 	return fields
 }
 
 // Lumiverse refuses a whole preset when one option lacks these
-func needed(variable part.Variable) map[string]json.RawMessage {
+func neededFields(variable part.Variable) map[string]json.RawMessage {
 	start := usualStart(variable)
 	fields := map[string]json.RawMessage{
 		lvVarLabel: keys.Must(variable.Name), lvVarDefault: writeFreeValue(start),

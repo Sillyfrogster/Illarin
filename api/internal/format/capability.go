@@ -43,24 +43,27 @@ func Apps() []App {
 	}
 }
 
-func AppByID(id string) App {
+func AppByID(id string) (App, bool) {
 	for _, app := range Apps() {
 		if app.ID == id {
-			return app
+			return app, true
 		}
 	}
-	return App{}
+	return App{}, false
 }
 
-// AppLabel names the app with the given id, or gives the id back for an app Illarin no longer knows
+// an app Illarin stopped supporting keeps its id as its name
 func AppLabel(id string) string {
-	if app := AppByID(id); app.ID != "" {
+	if app, known := AppByID(id); known {
 		return app.Label
 	}
 	return id
 }
 
-func KnownApp(id string) bool { return id != "" && AppByID(id).ID == id }
+func KnownApp(id string) bool {
+	_, known := AppByID(id)
+	return known
+}
 
 // private prompts are sent and never opened from a file
 func AppsOpening(formats []string, private bool) []string {

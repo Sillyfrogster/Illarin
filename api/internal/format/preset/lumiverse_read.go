@@ -271,14 +271,14 @@ func readLumiverseVariables(
 		variables = append(variables, variable)
 		if len(definition) > 0 {
 			read.leftovers[variable.ID] = itemLeftover{
-				namespace: lumiverseVariableNamespace, fields: definition,
+				namespace: LumiverseVariables, fields: definition,
 			}
 		}
 	}
 	return variables
 }
 
-// earlier imports kept a range as text beside its own fields
+// a stored range can be text beside its own fields
 func ReadKeptRange(variable part.Variable, kept json.RawMessage) (part.Variable, json.RawMessage, bool) {
 	fields := keys.Object(kept)
 	var widget part.VariableWidget

@@ -7,7 +7,6 @@ import { ChangeList } from "@/components/changes/ChangeList";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Segmented } from "@/components/ui/segmented";
-import { replacementSubjectLabel } from "@/lib/replacement-subject";
 import { isFrozen } from "@/lib/takedown";
 import { useDroppedFiles } from "@/lib/use-dropped-files";
 import { useOwner } from "./owner-context";
@@ -59,7 +58,7 @@ function Target({ Icon, name }: { Icon: typeof FileUp; name: string }) {
 }
 
 function Review() {
-  const { file } = useOwner();
+  const { file, work } = useOwner();
   const { decisions, exposed, operation } = file;
   const preview = operation?.status === "preview" ? operation.preview : null;
   const failed =
@@ -107,7 +106,7 @@ function Review() {
                   key={role}
                 >
                   <p className="text-ui text-ink" id={`keep-${role}`}>
-                    {replacementSubjectLabel(role)}
+                    {work.parts[role]?.label}
                     <span className="block text-meta text-mute">
                       This kind of file has no room for it
                     </span>

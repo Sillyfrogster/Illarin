@@ -18,7 +18,7 @@ const (
 	lumiverseNamespace         = LumiverseID
 	lumiverseBlockNamespace    = LumiverseID + "_block"
 	lumiverseCategoryNamespace = LumiverseID + "_category"
-	lumiverseVariableNamespace = LumiverseID + "_variable"
+	LumiverseVariables         = LumiverseID + "_variable"
 	lumiverseScriptNamespace   = LumiverseID + "_script"
 )
 
@@ -26,7 +26,7 @@ var lumiversePreservation = preservation{
 	body: lumiverseNamespace, extensions: lvExtensions,
 	reserved: []string{
 		lumiverseNamespace, lumiverseBlockNamespace, lumiverseCategoryNamespace,
-		lumiverseVariableNamespace, lumiverseScriptNamespace,
+		LumiverseVariables, lumiverseScriptNamespace,
 	},
 }
 

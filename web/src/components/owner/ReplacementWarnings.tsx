@@ -1,5 +1,4 @@
 import type { ReplacementPreview } from "@/lib/api/query";
-import { replacementSubjectLabel } from "@/lib/replacement-subject";
 import { previewConflicts } from "@/lib/work-publish";
 
 export function ReplacementWarnings({
@@ -32,8 +31,7 @@ export function ReplacementWarnings({
       ) : null}
       {conflicts.length > 0 ? (
         <p className="rounded-control bg-stop-wash p-3 text-meta text-ink">
-          This file replaces your unpublished changes:{" "}
-          {conflicts.map(replacementSubjectLabel).join(", ")}.
+          This file replaces your unpublished changes: {conflicts.join(", ")}.
         </p>
       ) : null}
     </>

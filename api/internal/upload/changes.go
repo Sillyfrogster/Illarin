@@ -17,6 +17,8 @@ import (
 const (
 	preservedSubject = "preserved_data"
 	picturesSubject  = "pictures"
+	preservedName    = "Other details"
+	picturesName     = "Pictures"
 )
 
 func (s *Service) addressPictures(groups []ChangeGroup) {

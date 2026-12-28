@@ -78,14 +78,14 @@ export function OptionForm({
               {ranged ? (
                 <div className="col-span-3 grid grid-cols-2 gap-3">
                   <NumberField
-                    label="Starts from"
+                    label="Lowest at first"
                     onChange={(next = low) =>
                       onChange({ default: { numbers: [next, to] } })
                     }
                     value={from}
                   />
                   <NumberField
-                    label="Starts to"
+                    label="Highest at first"
                     onChange={(next = low) =>
                       onChange({ default: { numbers: [from, next] } })
                     }
