@@ -2399,7 +2399,9 @@ with gone as (
 ), forgotten as (
     delete from delivered_works as delivered
      where delivered.connected_app_id = $1
-       and delivered.work_id in (select gone.work_id from gone)
+       and not (delivered.work_id = any($2::uuid[]))
+       and (delivered.work_id in (select gone.work_id from gone)
+            or delivered.delivered_at < now() - interval '1 minute')
 )
 select count(*)::bigint from gone
 `

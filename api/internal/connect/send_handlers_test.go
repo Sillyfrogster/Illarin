@@ -326,6 +326,32 @@ func TestSnapshotReplacesLibrary(t *testing.T) {
 	}
 }
 
+func TestSnapshotForgetsDeletedDelivery(t *testing.T) {
+	t.Parallel()
+	router, session, pool := harness.NewConnectRouter(t)
+	app := apitest.ConnectApp(t, router, session, "Paper Lantern", "desk",
+		[]string{apitest.ReceivePermission, "library:sync"})
+	apitest.DeclareFormats(t, router, app.AccessToken, []string{"test_opaque"})
+	workID := apitest.PublishedCharacter(t, router, session)
+	apitest.SendToApp(t, router, session, workID, app.ConnectedApp.ID)
+	apitest.Collect(t, router, app.AccessToken, []string{onlySend(t, router, app.AccessToken).ID})
+
+	installed := func() *int {
+		return apitest.WorkConnectedApps(t, router, session, workID).Items[0].InstalledVersion
+	}
+	syncLibrary(t, router, app.AccessToken, true, []map[string]any{}, nil)
+	if installed() == nil {
+		t.Fatal("a report made as the work arrived forgot it")
+	}
+	if _, err := pool.Exec(t.Context(), `update delivered_works set delivered_at = now() - interval '5 minutes'`); err != nil {
+		t.Fatal(err)
+	}
+	syncLibrary(t, router, app.AccessToken, true, []map[string]any{}, nil)
+	if got := installed(); got != nil {
+		t.Fatalf("the app still has version %d of a work it deleted", *got)
+	}
+}
+
 func changeTheWork(t *testing.T, r *gin.Engine, session *http.Cookie, workID string) {
 	t.Helper()
 	rec := apitest.Send(t, r, apitest.Authorized(
