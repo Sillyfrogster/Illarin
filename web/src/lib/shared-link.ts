@@ -124,7 +124,7 @@ export async function profileLink(at: string): Promise<SharedLink | null> {
     page: profilePath(profile.handle),
     picture: {
       about,
-      art: best.flatMap((one) => one.cover?.ownUrl || []),
+      art: best.flatMap((one) => one.cover?.own?.url || []),
       facts: [`@${profile.handle}`, many(profile.works, "work")],
       name: profile.displayName || profile.handle,
       portrait: profile.avatar?.url,
@@ -150,7 +150,9 @@ export async function setupLink(id: string): Promise<SharedLink | null> {
     page: setupHref(setup.id, setup.name),
     picture: {
       about,
-      art: works.flatMap((one) => (one.isNsfw ? [] : one.cover?.ownUrl || [])),
+      art: works.flatMap((one) =>
+        one.isNsfw ? [] : one.cover?.own?.url || [],
+      ),
       facts: ["Setup", ...(isAdult(setup) ? ["18+"] : [])],
       maker,
       name: setupName(setup.name),
@@ -202,7 +204,9 @@ export async function siteLink(): Promise<SharedLink> {
     page: "",
     picture: {
       about: "Free to download, for SillyTavern and Lumiverse.",
-      art: fromManyCreators(best, 1).flatMap((one) => one.cover?.ownUrl || []),
+      art: fromManyCreators(best, 1).flatMap(
+        (one) => one.cover?.own?.url || [],
+      ),
       name: "Characters for AI roleplay",
     },
     card: {

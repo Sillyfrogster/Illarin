@@ -132,7 +132,9 @@ export async function homeWorks(): Promise<HomeWorks> {
     );
   const few = (works: BrowseWork[]) =>
     fromManyCreators(
-      works.filter((one) => one.cover && one.cover.width <= one.cover.height),
+      works.filter(
+        ({ cover }) => cover?.own && cover.own.width <= cover.own.height,
+      ),
       PER_CREATOR,
     )
       .slice(0, EXAMPLES)

@@ -24,7 +24,7 @@ export async function generateMetadata({
       picture: pictureAt(`/s/${setup.id}`, [
         setup.name,
         setup.note,
-        setup.items.map((one) => one.shown?.cover?.ownUrl),
+        setup.items.map((one) => one.shown?.cover?.own?.url),
       ]),
       title: `${setupName(setup.name)} · Setup by ${setup.maker}`,
       url: setupHref(setup.id, setup.name),

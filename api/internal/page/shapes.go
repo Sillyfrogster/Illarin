@@ -284,11 +284,17 @@ const (
 )
 
 type BrowseCover struct {
-	Height    int    `json:"height"`
-	Url       string `json:"url"`
-	OwnUrl    string `json:"ownUrl"`
-	MovingUrl string `json:"movingUrl,omitempty"`
-	Width     int    `json:"width"`
+	Height    int       `json:"height"`
+	Url       string    `json:"url"`
+	Own       *OwnCover `json:"own,omitempty"`
+	MovingUrl string    `json:"movingUrl,omitempty"`
+	Width     int       `json:"width"`
+}
+
+type OwnCover struct {
+	Height int    `json:"height"`
+	Url    string `json:"url"`
+	Width  int    `json:"width"`
 }
 
 type BrowseCursor struct {

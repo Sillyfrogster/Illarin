@@ -47,7 +47,7 @@ type Cursor struct {
 
 type Cover struct {
 	URL       string
-	OwnURL    string
+	Own       *Cover
 	MovingURL string
 	Width     int
 	Height    int
@@ -354,10 +354,8 @@ func (s *Service) browseItem(row db.BrowseWorksRow, ownProfile bool, preference 
 		url := s.works.ImageAddress(
 			uuidFromPgtype(row.CoverID), "grid", preference != work.NSFWShown && flagged, draft,
 		)
-		item.Cover = &Cover{
-			URL: url, OwnURL: url,
-			Width: int(row.CoverWidth.Int32), Height: int(row.CoverHeight.Int32),
-		}
+		own := Cover{URL: url, Width: int(row.CoverWidth.Int32), Height: int(row.CoverHeight.Int32)}
+		item.Cover = &Cover{URL: url, Own: &own, Width: own.Width, Height: own.Height}
 	}
 	return item
 }

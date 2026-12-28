@@ -68,7 +68,7 @@ func (s *Service) wearDisplayCovers(ctx context.Context, q db.DBTX, items []Brow
 			cover.MovingURL = s.works.ImageAddress(media, mediaproc.Moving, false, draft)
 		}
 		if item.Cover != nil {
-			cover.OwnURL = item.Cover.OwnURL
+			cover.Own = item.Cover.Own
 		}
 		item.Cover = &cover
 	}

@@ -102,8 +102,8 @@ func TestDisplayCoverFollowsSupport(t *testing.T) {
 		if got := strings.Contains(card.MovingURL, cover.String()); got != active {
 			t.Errorf("with support %t, Browse moves it: %t", active, got)
 		}
-		if strings.Contains(card.OwnURL, cover.String()) {
-			t.Errorf("with support %t, a link shows the display cover", active)
+		if card.Own != nil {
+			t.Errorf("with support %t, a work without a cover has %+v as its own", active, card.Own)
 		}
 		if got := shown != nil && strings.Contains(shown.MovingUrl, cover.String()); got != active {
 			t.Errorf("with support %t, the page moves it: %t", active, got)

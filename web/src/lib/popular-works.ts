@@ -20,10 +20,10 @@ export const popular = (type: BrowseType) =>
     .then((page) => page.items.filter(fitForHome))
     .catch((): BrowseWork[] => []);
 
+// a display cover is paid for and never changes what is picked
 export function sharp({ cover }: BrowseWork) {
-  return (
-    cover && cover.width >= SHARPEST && cover.width / cover.height < BROADEST
-  );
+  const own = cover?.own;
+  return own && own.width >= SHARPEST && own.width / own.height < BROADEST;
 }
 
 export function shown(work: BrowseWork): HomeWork {
