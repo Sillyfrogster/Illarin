@@ -83,14 +83,14 @@ export function SendAll() {
         <Send aria-hidden="true" /> Send all {send.works.length} to your app
       </Button>
     );
-  const waiting = send.works.some((work) => send.standing(work) === "waiting");
+  const all = send.works.map(send.standing);
   const label = busy
     ? `Sending to ${called}`
     : going.length
       ? `Send ${going.length} to ${called}`
-      : waiting
+      : all.includes("waiting")
         ? "On the way"
-        : `All in ${called}`;
+        : `${all.includes("unopened") ? "In" : "All in"} ${called}`;
   const split = apps.length > 1;
   return (
     <div className="flex flex-1">

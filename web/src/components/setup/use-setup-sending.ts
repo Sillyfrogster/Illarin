@@ -47,7 +47,7 @@ export function useSetupSending(id: string, items: ShownItem[]) {
         if (!known || (!opens(known) && opens(app)))
           seen.set(app.connectedAppId, app);
       }
-    return [...seen.values()];
+    return [...seen.values()].filter(opens);
   }, [appsOf, works]);
   const receiving = apps.filter((one) => one.receivePermission);
   const app =
