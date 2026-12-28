@@ -42,7 +42,7 @@ export const LEGAL: WrittenPage[] = [
   },
 ];
 
-export const LEGAL_EFFECTIVE_DATE = "September 22, 2026";
+export const LEGAL_EFFECTIVE_DATE = "December 28, 2026";
 
 export const readDoc = cache((slug: string) =>
   readFile(path.join(process.cwd(), "src/content/docs", `${slug}.md`), "utf8"),
