@@ -78,6 +78,8 @@ export function Request({
       on ? [...now, link] : now.filter((other) => other !== link),
     );
   const look = lookOfRequest(one);
+  const result = resultOf(one);
+  const byStaff = result === "Taken down" || result === "Refused";
   return (
     <Inspector
       foot={
@@ -87,9 +89,9 @@ export function Request({
           <Court one={one} onDone={onDone} />
         ) : (
           <p className="text-ui text-mute">
-            <span className="font-medium text-ink">{resultOf(one)}</span>
+            <span className="font-medium text-ink">{result}</span>
             {one.settled
-              ? ` by ${one.settled.by} on ${onDate(one.settled.at)}`
+              ? `${byStaff ? "" : ". Taken down"} by ${one.settled.by} on ${onDate(one.settled.at)}`
               : null}
           </p>
         )
