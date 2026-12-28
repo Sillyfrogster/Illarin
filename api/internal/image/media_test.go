@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -259,7 +260,7 @@ func TestPictureOutOfNotesIsRemoved(t *testing.T) {
 	t.Parallel()
 	r, session, works, pool := harness.NewCharacterUploadRouterWithPool(t)
 	workID := apitest.UploadedCharacterID(t, r, session, works, `{"spec":"chara_card_v2","spec_version":"2.0","data":{"name":"Ana","description":"Keeps bees."}}`)
-	var ids [2]string
+	var ids [3]string
 	for at := range ids {
 		added := apitest.Send(t, r, apitest.Authorized(apitest.MediaUploadRequest(
 			t, workID, "notes", apitest.PNG(t, 96+at, 96)), session))
@@ -275,6 +276,11 @@ func TestPictureOutOfNotesIsRemoved(t *testing.T) {
 		workID, "![](/media/"+ids[0]+"/detail/3)"); err != nil {
 		t.Fatal(err)
 	}
+	otherID := apitest.UploadedCharacterID(t, r, session, works, `{"spec":"chara_card_v2","spec_version":"2.0","data":{"name":"Bea","description":"Keeps moths."}}`)
+	if _, err := pool.Exec(t.Context(), `update work_versions set creator_notes = $2 where id = draft_of($1)`,
+		otherID, "![](/media/"+ids[1]+"/detail/3)"); err != nil {
+		t.Fatal(err)
+	}
 	stored := func() []string {
 		rows, err := pool.Query(t.Context(), `select id::text from work_media where work_id = $1 and role = 'notes'`, workID)
 		if err != nil {
@@ -286,14 +292,14 @@ func TestPictureOutOfNotesIsRemoved(t *testing.T) {
 		}
 		return found
 	}
-	if _, err := apitest.CleanupAt(works, time.Now).Cleanup(t.Context()); err != nil || len(stored()) != 2 {
-		t.Fatalf("kept %v, %v; want both on the same day", stored(), err)
+	if _, err := apitest.CleanupAt(works, time.Now).Cleanup(t.Context()); err != nil || len(stored()) != 3 {
+		t.Fatalf("kept %v, %v; want all three on the same day", stored(), err)
 	}
 	tomorrow := func() time.Time { return time.Now().Add(25 * time.Hour) }
 	if _, err := apitest.CleanupAt(works, tomorrow).Cleanup(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if left := stored(); len(left) != 1 || left[0] != ids[0] {
-		t.Errorf("kept %v, want only %s", left, ids[0])
+	if left := stored(); len(left) != 2 || slices.Contains(left, ids[2]) {
+		t.Errorf("kept %v, want all but %s", left, ids[2])
 	}
 }

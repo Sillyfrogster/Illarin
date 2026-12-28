@@ -125,13 +125,26 @@ func (s *Cleanup) dropUnusedNotePictures(ctx context.Context, now time.Time) err
 			return err
 		}
 		if _, err := tx.Exec(ctx, `
-			delete from work_version_media kept
-			 using work_media media, work_versions version, works work
-			 where media.id = kept.media_id and version.id = kept.version_id and work.id = kept.work_id
-			   and media.role = 'notes' and media.created_at <= $1 and work.updated_at <= $1
-			   and position(media.id::text in version.creator_notes || version.notes || version.look::text) = 0
-			   and not exists (select from work_parts part
-			                    where part.version_id = version.id and position(media.id::text in part.content::text) > 0)
+			with unused as materialized (
+				select kept.version_id, kept.media_id, kept.work_id
+				  from work_version_media kept
+				  join work_media media on media.id = kept.media_id
+				  join work_versions version on version.id = kept.version_id
+				  join works work on work.id = kept.work_id
+				 where media.role = 'notes' and media.created_at <= $1 and work.updated_at <= $1
+				   and position(media.id::text in version.creator_notes || version.notes || version.look::text) = 0
+				   and not exists (select from work_parts part
+				                    where part.version_id = version.id and position(media.id::text in part.content::text) > 0)
+			), elsewhere as materialized (
+				select picture.media_id from (select distinct media_id, work_id from unused) picture
+				 where exists (select from work_versions other where other.work_id <> picture.work_id
+				                  and position(picture.media_id::text in other.creator_notes || other.notes || other.look::text) > 0)
+				    or exists (select from work_parts part join work_versions other on other.id = part.version_id
+				                where other.work_id <> picture.work_id and position(picture.media_id::text in part.content::text) > 0)
+			)
+			delete from work_version_media kept using unused
+			 where kept.version_id = unused.version_id and kept.media_id = unused.media_id
+			   and unused.media_id not in (select media_id from elsewhere)
 		`, now.Add(-CleanupDelay)); err != nil {
 			return err
 		}
