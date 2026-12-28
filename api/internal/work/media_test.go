@@ -25,6 +25,32 @@ func privateMediaQuery(svc *work.Service, id uuid.UUID, key string) string {
 	return signed.Query().Get(key)
 }
 
+func TestBlurredSignatureOpensClear(t *testing.T) {
+	t.Parallel()
+	svc, _ := apitest.Works(t)
+	ownerID := apitest.Owner(t, svc, "media.owner")
+	created := apitest.UploadOne(t, svc, ownerID, "theme.bin", []byte("theme"))
+	added, err := svc.AddMedia(context.Background(), work.AddMediaInput{
+		OwnerID: ownerID, WorkID: created.ID, Role: work.MediaGallery,
+		File: bytes.NewReader(testPNG(t, 32, 18, color.White)),
+	}, apitest.CurrentCandidate(t, svc, created.ID))
+	if err != nil {
+		t.Fatalf("AddMedia: %v", err)
+	}
+	signed, err := url.Parse(svc.ImageAddress(added.ID, "grid", true, true))
+	if err != nil {
+		t.Fatalf("read the address: %v", err)
+	}
+	for _, size := range []string{"grid", "grid_blurred"} {
+		if _, err := svc.ImageSize(context.Background(), work.MediaRequest{
+			MediaID: added.ID, ViewerID: &ownerID, Size: size, Version: mediaproc.ImageSizeVersion,
+			Expires: signed.Query().Get("expires"), Signature: signed.Query().Get("signature"),
+		}); err != nil {
+			t.Errorf("open %s: %v", size, err)
+		}
+	}
+}
+
 func TestNewCoverGetsNewID(t *testing.T) {
 	t.Parallel()
 	svc, _ := apitest.Works(t)

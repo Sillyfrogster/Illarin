@@ -462,7 +462,7 @@ func (s *Service) ImageSize(ctx context.Context, in MediaRequest) (MediaDownload
 		return MediaDownload{}, fmt.Errorf("find media: %w", err)
 	}
 	if private {
-		path := fmt.Sprintf("/media/%s/%s/%d", in.MediaID, in.Size, in.Version)
+		path := imagePath(in.MediaID, strings.TrimSuffix(in.Size, blurredSuffix), in.Version)
 		if (!draft && !owner) || !s.signer.Valid(path, in.Expires, in.Signature, s.now()) {
 			return MediaDownload{}, ErrMediaNotFound
 		}
@@ -483,16 +483,23 @@ func (s *Service) ImageSize(ctx context.Context, in MediaRequest) (MediaDownload
 	}, nil
 }
 
-// ImageAddress is where a picture size is served, signed when only its owner may see it
+const blurredSuffix = "_blurred"
+
+func imagePath(mediaID uuid.UUID, size string, version uint32) string {
+	return fmt.Sprintf("/media/%s/%s/%d", mediaID, size, version)
+}
+
+// one signature opens the picture both blurred and clear
 func (s *Service) ImageAddress(mediaID uuid.UUID, size string, blurred, private bool) string {
+	plain := imagePath(mediaID, size, mediaproc.ImageSizeVersion)
+	address := plain
+	if private {
+		address = s.signer.Sign(plain, s.now())
+	}
 	if blurred {
-		size += "_blurred"
+		address = strings.Replace(address, plain, imagePath(mediaID, size+blurredSuffix, mediaproc.ImageSizeVersion), 1)
 	}
-	path := fmt.Sprintf("/media/%s/%s/%d", mediaID, size, mediaproc.ImageSizeVersion)
-	if !private {
-		return path
-	}
-	return s.signer.Sign(path, s.now())
+	return address
 }
 
 // ExportMediaURL is the full address a written file or a connected app fetches a picture from
