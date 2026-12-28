@@ -762,6 +762,15 @@ type ReaderSecret struct {
 	Secret []byte
 }
 
+type Removal struct {
+	ID           pgtype.UUID
+	Kind         string
+	State        string
+	ClosingSince pgtype.Timestamptz
+	ChangedAt    pgtype.Timestamptz
+	Copied       bool
+}
+
 type Report struct {
 	ID         pgtype.UUID
 	ReporterID pgtype.UUID

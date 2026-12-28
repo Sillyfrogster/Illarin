@@ -556,13 +556,18 @@ func (q *Queries) ClearSignInFailures(ctx context.Context, keyHash []byte) error
 }
 
 const closeAccount = `-- name: CloseAccount :one
-update users set closing_since = now(), updated_at = now()
- where id = $1 and closing_since is null
+update users set closing_since = $1::timestamptz, updated_at = now()
+ where id = $2 and closing_since is null
 returning closing_since
 `
 
-func (q *Queries) CloseAccount(ctx context.Context, id pgtype.UUID) (pgtype.Timestamptz, error) {
-	row := q.db.QueryRow(ctx, closeAccount, id)
+type CloseAccountParams struct {
+	Since pgtype.Timestamptz
+	ID    pgtype.UUID
+}
+
+func (q *Queries) CloseAccount(ctx context.Context, arg CloseAccountParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, closeAccount, arg.Since, arg.ID)
 	var closing_since pgtype.Timestamptz
 	err := row.Scan(&closing_since)
 	return closing_since, err

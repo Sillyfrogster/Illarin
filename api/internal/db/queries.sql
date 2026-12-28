@@ -586,8 +586,8 @@ delete from sign_in_failures where key_hash = $1;
 delete from sign_in_failures where failed_at < now() - interval '1 day';
 
 -- name: CloseAccount :one
-update users set closing_since = now(), updated_at = now()
- where id = $1 and closing_since is null
+update users set closing_since = sqlc.arg(since)::timestamptz, updated_at = now()
+ where id = sqlc.arg(id) and closing_since is null
 returning closing_since;
 
 -- name: HideWorksOfClosingAccount :exec

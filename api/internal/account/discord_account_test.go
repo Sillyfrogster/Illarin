@@ -125,7 +125,7 @@ func TestBarredDiscordCannotSignUp(t *testing.T) {
 	if err := tx.QueryRow(t.Context(), `select id from users`).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := account.HideClosed(t.Context(), tx, id); err != nil {
+	if _, err := account.HideClosed(t.Context(), tx, id, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Commit(t.Context()); err != nil {

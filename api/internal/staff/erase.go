@@ -9,6 +9,7 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
+	"github.com/Sillyfrogster/Illarin/api/internal/removal"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -66,6 +67,9 @@ func (s *Service) Erase(ctx context.Context, admin api.Account, id uuid.UUID, ty
 		return err
 	}
 	if err := storage.RemoveWorks(ctx, tx, []uuid.UUID{id}); err != nil {
+		return err
+	}
+	if err := removal.Record(ctx, tx, removal.Removal{ID: id, Kind: removal.Work, State: removal.Erased}); err != nil {
 		return err
 	}
 	if err := record(ctx, tx, deed{

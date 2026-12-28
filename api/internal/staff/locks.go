@@ -61,7 +61,7 @@ func (s *Service) changeAccount(
 	return subject, nil
 }
 
-func putLock(ctx context.Context, tx pgx.Tx, subject, admin uuid.UUID, lock api.Lock) error {
+func putLock(ctx context.Context, tx pgx.Tx, subject uuid.UUID, admin *uuid.UUID, lock api.Lock) error {
 	if _, err := tx.Exec(ctx, `
 		insert into account_locks (user_id, closed, reason, locked_by, until, may_copy) values ($1, $2, $3, $4, $5, $6)
 		on conflict (user_id) do update
@@ -88,7 +88,7 @@ func (s *Service) Suspend(ctx context.Context, admin api.Account, handle, rawRea
 		if closed {
 			return ErrClosed
 		}
-		if err := putLock(ctx, tx, subject, admin.ID, lock); err != nil {
+		if err := putLock(ctx, tx, subject, &admin.ID, lock); err != nil {
 			return err
 		}
 		return finish(ctx, tx, admin.ID, caseSubject{account: &subject}, OutcomeSuspended)
@@ -125,10 +125,10 @@ func (s *Service) CloseAccount(ctx context.Context, admin api.Account, handle, r
 			return ErrClosed
 		}
 		var err error
-		if erased, err = account.HideClosed(ctx, tx, subject); err != nil {
+		if erased, err = account.HideClosed(ctx, tx, subject, time.Now()); err != nil {
 			return err
 		}
-		if err := putLock(ctx, tx, subject, admin.ID, api.Lock{Closed: true, Reason: reason, MayCopy: mayCopy}); err != nil {
+		if err := putLock(ctx, tx, subject, &admin.ID, api.Lock{Closed: true, Reason: reason, MayCopy: mayCopy}); err != nil {
 			return err
 		}
 		return finishAll(ctx, tx, admin.ID, subject, OutcomeClosed)
@@ -142,11 +142,15 @@ func (s *Service) ReopenAccount(ctx context.Context, admin api.Account, handle s
 		if !closed {
 			return ErrNotClosed
 		}
-		if _, err := tx.Exec(ctx, `delete from account_locks where user_id = $1`, subject); err != nil {
-			return fmt.Errorf("reopen an account: %w", err)
-		}
-		return account.ShowReopened(ctx, tx, subject)
+		return reopen(ctx, tx, subject)
 	})
+}
+
+func reopen(ctx context.Context, tx pgx.Tx, subject uuid.UUID) error {
+	if _, err := tx.Exec(ctx, `delete from account_locks where user_id = $1 and closed`, subject); err != nil {
+		return fmt.Errorf("reopen an account: %w", err)
+	}
+	return account.ShowReopened(ctx, tx, subject)
 }
 
 func (h *Handlers) SuspendAccount(c *gin.Context) {

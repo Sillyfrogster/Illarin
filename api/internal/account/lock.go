@@ -7,20 +7,16 @@ import (
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
+	"github.com/Sillyfrogster/Illarin/api/internal/removal"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const noticeDay = "January 2, 2006"
 
 // HideClosed starts the 30 days over and stops the email address and Discord from signing up again
-func HideClosed(ctx context.Context, tx pgx.Tx, userID uuid.UUID) (time.Time, error) {
-	queries, id := db.New(tx), uuidValue(userID)
-	if err := showWorks(ctx, queries, id); err != nil && !errors.Is(err, ErrNotClosing) {
-		return time.Time{}, err
-	}
-	since, err := hideWorks(ctx, queries, id)
+func HideClosed(ctx context.Context, tx pgx.Tx, userID uuid.UUID, since time.Time) (time.Time, error) {
+	since, err := Hide(ctx, tx, userID, since)
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -34,9 +30,17 @@ func HideClosed(ctx context.Context, tx pgx.Tx, userID uuid.UUID) (time.Time, er
 	return since.Add(closingPeriod), nil
 }
 
+// an account that is already closing gets its 30 days again
+func Hide(ctx context.Context, tx pgx.Tx, userID uuid.UUID, since time.Time) (time.Time, error) {
+	if err := showWorks(ctx, tx, userID); err != nil && !errors.Is(err, ErrNotClosing) {
+		return time.Time{}, err
+	}
+	return hideWorks(ctx, tx, userID, since)
+}
+
 // ShowReopened undoes HideClosed
 func ShowReopened(ctx context.Context, tx pgx.Tx, userID uuid.UUID) error {
-	if err := showWorks(ctx, db.New(tx), uuidValue(userID)); err != nil {
+	if err := showWorks(ctx, tx, userID); err != nil {
 		return err
 	}
 	hashes, err := signUpHashes(ctx, tx, userID)
@@ -49,8 +53,9 @@ func ShowReopened(ctx context.Context, tx pgx.Tx, userID uuid.UUID) error {
 	return nil
 }
 
-func hideWorks(ctx context.Context, queries *db.Queries, id pgtype.UUID) (time.Time, error) {
-	since, err := queries.CloseAccount(ctx, id)
+func hideWorks(ctx context.Context, tx pgx.Tx, userID uuid.UUID, from time.Time) (time.Time, error) {
+	queries, id := db.New(tx), uuidValue(userID)
+	since, err := queries.CloseAccount(ctx, db.CloseAccountParams{ID: id, Since: timestamptz(from)})
 	if err != nil {
 		return time.Time{}, fmt.Errorf("close account: %w", err)
 	}
@@ -59,10 +64,13 @@ func hideWorks(ctx context.Context, queries *db.Queries, id pgtype.UUID) (time.T
 	}); err != nil {
 		return time.Time{}, fmt.Errorf("hide works: %w", err)
 	}
-	return since.Time, nil
+	return since.Time, removal.Record(ctx, tx, removal.Removal{
+		ID: userID, Kind: removal.Account, State: removal.Closing, ClosingSince: &since.Time,
+	})
 }
 
-func showWorks(ctx context.Context, queries *db.Queries, id pgtype.UUID) error {
+func showWorks(ctx context.Context, tx pgx.Tx, userID uuid.UUID) error {
+	queries, id := db.New(tx), uuidValue(userID)
 	since, err := queries.KeepAccount(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotClosing
@@ -73,7 +81,7 @@ func showWorks(ctx context.Context, queries *db.Queries, id pgtype.UUID) error {
 	if err := queries.RestoreWorksOfKeptAccount(ctx, db.RestoreWorksOfKeptAccountParams{OwnerID: id, DeletedAt: since}); err != nil {
 		return fmt.Errorf("restore works: %w", err)
 	}
-	return nil
+	return removal.Record(ctx, tx, removal.Removal{ID: userID, Kind: removal.Account, State: removal.Kept})
 }
 
 func emailHash(email string) []byte     { return failureKey("barred-email", email) }
