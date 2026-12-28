@@ -97,6 +97,7 @@ If you’re in the EEA or UK, our legal bases are our contract with you, our leg
 | What staff decided and why | For good. Your account comes off it when it’s erased |
 | Payments through Patreon | As long as tax law requires |
 | Backups | 30 days |
+| The number of an erased work or a closed account | For good, so that restoring a backup can’t bring it back |
 
 If staff close an account, we keep a scrambled copy of its email address and Discord ID, so that it can’t sign up again. Handles stay retired.
 
