@@ -4,7 +4,11 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { Beacon } from "@/components/layout/Beacon";
 import { DiscordCard } from "@/components/layout/DiscordCard";
-import { heldBy, missingFrom } from "@/components/owner/edit-contents";
+import {
+  heldBy,
+  missingFrom,
+  partNames,
+} from "@/components/owner/edit-contents";
 import { OwnerProvider } from "@/components/owner/owner-context";
 import { notesIn } from "@/components/owner/save-part";
 import { ADULT_COOKIE, answerIn, coverOnly, isSearchEngine } from "@/lib/age";
@@ -120,6 +124,7 @@ export default async function WorkPage({
       <OwnerProvider
         held={heldBy(work)}
         missing={missingFrom(work)}
+        named={partNames(work)}
         notes={notesIn(work)}
         work={{ ...work, parts: {} }}
       >

@@ -58,7 +58,7 @@ function Target({ Icon, name }: { Icon: typeof FileUp; name: string }) {
 }
 
 function Review() {
-  const { file, work } = useOwner();
+  const { file, named } = useOwner();
   const { decisions, exposed, operation } = file;
   const preview = operation?.status === "preview" ? operation.preview : null;
   const failed =
@@ -106,7 +106,7 @@ function Review() {
                   key={role}
                 >
                   <p className="text-ui text-ink" id={`keep-${role}`}>
-                    {work.parts[role]?.label}
+                    {named[role]}
                     <span className="block text-meta text-mute">
                       This kind of file has no room for it
                     </span>

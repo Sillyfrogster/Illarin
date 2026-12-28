@@ -77,6 +77,7 @@ export type Owner = {
   keepLook: (look: PageTheme) => void;
   held: string[];
   missing: Missing[];
+  named: Record<string, string>;
   openEditor: (tool: Tool, item?: string) => void;
   opened?: Opened;
   readParts: (tool: Tool) => Promise<EditPart[]>;
@@ -139,12 +140,14 @@ export function OwnerProvider({
   children,
   held,
   missing,
+  named,
   notes,
   work,
 }: {
   children: ReactNode;
   held: string[];
   missing: Missing[];
+  named: Record<string, string>;
   notes: string | null;
   work: WorkDetail;
 }) {
@@ -442,6 +445,7 @@ export function OwnerProvider({
     hold,
     keepLook: useCallback((look) => soon({ look }), [soon]),
     missing,
+    named,
     openEditor,
     opened,
     readParts: async (tool) => {

@@ -79,6 +79,11 @@ export function toolOf(
   return ENTRIES;
 }
 
+export const partNames = (work: WorkDetail) =>
+  Object.fromEntries(
+    Object.entries(work.parts).map(([role, { label }]) => [role, label]),
+  );
+
 export const heldBy = (work: WorkDetail): string[] => [
   ...Object.keys(work.parts).filter((role) => !work.parts[role].fromFile),
   ...(drawsGuide(work.type) && guideOf(work).length ? [OWN] : []),
