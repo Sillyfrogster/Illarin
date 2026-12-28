@@ -250,6 +250,7 @@ func TestLumiverseStylesOpenInTheApp(t *testing.T) {
 				Files: []part.StylesheetFile{
 					{ID: part.NewItemID(), Path: "assets/001-lantern.svg", Data: []byte("lantern")},
 					{ID: part.NewItemID(), Path: "assets/002-hall.png", Data: []byte("hall")},
+					{ID: part.NewItemID(), Path: "assets/003-hall.png", Data: []byte("other hall")},
 				},
 			},
 		}},
@@ -264,11 +265,18 @@ func TestLumiverseStylesOpenInTheApp(t *testing.T) {
 	if err := json.Unmarshal(archiveEntries(t, written.Body)["theme.json"], &document); err != nil {
 		t.Fatal(err)
 	}
-	if len(document.Assets) != 2 || document.Assets[0].Slug != "assets/Lantern.svg" || document.Assets[1].Slug != "assets/hall.png" {
+	if len(document.Assets) != 3 || document.Assets[2].Slug != "assets/003-hall.png" || document.Assets[0].Slug != "assets/Lantern.svg" || document.Assets[1].Slug != "assets/hall.png" {
 		t.Errorf("files are named %+v, want the names the stylesheets use", document.Assets)
 	}
 	if document.Components["home"].TSX == nil {
 		t.Error("a component has no code field, and Lumiverse fails to open it")
+	}
+	again := parse(t, inspect(t, written.Body, "lanterns.lumitheme"))
+	styles := contentFor(t, again.Parts, part.RoleStylesheets).(part.StylesheetSet)
+	if styles.Global != `.chat { background: url('./assets/Lantern.svg'); }` ||
+		len(styles.Stylesheets) != 1 || styles.Stylesheets[0].CSS != `.home { background: url(assets/hall.png); }` ||
+		len(styles.Files) != 3 || string(styles.Files[0].Data) != "lantern" || string(styles.Files[1].Data) != "hall" {
+		t.Errorf("read back %+v, want the same styles and files", styles)
 	}
 }
 

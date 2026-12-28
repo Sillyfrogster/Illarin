@@ -316,7 +316,9 @@ func (LumiverseModule) Write(_ context.Context, work format.ExportWork) (format.
 		}
 		var slug string
 		if json.Unmarshal(fields["slug"], &slug) != nil || slug == "" {
-			fields["slug"] = raw(cmp.Or(named[unnumbered(attached.Path)], attached.Path))
+			loose := unnumbered(attached.Path)
+			fields["slug"] = raw(cmp.Or(named[attached.Path], named[loose], attached.Path))
+			delete(named, loose)
 		}
 		descriptors = append(descriptors, raw(fields))
 	}
@@ -335,10 +337,18 @@ func namesInStyles(styles part.StylesheetSet) map[string]string {
 	for _, sheet := range styles.Stylesheets {
 		css += "\n" + sheet.CSS
 	}
+	own := make(map[string]bool)
+	for _, file := range styles.Files {
+		own[file.Path] = true
+	}
 	named := make(map[string]string)
 	for _, found := range fileInStyles.FindAllStringSubmatch(css, -1) {
 		name := strings.TrimSpace(found[1])
-		named[unnumbered(name)] = name
+		if own[name] {
+			named[name] = name
+		} else {
+			named[unnumbered(name)] = name
+		}
 	}
 	return named
 }
