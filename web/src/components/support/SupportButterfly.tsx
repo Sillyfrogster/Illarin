@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/cn";
-import { ageAt } from "@/lib/support";
+import { butterflyPicture } from "@/lib/support";
 
 export function SupportButterfly({
   className,
@@ -13,7 +13,7 @@ export function SupportButterfly({
   months?: number;
   size?: "large" | "small";
 }) {
-  const file = `${months ? `butterfly-${ageAt(months)}` : "bill"}${size === "small" ? "-small" : ""}`;
+  const picture = butterflyPicture(months, size === "small" ? "-small" : "");
   return (
     <span
       aria-hidden="true"
@@ -22,7 +22,7 @@ export function SupportButterfly({
       style={
         {
           "--fill": fill,
-          "--picture": `url("/support/${file}.webp")`,
+          "--picture": `url("${picture}")`,
         } as CSSProperties
       }
     >

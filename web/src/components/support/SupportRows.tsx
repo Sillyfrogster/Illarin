@@ -15,14 +15,17 @@ import type {
   PatreonStanding,
   SaveSupportRequest,
 } from "@/lib/api/shapes";
+import { useAuth } from "@/lib/auth";
+import { keepColor } from "@/lib/site-color";
 import { monthsOf, OWN_SUPPORT, PRICE, SUPPORT_PAGE } from "@/lib/support";
-import { NameChoice } from "./Choices";
+import { ColorChoice, NameChoice } from "./Choices";
 import { SupportButterfly } from "./SupportButterfly";
 
 const OWN = OWN_SUPPORT.queryKey;
 
 export function SupportRows() {
   const client = useQueryClient();
+  const { refresh } = useAuth();
   const { data: own, isError, refetch } = useQuery(OWN_SUPPORT);
   const [failed, setFailed] = useState<keyof SaveSupportRequest>();
   const shown = Boolean(own && (own.months || SUPPORT_PAGE));
@@ -51,14 +54,19 @@ export function SupportRows() {
     if (!before) return;
     const next = { ...before, ...changed };
     client.setQueryData(OWN, next);
+    keepColor(next.siteColor);
     const { trouble } = await ask("PUT", "/v1/account/support", {
       named: next.named,
       nameStyle: next.nameStyle,
+      siteColor: next.siteColor,
     } satisfies SaveSupportRequest);
     setFailed(
       trouble ? (Object.keys(changed)[0] as keyof typeof changed) : undefined,
     );
-    if (trouble) client.setQueryData(OWN, before);
+    if (trouble) {
+      client.setQueryData(OWN, before);
+      keepColor(before.siteColor);
+    } else void refresh();
   }
 
   const unsaved = (what: keyof SaveSupportRequest) =>
@@ -97,6 +105,18 @@ export function SupportRows() {
                 <NameChoice
                   onChange={(nameStyle) => void save({ nameStyle })}
                   value={own.nameStyle}
+                />
+              </div>
+            }
+          />
+          <SettingsRow
+            label="Illarin’s color"
+            note={unsaved("siteColor") ?? "Only you see it."}
+            value={
+              <div className="py-1">
+                <ColorChoice
+                  onChange={(siteColor) => void save({ siteColor })}
+                  value={own.siteColor}
                 />
               </div>
             }

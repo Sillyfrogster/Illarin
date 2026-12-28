@@ -212,6 +212,99 @@
   --ease-wipe: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+[data-color] {
+  --deep: color-mix(in srgb, var(--own) 88%, #000000);
+  --own-tint: color-mix(in srgb, var(--own) 8%, #ffffff);
+  --v-accent: light-dark(var(--deep), var(--own-accent));
+  --v-action: var(--own);
+  --v-action-hover: light-dark(var(--deep), var(--own-hover));
+  --v-accent-wash: light-dark(var(--own-tint), var(--own-wash));
+}
+
+[data-color="violet"] {
+  --own: #7c3aed;
+  --own-hover: #8447ef;
+  --own-accent: #b89aff;
+  --own-wash: #302044;
+}
+
+[data-color="indigo"] {
+  --own: #4f46e5;
+  --own-hover: #5a52e8;
+  --own-accent: #a5a8ff;
+  --own-wash: #232450;
+}
+
+[data-color="blue"] {
+  --own: #2563eb;
+  --own-hover: #2f6df0;
+  --own-accent: #8fb8ff;
+  --own-wash: #1a2944;
+}
+
+[data-color="sky"] {
+  --own: #0369a1;
+  --own-hover: #0471ad;
+  --own-accent: #7cc8f5;
+  --own-wash: #122c3c;
+}
+
+[data-color="teal"] {
+  --own: #0f766e;
+  --own-hover: #0d7f76;
+  --own-accent: #63d4c6;
+  --own-wash: #12322f;
+}
+
+[data-color="green"] {
+  --own: #15803d;
+  --own-hover: #168441;
+  --own-accent: #86d99b;
+  --own-wash: #173322;
+}
+
+[data-color="olive"] {
+  --own: #4d7c0f;
+  --own-hover: #507f12;
+  --own-accent: #b5d56a;
+  --own-wash: #26310f;
+}
+
+[data-color="amber"] {
+  --own: #b45309;
+  --own-hover: #b9580c;
+  --own-accent: #f0bd68;
+  --own-wash: #38270f;
+}
+
+[data-color="orange"] {
+  --own: #c2410c;
+  --own-hover: #c7470f;
+  --own-accent: #ffab7d;
+  --own-wash: #3c2114;
+}
+
+[data-color="red"] {
+  --own: #c81e1e;
+  --own-hover: #d22626;
+  --own-accent: #ff9d9d;
+  --own-wash: #3d1919;
+}
+
+[data-color="rose"] {
+  --own: #be185d;
+  --own-hover: #c92368;
+  --own-accent: #ff9ec4;
+  --own-wash: #3b1a2a;
+}
+
+[data-color="orchid"] {
+  --own: #a21caf;
+  --own-hover: #ab25b8;
+  --own-accent: #eb9cf5;
+  --own-wash: #371a3b;
+}
+
 @media (min-width: 768px) {
   :root {
     --gutter: 40px;

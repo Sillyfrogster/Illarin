@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/toast";
 import { FONT_VARIABLES } from "@/lib/fonts";
 import { NONCE_HEADER } from "@/lib/page-policy";
 import { siteAddress } from "@/lib/site-address";
+import { COLOR_BOOTSTRAP_SCRIPT } from "@/lib/site-color";
 import {
   SITE_DESCRIPTION,
   SITE_NAME,
@@ -51,7 +52,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={FONT_VARIABLES} suppressHydrationWarning>
       <head>
-        <script nonce={nonce}>{THEME_BOOTSTRAP_SCRIPT}</script>
+        <script nonce={nonce}>
+          {THEME_BOOTSTRAP_SCRIPT + COLOR_BOOTSTRAP_SCRIPT}
+        </script>
         <AnalyticsScript nonce={nonce} />
       </head>
       <body>

@@ -12,6 +12,7 @@ import {
 import { api } from "@/lib/api/client";
 import type { Account, AccountLock, SessionState } from "@/lib/api/shapes";
 import { signInHref } from "@/lib/sign-in";
+import { keepColor } from "@/lib/site-color";
 
 export type SignedInAccount = Account;
 
@@ -29,8 +30,10 @@ type AuthContextValue = {
   signOut: () => Promise<void>;
 };
 
-/** OwnIdentity is the name and picture the signed-in account sees on itself. */
-export type OwnIdentity = Pick<SessionState, "displayName" | "avatarUrl">;
+export type OwnIdentity = Pick<
+  SessionState,
+  "displayName" | "avatarUrl" | "siteColor" | "support"
+>;
 
 const NO_IDENTITY: OwnIdentity = {};
 // a session request that fails says nothing about who is signed in, so it is asked again
@@ -59,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccount(null);
     setWriter(false);
     setIdentity(NO_IDENTITY);
+    keepColor();
     setClosesAt(undefined);
     setLock(undefined);
     setOwner(false);
@@ -82,7 +86,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIdentity({
         displayName: state.displayName,
         avatarUrl: state.avatarUrl,
+        siteColor: state.siteColor,
+        support: state.support,
       });
+      keepColor(state.siteColor);
       setClosesAt(state.closesAt);
       setLock(state.lock);
       setOwner(state.owner);

@@ -29,6 +29,9 @@ export const NAME_STYLES: { label: string; value: NameStyle }[] = [
 export const ageAt = (months: number) =>
   AGES.findLast((age) => months >= age.months)?.months ?? 1;
 
+export const butterflyPicture = (months?: number, size = "") =>
+  `/support/${months ? `butterfly-${ageAt(months)}` : "bill"}${size}.webp`;
+
 export const monthsOf = (many: number) =>
   many === 1 ? "1 month" : `${many} months`;
 

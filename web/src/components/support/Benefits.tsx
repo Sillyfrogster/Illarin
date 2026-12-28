@@ -2,14 +2,15 @@
 
 import { SiDiscord } from "@icons-pack/react-simple-icons";
 import { Flower2, HardDrive, ImagePlay } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CreatorCard } from "@/components/profile/CreatorCard";
 import type { Profile } from "@/lib/api/query";
-import type { NameStyle } from "@/lib/api/shapes";
+import type { NameStyle, SiteColor } from "@/lib/api/shapes";
 import { useAuth } from "@/lib/auth";
 import { cn, focusRing } from "@/lib/cn";
+import { showColor } from "@/lib/site-color";
 import { AGES } from "@/lib/support";
-import { COLORS, ColorChoice, NameChoice, useSiteColor } from "./Choices";
+import { ColorChoice, NameChoice } from "./Choices";
 import { SupportButterfly } from "./SupportButterfly";
 
 const ALSO = [
@@ -46,11 +47,16 @@ const EXAMPLE: Profile = {
 };
 
 export function Benefits() {
-  const { account } = useAuth();
+  const { account, identity } = useAuth();
   const [months, setMonths] = useState<number>(12);
   const [name, setName] = useState<NameStyle>("dusk");
-  const [color, setColor] = useState(COLORS[0]);
-  useSiteColor(color);
+  const [tried, setTried] = useState<SiteColor>();
+  const own = identity.siteColor;
+  useEffect(() => {
+    if (!tried) return;
+    showColor(tried);
+    return () => showColor(own);
+  }, [own, tried]);
 
   return (
     <>
@@ -97,7 +103,7 @@ export function Benefits() {
             <h3 className="text-article font-semibold text-ink">
               Illarin’s color, seen only by you
             </h3>
-            <ColorChoice onChange={setColor} value={color} />
+            <ColorChoice onChange={setTried} value={tried ?? own ?? "violet"} />
           </div>
         </div>
       </div>

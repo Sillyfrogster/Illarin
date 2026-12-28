@@ -241,7 +241,8 @@ export function themeStyle(look: Partial<Style>): CSSProperties {
   const chroma = tint ? Math.min(tint.chroma, 0.16) * (light ? 0.45 : 1) : 0;
   const strength = Math.min(accent.chroma, 0.21);
   const tone = ACCENTS[shade];
-  const own = !style.accent && shade === "dark";
+  const site = (name: string, value: string) =>
+    style.accent ? value : `var(--${name}, ${value})`;
   const grounds = Object.entries(GROUNDS).map(([name, one]) => [
     `--v-${name}`,
     !tint && shade === "dark"
@@ -255,14 +256,24 @@ export function themeStyle(look: Partial<Style>): CSSProperties {
   return {
     ...Object.fromEntries(grounds),
     colorScheme: light ? "light" : "dark",
-    "--v-accent": own
-      ? "#b89aff"
-      : lch(tone.text, Math.min(strength, light ? 0.16 : 0.12), accent.hue),
-    "--v-action": style.accent ? lch(0.5, strength, accent.hue) : "#7c3aed",
-    "--v-action-hover": style.accent
-      ? lch(0.55, strength, accent.hue)
-      : "#8b4df5",
-    "--v-accent-wash": lch(tone.wash, strength * 0.4, accent.hue),
+    "--v-accent": site(
+      light ? "deep" : "own-accent",
+      shade === "dark" && !style.accent
+        ? "#b89aff"
+        : lch(tone.text, Math.min(strength, light ? 0.16 : 0.12), accent.hue),
+    ),
+    "--v-action": site(
+      "own",
+      style.accent ? lch(0.5, strength, accent.hue) : "#7c3aed",
+    ),
+    "--v-action-hover": site(
+      light ? "deep" : "own-hover",
+      style.accent ? lch(0.55, strength, accent.hue) : "#8b4df5",
+    ),
+    "--v-accent-wash": site(
+      light ? "own-tint" : "own-wash",
+      lch(tone.wash, strength * 0.4, accent.hue),
+    ),
     "--v-stop": light ? "#a12645" : "#ffa6bc",
     "--v-stop-wash": light ? "#ffeaf0" : "#3a1b24",
     "--band": lch(

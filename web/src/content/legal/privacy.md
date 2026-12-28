@@ -60,7 +60,7 @@ Illarin has no advertising or tracking cookies. These are the ones it sets:
 - Short ones carry you through two-step sign-in and signing in with Discord.
 - Your app, if you pick one while signed out, and how you rearranged a work’s page, for a year.
 
-Your browser also remembers whether you like Illarin light or dark, whether you said you’re 18 or older, and how adult works are shown in this tab.
+Your browser also remembers whether you like Illarin light or dark, the color you picked for it, whether you paused moving pictures, whether you said you’re 18 or older, and how adult works are shown in this tab.
 
 ## Why we keep it
 
@@ -80,7 +80,7 @@ If you’re in the EEA or UK, our legal bases are our contract with you, our leg
 - **Our hosting provider** runs the server that holds everything.
 - **Backblaze** holds our backups, which are encrypted before they get there.
 - **Our email provider** gets your address and the message when we email you.
-- **Discord** knows when you sign in with it. Staff alerts about reports also go to a private Discord channel.
+- **Discord** knows when you sign in with it. If you support Illarin and connect Discord, we ask it to give you the supporter role on our server. Staff alerts about reports also go to a private Discord channel.
 - **Patreon** handles payments.
 - **GitHub** gets the address of an extension’s repository when we check it for releases.
 - **Someone you’re in a copyright dispute with** gets what the [copyright page](/legal/dmca) says.
