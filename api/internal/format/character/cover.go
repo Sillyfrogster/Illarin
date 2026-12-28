@@ -3,6 +3,7 @@ package character
 import (
 	"bytes"
 	"image"
+	"image/draw"
 	_ "image/gif"
 	_ "image/jpeg"
 	"image/png"
@@ -32,10 +33,21 @@ func pngCover(cover *format.ExportMedia) []byte {
 		return nil
 	}
 	var encoded bytes.Buffer
-	if png.Encode(&encoded, picture) != nil {
+	if png.Encode(&encoded, eightBit(picture)) != nil {
 		return nil
 	}
 	return encoded.Bytes()
+}
+
+// png.Encode writes JPEG and WebP pixels as 16-bit color
+func eightBit(picture image.Image) image.Image {
+	switch picture.(type) {
+	case *image.YCbCr, *image.NYCbCrA:
+		plain := image.NewNRGBA(picture.Bounds())
+		draw.Draw(plain, plain.Bounds(), picture, plain.Bounds().Min, draw.Src)
+		return plain
+	}
+	return picture
 }
 
 func stillPicture(source []byte) ([]byte, bool) {
