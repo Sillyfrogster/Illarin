@@ -29,7 +29,7 @@ const COMPACT = new Intl.NumberFormat("en-US", {
 const count = (many: number, one: string) =>
   `${COMPACT.format(many)} ${one}${many === 1 ? "" : "s"}`;
 
-export function Opening({ actions, children, info }: TopParts) {
+export function Opening({ actions, children, closing, info }: TopParts) {
   const { editing, theme } = usePage();
   const { profile } = useProfile();
   const desk = profile.isOwner && !editing ? <Desk /> : null;
@@ -66,6 +66,7 @@ export function Opening({ actions, children, info }: TopParts) {
           {profile.isOwner && !editing && profile.works > 0 ? (
             <Numbers />
           ) : null}
+          {closing}
         </div>
       </div>
     </div>
