@@ -20,6 +20,24 @@ const WIDGETS = [
   { value: "textarea", label: "Longer text" },
 ] as const;
 
+const LISTS = ["select", "multiselect"];
+const COUNTS = ["number", "slider", "range"];
+
+// Lumiverse's editor refuses what another kind of answer leaves behind
+function asKind(item: PresetVariable, widget: PresetVariable["widget"]) {
+  const limits =
+    widget === "number" ? item.range : { min: 0, max: 100, ...item.range };
+  return {
+    widget,
+    default: undefined,
+    value: undefined,
+    range: COUNTS.includes(widget) ? limits : undefined,
+    options: LISTS.includes(widget) ? item.options : undefined,
+    separator: widget === "multiselect" ? item.separator : undefined,
+    rows: widget === "textarea" ? item.rows : undefined,
+  };
+}
+
 export function OptionForm({
   fresh,
   item,
@@ -27,9 +45,9 @@ export function OptionForm({
   onRemove,
 }: FormProps<PresetVariable>) {
   const { options = [], range = {}, widget } = item;
-  const listed = widget === "select" || widget === "multiselect";
+  const listed = LISTS.includes(widget);
   const ranged = widget === "range";
-  const counted = widget === "number" || widget === "slider" || ranged;
+  const counted = COUNTS.includes(widget);
   const low = range.min ?? 0;
   const [from = low, to = range.max ?? low] = item.default?.numbers ?? [];
   const option = (at: number, part: Partial<(typeof options)[number]>) =>
@@ -44,16 +62,7 @@ export function OptionForm({
         <>
           <Field label="Kind of answer">
             <Select
-              onValueChange={(next) =>
-                onChange({
-                  widget: next,
-                  default: undefined,
-                  value: undefined,
-                  ...(next === "range"
-                    ? { range: { min: 0, max: 100, ...item.range } }
-                    : {}),
-                })
-              }
+              onValueChange={(next) => onChange(asKind(item, next))}
               options={WIDGETS}
               value={widget}
             />

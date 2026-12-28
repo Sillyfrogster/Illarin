@@ -222,6 +222,11 @@ func neededFields(variable part.Variable) map[string]json.RawMessage {
 	switch variable.Widget {
 	case part.WidgetSelect, part.WidgetMultiSelect:
 		fields[lvVarOptions] = keys.Must([]string{})
+	case part.WidgetSlider:
+		if variable.Default != nil && variable.Default.Number != nil {
+			start = *variable.Default
+		}
+		fields[lvVarMin], fields[lvVarMax] = keys.Must(min(0, *start.Number)), keys.Must(max(100, *start.Number))
 	case part.WidgetRange:
 		if variable.Default != nil && len(variable.Default.Numbers) == 2 {
 			start = *variable.Default

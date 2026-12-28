@@ -552,6 +552,17 @@ func TestNewOptionHasNeededFields(t *testing.T) {
 	}
 }
 
+func TestSliderWithoutLimitsGetsThem(t *testing.T) {
+	t.Parallel()
+	start := 140.0
+	fields := writeLumiverseVariable(part.Variable{
+		ID: part.NewItemID(), Name: "pace", Widget: part.WidgetSlider, Default: &part.Value{Number: &start},
+	}, kept{})
+	if low, high := string(fields["min"]), string(fields["max"]); low != "0" || high != "140" {
+		t.Errorf("the slider runs %s to %s, want 0 to 140", low, high)
+	}
+}
+
 func TestBlockOutsideSectionStaysOutside(t *testing.T) {
 	t.Parallel()
 	parsed := parse(t, `{"schemaVersion": 1, "blocks": [
