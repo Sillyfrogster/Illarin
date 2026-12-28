@@ -173,17 +173,14 @@ func (s *Apps) Pending(ctx context.Context, userID uuid.UUID, rawCode string) (P
 		return Pending{}, fmt.Errorf("count wrong connection codes: %w", err)
 	}
 	if wrong >= codeAttemptLimit {
-		return Pending{}, ErrTooManyCodes
+		return Pending{}, s.wrongCode(ctx, userID)
 	}
 	row, err := queries.ReviewConnectionRequest(ctx, db.ReviewConnectionRequestParams{
 		ReviewedBy:   uuidValue(userID),
 		UserCodeHash: s.digest("user-code", code),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		if err := s.limits.Take(ctx, actionWrongCode, userID.String(), codeAttemptLimit, time.Hour); err != nil {
-			return Pending{}, ErrTooManyCodes
-		}
-		return Pending{}, ErrRequestNotFound
+		return Pending{}, s.wrongCode(ctx, userID)
 	}
 	if err != nil {
 		return Pending{}, fmt.Errorf("review device request: %w", err)
@@ -191,6 +188,13 @@ func (s *Apps) Pending(ctx context.Context, userID uuid.UUID, rawCode string) (P
 	pending := pendingFromDeviceReview(row, s.approvalProof("device-approval", userID, code))
 	pending.Linked, err = s.earlierLinks(ctx, userID, pending.StartInput, row.ReplacesAppID)
 	return pending, err
+}
+
+func (s *Apps) wrongCode(ctx context.Context, userID uuid.UUID) error {
+	if err := s.limits.Take(ctx, actionWrongCode, userID.String(), codeAttemptLimit, time.Hour); err != nil {
+		return fmt.Errorf("%w: %w", ErrTooManyCodes, err)
+	}
+	return ErrRequestNotFound
 }
 
 func (s *Apps) Approve(

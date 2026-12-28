@@ -36,7 +36,7 @@ export function AskAge() {
       mood={pending === "yes" ? "carry" : "rest"}
       title="Are you 18 or older?"
     >
-      <Said trouble={trouble} wait={0} />
+      <Said trouble={trouble} />
       <Button
         className={TALL}
         disabled={Boolean(pending)}

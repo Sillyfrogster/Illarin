@@ -106,7 +106,7 @@ export function NewPassword({
         <Said trouble={trouble} wait={wait} />
         <Button
           className={TALL}
-          disabled={wait > 0}
+          disabled={wait}
           loading={pending}
           type="submit"
           variant="primary"

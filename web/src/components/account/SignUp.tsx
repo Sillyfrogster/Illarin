@@ -205,7 +205,7 @@ export function SignUp({
         <Said trouble={trouble} wait={wait} />
         <Button
           className={TALL}
-          disabled={wait > 0}
+          disabled={wait}
           loading={pending || entered}
           type="submit"
           variant="primary"

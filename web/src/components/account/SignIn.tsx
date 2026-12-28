@@ -122,7 +122,7 @@ export function SignIn({
           <Said trouble={trouble} wait={wait} />
           <Button
             className={TALL}
-            disabled={!digits || wait > 0}
+            disabled={!digits || wait}
             loading={pending || entered}
             type="submit"
             variant="primary"
@@ -212,7 +212,7 @@ export function SignIn({
         <Said trouble={trouble} wait={wait} />
         <Button
           className={TALL}
-          disabled={wait > 0}
+          disabled={wait}
           loading={pending || entered}
           type="submit"
           variant="primary"

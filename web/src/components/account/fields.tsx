@@ -49,42 +49,28 @@ export function PasswordInput({
 }
 
 export function useWait(trouble: Trouble | undefined) {
-  const [left, setLeft] = useState(0);
+  const [waiting, setWaiting] = useState(false);
   useEffect(() => {
-    const wait = trouble?.wait ?? 0;
-    setLeft(wait);
-    if (!wait) return;
-    const ends = Date.now() + wait * 1000;
-    const tick = setInterval(() => {
-      const now = Math.max(0, Math.ceil((ends - Date.now()) / 1000));
-      setLeft(now);
-      if (!now) clearInterval(tick);
-    }, 250);
-    return () => clearInterval(tick);
+    setWaiting(Boolean(trouble?.wait));
+    if (!trouble?.wait) return;
+    const over = setTimeout(() => setWaiting(false), trouble.wait * 1000);
+    return () => clearTimeout(over);
   }, [trouble]);
-  return left;
+  return waiting;
 }
-
-const clock = (seconds: number) =>
-  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 export function Said({
   trouble,
   wait,
 }: {
   trouble: Trouble | undefined;
-  wait: number;
+  wait?: boolean;
 }) {
-  if (!trouble || trouble.field || (trouble.wait && !wait)) return null;
+  if (!trouble || trouble.field || (trouble.wait && wait === false))
+    return null;
   return (
     <p className="text-ui text-stop" role="alert">
       {trouble.error}
-      {wait ? (
-        <span aria-hidden="true" className="tabular-nums">
-          {" "}
-          Try again in {clock(wait)}.
-        </span>
-      ) : null}
     </p>
   );
 }

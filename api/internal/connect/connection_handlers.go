@@ -425,11 +425,9 @@ func (h *Handlers) connectionError(c *gin.Context, err error) {
 		c.Header("Retry-After", strconv.Itoa(int(delay.After.Seconds())))
 		api.Refuse(c, http.StatusTooManyRequests, "slow_down")
 	case errors.Is(err, ErrTooManyCodes):
-		c.Header("Retry-After", strconv.Itoa(int(time.Hour.Seconds())))
-		api.Refuse(c, http.StatusTooManyRequests, "Too many codes were entered. Try again later.")
+		limit.Refuse(c, err, "Too many codes were entered.")
 	case errors.As(err, &limited):
-		c.Header("Retry-After", strconv.Itoa(limited.Seconds()))
-		api.Refuse(c, http.StatusTooManyRequests, "Too many requests to link an app. Try again later.")
+		limit.Refuse(c, err, "Too many requests to link an app.")
 	case errors.Is(err, ErrInvalidName):
 		api.Refuse(c, http.StatusBadRequest, "Give appName and name, each 64 characters or fewer.")
 	case errors.Is(err, ErrInvalidCapabilities):

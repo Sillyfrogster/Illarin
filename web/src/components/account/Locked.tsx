@@ -50,10 +50,7 @@ export function Locked({
             </p>
           </section>
           <div className="grid gap-3">
-            <Said
-              trouble={failed ? { error: SIGN_OUT_FAILURE } : undefined}
-              wait={0}
-            />
+            <Said trouble={failed ? { error: SIGN_OUT_FAILURE } : undefined} />
             {lock.mayCopy ? (
               <Button
                 render={<a download href="/api/v1/account/copy" />}

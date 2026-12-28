@@ -284,11 +284,7 @@ function EmailForm({
         </Field>
       ) : null}
       <Said trouble={trouble} wait={wait} />
-      <FormButtons
-        disabled={wait > 0}
-        onCancel={() => onDone()}
-        pending={pending}
-      >
+      <FormButtons disabled={wait} onCancel={() => onDone()} pending={pending}>
         Send the link
       </FormButtons>
     </form>
@@ -342,7 +338,7 @@ function PasswordForm({
       </Field>
       <Said trouble={trouble} wait={wait} />
       <FormButtons
-        disabled={wait > 0}
+        disabled={wait}
         onCancel={() => onDone(false)}
         pending={pending}
       >

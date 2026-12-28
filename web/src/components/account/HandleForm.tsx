@@ -60,7 +60,7 @@ export function HandleForm({ onDone }: { onDone: (changed: boolean) => void }) {
       <Said trouble={trouble} wait={wait} />
       <div className="flex gap-2">
         <Button
-          disabled={handle.length < 3 || wait > 0}
+          disabled={handle.length < 3 || wait}
           loading={pending}
           type="submit"
           variant="primary"

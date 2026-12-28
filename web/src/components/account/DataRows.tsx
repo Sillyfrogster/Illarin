@@ -115,12 +115,7 @@ export function CloseForm({
       ) : null}
       <Said trouble={trouble} wait={wait} />
       <div className="flex flex-wrap gap-2">
-        <Button
-          disabled={wait > 0}
-          loading={pending}
-          type="submit"
-          variant="stop"
-        >
+        <Button disabled={wait} loading={pending} type="submit" variant="stop">
           Delete my account
         </Button>
         <Button onClick={onCancel} variant="ghost">

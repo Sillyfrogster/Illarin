@@ -195,8 +195,7 @@ func (h *Handlers) sendError(c *gin.Context, err error, failed string) {
 	var limited *limit.Reached
 	switch {
 	case errors.As(err, &limited):
-		c.Header("Retry-After", strconv.Itoa(limited.Seconds()))
-		api.Refuse(c, http.StatusTooManyRequests, "Too many requests. Try again later.")
+		limit.Refuse(c, err, "Too many requests.")
 	case errors.Is(err, ErrTooManyCollectors):
 		c.Header("Retry-After", strconv.Itoa(collectorsBusySeconds))
 		api.Refuse(c, http.StatusServiceUnavailable, "Too many apps are waiting for work. Try again shortly.")

@@ -55,7 +55,7 @@ export function LinkDecision({
           />
         ) : null}
       </div>
-      <Said trouble={trouble} wait={0} />
+      <Said trouble={trouble} />
       <div className="grid gap-2">
         <Button
           className="h-11"

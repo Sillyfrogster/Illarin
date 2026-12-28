@@ -88,7 +88,7 @@ export function ForgotPassword({ covers }: { covers: HomeWork[] }) {
         <Said trouble={trouble} wait={wait} />
         <Button
           className={TALL}
-          disabled={wait > 0}
+          disabled={wait}
           loading={pending}
           type="submit"
           variant="primary"

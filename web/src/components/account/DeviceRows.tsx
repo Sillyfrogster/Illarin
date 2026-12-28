@@ -77,7 +77,7 @@ export function DeviceRows({
               ) : null}
             </li>
           ) : null}
-          <Said trouble={trouble} wait={0} />
+          <Said trouble={trouble} />
         </ul>
       }
     />

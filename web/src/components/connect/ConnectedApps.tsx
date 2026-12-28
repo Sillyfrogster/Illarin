@@ -124,7 +124,7 @@ export function ConnectedApps() {
           }
         />
       ))}
-      <Said trouble={trouble} wait={0} />
+      <Said trouble={trouble} />
       <div className="-ml-4 flex flex-wrap sm:pl-42">
         <Button
           render={<Link href="/connect?returnTo=/settings%23connected-apps" />}

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -132,9 +131,7 @@ func refuseWait(c *gin.Context, err error) bool {
 	if !errors.As(err, &wait) {
 		return false
 	}
-	seconds := int((wait.After + time.Second - 1) / time.Second)
-	c.Header("Retry-After", strconv.Itoa(seconds))
-	api.Refuse(c, http.StatusTooManyRequests, "Too many wrong tries.")
+	limit.Refuse(c, &limit.Reached{After: wait.After}, "Too many wrong tries.")
 	return true
 }
 

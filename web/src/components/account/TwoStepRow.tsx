@@ -136,7 +136,7 @@ export function TwoStepRow({
           />
         ) : null}
       </SettingsRow>
-      <Said trouble={trouble} wait={0} />
+      <Said trouble={trouble} />
     </>
   );
 }
@@ -238,7 +238,7 @@ function CodeCheck<T>({
       <Said trouble={trouble} wait={wait} />
       <div className="flex gap-2">
         <Button
-          disabled={!codeReady(code) || wait > 0}
+          disabled={!codeReady(code) || wait}
           loading={pending}
           type="submit"
           variant={stop ? "stop" : "primary"}

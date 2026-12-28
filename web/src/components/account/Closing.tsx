@@ -44,7 +44,7 @@ function Closing({ on }: { on: string }) {
       mood={pending ? "carry" : "rest"}
       title={`@${account?.handle} will be deleted on ${onDay(on)}`}
     >
-      <Said trouble={failed ? { error: SIGN_OUT_FAILURE } : trouble} wait={0} />
+      <Said trouble={failed ? { error: SIGN_OUT_FAILURE } : trouble} />
       <Button
         className={TALL}
         loading={pending}
@@ -73,7 +73,7 @@ function Underage({ on }: { on: string }) {
       mood={pending ? "carry" : "rest"}
       title={`@${account?.handle} will be deleted on ${onDay(on)}`}
     >
-      <Said trouble={failed ? { error: SIGN_OUT_FAILURE } : trouble} wait={0} />
+      <Said trouble={failed ? { error: SIGN_OUT_FAILURE } : trouble} />
       <Button
         render={<a download href="/api/v1/account/copy" />}
         className={TALL}
