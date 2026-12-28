@@ -14,7 +14,9 @@ COPY api/ ./
 
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server \
     && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/backup ./cmd/backup \
-    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/make-owner ./cmd/make-owner
+    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/make-owner ./cmd/make-owner \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/move-works ./cmd/move-works \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/repair-works ./cmd/repair-works
 
 FROM alpine:3.23
 
@@ -29,6 +31,8 @@ ENV GIN_MODE=release
 COPY --from=build /out/server /app/server
 COPY --from=build /out/backup /app/backup
 COPY --from=build /out/make-owner /app/make-owner
+COPY --from=build /out/move-works /app/move-works
+COPY --from=build /out/repair-works /app/repair-works
 COPY --from=build /out/goose /app/goose
 COPY api/migrations /app/migrations
 
