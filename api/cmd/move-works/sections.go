@@ -151,7 +151,7 @@ func takeShelf(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (page, error) {
 	for _, one := range pieces {
 		text := one.Text
 		if one.Picture != nil {
-			kept := uuid.NewSHA1(one.Import, one.Picture[:])
+			kept := shelfPicture(one.Import, *one.Picture)
 			if _, err := tx.Exec(ctx, `
 				insert into work_media (id, work_id, role, width, height, blob_id)
 				select $1, work_id, 'notes', width, height, blob_id from work_media where id = $2
@@ -176,6 +176,10 @@ func takeShelf(ctx context.Context, tx pgx.Tx, workID uuid.UUID) (page, error) {
 		made.hidden = append(made.hidden, id)
 	}
 	return made, nil
+}
+
+func shelfPicture(from, picture uuid.UUID) uuid.UUID {
+	return uuid.NewSHA1(from, picture[:])
 }
 
 var unbracketed = strings.NewReplacer("[", "(", "]", ")", "\n", " ")

@@ -302,16 +302,24 @@ func compareShelf(ctx context.Context, tx pgx.Tx, workID uuid.UUID, after work.F
 		return err
 	}
 	rows, err := tx.Query(ctx, `
-		select section, text, name, address from work_shelf_pieces where work_id = $1 and placed_at is null`, workID)
+		select import_id, section, text, name, address, media_id from work_shelf_pieces
+		 where work_id = $1 and placed_at is null`, workID)
 	if err != nil {
 		return fmt.Errorf("read the shelf: %w", err)
 	}
-	type piece struct{ Section, Text, Name, Address string }
+	type piece struct {
+		Import                       uuid.UUID
+		Section, Text, Name, Address string
+		Picture                      *uuid.UUID
+	}
 	pieces, err := pgx.CollectRows(rows, pgx.RowToStructByPos[piece])
 	if err != nil {
 		return fmt.Errorf("read the shelf: %w", err)
 	}
 	for _, one := range pieces {
+		if one.Picture != nil {
+			one.Address = "media:" + shelfPicture(one.Import, *one.Picture).String()
+		}
 		if !slices.ContainsFunc(look.Added, func(section pageSection) bool {
 			return slices.Contains(look.Hidden, section.ID) && (one.Section == "" || section.Title == one.Section) &&
 				strings.Contains(section.Text, one.Text) && strings.Contains(section.Text, one.Address) &&

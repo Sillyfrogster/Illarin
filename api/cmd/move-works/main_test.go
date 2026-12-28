@@ -112,7 +112,7 @@ func TestShelfBecomesHiddenSections(t *testing.T) {
 		insert into work_shelf_pieces (id, work_id, import_id, kind, section, text, name, address, media_id, position)
 		select gen_random_uuid(), $1, held.id, 'section', 'Install', 'shelf-canary-51d0', '', '', null::uuid, 1 from held
 		union all select gen_random_uuid(), $1, held.id, 'picture', 'Install', '', 'Outside', 'https://example.com/a.png', null, 2 from held
-		union all select gen_random_uuid(), $1, held.id, 'picture', 'Install', '', 'Inside', '', picture.id, 3 from held, picture
+		union all select gen_random_uuid(), $1, held.id, 'picture', 'Install', '', 'Inside', 'https://example.com/b.png', picture.id, 3 from held, picture
 	`, workID, stored.ID); err != nil {
 		t.Fatalf("fill the shelf: %v", err)
 	}
