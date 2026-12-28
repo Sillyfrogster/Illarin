@@ -326,9 +326,9 @@ function askedOf(one: PresetVariable): Choice {
     name: option.label || option.value,
     about: "",
     on:
-      option.value === set ||
-      option.key === set ||
-      Boolean(start?.strings?.includes(option.value)),
+      (set !== undefined && [option.value, option.key].includes(`${set}`)) ||
+      Boolean(start?.strings?.includes(option.value)) ||
+      (!start && one.widget === "select" && at === 0),
   }));
   const begins =
     start?.numbers?.map(said).join(" to ") ?? said(set as number | undefined);
