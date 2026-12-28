@@ -76,8 +76,10 @@ const lineOf = (work: WorkDetail) =>
 
 function viewsOf(work: WorkDetail): string[] {
   const { hidden } = readKept(work.look);
-  return (work.photos ?? [])
-    .filter((one) => one.device === "desktop" && one.mode === "dark")
+  const photos = work.photos ?? [];
+  const mode = photos.some((one) => one.mode === "dark") ? "dark" : "light";
+  return photos
+    .filter((one) => one.device === "desktop" && one.mode === mode)
     .filter((one) => !hidden.includes(shotPart(one)))
     .map((one) => siteAddress(one.fullUrl));
 }

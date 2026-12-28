@@ -14,7 +14,7 @@ export function ThemePage(page: WorkPageProps) {
     .map(({ apps, id, name }) => ({ app: madeFor(apps), id, name }))
     .filter((one) => one.app !== theme.app);
   const both = shots.length
-    ? shots.some((one) => one.mode === "light")
+    ? new Set(shots.map((one) => one.mode)).size > 1
     : theme.palettes.length > 1;
   return (
     <WorkPageParts
