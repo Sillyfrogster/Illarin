@@ -30,8 +30,8 @@
       }
       .wing {
         --lean: 1;
+        transform-box: view-box;
         transform-origin: 221px 160px;
-        transform: scaleX(0.3) skewY(calc(var(--lean) * 11deg));
       }
       .right {
         --lean: -1;
@@ -55,7 +55,7 @@
       }
       @keyframes breathe {
         to {
-          transform: scaleX(0.46) skewY(calc(var(--lean) * 8deg));
+          transform: scaleX(0.8) skewY(calc(var(--lean) * 4deg));
         }
       }
     </style>
