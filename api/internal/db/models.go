@@ -1192,6 +1192,7 @@ type WorkMedium struct {
 	IsExtracted bool
 	IsCurrent   bool
 	Moves       bool
+	CopiedFrom  pgtype.Text
 }
 
 type WorkOriginalFile struct {
