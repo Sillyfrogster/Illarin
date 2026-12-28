@@ -14,6 +14,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { WorkOwnerMenu } from "@/components/work/WorkOwnerMenu";
 import { Heading } from "@/components/work-page/Section";
 import { restoreWork, workKeys } from "@/lib/api/query";
 import { cn, focusRing } from "@/lib/cn";
@@ -52,10 +53,10 @@ export function Desk() {
       {drafts.length ? (
         <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 @2xl:grid-cols-2 @5xl:grid-cols-3">
           {drafts.map((work) => (
-            <li key={work.id}>
+            <li className="relative" key={work.id}>
               <Link
                 className={cn(
-                  "flex items-center gap-4 rounded-(--corner) bg-plane p-3 hover:bg-fill",
+                  "flex items-center gap-4 rounded-(--corner) bg-plane p-3 pr-17 hover:bg-fill",
                   focusRing,
                 )}
                 href={workHref(work.id, work.name)}
@@ -81,6 +82,9 @@ export function Desk() {
                   </span>
                 </span>
               </Link>
+              <span className="absolute top-3 right-3">
+                <WorkOwnerMenu work={work} />
+              </span>
             </li>
           ))}
         </ul>

@@ -4,6 +4,7 @@ import { Download, Upload } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { Slices } from "@/components/work/Slices";
+import { WorkOwnerMenu } from "@/components/work/WorkOwnerMenu";
 import { cn, focusRing } from "@/lib/cn";
 import type { ShownWork } from "@/lib/profile-shown";
 import { workDisplayName } from "@/lib/work-name";
@@ -57,7 +58,7 @@ export function Blank() {
 }
 
 function Words({ work }: { work: ShownWork }) {
-  const { updated } = useProfile();
+  const { profile, updated } = useProfile();
   const day = updated[work.id];
   const about = work.about || (work.line ? `“${work.line}”` : "");
   return (
@@ -81,13 +82,16 @@ function Words({ work }: { work: ShownWork }) {
           </span>
         ) : null}
       </span>
-      <Link
-        className="mt-1 line-clamp-1 w-fit text-section font-semibold text-ink hover:text-accent"
-        href={workHref(work.id, work.name)}
-        tabIndex={-1}
-      >
-        {workDisplayName(work.name)}
-      </Link>
+      <span className="mt-1 flex items-center justify-between gap-3">
+        <Link
+          className="line-clamp-1 text-section font-semibold text-ink hover:text-accent"
+          href={workHref(work.id, work.name)}
+          tabIndex={-1}
+        >
+          {workDisplayName(work.name)}
+        </Link>
+        {profile.isOwner ? <WorkOwnerMenu work={work} /> : null}
+      </span>
       {about ? (
         <span className="mt-1.5 line-clamp-3 max-w-[40rem] text-ui leading-normal text-pretty text-ink/80">
           {about}
