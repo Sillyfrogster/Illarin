@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"time"
 
@@ -62,7 +63,7 @@ func DefaultUploadSettings() UploadSettings {
 		LeaseDuration: 15 * time.Minute, // ponytail: fixed lease; renew it if imports run longer.
 		RetryBase:     time.Second,
 		MaxAttempts:   3,
-		MediaWorkers:  2,
+		MediaWorkers:  min(max(2, runtime.NumCPU()), 6),
 	}
 }
 
