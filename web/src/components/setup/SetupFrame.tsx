@@ -212,10 +212,10 @@ function EditBar() {
       <div
         className={cn(
           shellClasses,
-          "flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 py-2.5",
+          "flex min-h-16 items-center gap-x-4 py-2.5",
         )}
       >
-        <p aria-live="polite" className="mr-auto text-ui text-mute">
+        <p aria-live="polite" className="min-w-0 flex-1 text-ui text-mute">
           {saving
             ? "Saving"
             : short > 0

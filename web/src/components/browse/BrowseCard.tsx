@@ -141,7 +141,12 @@ export function BrowseCard({
             {about}
           </p>
         ) : null}
-        <div className="mt-1 flex min-w-0 items-center gap-2 text-ui text-mute">
+        <div
+          className={cn(
+            "mt-1 flex min-w-0 items-center gap-x-2 text-ui text-mute",
+            kind && "flex-wrap",
+          )}
+        >
           {byline ? (
             <CreatorHover handle={work.creator}>
               <Link
