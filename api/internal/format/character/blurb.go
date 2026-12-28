@@ -2,6 +2,7 @@ package character
 
 import (
 	"bytes"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -16,6 +17,12 @@ import (
 // creators write notes in Markdown, HTML or both
 var notes = goldmark.New(goldmark.WithRendererOptions(html.WithUnsafe()))
 
+// Markdown reads indents as code and text above dashes as a heading
+var margins = regexp.MustCompile(`(?m)^[ \t]*(-{3,}[ \t\r]*$)?`)
+
+// HTML readers drop <user> and <char> as unknown tags
+var placeholders = regexp.MustCompile(`(?i)<(user|char)>`)
+
 var (
 	paragraphs = []atom.Atom{
 		atom.P, atom.Div, atom.Li, atom.Td, atom.Blockquote, atom.Center, atom.Section, atom.Details,
@@ -26,6 +33,7 @@ var (
 )
 
 func firstParagraph(text string) string {
+	text = placeholders.ReplaceAllString(margins.ReplaceAllString(text, ""), "{{$1}}")
 	var written bytes.Buffer
 	if notes.Convert([]byte(text), &written) != nil {
 		return ""
