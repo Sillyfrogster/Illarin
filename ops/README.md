@@ -186,21 +186,78 @@ make prod-backup-check
 ```
 
 Those commands require `BACKUPS_ENABLED=true`. Set it after installing the backup
-credentials, then run them before enabling scheduled backups. Restore a snapshot
-into an isolated directory and scratch PostgreSQL instance, apply its
-`database.dump` with `pg_restore`, and verify database rows against the restored
-blob sizes and hashes. Do not make the first restore attempt during an outage or
-write a rehearsal over production data.
+credentials, then run them before enabling scheduled backups.
 
-A healthy deployment without a tested off-host restore is not recoverable.
+Some S3-compatible storage keeps every deleted file as a hidden version. On
+Backblaze B2, set the bucket's lifecycle to "Keep only the last version of the
+file", or old backups are never really gone and the bucket keeps growing.
+
+Install the units from `ops/systemd` and create `/etc/illarin/backups-enabled`,
+which all of them look for:
+
+```bash
+sudo cp ops/systemd/illarin-* /etc/systemd/system/
+sudo touch /etc/illarin/backups-enabled
+sudo systemctl daemon-reload
+sudo systemctl enable --now illarin-backup.timer illarin-backup-check.timer \
+  illarin-removals.timer
+```
+
+### What was erased stays erased
+
+A backup still holds works and accounts that were erased after it was made. The
+API lists each erased work and each closed, reopened or erased account, and
+`illarin-removals.timer` copies that list to the same repository every 10
+minutes when it changed. The list is a snapshot of its own, tagged `removals`,
+and does not age out with the backups. `make prod-backup-removals` copies it at
+once. Staff get an alert when a change is not copied within an hour.
+
+### Restore a backup
+
+A restore needs an empty database and a stopped site. Keep the same
+`POSTGRES_USER`, because it owns the tables in the backup.
+
+1. Install the release, its settings and the `restic-password` secret on the
+   host. Leave the timers off. On a new host, make the directories the
+   containers write to:
+
+   ```bash
+   sudo install -d -o 10001 -g 10001 /srv/illarin/uploads /srv/illarin/backup-work
+   ```
+
+2. If the old database still answers, run `make prod-backup-removals`.
+3. Stop the site with `ops/compose.sh down`. Move the old `postgres` directory
+   aside if there is one. Do not delete it until the restored site works.
+4. Restore, with the release the site ran:
+
+   ```bash
+   make prod-restore ILLARIN_VERSION=<full-lowercase-commit-sha>
+   ```
+
+   It takes the newest backup. Set `SNAPSHOT` to a restic snapshot id for an
+   older one.
+5. Run `make prod-deploy VERSION=<the same commit>`, look at the site, then turn
+   the timers back on.
+
+The command restores the files and the database, applies newer migrations, then
+applies the list and deletes the files of erased works again. It fails when a
+file is missing. If it stops partway, erased works may be back, so start again
+from step 3 and do not open the site.
+
+Everything else that happened after the backup is lost, such as new works,
+takedowns and suspensions. Staff have to repeat a takedown that is missing.
+
+Rehearse this on another host or data directory, never over production data and
+never for the first time during an outage. A healthy deployment without a tested
+off-host restore is not recoverable.
 
 ## Alerts
 
 An admin chooses the Discord channel and email address for alerts on the staff
 pages, under "Team and alerts". Illarin posts there when an error repeats, a
-backup fails or is late, the disk is nearly full, or account emails stop
-sending. What broke and why is on the errors page for 30 days, and in the API
-container's log when the database is down.
+backup fails or is late, the list of what was erased isn't copied, the disk is
+nearly full, or account emails stop sending. What broke and why is on the errors
+page for 30 days, and in the API container's log when the database is down.
 
 Illarin can't report its own outage, so the `Site check` workflow does it from
 GitHub every 10 minutes. It needs the repository variable `PRODUCTION_URL` and

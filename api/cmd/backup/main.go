@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/health"
+	"github.com/Sillyfrogster/Illarin/api/internal/removal"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -85,17 +86,27 @@ func (l postgresLock) acquire(ctx context.Context) (func() error, error) {
 
 func main() {
 	err := run()
-	if len(os.Args) == 2 && os.Args[1] != "init" {
-		tellStaff(os.Getenv("DATABASE_URL"), os.Args[1] == "run", err)
+	if len(os.Args) > 1 {
+		tellStaff(os.Getenv("DATABASE_URL"), os.Args[1], err)
 	}
 	if err != nil {
-		log.Printf("backup failed: %v", err)
+		log.Printf("%s failed: %v", strings.Join(os.Args[1:], " "), err)
 		os.Exit(1)
 	}
 }
 
+var failures = map[string]string{
+	"run":      "The backup failed.",
+	"check":    "The stored backups did not pass their check.",
+	"removals": "The list of what was erased was not copied.",
+}
+
 // tellStaff records how it went, so the staff pages show it and a failure sends an alert
-func tellStaff(databaseURL string, isBackup bool, failed error) {
+func tellStaff(databaseURL, action string, failed error) {
+	what, told := failures[action]
+	if !told || failed == nil && action != "run" {
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	pool, err := pgxpool.New(ctx, databaseURL)
@@ -104,47 +115,55 @@ func tellStaff(databaseURL string, isBackup bool, failed error) {
 		return
 	}
 	defer pool.Close()
-	if err := health.NewService(pool, health.Disk{}).BackupRan(ctx, isBackup, failed); err != nil {
+	running := health.NewService(pool, health.Disk{})
+	if failed == nil {
+		err = running.BackupDone(ctx)
+	} else {
+		err = running.BackupFailed(ctx, what, failed)
+	}
+	if err != nil {
 		log.Printf("the result was not recorded: %v", err)
 	}
 }
 
+var errUsage = errors.New("usage: backup <run|init|check|removals|restore [snapshot]>")
+
 func run() error {
-	if len(os.Args) != 2 {
-		return errors.New("usage: backup <run|init|check>")
+	if len(os.Args) < 2 || len(os.Args) > 3 || len(os.Args) == 3 && os.Args[1] != "restore" {
+		return errUsage
 	}
+	load := loadSettings
+	if os.Args[1] == "init" || os.Args[1] == "check" {
+		load = loadResticSettings
+	}
+	cfg, err := load(os.Getenv)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), cfg.commandTimeout)
+	defer cancel()
 
 	runner := processRunner{}
 	switch os.Args[1] {
 	case "run":
-		cfg, err := loadSettings(os.Getenv)
-		if err != nil {
-			return err
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), cfg.commandTimeout)
-		defer cancel()
-
 		return takeBackup(ctx, cfg, postgresLock{databaseURL: cfg.databaseURL}, runner)
 	case "init":
-		cfg, err := loadResticSettings(os.Getenv)
-		if err != nil {
+		if err := restic(ctx, cfg, runner, "init"); err != nil {
 			return err
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), cfg.commandTimeout)
-		defer cancel()
-
-		return runner.run(ctx, "restic", []string{"init"}, resticEnvironment(cfg))
+		return storeRemovals(ctx, cfg, runner, removal.List{})
 	case "check":
-		cfg, err := loadResticSettings(os.Getenv)
-		if err != nil {
-			return err
+		return restic(ctx, cfg, runner, "check")
+	case "removals":
+		return copyRemovals(ctx, cfg, runner)
+	case "restore":
+		snapshot := "latest"
+		if len(os.Args) == 3 {
+			snapshot = os.Args[2]
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), cfg.commandTimeout)
-		defer cancel()
-
-		return runner.run(ctx, "restic", []string{"check"}, resticEnvironment(cfg))
+		return restore(ctx, cfg, snapshot, runner)
 	default:
-		return errors.New("usage: backup <run|init|check>")
+		return errUsage
 	}
 }
 
@@ -219,19 +238,15 @@ func takeBackup(ctx context.Context, cfg settings, locker lockSession, runner co
 		return errors.New("blob path is not a directory")
 	}
 
-	resticEnv := resticEnvironment(cfg)
-	if err := runner.run(ctx, "restic", []string{"snapshots", "--latest", "1"}, resticEnv); err != nil {
+	if err := restic(ctx, cfg, runner, "snapshots", "--latest", "1"); err != nil {
 		return fmt.Errorf("check backup repository: %w", err)
 	}
 
-	if err := os.MkdirAll(cfg.workDir, 0o700); err != nil {
-		return fmt.Errorf("make backup work directory: %w", err)
-	}
-	workDir, err := os.MkdirTemp(cfg.workDir, "illarin-")
+	workDir, done, err := workspace(cfg)
 	if err != nil {
-		return fmt.Errorf("make backup workspace: %w", err)
+		return err
 	}
-	defer os.RemoveAll(workDir)
+	defer done()
 
 	release, err := locker.acquire(ctx)
 	if err != nil {
@@ -244,7 +259,7 @@ func takeBackup(ctx context.Context, cfg settings, locker lockSession, runner co
 		}
 	}()
 
-	dumpPath := filepath.Join(workDir, "database.dump")
+	dumpPath := filepath.Join(workDir, dumpFile)
 	if err := runner.run(ctx, "pg_dump", []string{
 		"--format=custom",
 		"--no-owner",
@@ -255,13 +270,13 @@ func takeBackup(ctx context.Context, cfg settings, locker lockSession, runner co
 		return fmt.Errorf("dump database: %w", err)
 	}
 
-	if err := runner.run(ctx, "restic", []string{
+	if err := restic(ctx, cfg, runner,
 		"backup",
-		"--tag", "illarin",
+		"--tag", backupTag,
 		"--host", "illarin",
 		dumpPath,
 		blobsDir,
-	}, resticEnv); err != nil {
+	); err != nil {
 		return fmt.Errorf("store backup: %w", err)
 	}
 
@@ -271,17 +286,33 @@ func takeBackup(ctx context.Context, cfg settings, locker lockSession, runner co
 		return releaseErr
 	}
 
-	if err := runner.run(ctx, "restic", []string{
+	if err := restic(ctx, cfg, runner,
 		"forget",
-		"--tag", "illarin",
+		"--tag", backupTag,
 		"--group-by", "tags",
-		"--keep-within", strconv.Itoa(cfg.keepDays) + "d",
+		"--keep-within", strconv.Itoa(cfg.keepDays)+"d",
 		"--prune",
-	}, resticEnv); err != nil {
+	); err != nil {
 		return fmt.Errorf("apply backup retention: %w", err)
 	}
 
 	return nil
+}
+
+func workspace(cfg settings) (string, func(), error) {
+	if err := os.MkdirAll(cfg.workDir, 0o700); err != nil {
+		return "", nil, fmt.Errorf("make backup work directory: %w", err)
+	}
+	directory, err := os.MkdirTemp(cfg.workDir, "illarin-")
+	if err != nil {
+		return "", nil, fmt.Errorf("make backup workspace: %w", err)
+	}
+	return directory, func() { _ = os.RemoveAll(directory) }, nil
+}
+
+// the backup and the removals run on separate timers
+func restic(ctx context.Context, cfg settings, runner commandRunner, args ...string) error {
+	return runner.run(ctx, "restic", append(args, "--retry-lock", "30m"), resticEnvironment(cfg))
 }
 
 func resticEnvironment(cfg settings) []string {

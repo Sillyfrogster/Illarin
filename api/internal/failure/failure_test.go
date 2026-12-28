@@ -134,13 +134,13 @@ func TestStaffHearOfBrokenBackupAndEmail(t *testing.T) {
 	read := func() health.Health {
 		return apitest.DecodeResponse[health.Health](t, s.get(t, s.admin, "/v1/staff/health"))
 	}
-	if err := running.BackupRan(t.Context(), true, nil); err != nil {
+	if err := running.BackupDone(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if now := read(); now.BackupLate || now.BackupFailed || now.Backup == nil {
 		t.Fatalf("after a good backup: %+v", now)
 	}
-	if err := running.BackupRan(t.Context(), true, errors.New("no space")); err != nil {
+	if err := running.BackupFailed(t.Context(), "The backup failed.", errors.New("no space")); err != nil {
 		t.Fatal(err)
 	}
 	if now := read(); !now.BackupFailed || now.Errors != 1 {

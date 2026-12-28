@@ -9,6 +9,7 @@ TEST ?= ./...
 WEB_TEST ?=
 VERSION ?=
 SERVICE ?=
+SNAPSHOT ?=
 OUTPUT ?= illarin-release.tar.gz
 PROD_ENV ?= $(or $(ILLARIN_ENV_FILE),/etc/illarin/production.env)
 NGINX_IMAGE ?= nginx:alpine

@@ -74,6 +74,13 @@ services:
       - egress
     logging: *log-options
 
+  restore:
+    extends:
+      service: backup
+    command: ["restore"]
+    volumes:
+      - "${ILLARIN_DATA_DIR:?Set ILLARIN_DATA_DIR}/uploads:/data/uploads"
+
   api:
     image: "${ILLARIN_IMAGE_REGISTRY:?Set ILLARIN_IMAGE_REGISTRY}/illarin-api:${ILLARIN_VERSION:?Set ILLARIN_VERSION}"
     restart: unless-stopped

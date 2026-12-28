@@ -35,7 +35,7 @@ prod-make-owner:
 	@test -n "$$HANDLE" || { echo "Set HANDLE to your existing account handle."; exit 1; }
 	@ILLARIN_ENV_FILE="$(PROD_ENV)" ./ops/compose.sh exec -T api /app/make-owner -handle "$$HANDLE"
 
-.PHONY: prod-backup prod-backup-init prod-backup-check
+.PHONY: prod-backup prod-backup-init prod-backup-check prod-backup-removals prod-restore
 prod-backup: ## Run an off-box backup when backups are enabled
 	@ILLARIN_ENV_FILE="$(PROD_ENV)" ./ops/backup.sh run
 
@@ -44,6 +44,12 @@ prod-backup-init: ## Create the off-box backup repository
 
 prod-backup-check: ## Verify the off-box backup repository
 	@ILLARIN_ENV_FILE="$(PROD_ENV)" ./ops/backup.sh check
+
+prod-backup-removals:
+	@ILLARIN_ENV_FILE="$(PROD_ENV)" ./ops/backup.sh removals
+
+prod-restore:
+	@ILLARIN_ENV_FILE="$(PROD_ENV)" SNAPSHOT="$(SNAPSHOT)" ./ops/backup.sh restore
 
 .PHONY: release-package
 release-package: ## Package the production control files for a host; set VERSION

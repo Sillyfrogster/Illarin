@@ -1,0 +1,11 @@
+[Unit]
+Description=Copy the list of erased works and closed accounts every 10 minutes
+
+[Timer]
+OnCalendar=*-*-* *:00/10:00
+RandomizedDelaySec=1m
+Persistent=true
+Unit=illarin-removals.service
+
+[Install]
+WantedBy=timers.target

@@ -20,6 +20,7 @@ import (
 const (
 	checkEvery   = 10 * time.Minute
 	backupLate   = 13 * time.Hour
+	copyLate     = time.Hour
 	emailFails   = 3
 	diskFullAt   = 90
 	overview     = "/staff"
@@ -108,6 +109,18 @@ func (s *Service) Check(ctx context.Context) error {
 			return err
 		}
 	}
+	var uncopied bool
+	if err := s.pool.QueryRow(ctx, `
+		select exists (select from removals where not copied and changed_at < now() - $1::interval)
+	`, copyLate).Scan(&uncopied); err != nil {
+		return fmt.Errorf("look for removals not copied: %w", err)
+	}
+	if uncopied {
+		if err := s.warn(ctx, s.pool, "removals late", "The list of what was erased isn't being copied",
+			"Restoring a backup now would bring back an erased work or a closed account.", overview); err != nil {
+			return err
+		}
+	}
 	if now.DiskLow {
 		line := fmt.Sprintf("It is %d%% full. Uploads stop when it runs out.", now.DiskUsed)
 		return s.warn(ctx, s.pool, "disk", "The disk is nearly full", line, overview)
@@ -115,18 +128,9 @@ func (s *Service) Check(ctx context.Context) error {
 	return nil
 }
 
-// BackupRan records a finished backup, or a failed one or a failed look over the stored copies
-func (s *Service) BackupRan(ctx context.Context, isBackup bool, failed error) error {
-	if failed == nil {
-		if !isBackup {
-			return nil
-		}
-		return s.good(ctx, backupRecord)
-	}
-	what := "The backup failed."
-	if !isBackup {
-		what = "The stored backups did not pass their check."
-	}
+func (s *Service) BackupDone(ctx context.Context) error { return s.good(ctx, backupRecord) }
+
+func (s *Service) BackupFailed(ctx context.Context, what string, failed error) error {
 	s.failures.Note(ctx, api.Failure{What: what, Place: "Backup", Err: failed})
 	return s.bad(ctx, backupRecord, 1, "backup failed", strings.TrimSuffix(what, "."), "The reason is on the errors page.")
 }
