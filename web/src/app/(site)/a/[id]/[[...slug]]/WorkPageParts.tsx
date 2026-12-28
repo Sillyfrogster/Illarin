@@ -30,7 +30,7 @@ import { isFrozen } from "@/lib/takedown";
 import { readClaim } from "@/lib/takedown-read";
 import { canSendWork } from "@/lib/work-send";
 import { TYPE_LABELS } from "@/lib/work-types";
-import { stageView } from "@/lib/work-view";
+import { stageView, wornCover } from "@/lib/work-view";
 import { AgeQuestion } from "./AgeQuestion";
 import { FollowControl } from "./follow/FollowControl";
 import { WorkFollowProvider } from "./follow/state";
@@ -73,7 +73,7 @@ export async function WorkPageParts({
   children: (frame: FrameParts) => ReactNode;
   facts: Fact[];
 }) {
-  const cover = work.media.find((one) => one.isCover);
+  const cover = wornCover(work) ?? work.media.find((one) => one.isCover);
   const { focus, tones } = cover
     ? await readCover(cover.thumbUrl)
     : { focus: undefined, tones: [BRAND_TONE] };

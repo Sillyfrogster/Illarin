@@ -1,12 +1,14 @@
 "use client";
 
-import { FileUp, ImageUp, PenLine } from "lucide-react";
+import { FileUp, ImageUp, PenLine, Trash2 } from "lucide-react";
 import { useRef } from "react";
 import { GitHubReleases } from "@/components/owner/GitHubReleases";
+import { SupportButterfly } from "@/components/support/SupportButterfly";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { TagField } from "@/components/ui/tag-field";
 import { FIELD, Group } from "@/components/work-page/controls";
+import { usePage } from "@/components/work-page/page-context";
 import { cn, focusRing } from "@/lib/cn";
 import { FileExtras } from "./FileExtras";
 import { BLURB_LIMIT, NAME_LIMIT } from "./limits";
@@ -61,6 +63,7 @@ export function About() {
           </Group>
         </div>
       </div>
+      <DisplayCover />
       <Group name="Short description">
         <textarea
           aria-label="Short description"
@@ -111,17 +114,25 @@ export function About() {
   );
 }
 
-function Cover() {
-  const { busy, cover, work } = useOwner();
+function PicturePicker({
+  label,
+  onPick,
+  picture,
+  saving,
+}: {
+  label: string;
+  onPick: (file: File) => void;
+  picture?: string;
+  saving: boolean;
+}) {
+  const { busy } = useOwner();
   const picker = useRef<HTMLInputElement>(null);
-  const now = work.media.find((one) => one.isCover);
-  const saving = busy === "cover";
   return (
-    <Group name="Cover">
+    <>
       <button
-        aria-label={now ? "Change the cover" : "Add a cover"}
+        aria-label={picture ? `Change the ${label}` : `Add a ${label}`}
         className={cn(
-          "group/cover relative grid aspect-3/4 w-full cursor-pointer place-items-center overflow-hidden rounded-(--radius-control) bg-fill text-mute hover:text-ink",
+          "relative grid aspect-3/4 w-full cursor-pointer place-items-center overflow-hidden rounded-(--radius-control) bg-fill text-mute hover:text-ink",
           saving && "animate-pulse",
           focusRing,
         )}
@@ -129,14 +140,9 @@ function Cover() {
         onClick={() => picker.current?.click()}
         type="button"
       >
-        {now ? (
+        {picture ? (
           <>
-            {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
-            <img
-              alt=""
-              className="absolute inset-0 size-full object-cover object-top"
-              src={now.thumbUrl.replace("_blurred/", "/")}
-            />
+            <CoverThumb url={picture} />
             <span className="absolute inset-x-0 bottom-0 bg-media py-1.5 text-center text-meta font-medium text-on-media">
               Change
             </span>
@@ -151,11 +157,87 @@ function Cover() {
         onChange={(event) => {
           const picked = event.target.files?.[0];
           event.target.value = "";
-          if (picked) cover(picked);
+          if (picked) onPick(picked);
         }}
         ref={picker}
         type="file"
       />
+    </>
+  );
+}
+
+function CoverThumb({ url }: { url: string }) {
+  return (
+    // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.
+    <img
+      alt=""
+      className="absolute inset-0 size-full object-cover object-top"
+      src={url.replace("_blurred/", "/")}
+    />
+  );
+}
+
+function Cover() {
+  const { busy, cover, work } = useOwner();
+  return (
+    <Group name="Cover">
+      <PicturePicker
+        label="cover"
+        onPick={cover}
+        picture={work.media.find((one) => one.isCover)?.thumbUrl}
+        saving={busy === "cover"}
+      />
+    </Group>
+  );
+}
+
+function DisplayCover() {
+  const { busy, displayCover, work } = useOwner();
+  const { view } = usePage();
+  const now = work.displayCover;
+  const months = view.supportedMonths;
+  if (!months && !now) return null;
+  return (
+    <Group
+      name={
+        <span className="flex items-center gap-1.5">
+          {months ? <SupportButterfly className="w-5" months={months} /> : null}
+          Display cover
+        </span>
+      }
+    >
+      <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-4">
+        {months ? (
+          <div>
+            <PicturePicker
+              label="display cover"
+              onPick={displayCover}
+              picture={now?.thumbUrl}
+              saving={busy === "display"}
+            />
+          </div>
+        ) : now ? (
+          <div className="relative aspect-3/4 overflow-hidden rounded-(--radius-control) opacity-50">
+            <CoverThumb url={now.thumbUrl} />
+          </div>
+        ) : null}
+        <div className="grid content-start justify-items-start gap-3">
+          <p className="text-ui text-mute">
+            {months
+              ? "Shown instead of the cover on Illarin. Files, deliveries and links keep the cover. A GIF can move, up to 10 MB."
+              : "Visitors see the cover while you aren’t supporting Illarin. This one is kept until you do."}
+          </p>
+          {now ? (
+            <Button
+              disabled={Boolean(busy)}
+              onClick={() => displayCover(null)}
+              variant="ghost"
+            >
+              <Trash2 aria-hidden="true" /> Remove
+            </Button>
+          ) : null}
+        </div>
+      </div>
     </Group>
   );
 }

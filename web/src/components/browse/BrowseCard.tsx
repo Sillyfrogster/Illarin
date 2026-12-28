@@ -3,18 +3,13 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Download, EyeOff } from "lucide-react";
 import Link from "next/link";
-import {
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-  ViewTransition,
-} from "react";
+import { type ReactNode, useState, ViewTransition } from "react";
 import { CreatorHover } from "@/components/profile/CreatorCard";
 import { SupporterName } from "@/components/support/SupporterName";
 import type { BrowseWork, NsfwPreference, WorkDetail } from "@/lib/api/query";
 import { appOnly } from "@/lib/apps";
 import { cn } from "@/lib/cn";
+import { useMoving } from "@/lib/moving";
 import { workDisplayName } from "@/lib/work-name";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
@@ -32,8 +27,8 @@ import {
 import { BareCover } from "./BareCover";
 import { usePeek, usePrefetchPeek } from "./peek";
 import { useOpening } from "./use-opening";
+import { useResting } from "./use-resting";
 
-const REST = 220;
 const DAY = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
   month: "short",
@@ -71,11 +66,10 @@ export function BrowseCard({
   words?: ReactNode;
   work: BrowseWork;
 }) {
-  const [resting, setResting] = useState(false);
   const [failed, setFailed] = useState(false);
   const { box, open, opening, travels } = useOpening(work.id);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const prefetch = usePrefetchPeek();
+  const { resting, watch } = useResting(() => prefetch(work.id));
   const blurred = work.isNsfw === true && preference !== "shown";
   const name = workDisplayName(work.name);
   const about = fill(work.blurb, shortName(work.name)).trim();
@@ -84,26 +78,13 @@ export function BrowseCard({
     .filter(Boolean)
     .join(", ");
   const bare = !work.cover && about.length > 8;
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  function rest() {
-    prefetch(work.id);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setResting(true), REST);
-  }
-  function leave() {
-    clearTimeout(timer.current);
-    setResting(false);
-  }
+  const moving = useMoving(work.cover?.movingUrl, resting);
 
   return (
     <li
       className="group/card relative flex min-w-0 flex-col has-[[data-returning]]:z-60"
       data-opening={opening}
-      onBlur={leave}
-      onFocus={rest}
-      onPointerEnter={(event) => event.pointerType === "mouse" && rest()}
-      onPointerLeave={leave}
+      {...watch}
     >
       <div className="relative data-returning:z-3" ref={box}>
         <ViewTransition {...travels}>
@@ -116,7 +97,7 @@ export function BrowseCard({
                 height={work.cover.height}
                 loading={eager ? "eager" : "lazy"}
                 onError={() => setFailed(true)}
-                src={work.cover.url}
+                src={moving ?? work.cover.url}
                 width={work.cover.width}
               />
             ) : (

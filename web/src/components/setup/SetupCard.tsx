@@ -4,6 +4,7 @@ import { EyeOff, Lock } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CreatorHover } from "@/components/profile/CreatorCard";
+import { SupporterName } from "@/components/support/SupporterName";
 import { type SetupCardView, setupHref, setupName } from "@/lib/setups";
 import { plainWords } from "./plain";
 import { SetupWings } from "./SetupWings";
@@ -44,7 +45,9 @@ export function SetupCard({
               href={`/@${setup.maker}`}
               prefetch={false}
             >
-              {setup.maker}
+              <SupporterName still style={setup.makerStyle}>
+                {setup.maker}
+              </SupporterName>
             </Link>
           </CreatorHover>
         ) : null}

@@ -98,7 +98,7 @@ export function Group({
   name,
 }: {
   children: ReactNode;
-  name: string;
+  name: ReactNode;
 }) {
   return (
     <section className="grid grid-cols-1 gap-3">

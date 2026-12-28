@@ -195,7 +195,15 @@ export function ProfileFrame({
     const own = (["avatar", "banner"] as const).flatMap((kind) => {
       const one = profile[kind];
       return one && !profile.restricted
-        ? [{ ...one, id: kind, thumb: one.url, expression: false }]
+        ? [
+            {
+              ...one,
+              id: kind,
+              moving: one.movingUrl,
+              thumb: one.url,
+              expression: false,
+            },
+          ]
         : [];
     });
     const covers = showcase.flatMap(({ cover, id, isNsfw }) =>

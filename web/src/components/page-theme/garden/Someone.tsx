@@ -8,11 +8,13 @@ import {
   useRef,
   ViewTransition,
 } from "react";
+import { PausePictures } from "@/components/media/PausePictures";
 import { PhoneCopy } from "@/components/media/PhoneCopy";
 import { Button } from "@/components/ui/button";
 import { ImageZoom } from "@/components/ui/image-zoom";
 import { usePage } from "@/components/work-page/page-context";
 import { leaveCover, onGoingBack } from "@/lib/cover-return";
+import { useMoving } from "@/lib/moving";
 import { workCoverTransition } from "@/lib/view-transitions";
 import type { Picture } from "@/lib/work-view";
 
@@ -40,6 +42,8 @@ export function Someone({ cover }: { cover?: Picture }) {
     () => onGoingBack(() => leaveCover(view.id, picture.current)),
     [view.id],
   );
+  const moves = clear && !view.asksAge && cover?.moving;
+  const moving = useMoving(moves ? source(moves) : undefined);
   if (!cover) return null;
   return (
     <Standing cover={cover}>
@@ -47,16 +51,18 @@ export function Someone({ cover }: { cover?: Picture }) {
         <div className="garden-picture" data-card-art="" ref={picture}>
           <ImageZoom
             alt={view.name}
-            detailSrc={source(cover.url)}
+            detailSrc={moving ?? source(cover.url)}
             disabled={view.asksAge}
             revealOnHover
           >
-            <PhoneCopy url={cover.medium && source(cover.medium)}>
+            <PhoneCopy
+              url={moving ? undefined : cover.medium && source(cover.medium)}
+            >
               {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
               <img
                 alt={view.name}
                 fetchPriority="high"
-                src={source(cover.url)}
+                src={moving ?? source(cover.url)}
               />
             </PhoneCopy>
           </ImageZoom>
@@ -68,6 +74,9 @@ export function Someone({ cover }: { cover?: Picture }) {
               <Eye aria-hidden="true" /> Show picture
             </Button>
           )}
+          {moves && !editing ? (
+            <PausePictures className="absolute bottom-3 left-3 z-2" />
+          ) : null}
         </div>
       </ViewTransition>
       {editing ? (

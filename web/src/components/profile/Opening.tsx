@@ -4,6 +4,7 @@ import { ChartNoAxesColumn, ShieldOff } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { Wings } from "@/components/brand/Wings";
 import { CreatorPortrait } from "@/components/media/CreatorPortrait";
+import { PausePictures } from "@/components/media/PausePictures";
 import { SupportButterfly } from "@/components/support/SupportButterfly";
 import { SupporterName } from "@/components/support/SupporterName";
 import { RichText } from "@/components/ui/RichText";
@@ -12,6 +13,7 @@ import { Fold } from "@/components/work-page/Section";
 import { EditName, type TopParts } from "@/components/work-page/Top";
 import { useAuth } from "@/lib/auth";
 import { cn, focusRing } from "@/lib/cn";
+import { useMoving } from "@/lib/moving";
 import { Desk } from "./Desk";
 import { Links } from "./Links";
 import { Numbers } from "./Numbers";
@@ -89,6 +91,8 @@ function Show() {
 function Banner() {
   const { editing, pick, picked, picture, source, theme } = usePage();
   const banner = picture("banner");
+  const moving = useMoving(banner?.moving);
+  const moves = banner?.moving || picture("avatar")?.moving;
   return (
     <div
       className="who-banner glides"
@@ -101,7 +105,7 @@ function Banner() {
         <img
           alt=""
           className="creator-banner size-full object-cover"
-          src={source(banner.url)}
+          src={moving ?? source(banner.url)}
           style={{ objectPosition: `50% ${theme.at?.y ?? 50}%` }}
         />
       ) : (
@@ -115,6 +119,8 @@ function Banner() {
           onClick={() => pick("top")}
           type="button"
         />
+      ) : moves ? (
+        <PausePictures className="absolute top-3 right-3" />
       ) : null}
     </div>
   );

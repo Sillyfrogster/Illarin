@@ -281,6 +281,7 @@ export type Picture = {
   url: string;
   // a smaller copy for phones
   medium?: string;
+  moving?: string;
   thumb: string;
   width: number;
   height: number;
@@ -354,10 +355,8 @@ export function galleryOf(
   top: string | undefined,
   without: string[],
 ) {
-  const first = top ?? pictures[0]?.id;
-  return pictures.filter(
-    (one) => one.id !== first && !without.includes(one.id),
-  );
+  const first = pictures.find((one) => one.id === top) ?? pictures[0];
+  return pictures.filter((one) => one !== first && !without.includes(one.id));
 }
 
 export function shownPicture(work: WorkDetail, id?: string) {
@@ -372,8 +371,15 @@ function picturesOf(work: WorkDetail): WorkDetail["media"] {
   );
 }
 
-export function stageView(work: WorkDetail, tones: Tone[]): StageView {
-  const pictures = picturesOf(work).map((one) => ({
+export const wornCover = (work: WorkDetail) =>
+  work.displayCover?.paused ? undefined : work.displayCover;
+
+// the display cover takes the id of the cover it stands in for
+function shownPictures(work: WorkDetail): Picture[] {
+  const pictures = picturesOf(work);
+  const worn = wornCover(work);
+  const own = pictures.find((one) => one.isCover);
+  const drawn = pictures.map((one) => ({
     id: one.id,
     url: one.detailUrl,
     medium: one.mediumUrl,
@@ -382,6 +388,22 @@ export function stageView(work: WorkDetail, tones: Tone[]): StageView {
     height: one.height,
     expression: one.role === "expression",
   }));
+  if (!worn) return drawn;
+  const display = {
+    id: own?.id ?? "display",
+    url: worn.detailUrl,
+    medium: worn.mediumUrl,
+    moving: worn.movingUrl,
+    thumb: worn.thumbUrl,
+    width: worn.width,
+    height: worn.height,
+    expression: false,
+  };
+  return [display, ...drawn.filter((one) => one.id !== own?.id)];
+}
+
+export function stageView(work: WorkDetail, tones: Tone[]): StageView {
+  const pictures = shownPictures(work);
   const parts: StageView["parts"] = [];
   const add = (total: number, href: string, one: string, many?: string) => {
     if (total) parts.push({ label: count(total, one, many), href });

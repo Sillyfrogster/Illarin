@@ -18,6 +18,7 @@ import {
   discardDraftedChanges,
   fetchWork,
   publishWorkVersion,
+  removeDisplayCover,
   saveWorkDetails,
   saveWorkPart,
   type WorkDetail,
@@ -58,7 +59,7 @@ type Waiting = "draft" | "page" | "work";
 export type Opened = Tool & { item?: string };
 
 export type Owner = {
-  busy?: "add" | "cover" | "publish" | "discard";
+  busy?: "add" | "cover" | "display" | "publish" | "discard";
   addMissing: (missing: Missing) => void;
   addPicture: (file: File, role: PictureRole) => Promise<string>;
   // pictures in the writing are still on their way, and leaving now would lose them
@@ -66,6 +67,7 @@ export type Owner = {
   setArriving: (arriving: boolean) => void;
   closeEditor: () => void;
   cover: (file: File) => void;
+  displayCover: (file: File | null) => void;
   discard: () => void;
   epoch: number;
   file: FileStep;
@@ -411,6 +413,13 @@ export function OwnerProvider({
     cover: (picture) =>
       void act("cover", async () => {
         await addWorkImage(candidate, work.id, picture, "avatar");
+        router.refresh();
+      }),
+    displayCover: (picture) =>
+      void act("display", async () => {
+        if (picture)
+          await addWorkImage(candidate, work.id, picture, "display_cover");
+        else await removeDisplayCover(candidate, work.id);
         router.refresh();
       }),
     discard: () =>

@@ -3,13 +3,16 @@
 import { Download, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState, ViewTransition } from "react";
+import { SupporterName } from "@/components/support/SupporterName";
 import type { BrowseWork, NsfwPreference } from "@/lib/api/query";
 import { appOnly } from "@/lib/apps";
+import { useMoving } from "@/lib/moving";
 import { workDisplayName } from "@/lib/work-name";
 import { workHref } from "@/lib/work-url";
 import { fill, shortName } from "@/lib/work-view";
 import { BareCover } from "./BareCover";
 import { useOpening } from "./use-opening";
+import { useResting } from "./use-resting";
 
 const COMPACT = new Intl.NumberFormat("en-US", {
   notation: "compact",
@@ -29,10 +32,13 @@ export function Listing({
   const about = fill(work.blurb, shortName(work.name)).trim();
   const app = appOnly(work);
   const { box, open, opening, travels } = useOpening(work.id);
+  const { resting, watch } = useResting();
+  const moving = useMoving(work.cover?.movingUrl, resting);
   return (
     <li
       className="group/card relative flex min-w-0 gap-4 has-[[data-returning]]:z-60 sm:gap-5"
       data-opening={opening}
+      {...watch}
     >
       <ViewTransition {...travels}>
         <div
@@ -47,7 +53,7 @@ export function Listing({
               height={work.cover.height}
               loading={eager ? "eager" : "lazy"}
               onError={() => setFailed(true)}
-              src={work.cover.url}
+              src={moving ?? work.cover.url}
               width={work.cover.width}
             />
           ) : (
@@ -139,7 +145,9 @@ function Foot({ app, work }: { app?: string; work: BrowseWork }) {
         href={`/@${work.creator}`}
         prefetch={false}
       >
-        {work.creator}
+        <SupporterName still style={work.creatorStyle}>
+          {work.creator}
+        </SupporterName>
       </Link>
       {app ? <span className="shrink-0">{app} only</span> : null}
       {work.downloadCount ? (

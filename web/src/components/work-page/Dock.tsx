@@ -2,6 +2,7 @@
 
 import { type RefObject, useEffect, useRef } from "react";
 import { PhoneCopy } from "@/components/media/PhoneCopy";
+import { useMoving } from "@/lib/moving";
 import { crop } from "./Art";
 import { usePage } from "./page-context";
 
@@ -10,8 +11,11 @@ const REST = 40;
 const CORNER = 6;
 
 export function Dock({ info }: { info: RefObject<HTMLDivElement | null> }) {
-  const { editing, picture, source, theme, view } = usePage();
+  const { clear, editing, picture, source, theme, view } = usePage();
   const shown = picture(theme.top) ?? view.pictures[0];
+  const moving = useMoving(
+    clear && !view.asksAge && shown?.moving ? source(shown.moving) : undefined,
+  );
   const ghost = useRef<HTMLDivElement>(null);
   const { flip, layout, shape, size, style, zoom } = theme;
 
@@ -81,12 +85,14 @@ export function Dock({ info }: { info: RefObject<HTMLDivElement | null> }) {
         ref={ghost}
       >
         <div className="top-art-picture" data-card-art="">
-          <PhoneCopy url={shown.medium && source(shown.medium)}>
+          <PhoneCopy
+            url={moving ? undefined : shown.medium && source(shown.medium)}
+          >
             {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
             <img
               alt=""
               className="size-full object-cover"
-              src={source(shown.url)}
+              src={moving ?? source(shown.url)}
               style={crop(theme, view)}
             />
           </PhoneCopy>

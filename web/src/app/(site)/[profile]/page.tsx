@@ -34,7 +34,8 @@ export async function generateMetadata({
 
 function profileMetadata(profile: Profile): Metadata {
   const { avatar, biography, displayName, featured, handle, works } = profile;
-  const shown = [avatar?.url, biography, displayName, works, featured];
+  const covers = featured.map((one) => [one.id, one.name, one.cover?.ownUrl]);
+  const shown = [avatar?.url, biography, displayName, works, covers];
   return {
     ...sharedMetadata({
       description:

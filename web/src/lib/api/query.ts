@@ -413,6 +413,16 @@ export async function addWorkImage(
   return added.id;
 }
 
+export async function removeDisplayCover(candidate: Candidate, workId: string) {
+  const { error } = await api<void>(
+    "DELETE",
+    `/v1/works/${workId}/display-cover`,
+    { candidate },
+  );
+  if (error)
+    throw writeRefusal(error, "The display cover wasn’t removed. Try again.");
+}
+
 export async function saveWorkDetails(
   candidate: Candidate,
   id: string,

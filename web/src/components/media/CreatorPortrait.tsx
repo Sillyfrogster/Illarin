@@ -1,6 +1,7 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { Profile } from "@/lib/api/query";
 import { cn } from "@/lib/cn";
+import { useMoving } from "@/lib/moving";
 import { portraitGround } from "@/lib/portrait-tone";
 
 type Size = "sm" | "md" | "lg";
@@ -30,6 +31,7 @@ export function CreatorPortrait({
   priority?: boolean;
   size?: Size;
 }) {
+  const moving = useMoving(picture?.movingUrl);
   return (
     <Avatar className={cn(FRAME[size], className)}>
       {picture ? (
@@ -37,7 +39,7 @@ export function CreatorPortrait({
           alt=""
           fetchPriority={priority ? "high" : undefined}
           height={picture.height}
-          src={picture.url}
+          src={moving ?? picture.url}
           width={picture.width}
         />
       ) : null}

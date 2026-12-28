@@ -9,11 +9,13 @@ import {
   useRef,
   ViewTransition,
 } from "react";
+import { PausePictures } from "@/components/media/PausePictures";
 import { PhoneCopy } from "@/components/media/PhoneCopy";
 import { Button } from "@/components/ui/button";
 import { ImageZoom } from "@/components/ui/image-zoom";
 import { cn } from "@/lib/cn";
 import { leaveCover, onGoingBack } from "@/lib/cover-return";
+import { useMoving } from "@/lib/moving";
 import type { PageTheme } from "@/lib/page-theme";
 import { workCoverTransition } from "@/lib/view-transitions";
 import type { FrameView, Picture } from "@/lib/work-view";
@@ -49,6 +51,8 @@ export function Art({ shown }: { shown: Picture }) {
   const { art, clear, editing, picture, show, source, theme, view } = usePage();
   const now = picture(art) ?? shown;
   const over = now === shown ? undefined : now;
+  const moves = clear && !view.asksAge && shown.moving;
+  const moving = useMoving(moves ? source(moves) : undefined);
   const box = useRef<HTMLDivElement>(null);
   useEffect(
     () => onGoingBack(() => leaveCover(view.id, box.current)),
@@ -67,17 +71,19 @@ export function Art({ shown }: { shown: Picture }) {
           <ImageZoom
             alt={view.name}
             className="size-full"
-            detailSrc={source(now.url)}
+            detailSrc={(over ? undefined : moving) ?? source(now.url)}
             disabled={view.asksAge}
             revealOnHover
           >
-            <PhoneCopy url={shown.medium && source(shown.medium)}>
+            <PhoneCopy
+              url={moving ? undefined : shown.medium && source(shown.medium)}
+            >
               {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
               <img
                 alt={view.name}
                 className="size-full object-cover"
                 fetchPriority="high"
-                src={source(shown.url)}
+                src={moving ?? source(shown.url)}
                 style={crop(theme, view)}
               />
             </PhoneCopy>
@@ -103,7 +109,18 @@ export function Art({ shown }: { shown: Picture }) {
               <Eye aria-hidden="true" /> Show picture
             </Button>
           )}
-          {editing ? <Hold shown={shown} /> : null}
+          {editing ? (
+            <Hold shown={shown} />
+          ) : moves ? (
+            <PausePictures
+              className={cn(
+                "absolute bottom-3 left-3 z-2",
+                framed(theme) &&
+                  theme.shape === "circle" &&
+                  "left-1/2 -translate-x-1/2",
+              )}
+            />
+          ) : null}
         </div>
       </ViewTransition>
     </div>

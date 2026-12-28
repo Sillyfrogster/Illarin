@@ -11,6 +11,7 @@ import { PreviewCard } from "@/components/ui/preview-card";
 import { fetchProfile, fetchWorks, type Profile } from "@/lib/api/query";
 import type { Standing } from "@/lib/api/shapes";
 import { cn } from "@/lib/cn";
+import { useMoving } from "@/lib/moving";
 import { workDisplayName } from "@/lib/work-name";
 import { workHref } from "@/lib/work-url";
 import { FollowButton } from "./FollowButton";
@@ -66,6 +67,7 @@ export function CreatorCard({
     staleTime: FRESH,
   });
   const profile = data ? { ...data, ...changed } : null;
+  const banner = useMoving(profile?.banner?.movingUrl);
   const supports = wears ?? profile?.support;
   const covers = [
     ...new Map(
@@ -94,7 +96,7 @@ export function CreatorCard({
           <img
             alt=""
             className="creator-banner size-full object-cover"
-            src={profile.banner.url}
+            src={banner ?? profile.banner.url}
           />
         ) : (
           <Wings
