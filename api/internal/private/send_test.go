@@ -1,7 +1,10 @@
 package private_test
 
 import (
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -108,6 +111,22 @@ func TestSillyTavernGetsPrivatePrompts(t *testing.T) {
 	page := apitest.FetchWork(t, router, nil, workID)
 	if len(page.Downloads) != 0 || len(page.AppFormats) != 1 || page.AppFormats[0].ID != "sillytavern" {
 		t.Fatalf("the page offers downloads %v and apps %v, want only SillyTavern by sending", page.Downloads, page.AppFormats)
+	}
+	for app, want := range map[string]int{"sillytavern": 1, "lumiverse": 0} {
+		listed := apitest.Send(t, router, httptest.NewRequest(http.MethodGet, "/v1/works?app="+app, nil))
+		var found struct {
+			Total int
+			Items []struct{ Apps []string }
+		}
+		if err := json.Unmarshal(listed.Body.Bytes(), &found); err != nil {
+			t.Fatal(err)
+		}
+		if found.Total != want || len(found.Items) != want {
+			t.Errorf("Browse lists %d and counts %d for %s, want %d", len(found.Items), found.Total, app, want)
+		}
+		if want == 1 && !slices.Equal(found.Items[0].Apps, []string{"sillytavern"}) {
+			t.Errorf("Browse says it opens in %v, want only SillyTavern", found.Items[0].Apps)
+		}
 	}
 
 	app := apitest.ConnectApp(t, router, session, "SillyTavern", "desk", []string{apitest.ReceivePermission})

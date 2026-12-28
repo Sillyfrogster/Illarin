@@ -43,25 +43,33 @@ func Apps() []App {
 	}
 }
 
-// AppLabel names the app with the given id, or gives the id back for an app Illarin no longer knows
-func AppLabel(id string) string {
+func AppByID(id string) App {
 	for _, app := range Apps() {
 		if app.ID == id {
-			return app.Label
+			return app
 		}
+	}
+	return App{}
+}
+
+// AppLabel names the app with the given id, or gives the id back for an app Illarin no longer knows
+func AppLabel(id string) string {
+	if app := AppByID(id); app.ID != "" {
+		return app.Label
 	}
 	return id
 }
 
-func KnownApp(id string) bool {
-	return slices.ContainsFunc(Apps(), func(app App) bool { return app.ID == id })
-}
+func KnownApp(id string) bool { return id != "" && AppByID(id).ID == id }
 
-// AppsReading lists the ids of the apps that read at least one of these formats
-func AppsReading(formats []string) []string {
+// private prompts are sent and never opened from a file
+func AppsOpening(formats []string, private bool) []string {
 	ids := []string{}
 	for _, app := range Apps() {
-		if slices.ContainsFunc(formats, func(id string) bool { return slices.Contains(app.Reads, id) }) {
+		if slices.ContainsFunc(formats, func(id string) bool {
+			_, fileOnly := app.FileOnly[id]
+			return slices.Contains(app.Reads, id) && !(private && fileOnly)
+		}) {
 			ids = append(ids, app.ID)
 		}
 	}

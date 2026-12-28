@@ -31,6 +31,7 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        a.visibility, a.taken_down_at, a.taken_down_reason,
        array(select offered.format ->> 'format'
                from jsonb_array_elements(a.formats) as offered(format))::text[] as formats,
+       exists (select from work_private_prompts prompt where prompt.version_id = a.version_id) as has_private_prompts,
        (select coalesce(sum(counted.count), 0) from work_day_counts counted
          where counted.work_id = a.id and counted.kind in ('download', 'send'))::int as download_count
   from shown_works a
@@ -69,6 +70,8 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
         select 1
           from jsonb_array_elements(a.formats) as offered(format)
          where offered.format ->> 'format' = any(sqlc.arg('formats')::text[])
+           and (offered.format ->> 'format' <> all(sqlc.arg('file_only')::text[])
+                or not exists (select from work_private_prompts prompt where prompt.version_id = a.version_id))
    ))
    and not exists (
         select 1 from unnest(sqlc.arg('search_words')::text[]) wanted(word)
@@ -100,6 +103,7 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        a.visibility, a.taken_down_at, a.taken_down_reason,
        array(select offered.format ->> 'format'
                from jsonb_array_elements(a.formats) as offered(format))::text[] as formats,
+       exists (select from work_private_prompts prompt where prompt.version_id = a.version_id) as has_private_prompts,
        (select coalesce(sum(counted.count), 0) from work_day_counts counted
          where counted.work_id = a.id and counted.kind in ('download', 'send'))::int as download_count
   from profile_featured_works featured
@@ -122,6 +126,7 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        a.visibility, a.taken_down_at, a.taken_down_reason,
        array(select offered.format ->> 'format'
                from jsonb_array_elements(a.formats) as offered(format))::text[] as formats,
+       exists (select from work_private_prompts prompt where prompt.version_id = a.version_id) as has_private_prompts,
        (select coalesce(sum(counted.count), 0) from work_day_counts counted
          where counted.work_id = a.id and counted.kind in ('download', 'send'))::int as download_count
   from profile_recommendations recommendation
@@ -171,7 +176,9 @@ with matched as (
             or sqlc.arg('nsfw_preference')::text <> 'hidden' or a.is_nsfw is false) as shown,
            coalesce(a.is_nsfw, false) as adult,
            array(select offered.format ->> 'format'
-                   from jsonb_array_elements(a.formats) as offered(format))::text[] as formats
+                   from jsonb_array_elements(a.formats) as offered(format)
+                  where offered.format ->> 'format' <> all(sqlc.arg('file_only')::text[])
+                     or not exists (select from work_private_prompts prompt where prompt.version_id = a.version_id))::text[] as formats
       from shown_works a
       left join users owner on owner.id = a.owner_id
       left join public_profiles profile on profile.user_id = a.owner_id

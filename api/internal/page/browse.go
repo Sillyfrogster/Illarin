@@ -3,6 +3,7 @@ package page
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -166,13 +167,14 @@ func (s *Service) Browse(
 		f.Sort = "match"
 	}
 	creatorID, ownProfile := profileListingValues(f.Profile)
+	chosen := format.AppByID(f.App)
 	params := db.BrowseWorksParams{
 		Type: f.Type, NsfwPreference: string(preference),
 		CreatorID:  uuidToNullable(creatorID),
 		OwnProfile: ownProfile, Ids: uuidsToPgtype(f.IDs),
 		SearchText: strings.Join(search.Words, " "), SearchWords: search.Words,
 		Author: search.Author, Tags: search.Tags,
-		App: f.App, Formats: formatsForApp(f.App),
+		App: f.App, Formats: chosen.Reads, FileOnly: slices.AppendSeq([]string{}, maps.Keys(chosen.FileOnly)),
 		Sort: f.Sort, PageSize: int32(f.Limit + 1),
 	}
 	if f.Before != nil {
@@ -208,7 +210,7 @@ func (s *Service) Browse(
 		Type: params.Type, NsfwPreference: params.NsfwPreference,
 		CreatorID: params.CreatorID, OwnProfile: params.OwnProfile,
 		SearchWords: params.SearchWords, Author: params.Author, Tags: params.Tags,
-		App: params.App, Formats: params.Formats, TagLimit: countedTags,
+		App: params.App, Formats: params.Formats, FileOnly: params.FileOnly, TagLimit: countedTags,
 		SaidElsewhere: saidElsewhere(),
 	})
 	if err != nil {
@@ -333,7 +335,7 @@ func (s *Service) browseItem(row db.BrowseWorksRow, ownProfile bool, preference 
 		NameStyle: support.NameStyle(row.CreatorStyle),
 		Type:      row.Type, IsNSFW: boolFromPgtype(row.IsNsfw),
 		Tags:      detailTags(row.Tags),
-		Apps:      format.AppsReading(row.Formats),
+		Apps:      format.AppsOpening(row.Formats, row.HasPrivatePrompts),
 		Downloads: int(row.DownloadCount),
 	}
 	if ownProfile {
@@ -376,15 +378,6 @@ func profileListingValues(scope *ProfileListingScope) (*uuid.UUID, bool) {
 	}
 	ownedByViewer := scope.ViewerID != nil && *scope.ViewerID == scope.CreatorID
 	return &scope.CreatorID, ownedByViewer
-}
-
-func formatsForApp(chosen string) []string {
-	for _, app := range format.Apps() {
-		if app.ID == chosen {
-			return app.Reads
-		}
-	}
-	return nil
 }
 
 type browseQuery struct {

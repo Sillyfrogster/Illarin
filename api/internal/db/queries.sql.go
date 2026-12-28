@@ -196,29 +196,31 @@ with matched as (
             or $3::text <> 'hidden' or a.is_nsfw is false) as shown,
            coalesce(a.is_nsfw, false) as adult,
            array(select offered.format ->> 'format'
-                   from jsonb_array_elements(a.formats) as offered(format))::text[] as formats
+                   from jsonb_array_elements(a.formats) as offered(format)
+                  where offered.format ->> 'format' <> all($4::text[])
+                     or not exists (select from work_private_prompts prompt where prompt.version_id = a.version_id))::text[] as formats
       from shown_works a
       left join users owner on owner.id = a.owner_id
       left join public_profiles profile on profile.user_id = a.owner_id
-     where ($4::uuid is null or a.owner_id = $4::uuid)
+     where ($5::uuid is null or a.owner_id = $5::uuid)
        and (exists (select from listed_works listed where listed.id = a.id)
             or ($2::boolean and a.deleted_at is null
-                and a.owner_id = $4::uuid))
+                and a.owner_id = $5::uuid))
        and not exists (
-            select 1 from unnest($5::text[]) wanted(word)
+            select 1 from unnest($6::text[]) wanted(word)
              where position(wanted.word in lower(concat_ws(' ', a.name, a.blurb, array_to_string(a.tags, ' '),
                                                            owner.username, profile.display_name))) = 0
        )
-       and ($6::text = '' or lower(coalesce(owner.username, '')) = $6::text)
-       and (cardinality($7::text[]) = 0 or not exists (
-            select 1 from unnest($7::text[]) wanted(tag)
+       and ($7::text = '' or lower(coalesce(owner.username, '')) = $7::text)
+       and (cardinality($8::text[]) = 0 or not exists (
+            select 1 from unnest($8::text[]) wanted(tag)
              where not exists (
                  select 1 from unnest(a.tags) stored(tag)
                   where lower(btrim(stored.tag)) = wanted.tag
              )
        ))
 ), opened as (
-    select matched.id, matched.owner_id, matched.type, matched.tags, matched.of_type, matched.shown, matched.adult, matched.formats, ($8::text = '' or matched.formats && $9::text[]) as opens
+    select matched.id, matched.owner_id, matched.type, matched.tags, matched.of_type, matched.shown, matched.adult, matched.formats, ($9::text = '' or matched.formats && $10::text[]) as opens
       from matched
 )
 select 'type'::text as counted, opened.type::text as value, count(*)::int as works
@@ -234,17 +236,18 @@ union all
    from opened
   cross join lateral unnest(opened.tags) stored(tag)
   where opened.opens and opened.of_type and opened.shown and btrim(stored.tag) <> ''
-    and lower(btrim(stored.tag)) <> all($10::text[])
+    and lower(btrim(stored.tag)) <> all($11::text[])
   group by 2
  having count(distinct opened.owner_id) > 1
   order by count(distinct opened.owner_id) desc, 3 desc, 2
-  limit $11)
+  limit $12)
 `
 
 type BrowseCountsParams struct {
 	Type           string
 	OwnProfile     bool
 	NsfwPreference string
+	FileOnly       []string
 	CreatorID      pgtype.UUID
 	SearchWords    []string
 	Author         string
@@ -266,6 +269,7 @@ func (q *Queries) BrowseCounts(ctx context.Context, arg BrowseCountsParams) ([]B
 		arg.Type,
 		arg.OwnProfile,
 		arg.NsfwPreference,
+		arg.FileOnly,
 		arg.CreatorID,
 		arg.SearchWords,
 		arg.Author,
@@ -295,7 +299,7 @@ func (q *Queries) BrowseCounts(ctx context.Context, arg BrowseCountsParams) ([]B
 
 const browseWorks = `-- name: BrowseWorks :many
 with ranking as (
-    select coalesce((select day from work_rankings where day = $17::date limit 1),
+    select coalesce((select day from work_rankings where day = $18::date limit 1),
                     (select max(day) from work_rankings)) as day
 )
 select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
@@ -305,6 +309,7 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        a.visibility, a.taken_down_at, a.taken_down_reason,
        array(select offered.format ->> 'format'
                from jsonb_array_elements(a.formats) as offered(format))::text[] as formats,
+       exists (select from work_private_prompts prompt where prompt.version_id = a.version_id) as has_private_prompts,
        (select coalesce(sum(counted.count), 0) from work_day_counts counted
          where counted.work_id = a.id and counted.kind in ('download', 'send'))::int as download_count
   from shown_works a
@@ -343,16 +348,18 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
         select 1
           from jsonb_array_elements(a.formats) as offered(format)
          where offered.format ->> 'format' = any($8::text[])
+           and (offered.format ->> 'format' <> all($9::text[])
+                or not exists (select from work_private_prompts prompt where prompt.version_id = a.version_id))
    ))
    and not exists (
-        select 1 from unnest($9::text[]) wanted(word)
+        select 1 from unnest($10::text[]) wanted(word)
          where position(wanted.word in lower(concat_ws(' ', a.name, a.blurb, array_to_string(a.tags, ' '),
                                                        owner.username, profile.display_name))) = 0
    )
-   and ($10::text = '' or lower(coalesce(owner.username, '')) = $10::text)
-   and (coalesce(cardinality($11::uuid[]), 0) = 0 or a.id = any($11::uuid[]))
-   and (cardinality($12::text[]) = 0 or not exists (
-        select 1 from unnest($12::text[]) wanted(tag)
+   and ($11::text = '' or lower(coalesce(owner.username, '')) = $11::text)
+   and (coalesce(cardinality($12::uuid[]), 0) = 0 or a.id = any($12::uuid[]))
+   and (cardinality($13::text[]) = 0 or not exists (
+        select 1 from unnest($13::text[]) wanted(tag)
          where not exists (
              select 1 from unnest(a.tags) stored(tag)
               where lower(btrim(stored.tag)) = wanted.tag
@@ -360,11 +367,11 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
    ))
    and ($1::text <> 'today'
         or (a.cover_media_id is not null and length(btrim(a.blurb)) > 20 and not a.is_nsfw))
-   and ($13::timestamptz is null
+   and ($14::timestamptz is null
         or (ranked.activity, ranked.published_at, a.id)
-           < ($14::int, $13::timestamptz, $15::uuid))
+           < ($15::int, $14::timestamptz, $16::uuid))
  order by ranked.activity desc, ranked.published_at desc, a.id desc
- limit $16
+ limit $17
 `
 
 type BrowseWorksParams struct {
@@ -376,6 +383,7 @@ type BrowseWorksParams struct {
 	NsfwPreference string
 	App            string
 	Formats        []string
+	FileOnly       []string
 	SearchWords    []string
 	Author         string
 	Ids            []pgtype.UUID
@@ -388,26 +396,27 @@ type BrowseWorksParams struct {
 }
 
 type BrowseWorksRow struct {
-	ID              pgtype.UUID
-	Name            string
-	Blurb           string
-	Creator         string
-	CreatorStyle    string
-	Type            string
-	IsNsfw          pgtype.Bool
-	Tags            []string
-	PublishedAt     pgtype.Timestamptz
-	Activity        int32
-	RankedOn        pgtype.Date
-	Lifecycle       string
-	CoverID         pgtype.UUID
-	CoverWidth      pgtype.Int4
-	CoverHeight     pgtype.Int4
-	Visibility      string
-	TakenDownAt     pgtype.Timestamptz
-	TakenDownReason pgtype.Text
-	Formats         []string
-	DownloadCount   int32
+	ID                pgtype.UUID
+	Name              string
+	Blurb             string
+	Creator           string
+	CreatorStyle      string
+	Type              string
+	IsNsfw            pgtype.Bool
+	Tags              []string
+	PublishedAt       pgtype.Timestamptz
+	Activity          int32
+	RankedOn          pgtype.Date
+	Lifecycle         string
+	CoverID           pgtype.UUID
+	CoverWidth        pgtype.Int4
+	CoverHeight       pgtype.Int4
+	Visibility        string
+	TakenDownAt       pgtype.Timestamptz
+	TakenDownReason   pgtype.Text
+	Formats           []string
+	HasPrivatePrompts bool
+	DownloadCount     int32
 }
 
 func (q *Queries) BrowseWorks(ctx context.Context, arg BrowseWorksParams) ([]BrowseWorksRow, error) {
@@ -420,6 +429,7 @@ func (q *Queries) BrowseWorks(ctx context.Context, arg BrowseWorksParams) ([]Bro
 		arg.NsfwPreference,
 		arg.App,
 		arg.Formats,
+		arg.FileOnly,
 		arg.SearchWords,
 		arg.Author,
 		arg.Ids,
@@ -457,6 +467,7 @@ func (q *Queries) BrowseWorks(ctx context.Context, arg BrowseWorksParams) ([]Bro
 			&i.TakenDownAt,
 			&i.TakenDownReason,
 			&i.Formats,
+			&i.HasPrivatePrompts,
 			&i.DownloadCount,
 		); err != nil {
 			return nil, err
@@ -1080,6 +1091,7 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        a.visibility, a.taken_down_at, a.taken_down_reason,
        array(select offered.format ->> 'format'
                from jsonb_array_elements(a.formats) as offered(format))::text[] as formats,
+       exists (select from work_private_prompts prompt where prompt.version_id = a.version_id) as has_private_prompts,
        (select coalesce(sum(counted.count), 0) from work_day_counts counted
          where counted.work_id = a.id and counted.kind in ('download', 'send'))::int as download_count
   from profile_featured_works featured
@@ -1101,26 +1113,27 @@ type FeaturedWorksParams struct {
 }
 
 type FeaturedWorksRow struct {
-	ID              pgtype.UUID
-	Name            string
-	Blurb           string
-	Creator         string
-	CreatorStyle    string
-	Type            string
-	IsNsfw          pgtype.Bool
-	Tags            []string
-	PublishedAt     pgtype.Timestamptz
-	Activity        int32
-	RankedOn        pgtype.Date
-	Lifecycle       string
-	CoverID         pgtype.UUID
-	CoverWidth      pgtype.Int4
-	CoverHeight     pgtype.Int4
-	Visibility      string
-	TakenDownAt     pgtype.Timestamptz
-	TakenDownReason pgtype.Text
-	Formats         []string
-	DownloadCount   int32
+	ID                pgtype.UUID
+	Name              string
+	Blurb             string
+	Creator           string
+	CreatorStyle      string
+	Type              string
+	IsNsfw            pgtype.Bool
+	Tags              []string
+	PublishedAt       pgtype.Timestamptz
+	Activity          int32
+	RankedOn          pgtype.Date
+	Lifecycle         string
+	CoverID           pgtype.UUID
+	CoverWidth        pgtype.Int4
+	CoverHeight       pgtype.Int4
+	Visibility        string
+	TakenDownAt       pgtype.Timestamptz
+	TakenDownReason   pgtype.Text
+	Formats           []string
+	HasPrivatePrompts bool
+	DownloadCount     int32
 }
 
 func (q *Queries) FeaturedWorks(ctx context.Context, arg FeaturedWorksParams) ([]FeaturedWorksRow, error) {
@@ -1152,6 +1165,7 @@ func (q *Queries) FeaturedWorks(ctx context.Context, arg FeaturedWorksParams) ([
 			&i.TakenDownAt,
 			&i.TakenDownReason,
 			&i.Formats,
+			&i.HasPrivatePrompts,
 			&i.DownloadCount,
 		); err != nil {
 			return nil, err
@@ -2479,6 +2493,7 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
        a.visibility, a.taken_down_at, a.taken_down_reason,
        array(select offered.format ->> 'format'
                from jsonb_array_elements(a.formats) as offered(format))::text[] as formats,
+       exists (select from work_private_prompts prompt where prompt.version_id = a.version_id) as has_private_prompts,
        (select coalesce(sum(counted.count), 0) from work_day_counts counted
          where counted.work_id = a.id and counted.kind in ('download', 'send'))::int as download_count
   from profile_recommendations recommendation
@@ -2494,26 +2509,27 @@ select a.id, a.name, a.blurb, coalesce(owner.username, 'unknown') as creator,
 `
 
 type RecommendedWorksRow struct {
-	ID              pgtype.UUID
-	Name            string
-	Blurb           string
-	Creator         string
-	CreatorStyle    string
-	Type            string
-	IsNsfw          pgtype.Bool
-	Tags            []string
-	PublishedAt     pgtype.Timestamptz
-	Activity        int32
-	RankedOn        pgtype.Date
-	Lifecycle       string
-	CoverID         pgtype.UUID
-	CoverWidth      pgtype.Int4
-	CoverHeight     pgtype.Int4
-	Visibility      string
-	TakenDownAt     pgtype.Timestamptz
-	TakenDownReason pgtype.Text
-	Formats         []string
-	DownloadCount   int32
+	ID                pgtype.UUID
+	Name              string
+	Blurb             string
+	Creator           string
+	CreatorStyle      string
+	Type              string
+	IsNsfw            pgtype.Bool
+	Tags              []string
+	PublishedAt       pgtype.Timestamptz
+	Activity          int32
+	RankedOn          pgtype.Date
+	Lifecycle         string
+	CoverID           pgtype.UUID
+	CoverWidth        pgtype.Int4
+	CoverHeight       pgtype.Int4
+	Visibility        string
+	TakenDownAt       pgtype.Timestamptz
+	TakenDownReason   pgtype.Text
+	Formats           []string
+	HasPrivatePrompts bool
+	DownloadCount     int32
 }
 
 func (q *Queries) RecommendedWorks(ctx context.Context, creatorID pgtype.UUID) ([]RecommendedWorksRow, error) {
@@ -2545,6 +2561,7 @@ func (q *Queries) RecommendedWorks(ctx context.Context, creatorID pgtype.UUID) (
 			&i.TakenDownAt,
 			&i.TakenDownReason,
 			&i.Formats,
+			&i.HasPrivatePrompts,
 			&i.DownloadCount,
 		); err != nil {
 			return nil, err
