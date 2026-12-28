@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"image"
+	"image/color"
 	"image/jpeg"
 	"maps"
 	"slices"
@@ -234,10 +235,10 @@ func TestMovingCoverHasStillCopy(t *testing.T) {
 	}
 }
 
-func TestJPEGCoverBecomesPNG(t *testing.T) {
+func TestJPEGCoverBecomesEightBitPNG(t *testing.T) {
 	t.Parallel()
 	var picture bytes.Buffer
-	if err := jpeg.Encode(&picture, image.NewGray(image.Rect(0, 0, 4, 2)), nil); err != nil {
+	if err := jpeg.Encode(&picture, image.NewRGBA(image.Rect(0, 0, 4, 2)), nil); err != nil {
 		t.Fatal(err)
 	}
 	written := write(t, CCv2Module{}, format.ExportWork{
@@ -248,6 +249,9 @@ func TestJPEGCoverBecomesPNG(t *testing.T) {
 	config, kind, err := image.DecodeConfig(bytes.NewReader(written.Body))
 	if err != nil || kind != "png" || config.Width != 4 {
 		t.Fatalf("wrote a %q picture %d wide, error %v; want the cover as a PNG", kind, config.Width, err)
+	}
+	if config.ColorModel == color.RGBA64Model || config.ColorModel == color.NRGBA64Model {
+		t.Error("the cover was written as 16-bit color")
 	}
 	if len(cardChunks(t, written.Body)) == 0 {
 		t.Error("the picture holds no card")

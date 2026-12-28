@@ -42,7 +42,7 @@ func pngCover(cover *format.ExportMedia) []byte {
 // png.Encode writes JPEG and WebP pixels as 16-bit color
 func eightBit(picture image.Image) image.Image {
 	switch picture.(type) {
-	case *image.YCbCr, *image.NYCbCrA:
+	case *image.YCbCr, *image.NYCbCrA, *image.CMYK:
 		plain := image.NewNRGBA(picture.Bounds())
 		draw.Draw(plain, plain.Bounds(), picture, plain.Bounds().Min, draw.Src)
 		return plain
