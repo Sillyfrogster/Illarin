@@ -265,7 +265,13 @@ export function GetOne({ item }: { item: ShownItem }) {
             <RotateCw aria-hidden="true" />
           </Button>
         ) : null}
-        {there ? null : <DownloadOne alone={!ask} work={get} />}
+        {there ? null : (
+          <DownloadOne
+            alone={!ask}
+            picture={item.shown?.cover?.url}
+            work={get}
+          />
+        )}
       </div>
       {now === "older" || now === "failed" || now === "unopened" ? (
         <p
@@ -281,7 +287,16 @@ export function GetOne({ item }: { item: ShownItem }) {
   );
 }
 
-function DownloadOne({ alone, work }: { alone: boolean; work: SetupGet }) {
+function DownloadOne({
+  alone,
+  picture,
+  work,
+}: {
+  alone: boolean;
+  picture?: string;
+  work: SetupGet;
+}) {
+  const carry = useCarry();
   const [format] = orderedFormats(
     work.downloads,
     readerAppFormat(work.appFormats, work.readerApp ?? null)?.format ?? null,
@@ -293,6 +308,12 @@ function DownloadOne({ alone, work }: { alone: boolean; work: SetupGet }) {
         <a
           aria-label={`Download ${work.name}`}
           href={downloadAddress({ format: format.format, workId: work.id })}
+          onClick={(event) =>
+            carry({
+              from: event.currentTarget.getBoundingClientRect(),
+              picture,
+            })
+          }
           title="Download"
         />
       }

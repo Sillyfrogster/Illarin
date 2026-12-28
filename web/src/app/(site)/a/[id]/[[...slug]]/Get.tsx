@@ -603,7 +603,7 @@ function AppRow({
 }
 
 function Ways({ small = false }: { small?: boolean }) {
-  const { connectedApps, downloads, got, link, linkable, main, work } =
+  const { connectedApps, downloads, got, link, linkable, main, takeOff, work } =
     useGet();
   const [open, setOpen] = useState(false);
   const heading = "px-3 pb-1 text-meta font-semibold text-mute";
@@ -697,7 +697,8 @@ function Ways({ small = false }: { small?: boolean }) {
                         workId: work.id,
                         format: format.format,
                       })}
-                      onClick={() => {
+                      onClick={(event) => {
+                        takeOff(event.currentTarget);
                         setOpen(false);
                         got();
                       }}
@@ -819,7 +820,10 @@ export function Get({ aside }: { aside?: ReactNode }) {
           <OlderButton
             button={button as RefObject<HTMLElement | null>}
             older={older}
-            onDownload={get.got}
+            onDownload={() => {
+              get.takeOff(button.current);
+              get.got();
+            }}
             version={versionName(viewing)}
             workId={work.id}
           />
