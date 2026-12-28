@@ -259,7 +259,7 @@ func (h *Handlers) RefreshAppCredentials(c *gin.Context) {
 
 func (h *Handlers) ListConnectedApps(c *gin.Context) {
 	noStore(c)
-	creator, ok := api.SignedIn(c, "managing connected apps")
+	creator, ok := api.SignedIn(c, "managing linked apps")
 	if !ok {
 		return
 	}
@@ -289,7 +289,7 @@ func (h *Handlers) RevokeConnectedApp(c *gin.Context) {
 		return
 	}
 	noStore(c)
-	creator, ok := api.SignedIn(c, "managing connected apps")
+	creator, ok := api.SignedIn(c, "managing linked apps")
 	if !ok || !api.RequireBrowser(c, h.apps.BrowserOrigin()) {
 		return
 	}
@@ -305,7 +305,7 @@ func (h *Handlers) RevokeUnusedConnectedApps(c *gin.Context) {
 		return
 	}
 	noStore(c)
-	creator, ok := api.SignedIn(c, "managing connected apps")
+	creator, ok := api.SignedIn(c, "managing linked apps")
 	if !ok || !api.RequireBrowser(c, h.apps.BrowserOrigin()) {
 		return
 	}
@@ -326,7 +326,7 @@ func (h *Handlers) SetConnectedAppPermissions(c *gin.Context) {
 		return
 	}
 	noStore(c)
-	creator, ok := api.SignedIn(c, "managing connected apps")
+	creator, ok := api.SignedIn(c, "managing linked apps")
 	if !ok || !api.RequireBrowser(c, h.apps.BrowserOrigin()) {
 		return
 	}

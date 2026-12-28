@@ -150,7 +150,7 @@ func (h *Handlers) DiscardSend(c *gin.Context) {
 		return
 	}
 	noStore(c)
-	creator, ok := api.SignedIn(c, "managing sends")
+	creator, ok := api.SignedIn(c, "managing deliveries")
 	if !ok || !api.RequireBrowser(c, h.apps.BrowserOrigin()) {
 		return
 	}
