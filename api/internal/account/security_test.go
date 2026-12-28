@@ -265,6 +265,13 @@ func TestClosedAccountRemovedAfter30Days(t *testing.T) {
 	`, uploaded); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := pool.Exec(t.Context(), `
+		insert into posts (id, author_id, category_id, title, body, status, slug, published_at)
+		select gen_random_uuid(), users.id, category.id, 'A post', '', 'published', 'a-post', now()
+		  from users, (select id from blog_categories limit 1) category
+	`); err != nil {
+		t.Fatal(err)
+	}
 	owner.want(204, "POST", "/v1/account/closing", `{"password":"`+testPassword+`"}`)
 
 	left := func(at time.Duration) (users, works int) {

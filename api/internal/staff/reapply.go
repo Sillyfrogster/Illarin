@@ -48,7 +48,7 @@ func reapply(ctx context.Context, tx pgx.Tx, removed removal.Removal) error {
 	case removed.Kind == removal.Work && removed.State == removal.Erased:
 		return storage.RemoveWorks(ctx, tx, []uuid.UUID{removed.ID})
 	case removed.Kind == removal.Account && removed.State == removal.Erased:
-		return eraseAgain(ctx, tx, removed.ID)
+		return account.Erase(ctx, tx, removed.ID)
 	case removed.Kind == removal.Account && removed.State == removal.Kept:
 		if err := reopen(ctx, tx, removed.ID); !errors.Is(err, account.ErrNotClosing) {
 			return err
@@ -58,14 +58,6 @@ func reapply(ctx context.Context, tx pgx.Tx, removed removal.Removal) error {
 		return closeAgain(ctx, tx, removed)
 	}
 	return fmt.Errorf("a list entry says %q", removed.State)
-}
-
-// posts erased before the account are back in an old backup
-func eraseAgain(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
-	if _, err := tx.Exec(ctx, `delete from posts where author_id = $1`, id); err != nil {
-		return fmt.Errorf("erase the posts of an account: %w", err)
-	}
-	return account.Erase(ctx, tx, id)
 }
 
 // the 30 days still count from the first closing date

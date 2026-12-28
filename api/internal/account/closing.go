@@ -198,6 +198,9 @@ func Erase(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 	if _, err := tx.Exec(ctx, `update works set taken_down_by = null where taken_down_by = $1`, id); err != nil {
 		return fmt.Errorf("let go of what a closed account took down: %w", err)
 	}
+	if _, err := tx.Exec(ctx, `delete from posts where author_id = $1`, id); err != nil {
+		return fmt.Errorf("remove the posts of a closed account: %w", err)
+	}
 	if err := db.New(tx).InsertRetiredHandle(ctx, handle); err != nil {
 		return fmt.Errorf("retire handle: %w", err)
 	}
