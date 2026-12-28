@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import type { CSSProperties, ReactNode, Ref } from "react";
-import { BLURB_LIMIT, NAME_LIMIT } from "@/components/owner/limits";
+import { flushSync } from "react-dom";
+import { BLURB_LIMIT, NAME_LIMIT, TAGS_FIELD } from "@/components/owner/limits";
 import { useMaybeOwner } from "@/components/owner/owner-context";
 import { tagHref } from "@/lib/browse-url";
 import { cn, focusRing } from "@/lib/cn";
@@ -93,7 +94,13 @@ function TopWords({ creator }: { creator: ReactNode }) {
         <EditableBlurb>
           {content.premise ? <Summary premise={content.premise} /> : null}
         </EditableBlurb>
-        <Editable label="tags" onEdit={() => pick("title")}>
+        <Editable
+          label="tags"
+          onEdit={() => {
+            flushSync(() => pick("title"));
+            document.getElementById(TAGS_FIELD)?.focus();
+          }}
+        >
           <Tags />
         </Editable>
         {Lead ? (

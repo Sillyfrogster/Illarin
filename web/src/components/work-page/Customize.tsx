@@ -12,8 +12,8 @@ import {
 } from "lucide-react";
 import {
   type MouseEvent,
-  useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -102,7 +102,7 @@ export function Customize({
     else setTab("sections");
     body.current?.scrollTo(0, 0);
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (picked) follow(picked);
   }, [picked]);
 

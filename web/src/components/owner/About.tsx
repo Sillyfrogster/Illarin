@@ -11,7 +11,7 @@ import { FIELD, Group } from "@/components/work-page/controls";
 import { usePage } from "@/components/work-page/page-context";
 import { cn, focusRing } from "@/lib/cn";
 import { FileExtras } from "./FileExtras";
-import { BLURB_LIMIT, NAME_LIMIT } from "./limits";
+import { BLURB_LIMIT, NAME_LIMIT, TAGS_FIELD } from "./limits";
 import { useOwner } from "./owner-context";
 import { NOTES } from "./save-part";
 
@@ -82,6 +82,8 @@ export function About() {
       </Group>
       <Group name="Tags">
         <TagField
+          aria-label="Tags"
+          id={TAGS_FIELD}
           onAdd={(tag) => {
             const same = tags.some(
               (one) => one.toLowerCase() === tag.toLowerCase(),

@@ -59,7 +59,7 @@ export default async function WorkPage({
   if (!published) notFound();
 
   const canonical = workRedirect({ id, slug }, published);
-  if (canonical) redirect(canonical);
+  if (canonical && !published.isOwner) redirect(canonical);
 
   const work = published.isOwner
     ? await fetchWork(id, (await cookies()).toString(), true)

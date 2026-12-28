@@ -11,6 +11,7 @@ export function TagField({
   tags,
   onAdd,
   onRemove,
+  id,
   placeholder = "Add a tag",
   "aria-describedby": describedBy,
   "aria-label": label,
@@ -19,6 +20,7 @@ export function TagField({
   tags: readonly string[];
   onAdd: (tag: string) => boolean;
   onRemove: (index: number) => void;
+  id?: string;
   placeholder?: string;
   "aria-describedby"?: string;
   "aria-label"?: string;
@@ -27,6 +29,7 @@ export function TagField({
   const field = useFieldControl({
     "aria-describedby": describedBy,
     "aria-invalid": invalid,
+    id,
   });
   const [text, setText] = useState("");
 
@@ -76,6 +79,7 @@ export function TagField({
       ))}
       <input
         aria-label={label}
+        id={id}
         {...field}
         className="h-control-compact min-w-24 flex-1 bg-transparent px-2 outline-none placeholder:text-mute focus-visible:outline-none"
         enterKeyHint="done"
