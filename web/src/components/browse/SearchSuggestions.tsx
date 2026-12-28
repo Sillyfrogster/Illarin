@@ -16,6 +16,7 @@ import { useAuth } from "@/lib/auth";
 import { buildBrowseHref, tagHref } from "@/lib/browse-url";
 import { cn, popupRow, popupSurface } from "@/lib/cn";
 import { readSessionPreference } from "@/lib/nsfw-preference";
+import { goTo } from "@/lib/use-leave-warning";
 import { workDisplayName } from "@/lib/work-name";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
@@ -136,7 +137,7 @@ export function useSearchSuggestions(written: string) {
 
   function choose(row: Row) {
     setDismissed(true);
-    router.push(row.href);
+    goTo(router, row.href);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {

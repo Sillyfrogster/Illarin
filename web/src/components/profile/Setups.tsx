@@ -8,6 +8,7 @@ import { SETUP_CARDS, SetupCard } from "@/components/setup/SetupCard";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { Section } from "@/components/work-page/Section";
+import { goTo } from "@/lib/use-leave-warning";
 import { useProfile } from "./profile-context";
 
 export function Setups() {
@@ -44,7 +45,7 @@ function NewSetup() {
       onClick={async () => {
         setBusy(true);
         const { error, value } = await newSetup();
-        if (value) return router.push(`/s/${value.id}?edit=true`);
+        if (value) return goTo(router, `/s/${value.id}?edit=true`);
         setBusy(false);
         toast.error(error ?? "");
       }}

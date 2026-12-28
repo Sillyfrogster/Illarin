@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { BrowseSearch } from "@/components/browse/BrowseSearch";
 import { Button } from "@/components/ui/button";
 import { buildBrowseHref, readBrowseFilters } from "@/lib/browse-url";
+import { goTo } from "@/lib/use-leave-warning";
 
 export function HeaderSearch() {
   return (
@@ -65,7 +66,7 @@ function Field({
       id={id}
       label="Search Illarin"
       onSearch={(q) => {
-        router.push(buildBrowseHref({ q, type: q ? undefined : type }));
+        goTo(router, buildBrowseHref({ q, type: q ? undefined : type }));
         onDone?.();
       }}
       placeholder="Search works, creators and tags"
