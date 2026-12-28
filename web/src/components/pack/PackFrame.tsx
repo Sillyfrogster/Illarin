@@ -26,11 +26,7 @@ function Pictures() {
 }
 
 export function PackFrame({ pack, ...frame }: FrameParts & { pack: PackView }) {
-  const { start, view } = frame;
-  const faces = pack.people.flatMap(
-    (one) => start.faces[one.id] ?? one.picture ?? [],
-  );
-  const pictures = galleryOf(view.pictures, start.top, faces).length;
+  const { pictures } = frame.view;
   const built = useMemo(() => {
     const sections: Built[] = [];
     if (pack.people.length)
@@ -50,8 +46,17 @@ export function PackFrame({ pack, ...frame }: FrameParts & { pack: PackView }) {
         label: topicsName(pack.topics, NOTES),
         Draw: Notes,
       });
-    if (pictures)
-      sections.push({ id: "gallery", label: "Gallery", Draw: Pictures });
+    sections.push({
+      id: "gallery",
+      label: "Gallery",
+      Draw: Pictures,
+      empty: ({ faces, top }) =>
+        !galleryOf(
+          pictures,
+          top,
+          pack.people.flatMap((one) => faces[one.id] ?? one.picture ?? []),
+        ).length,
+    });
     if (pack.lore.length)
       sections.push({ id: "use", label: "In Lumiverse", Draw: Use });
     return sections;

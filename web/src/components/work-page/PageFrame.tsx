@@ -96,7 +96,7 @@ export type FrameParts = {
 
 export function PageFrame({
   actions,
-  built,
+  built: all,
   content: written,
   creator,
   Details: Given,
@@ -297,6 +297,10 @@ export function PageFrame({
     ? { ...FIRST.style, accent: theme.style.accent }
     : theme.style;
   const Begin = worn?.Opening ?? Opening;
+  const built = useMemo(
+    () => all.filter((one) => !one.empty?.(theme)),
+    [all, theme],
+  );
   const sections = useMemo(
     () => sectionsOf(theme, built, drawsGuide(view.type)),
     [built, theme, view.type],

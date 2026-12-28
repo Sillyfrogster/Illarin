@@ -30,6 +30,7 @@ export type Built = {
   Options?: ComponentType;
   last?: boolean;
   unlisted?: boolean;
+  empty?: (theme: PageTheme) => boolean;
 };
 
 // the smaller parts inside the sections that a creator can switch off
