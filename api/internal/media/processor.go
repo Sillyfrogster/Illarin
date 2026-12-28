@@ -9,12 +9,12 @@ import (
 	"image/color"
 	_ "image/gif"
 	"image/jpeg"
-	"image/png"
+	_ "image/png"
 	"io"
 	"math"
 
+	"github.com/gen2brain/webp"
 	"golang.org/x/image/draw"
-	_ "golang.org/x/image/webp"
 )
 
 var (
@@ -26,7 +26,10 @@ var (
 // ImageSizeVersion goes up when the pictures themselves change, so browsers fetch them again
 const ImageSizeVersion uint32 = 3
 
-const jpegQuality = 85
+const (
+	jpegQuality = 85
+	webpQuality = 85
+)
 
 // KnownVersion accepts older versions too, because downloaded files hold those addresses
 func KnownVersion(version uint32) bool {
@@ -255,7 +258,7 @@ func encode(source *image.RGBA, size string) (Rendered, error) {
 	if source.Opaque() {
 		err = jpeg.Encode(&encoded, source, &jpeg.Options{Quality: jpegQuality})
 	} else {
-		err = png.Encode(&encoded, source)
+		err = webp.Encode(&encoded, source, webp.Options{Quality: webpQuality, Method: 4})
 	}
 	if err != nil {
 		return Rendered{}, fmt.Errorf("encode image: %w", err)

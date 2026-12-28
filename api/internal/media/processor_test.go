@@ -61,6 +61,29 @@ func TestBlurredSizeHidesPicture(t *testing.T) {
 	}
 }
 
+func TestSeeThroughPictureStaysSo(t *testing.T) {
+	t.Parallel()
+	source := image.NewRGBA(image.Rect(0, 0, 64, 64))
+	for y := range 64 {
+		for x := 32; x < 64; x++ {
+			source.Set(x, y, color.RGBA{R: 200, A: 255})
+		}
+	}
+	prepared, err := NewProcessor(DefaultLimits()).Prepare(t.Context(), bytes.NewReader(encodePNG(t, source)))
+	if err != nil {
+		t.Fatalf("Prepare: %v", err)
+	}
+	shown, _, err := image.Decode(bytes.NewReader(sizeNamed(t, prepared.Sizes, "grid").Bytes))
+	if err != nil {
+		t.Fatalf("decode the grid size: %v", err)
+	}
+	_, _, _, empty := shown.At(4, 32).RGBA()
+	red, _, _, solid := shown.At(60, 32).RGBA()
+	if empty != 0 || solid != 0xffff || red < 0xa000 {
+		t.Errorf("empty half %#x, solid half %#x with red %#x", empty, solid, red)
+	}
+}
+
 func sizeNamed(t *testing.T, sizes []Rendered, name string) Rendered {
 	t.Helper()
 	for _, rendered := range sizes {
