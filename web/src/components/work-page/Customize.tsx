@@ -96,6 +96,16 @@ export function Customize({
   const themed = wears !== "none";
   const [saving, setSaving] = useState(false);
   const body = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const from = document.activeElement;
+    panel.current?.focus({ preventScroll: true });
+    return () => {
+      requestAnimationFrame(() => {
+        if (from instanceof HTMLElement) from.focus({ preventScroll: true });
+      });
+    };
+  }, []);
   const follow = useEffectEvent((part: string) => {
     if (part === "top") setTab(themed ? "theme" : "layout");
     else if (part === "title") setTab(Details ? "details" : "style");
@@ -123,8 +133,10 @@ export function Customize({
   return (
     <aside
       aria-label="Customize page"
-      className="dock fixed right-0 bottom-0 z-75 flex w-full flex-col border-l border-rule bg-plane text-ink shadow-popover max-lg:h-[56svh] max-lg:rounded-t-card max-lg:border-t lg:w-(--panel-width)"
+      className="dock outline-none fixed right-0 bottom-0 z-75 flex w-full flex-col border-l border-rule bg-plane text-ink shadow-popover max-lg:h-[56svh] max-lg:rounded-t-card max-lg:border-t lg:w-(--panel-width)"
+      ref={panel}
       style={themeStyle({})}
+      tabIndex={-1}
     >
       <div className="border-b border-rule px-5 py-3">
         <Segmented

@@ -138,12 +138,12 @@ function Handles({ id }: { id: string }) {
           {own ? <Trash2 aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
         </button>
       </div>
-      <Insert at={at} />
+      <Insert at={at} label={label} />
     </>
   );
 }
 
-function Insert({ at }: { at: number }) {
+function Insert({ at, label }: { at: number; label: string }) {
   const { add } = usePage();
   const owner = useMaybeOwner();
   const kinds = useKinds();
@@ -155,6 +155,7 @@ function Insert({ at }: { at: number }) {
     >
       <Popover onOpenChange={setOpen} open={open}>
         <PopoverTrigger
+          aria-label={`Add above ${label}`}
           className={cn(
             "flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-media/90 pr-4 pl-3 text-meta font-semibold text-on-media shadow-popover hover:bg-media max-sm:px-2.5 [&_svg]:size-4",
             focusRing,
