@@ -103,6 +103,7 @@
 /* every caption keeps its room, so the page below never moves */
 .show-captions {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   margin-top: 1rem;
 }
 

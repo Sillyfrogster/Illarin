@@ -9,6 +9,7 @@
   --gap: clamp(3.25rem, 7cqw, 6rem);
   --aside: 21.75rem;
   color: var(--v-ink);
+  overflow-x: clip;
   padding-right: var(--dock);
 }
 
