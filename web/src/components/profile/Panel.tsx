@@ -218,6 +218,7 @@ function PictureField({ kind }: { kind: ProfilePictureKind }) {
   const { busy, picture, profile } = useProfile();
   const { aspect, name, title } = PICTURES[kind];
   const now = profile[kind];
+  const what = name.toLowerCase();
   const picker = useRef<HTMLInputElement>(null);
   const [framing, setFraming] = useState<File | null>(null);
   const choose = (file?: File) => {
@@ -230,7 +231,7 @@ function PictureField({ kind }: { kind: ProfilePictureKind }) {
       <h3 className="text-ui font-semibold text-ink">{name}</h3>
       <div className="group/picture relative">
         <button
-          aria-label={now ? `Change your ${kind}` : `Add a ${kind}`}
+          aria-label={now ? `Change your ${what}` : `Add a ${what}`}
           className={cn(
             "relative grid h-22 w-full cursor-pointer place-items-center overflow-hidden bg-fill text-mute hover:text-ink",
             kind === "avatar" ? "rounded-full" : "rounded-(--radius-control)",
@@ -259,7 +260,7 @@ function PictureField({ kind }: { kind: ProfilePictureKind }) {
         </button>
         {now ? (
           <Button
-            aria-label={`Remove your ${kind}`}
+            aria-label={`Remove your ${what}`}
             className="absolute -top-1.5 -right-1.5 rounded-full shadow-popover"
             disabled={Boolean(busy)}
             onClick={() => picture(kind, null)}
