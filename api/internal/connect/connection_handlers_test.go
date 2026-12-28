@@ -276,6 +276,28 @@ func TestLostRenewalKeepsLink(t *testing.T) {
 	}
 }
 
+func TestSuspensionKeepsLink(t *testing.T) {
+	t.Parallel()
+	r, session, pool := harness.NewConnectRouter(t)
+	app := apitest.ConnectApp(t, r, session, "Example client", "suspended", []string{"work:receive"})
+	if _, err := pool.Exec(t.Context(), `insert into account_locks (user_id, closed, reason)
+		select user_id, false, 'Spam.' from connected_apps where id = $1`, app.ConnectedApp.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := appStatus(t, r, app.AccessToken); got != http.StatusServiceUnavailable {
+		t.Errorf("a suspended account's app is answered %d, want 503", got)
+	}
+	if renewal := refresh(t, r, app.RefreshToken); renewal.Code != http.StatusServiceUnavailable || renewal.Header().Get("Retry-After") == "" {
+		t.Errorf("a suspended account's renewal is answered %d, want 503 and when to retry", renewal.Code)
+	}
+	if _, err := pool.Exec(t.Context(), `delete from account_locks`); err != nil {
+		t.Fatal(err)
+	}
+	if got := appStatus(t, r, app.AccessToken); got != http.StatusOK {
+		t.Errorf("the link is answered %d after the suspension, want 200", got)
+	}
+}
+
 func TestLinkEndsAfterQuietYear(t *testing.T) {
 	t.Parallel()
 	r, session, pool := harness.NewConnectRouter(t)

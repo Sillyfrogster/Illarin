@@ -390,6 +390,9 @@ func (h *Handlers) connectedApp(c *gin.Context, needs Permission) (ConnectedApp,
 	case errors.Is(err, ErrNotLive):
 		api.Refuse(c, http.StatusUnauthorized, "This access token is not live.")
 		return ConnectedApp{}, false
+	case errors.Is(err, ErrAccountSuspended):
+		refuseSuspendedApp(c)
+		return ConnectedApp{}, false
 	case errors.Is(err, ErrMissingPermission):
 		api.Refuse(c, http.StatusForbidden, "This connected app was not granted that permission.")
 		return ConnectedApp{}, false
@@ -398,6 +401,12 @@ func (h *Handlers) connectedApp(c *gin.Context, needs Permission) (ConnectedApp,
 		return ConnectedApp{}, false
 	}
 	return found, true
+}
+
+// apps keep their link after a 503
+func refuseSuspendedApp(c *gin.Context) {
+	c.Header("Retry-After", strconv.Itoa(int(time.Hour.Seconds())))
+	api.Refuse(c, http.StatusServiceUnavailable, "This Illarin account is suspended.")
 }
 
 func bearerToken(c *gin.Context) string {
@@ -437,6 +446,8 @@ func (h *Handlers) connectionError(c *gin.Context, err error) {
 		api.Refuse(c, http.StatusBadRequest, "expired_token")
 	case errors.Is(err, ErrRequestNotFound):
 		api.Refuse(c, http.StatusNotFound, "That code doesn't match. Check it, or start linking again in your app.")
+	case errors.Is(err, ErrAccountSuspended):
+		refuseSuspendedApp(c)
 	case errors.Is(err, ErrRefreshReuse):
 		api.Refuse(c, http.StatusUnauthorized, "This connected app was revoked because a replaced refresh token was reused.")
 	case errors.Is(err, ErrNotLive):

@@ -986,6 +986,15 @@ select id, user_id, app_name, name, app_version, protocol_version,
        connected_at, last_seen_at
   from touched;
 
+-- name: TokenOfSuspendedAccount :one
+select exists (
+    select from app_token_pairs as pair
+      join connected_apps as app on app.id = pair.connected_app_id and app.revoked_at is null
+      join active_locks as held on held.user_id = app.user_id and not held.closed
+     where (pair.access_token_hash = sqlc.arg('token_hash') or pair.refresh_token_hash = sqlc.arg('token_hash'))
+       and pair.retired_at is null
+);
+
 -- name: ConnectedAppForRetiredRefreshToken :one
 select connected_app_id
   from app_token_pairs

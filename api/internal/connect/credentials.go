@@ -65,6 +65,9 @@ func (s *Apps) Refresh(ctx context.Context, source, refreshToken string) (Creden
 	queries := db.New(tx)
 	row, err := queries.UseAppToken(ctx, token.Hash)
 	if errors.Is(err, pgx.ErrNoRows) {
+		if err := refuseSuspended(ctx, queries, token.Hash); err != nil {
+			return Credentials{}, err
+		}
 		return Credentials{}, unlinkReusedToken(ctx, tx, queries, token.Hash)
 	}
 	if err != nil {
@@ -86,6 +89,18 @@ func (s *Apps) Refresh(ctx context.Context, source, refreshToken string) (Creden
 		return Credentials{}, fmt.Errorf("commit token refresh: %w", err)
 	}
 	return pair.credentials(connectedAppFrom(db.LiveConnectedAppRow(row))), nil
+}
+
+// a suspended account's link must not look ended
+func refuseSuspended(ctx context.Context, queries *db.Queries, hash []byte) error {
+	suspended, err := queries.TokenOfSuspendedAccount(ctx, hash)
+	if err != nil {
+		return fmt.Errorf("check for a suspended account: %w", err)
+	}
+	if suspended {
+		return ErrAccountSuspended
+	}
+	return nil
 }
 
 func unlinkReusedToken(ctx context.Context, tx pgx.Tx, queries *db.Queries, hash []byte) error {
@@ -110,8 +125,12 @@ func (s *Apps) Authenticate(ctx context.Context, token string, needs Permission)
 	if !ok {
 		return ConnectedApp{}, ErrNotLive
 	}
-	row, err := db.New(s.pool).UseAppToken(ctx, read.Hash)
+	queries := db.New(s.pool)
+	row, err := queries.UseAppToken(ctx, read.Hash)
 	if errors.Is(err, pgx.ErrNoRows) {
+		if err := refuseSuspended(ctx, queries, read.Hash); err != nil {
+			return ConnectedApp{}, err
+		}
 		return ConnectedApp{}, ErrNotLive
 	}
 	if err != nil {

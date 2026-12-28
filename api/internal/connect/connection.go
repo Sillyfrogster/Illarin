@@ -33,6 +33,7 @@ var (
 	ErrTooManyCodes        = errors.New("too many connection codes were entered")
 	ErrAppNotFound         = errors.New("no live connected app has that id")
 	ErrNotLive             = errors.New("the token does not identify a live connected app")
+	ErrAccountSuspended    = errors.New("the account behind the connected app is suspended")
 	ErrRefreshReuse        = errors.New("a replaced refresh token was reused")
 	ErrMissingPermission   = errors.New("the connected app was not granted that permission")
 )

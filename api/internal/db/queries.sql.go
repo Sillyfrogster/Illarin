@@ -3418,6 +3418,23 @@ func (q *Queries) TakeTakedownNotices(ctx context.Context, arg TakeTakedownNotic
 	return items, nil
 }
 
+const tokenOfSuspendedAccount = `-- name: TokenOfSuspendedAccount :one
+select exists (
+    select from app_token_pairs as pair
+      join connected_apps as app on app.id = pair.connected_app_id and app.revoked_at is null
+      join active_locks as held on held.user_id = app.user_id and not held.closed
+     where (pair.access_token_hash = $1 or pair.refresh_token_hash = $1)
+       and pair.retired_at is null
+)
+`
+
+func (q *Queries) TokenOfSuspendedAccount(ctx context.Context, tokenHash []byte) (bool, error) {
+	row := q.db.QueryRow(ctx, tokenOfSuspendedAccount, tokenHash)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const turnOffTwoStep = `-- name: TurnOffTwoStep :exec
 update users set two_step_since = null, two_step_secret = null, two_step_last_step = 0, updated_at = now()
  where id = $1

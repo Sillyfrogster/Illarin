@@ -77,8 +77,8 @@ func TestSuspendedAccountIsLimited(t *testing.T) {
 	stack.get(t, stack.owner, "/v1/connected-apps", http.StatusForbidden)
 	stack.act(t, stack.owner, http.MethodPost, "/v1/works/"+workID+"/reports", `{"reason":"spam"}`, http.StatusForbidden)
 	stack.act(t, stack.owner, http.MethodPatch, "/v1/account/handle", `{"handle":"new.name"}`, http.StatusForbidden)
-	if code := stack.app(t, linked.AccessToken); code != http.StatusUnauthorized {
-		t.Errorf("their linked app got %d, want 401", code)
+	if code := stack.app(t, linked.AccessToken); code != http.StatusServiceUnavailable {
+		t.Errorf("their linked app got %d, want 503", code)
 	}
 	if told := stack.told(t, "moon.reader"); !strings.Contains(told, "report") {
 		t.Errorf("the reporter was told %q", told)
