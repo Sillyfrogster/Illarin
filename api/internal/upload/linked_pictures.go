@@ -6,14 +6,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/format/keys"
 	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -115,4 +118,58 @@ func withoutField(rows []format.Remainder, linked format.LinkedPicture) []format
 		kept = append(kept, row)
 	}
 	return kept
+}
+
+// a dead link leaves the item the picture it had
+func keepUnreadPictures(ctx context.Context, tx pgx.Tx, existing []part.Part, prepared preparedUpload) (preparedUpload, error) {
+	held := make(map[uuid.UUID]uuid.UUID)
+	for _, one := range existing {
+		if list, ok := one.Content.(part.RecordList); ok {
+			for _, record := range list.Records {
+				if record.AvatarURL != nil {
+					held[record.ID] = *record.AvatarURL
+				}
+			}
+		}
+	}
+	for _, one := range prepared.Parts {
+		list, ok := one.Content.(part.RecordList)
+		if !ok {
+			continue
+		}
+		for at := range list.Records {
+			record := &list.Records[at]
+			id, had := held[record.ID]
+			if !had || record.AvatarURL != nil || !hasLink(prepared.Remainder, record.ID) {
+				continue
+			}
+			record.AvatarURL = &id
+			prepared.Remainder = withoutField(prepared.Remainder, format.LinkedPicture{ItemID: record.ID, KeptField: pictureLink})
+			if slices.ContainsFunc(prepared.Media, func(media work.PreparedMedia) bool { return media.ID == id }) {
+				continue
+			}
+			picture := work.PreparedMedia{ID: id, Role: work.MediaPackItem}
+			err := tx.QueryRow(ctx, `
+				select blob_id, width, height from work_media where id = $1 and is_extracted and blob_id is not null
+			`, id).Scan(&picture.BlobID, &picture.Width, &picture.Height)
+			if errors.Is(err, pgx.ErrNoRows) {
+				continue
+			}
+			if err != nil {
+				return preparedUpload{}, fmt.Errorf("keep a picture whose link died: %w", err)
+			}
+			prepared.Media = append(prepared.Media, picture)
+		}
+	}
+	return prepared, nil
+}
+
+func hasLink(rows []format.Remainder, id uuid.UUID) bool {
+	return slices.ContainsFunc(rows, func(row format.Remainder) bool {
+		if row.Owner != format.OwnerItem || row.OwnerID != id {
+			return false
+		}
+		var address string
+		return json.Unmarshal(keys.Object(row.Payload)[pictureLink], &address) == nil && address != ""
+	})
 }

@@ -45,7 +45,11 @@ func keepIDs(ctx context.Context, tx pgx.Tx, workID uuid.UUID, existing []part.P
 	for list, arriving := range after {
 		pairItems(list.name, before[list], arriving, sameSource, kept)
 	}
-	return withIDs(prepared, kept)
+	paired, err := withIDs(prepared, kept)
+	if err != nil {
+		return preparedUpload{}, err
+	}
+	return keepUnreadPictures(ctx, tx, existing, paired)
 }
 
 // pairItems never matches prompts by name or wording, since a prompt stays private by its id

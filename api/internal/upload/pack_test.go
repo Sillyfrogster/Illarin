@@ -13,6 +13,8 @@ import (
 	packformat "github.com/Sillyfrogster/Illarin/api/internal/format/pack"
 	"github.com/Sillyfrogster/Illarin/api/internal/outside"
 	"github.com/Sillyfrogster/Illarin/api/internal/upload"
+	"github.com/Sillyfrogster/Illarin/api/internal/work"
+	"github.com/google/uuid"
 )
 
 func packRegistry(t *testing.T) *format.Registry {
@@ -177,5 +179,66 @@ func TestPackKeepsEditsAndImages(t *testing.T) {
 	}
 	if served := apitest.Send(t, r, httptest.NewRequest(http.MethodGet, document.Items[0].AvatarURL, nil)); served.Code != http.StatusOK {
 		t.Fatalf("downloaded Pack item image status = %d, want 200: %s", served.Code, served.Body.String())
+	}
+}
+
+func TestDeadLinkKeepsPackPicture(t *testing.T) {
+	t.Parallel()
+	works, _ := apitest.WorksWithRegistry(t, packRegistry(t))
+	owner := apitest.Owner(t, works, "night.shift")
+	dead := false
+	uploads := upload.NewService(works.Pool(), works, func(context.Context, string, int64) ([]byte, string, error) {
+		if dead {
+			return nil, "", outside.ErrAddress
+		}
+		return apitest.PNG(t, 96, 96), "image/png", nil
+	})
+	pack := func(behavior string) *strings.Reader {
+		return strings.NewReader(`{"packName":"Night shift","loomItems":[],"lumiaItems":[
+			{"lumiaName":"Selene","lumiaBehavior":"` + behavior + `","avatarUrl":"https://images.example/selene.png"}]}`)
+	}
+	started, err := uploads.AcceptUpload(t.Context(), upload.UploadInput{OwnerID: owner, Filename: "night.json", File: pack("Waits.")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := uploads.ProcessNextUpload(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var workID uuid.UUID
+	if err := works.Pool().QueryRow(t.Context(), `select work_id from upload_operations where id = $1`, started.ID).Scan(&workID); err != nil {
+		t.Fatal(err)
+	}
+	picture := func() string {
+		var id string
+		if err := works.Pool().QueryRow(t.Context(), `
+			select kept.media_id::text from work_parts part
+			  join work_version_media kept on kept.version_id = part.version_id
+			   and kept.media_id::text = part.content #>> '{records,0,avatarUrl}'
+			 where part.role = 'pack_items' and part.version_id = draft_of($1)`, workID).Scan(&id); err != nil {
+			t.Fatalf("read the item's picture: %v", err)
+		}
+		return id
+	}
+	before := picture()
+
+	dead = true
+	candidate := &work.Candidate{}
+	if err := works.Pool().QueryRow(t.Context(), `select drafted_changes_version from works where id = $1`, workID).Scan(&candidate.Version); err != nil {
+		t.Fatal(err)
+	}
+	staged, err := uploads.AcceptOriginalFile(t.Context(), upload.OriginalFileInput{
+		OwnerID: owner, WorkID: workID, Filename: "night.json", File: pack("Listens."),
+	}, candidate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := uploads.ProcessNextUpload(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := uploads.AcceptReplacement(t.Context(), owner, workID, staged.ID, candidate, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	if after := picture(); after != before {
+		t.Errorf("picture = %s, want %s kept", after, before)
 	}
 }
