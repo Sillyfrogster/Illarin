@@ -1,10 +1,14 @@
+import { useCallback, useEffect } from "react";
+import { useAuth } from "@/lib/auth";
 import { still } from "@/lib/still";
+import { butterflyPicture } from "@/lib/support";
 import { takeFlight, WING_SHAPE, wingBody } from "./flight";
 import { sideMasks } from "./wing-mask";
 
 const AWAY = 148;
 const RISE = 110;
 const PAUSE_MS = 480;
+const OWN_SHAPE = 712 / 619;
 
 type Spot = Pick<DOMRect, "height" | "left" | "top" | "width">;
 
@@ -25,6 +29,25 @@ export const shownCover = () =>
 
 export const coverPicture = () =>
   document.querySelector<HTMLImageElement>("[data-card-art] img")?.currentSrc;
+
+function drawOwn(wide: number, months: number) {
+  const layer = document.createElement("div");
+  layer.ariaHidden = "true";
+  layer.className =
+    "pointer-events-none fixed inset-0 z-100 overflow-clip [filter:drop-shadow(0_0_14px_rgb(0_0_0/0.6))]";
+  for (const half of ["0 50% 0 0", "0 0 0 50%"]) {
+    const wing = document.createElement("div");
+    wing.className = "absolute top-0 left-0 origin-top-left";
+    Object.assign(wing.style, {
+      background: `url("${butterflyPicture(months)}") 0 0 / 100% 100%`,
+      clipPath: `inset(${half})`,
+      height: `${wide / OWN_SHAPE}px`,
+      width: `${wide}px`,
+    });
+    layer.append(wing);
+  }
+  return layer;
+}
 
 function drawWings(wide: number, picture?: string) {
   const layer = document.createElement("div");
@@ -55,25 +78,28 @@ function drawWings(wide: number, picture?: string) {
 }
 
 // the butterfly fades out short of the cover it lands on, so the same picture is never seen twice
-export function carry({
+function carry({
   from,
+  months,
   onLand,
   picture,
   to,
 }: {
   from: Spot;
+  months?: number;
   onLand?: () => void;
   picture?: string;
   to?: Spot;
 }) {
   if (still()) return;
   const wide = Math.max(AWAY, from.width, to?.width ?? 0);
-  const layer = drawWings(wide, picture);
+  const layer = months ? drawOwn(wide, months) : drawWings(wide, picture);
+  const shape = months ? OWN_SHAPE : WING_SHAPE;
   const wings = [...layer.children] as HTMLElement[];
   let leaving = false;
   const flight = takeFlight((at) => {
     wings.forEach((wing, side) => {
-      wing.style.transform = wingBody(at, side, wide).toString();
+      wing.style.transform = wingBody(at, side, wide, shape).toString();
     });
     const { goal } = flight ?? {};
     if (!goal || !layer.isConnected) return;
@@ -117,4 +143,17 @@ export function carry({
   }
   document.body.append(layer);
   flight.wake();
+}
+
+// a supporter's own butterfly flies in place of the cover
+export function useCarry() {
+  const months = useAuth().identity.support?.months;
+  useEffect(() => {
+    if (months) new Image().src = butterflyPicture(months);
+  }, [months]);
+  return useCallback(
+    (flight: Omit<Parameters<typeof carry>[0], "months">) =>
+      carry({ ...flight, months }),
+    [months],
+  );
 }

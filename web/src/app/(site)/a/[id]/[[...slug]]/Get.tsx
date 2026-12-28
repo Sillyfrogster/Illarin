@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { carry, coverPicture } from "@/components/brand/carry";
+import { coverPicture, useCarry } from "@/components/brand/carry";
 import { Wings } from "@/components/brand/Wings";
 import { LinkPanel } from "@/components/connect/LinkPanel";
 import { useMaybeOwner } from "@/components/owner/owner-context";
@@ -69,6 +69,7 @@ type Shared = ReturnType<typeof useGetWork> & {
   late: boolean;
   link: () => void;
   linkable: ReturnType<typeof linkableFor>;
+  takeOff: (button: HTMLElement | null) => void;
   taken: boolean;
   target: WorkConnectedApp | null;
   typeLabel: string;
@@ -117,6 +118,12 @@ export function GetProvider({
     setDone(true);
     setTaken(true);
   }, []);
+  const carry = useCarry();
+  const takeOff = (button: HTMLElement | null) => {
+    const icon = button?.querySelector("svg") ?? button;
+    if (icon)
+      carry({ from: icon.getBoundingClientRect(), picture: coverPicture() });
+  };
   const linkable = sendable ? linkableFor(work) : [];
   const receiving = get.receiving;
   const target =
@@ -139,6 +146,7 @@ export function GetProvider({
           if (owner && !(await owner.settle())) return false;
           return get.send(app);
         },
+        takeOff,
         taken,
         target,
         typeLabel,
@@ -195,13 +203,6 @@ function useLate(app: WorkConnectedApp | null) {
     return () => clearTimeout(timer);
   }, [open, queued]);
   return late;
-}
-
-// the cover leaves from the button that was pressed, so the eye never has to look for it
-function takeOff(button: HTMLElement | null) {
-  const icon = button?.querySelector("svg") ?? button;
-  if (icon)
-    carry({ from: icon.getBoundingClientRect(), picture: coverPicture() });
 }
 
 function LinkDialog({
@@ -272,7 +273,8 @@ function Linked({
   linked: ManagedConnectedApp;
   onClose: () => void;
 }) {
-  const { busy, enableReceive, enablingApp, got, send, work } = useGet();
+  const { busy, enableReceive, enablingApp, got, send, takeOff, work } =
+    useGet();
   const button = useRef<HTMLButtonElement>(null);
   const opens = app?.formatSupported && app.installSupported;
   return (
@@ -339,7 +341,7 @@ export function SendButton({
   size?: "compact" | "default";
   variant?: "primary" | "secondary";
 }) {
-  const { arrived, busy, connectedApps, got, send } = useGet();
+  const { arrived, busy, connectedApps, got, send, takeOff } = useGet();
   const button = useRef<HTMLButtonElement>(null);
   const small = size === "compact";
   const called = appCalled(app, connectedApps);
@@ -386,8 +388,17 @@ const quiet = (app: WorkConnectedApp) =>
   hasLatest(app) && !isWaiting(app.send) ? "secondary" : "primary";
 
 function MainButton({ small = false }: { small?: boolean }) {
-  const { done, enableReceive, enablingApp, got, link, linkable, main, work } =
-    useGet();
+  const {
+    done,
+    enableReceive,
+    enablingApp,
+    got,
+    link,
+    linkable,
+    main,
+    takeOff,
+    work,
+  } = useGet();
   const off = useSwitchedOff();
   const button = useRef<HTMLButtonElement>(null);
   const size = small ? "compact" : "default";
@@ -506,6 +517,7 @@ function AppRow({
     enablingApp,
     got,
     send,
+    takeOff,
   } = useGet();
   const row = useRef<HTMLButtonElement>(null);
   const said = useSendLine(app);

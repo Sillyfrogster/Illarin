@@ -2,8 +2,9 @@
 
 import { useRef, useState } from "react";
 import { CoverWings } from "@/components/brand/CoverWings";
-import { carry, coverPicture, shownCover } from "@/components/brand/carry";
+import { coverPicture, shownCover, useCarry } from "@/components/brand/carry";
 import { Wings } from "@/components/brand/Wings";
+import { SupportButterfly } from "@/components/support/SupportButterfly";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { InputCopy } from "@/components/ui/input-copy";
@@ -16,6 +17,7 @@ import {
   type ReadinessItem,
   type WorkDetail,
 } from "@/lib/api/query";
+import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { useDraftedChanges } from "@/lib/drafted-changes";
 import { TYPE_LABELS } from "@/lib/work-types";
@@ -59,6 +61,8 @@ export function PublishStep({
   const [trouble, setTrouble] = useState("");
   const [picture] = useState(coverPicture);
   const wings = useRef<HTMLDivElement>(null);
+  const carry = useCarry();
+  const months = useAuth().identity.support?.months;
   const [missing, setMissing] = useState<ReadinessItem[]>(
     (work.readiness ?? []).filter(
       (item) => !item.met && item.id !== "adult_content",
@@ -94,7 +98,7 @@ export function PublishStep({
     const from = wings.current?.getBoundingClientRect();
     const cover = shownCover();
     onClose();
-    if (from && picture)
+    if (from)
       carry({
         from,
         onLand: () =>
@@ -123,7 +127,15 @@ export function PublishStep({
       <DialogContent className="max-w-lg">
         {done ? (
           <div className="grid justify-items-center gap-6 px-6 pt-12 pb-8 text-center sm:px-10">
-            {picture ? (
+            {months ? (
+              <div ref={wings}>
+                <SupportButterfly
+                  className="w-52"
+                  months={months}
+                  size="large"
+                />
+              </div>
+            ) : picture ? (
               <CoverWings className="w-60" picture={picture} ref={wings} />
             ) : (
               <Wings className="size-20 text-accent" motion="open" />

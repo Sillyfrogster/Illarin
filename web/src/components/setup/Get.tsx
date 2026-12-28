@@ -2,7 +2,7 @@
 
 import { ChevronDown, Download, RotateCw, Send } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
-import { carry } from "@/components/brand/carry";
+import { useCarry } from "@/components/brand/carry";
 import { Wings } from "@/components/brand/Wings";
 import { LinkPanel } from "@/components/connect/LinkPanel";
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,7 @@ const APART_MS = 170;
 function useLaunch() {
   const { send, setup } = useSetup();
   const next = useRef(0);
+  const carry = useCarry();
   return (works: SetupGet[]) =>
     void send.send(works, (work) => {
       const now = performance.now();
