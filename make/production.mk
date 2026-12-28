@@ -37,6 +37,13 @@ prod-close:
 prod-open:
 	@ILLARIN_ENV_FILE="$(PROD_ENV)" ./ops/close.sh open
 
+.PHONY: prod-move prod-move-back
+prod-move:
+	@ILLARIN_ENV_FILE="$(PROD_ENV)" VERSION="$(VERSION)" ./ops/move.sh move
+
+prod-move-back:
+	@ILLARIN_ENV_FILE="$(PROD_ENV)" VERSION="$(VERSION)" ./ops/move.sh back
+
 .PHONY: prod-make-owner
 prod-make-owner:
 	@test -n "$$HANDLE" || { echo "Set HANDLE to your existing account handle."; exit 1; }
