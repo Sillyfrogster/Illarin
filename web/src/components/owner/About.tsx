@@ -224,7 +224,7 @@ function DisplayCover() {
         <div className="grid content-start justify-items-start gap-3">
           <p className="text-ui text-mute">
             {months
-              ? "Shown instead of the cover on Illarin. Files, deliveries and links keep the cover. A GIF can move, up to 10 MB."
+              ? "Replaces the cover on Illarin, but not in files or links. A GIF can move, up to 10 MB."
               : "Visitors see the cover while you aren’t supporting Illarin. This one is kept until you do."}
           </p>
           {now ? (

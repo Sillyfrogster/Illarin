@@ -1,9 +1,9 @@
 package account
 
 import (
-	"github.com/Sillyfrogster/Illarin/api/internal/support"
 	"time"
 
+	"github.com/Sillyfrogster/Illarin/api/internal/support"
 	"github.com/google/uuid"
 )
 

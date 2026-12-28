@@ -15,7 +15,7 @@ const (
 	maxMovingSide  = 2000
 )
 
-const TooHeavyToMove = "A moving picture can be up to 10 MB and 2,000 pixels on each side."
+const TooHeavyToMove = "That picture wasn't added. A moving picture can be up to 10 MB and 2,000 pixels on each side."
 
 var ErrTooHeavyToMove = errors.New("the picture is too large to play")
 

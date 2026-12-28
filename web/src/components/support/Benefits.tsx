@@ -21,7 +21,11 @@ const ALSO = [
   },
   { icon: Flower2, name: "Garden", note: "A page theme for your works" },
   { icon: HardDrive, name: "5 GB of space", note: "Instead of 1 GB" },
-  { icon: SiDiscord, name: "Discord role", note: "In Illarin’s server" },
+  {
+    icon: SiDiscord,
+    name: "Discord role",
+    note: "Connect Discord in Settings to get it",
+  },
 ];
 
 const EXAMPLE: Profile = {

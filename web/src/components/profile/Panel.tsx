@@ -15,6 +15,7 @@ import { usePage } from "@/components/work-page/page-context";
 import { ShortWriter } from "@/components/work-page/ShortWriter";
 import type { ProfilePictureKind } from "@/lib/api/profile";
 import { type BrowseWork, fetchWork, fetchWorks } from "@/lib/api/query";
+import { useAuth } from "@/lib/auth";
 import { cn, focusRing } from "@/lib/cn";
 import { movedTo } from "@/lib/item-list";
 import { themeStyle } from "@/lib/page-theme";
@@ -42,6 +43,7 @@ const PICTURES = {
 
 export function Details() {
   const { draft, failed, profile, write } = useProfile();
+  const supports = useAuth().identity.support?.active;
   const { biography, contactEmail, displayName, links, status } = draft;
   return (
     <>
@@ -50,6 +52,9 @@ export function Details() {
         <PictureField kind="avatar" />
         <PictureField kind="banner" />
       </div>
+      {supports ? (
+        <p className="text-meta text-mute">A GIF can move, up to 10 MB.</p>
+      ) : null}
       <Group name="Name">
         <input
           aria-label="Name"
