@@ -41,12 +41,10 @@ export function BrowseSurface({
   creators,
   filters,
   initialPage,
-  screens,
 }: {
   creators: SuggestedCreator[];
   filters: BrowseFilters;
   initialPage: BrowsePage | null;
-  screens: string[];
 }) {
   const queryClient = useQueryClient();
   const { account } = useAuth();
@@ -232,7 +230,6 @@ export function BrowseSurface({
             </h2>
             <WorkList
               preference={preference}
-              screens={screens}
               type={type}
               works={works.filter((work) => work.type === kind)}
             />

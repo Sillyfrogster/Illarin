@@ -6,26 +6,25 @@ import { ImageZoom } from "@/components/ui/image-zoom";
 import { glide } from "@/components/work-page/glide";
 import { usePage } from "@/components/work-page/page-context";
 import { Section } from "@/components/work-page/Section";
-import type { AppPicture } from "@/lib/app-pictures";
+import type { ThemePhoto } from "@/lib/api/query";
 import { cn, focusRing } from "@/lib/cn";
+import { shotPart } from "@/lib/theme-view";
 import { useTheme } from "./theme-context";
 
 const SCREENS: Record<string, string> = { chat: "Chat", home: "Home page" };
 const MODES = { dark: "Dark", light: "Light" };
 
-const shotPart = (shot: AppPicture) => `shot-${shot.id}`;
-
-const nameOf = (shot: AppPicture, both: boolean) =>
+const nameOf = (shot: ThemePhoto, both: boolean) =>
   `${SCREENS[shot.screen]} on a ${shot.device}${both ? `, ${shot.mode}` : ""}`;
 
-const hasBoth = (shots: AppPicture[]) =>
+const hasBoth = (shots: ThemePhoto[]) =>
   new Set(shots.map((one) => one.mode)).size > 1;
 
-const load = (shots: AppPicture[]) =>
+const load = (shots: ThemePhoto[]) =>
   Promise.all(
     shots.map((shot) => {
       const image = new Image();
-      image.src = shot.url;
+      image.src = shot.fullUrl;
       return image.decode().catch(() => {});
     }),
   );
@@ -113,7 +112,7 @@ export function Screens() {
   );
 }
 
-function Shot({ both, shot }: { both: boolean; shot: AppPicture }) {
+function Shot({ both, shot }: { both: boolean; shot: ThemePhoto }) {
   const alt = nameOf(shot, both);
   return (
     <div
@@ -124,7 +123,7 @@ function Shot({ both, shot }: { both: boolean; shot: AppPicture }) {
       <ImageZoom
         alt={alt}
         className="size-full overflow-hidden rounded-[inherit] bg-media"
-        detailSrc={shot.url}
+        detailSrc={shot.fullUrl}
         plain
       >
         {/* biome-ignore lint/performance/noImgElement: These pictures are already sized for the page. */}
@@ -132,7 +131,7 @@ function Shot({ both, shot }: { both: boolean; shot: AppPicture }) {
           alt={alt}
           className="block size-full object-cover"
           loading="lazy"
-          src={shot.url}
+          src={shot.fullUrl}
         />
       </ImageZoom>
     </div>
@@ -215,7 +214,7 @@ export function ShotChoices() {
                     "block aspect-16/10 w-full rounded-(--radius-control) bg-fill object-cover object-top ring-1 ring-ink/15 group-hover/shot:ring-2 group-hover/shot:ring-ink/50",
                     off && "opacity-30",
                   )}
-                  src={one.thumb}
+                  src={one.smallUrl}
                 />
                 <span
                   className={cn(

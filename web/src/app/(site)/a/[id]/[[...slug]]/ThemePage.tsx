@@ -1,5 +1,4 @@
 import { ThemeFrame } from "@/components/theme/ThemeFrame";
-import { appPictures } from "@/lib/app-pictures";
 import { APPS } from "@/lib/apps";
 import { themeView } from "@/lib/theme-view";
 import { WorkPageParts, type WorkPageProps } from "./WorkPageParts";
@@ -7,9 +6,9 @@ import { WorkPageParts, type WorkPageProps } from "./WorkPageParts";
 const madeFor = (apps: string[]) =>
   apps.includes("lumiverse") ? APPS.lumiverse : APPS.sillytavern;
 
-export async function ThemePage(page: WorkPageProps) {
+export function ThemePage(page: WorkPageProps) {
   const theme = themeView(page.work);
-  const shots = page.asksAge ? [] : await appPictures(page.work.id);
+  const shots = page.asksAge ? [] : (page.work.photos ?? []);
   const twins = page.others
     .filter((one) => one.type === "theme")
     .map(({ apps, id, name }) => ({ app: madeFor(apps), id, name }))

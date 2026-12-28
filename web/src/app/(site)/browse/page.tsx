@@ -3,7 +3,6 @@ import { cookies } from "next/headers";
 import { BrowseSurface } from "@/components/browse/BrowseSurface";
 import { PhoneSearch } from "@/components/layout/HeaderSearch";
 import { fetchSuggestions, fetchWorks } from "@/lib/api/query";
-import { picturedWorks } from "@/lib/app-pictures";
 import { readBrowseFilters } from "@/lib/browse-url";
 import { pageMetadata } from "@/lib/site-metadata";
 import { TYPE_PLURALS } from "@/lib/work-types";
@@ -37,10 +36,9 @@ export default async function BrowsePage({
       : { ...asked, type: "character" as const };
   const { q } = filters;
   const cookie = (await cookies()).toString();
-  const [initialPage, found, screens] = await Promise.all([
+  const [initialPage, found] = await Promise.all([
     fetchWorks({ ...filters, limit: 24 }, cookie).catch(() => null),
     q ? fetchSuggestions(q, { cookie }).catch(() => null) : null,
-    picturedWorks(),
   ]);
 
   return (
@@ -50,7 +48,6 @@ export default async function BrowsePage({
         creators={found?.creators ?? []}
         filters={filters}
         initialPage={initialPage}
-        screens={screens}
       />
     </>
   );

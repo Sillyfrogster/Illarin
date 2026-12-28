@@ -64,6 +64,7 @@ import type {
   StylesheetSetContent,
   SuggestedCreator,
   TextSetContent,
+  ThemePhoto,
   TypedValue,
   UploadOperation,
   VariableSchemaContent,
@@ -132,6 +133,7 @@ export type {
   SettingGroupContent,
   StylesheetSetContent,
   SuggestedCreator,
+  ThemePhoto,
   TypedValue,
   VariableSchemaContent,
 };

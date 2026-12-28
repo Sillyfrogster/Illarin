@@ -1,6 +1,7 @@
 import type {
   ColorSetContent,
   StylesheetSetContent,
+  ThemePhoto,
   TypedValue,
   WorkDetail,
 } from "@/lib/api/query";
@@ -30,6 +31,9 @@ export type ThemeView = PageView & {
   details: { name: string; value: string }[];
   topics: Topic[];
 };
+
+export const shotPart = ({ device, mode, screen }: ThemePhoto) =>
+  `shot-${screen}-${device}-${mode}`;
 
 type Setting = { name: string; value?: TypedValue };
 

@@ -2,10 +2,10 @@
 
 import { createContext, useContext } from "react";
 import type { Twin } from "@/components/work-page/Twin";
-import type { AppPicture } from "@/lib/app-pictures";
+import type { ThemePhoto } from "@/lib/api/query";
 import type { ThemeView } from "@/lib/theme-view";
 
-export type Theme = ThemeView & { shots: AppPicture[]; twins: Twin[] };
+export type Theme = ThemeView & { shots: ThemePhoto[]; twins: Twin[] };
 
 const ThemeContext = createContext<Theme | null>(null);
 export const ThemeProvider = ThemeContext.Provider;

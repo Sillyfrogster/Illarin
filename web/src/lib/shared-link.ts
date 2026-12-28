@@ -6,7 +6,6 @@ import {
   fetchWorks,
   type WorkDetail,
 } from "./api/query";
-import { appPictures } from "./app-pictures";
 import { appsNamed } from "./apps";
 import { bylineName, bylineProfilePath } from "./byline";
 import { coverTones } from "./cover-tones";
@@ -14,6 +13,7 @@ import { type CardWords, discordCard } from "./discord-card";
 import { stamp } from "./link-address";
 import { drawLink, type LinkPicture, shortened } from "./link-picture";
 import { hexOf } from "./oklab";
+import { readKept } from "./page-theme";
 import { plain, premiseOf } from "./page-view";
 import { ADULT, fromManyCreators, popular, sharp } from "./popular-works";
 import { profilePath, readProfileAddress } from "./profile-address";
@@ -21,6 +21,7 @@ import { chosen } from "./profile-view";
 import { showSetup } from "./setup-view";
 import { isAdult, setupHref, setupName } from "./setups";
 import { siteAddress } from "./site-address";
+import { shotPart } from "./theme-view";
 import { TYPE_LABELS } from "./work-types";
 import { isWorkId, workHref } from "./work-url";
 import { shortName, spokenLines } from "./work-view";
@@ -73,13 +74,18 @@ const lineOf = (work: WorkDetail) =>
     (line) => line.length > 17 && line.length < 120 && !ADULT.test(line),
   );
 
+function viewsOf(work: WorkDetail): string[] {
+  const { hidden } = readKept(work.look);
+  return (work.photos ?? [])
+    .filter((one) => one.device === "desktop" && one.mode === "dark")
+    .filter((one) => !hidden.includes(shotPart(one)))
+    .map((one) => siteAddress(one.fullUrl));
+}
+
 export async function workLink(id: string): Promise<SharedLink | null> {
   const work = isWorkId(id) ? await fetchWork(id) : null;
   if (!work || work.lifecycle !== "published" || work.takedown) return null;
-  const [maker, screens] = await Promise.all([
-    makerOf(work.creator),
-    work.type === "theme" ? appPictures(work.id) : [],
-  ]);
+  const maker = await makerOf(work.creator);
   const name = shortName(work.name);
   const about = flat(work.isNsfw ? work.blurb : premiseOf(work, name));
   const cover = work.media.find((one) => one.isCover);
@@ -106,9 +112,7 @@ export async function workLink(id: string): Promise<SharedLink | null> {
       ],
       line:
         work.type === "character" && !work.isNsfw ? lineOf(work) : undefined,
-      views: screens
-        .filter((one) => one.device === "desktop" && one.mode === "dark")
-        .map((one) => siteAddress(one.url)),
+      views: work.isNsfw ? [] : viewsOf(work),
     },
   };
 }

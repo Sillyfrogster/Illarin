@@ -1,8 +1,6 @@
 import "server-only";
-import { join } from "node:path";
 import image from "sharp";
 import { type BrowseWork, fetchWork } from "@/lib/api/query";
-import { appPictures } from "./app-pictures";
 import { readCover } from "./cover-tones";
 import type { HomeLook, HomeWorks } from "./home-works";
 import {
@@ -12,6 +10,7 @@ import {
   sharp,
   shown,
 } from "./popular-works";
+import { mediaUrl } from "./site-metadata";
 import { workDisplayName } from "./work-name";
 import { workHref } from "./work-url";
 import { fill, shortName, spokenLines } from "./work-view";
@@ -44,33 +43,39 @@ function wallOf(
 const detail = new Map<string, Promise<number>>();
 
 // measured once for each picture, since that takes far longer than the rest of the page
-function detailIn(file: string): Promise<number> {
-  const known = detail.get(file);
+function detailIn(url: string): Promise<number> {
+  const known = detail.get(url);
   if (known) return known;
-  const measuring = image(join(process.cwd(), "public", file))
-    .stats()
-    .then(({ entropy }) => entropy);
-  detail.set(file, measuring);
-  measuring.catch(() => detail.delete(file));
+  const measuring = measure(url).catch(() => {
+    detail.delete(url);
+    return 0;
+  });
+  detail.set(url, measuring);
   return measuring;
+}
+
+async function measure(url: string): Promise<number> {
+  const answer = await fetch(new URL(url, mediaUrl));
+  if (!answer.ok) throw new Error(`A theme photo answered ${answer.status}`);
+  const picture = image(Buffer.from(await answer.arrayBuffer()));
+  return (await picture.stats()).entropy;
 }
 
 // a plain recolor has little detail, so the busiest pictures change the app the most
 async function pictured(work: BrowseWork) {
-  const pictures = await appPictures(work.id);
   const of = (device: string) =>
-    pictures.find((one) => one.screen === "chat" && one.device === device);
+    work.photos?.find((one) => one.device === device);
   const [desktop, phone] = [of("desktop"), of("phone")];
   if (!desktop || !phone) return [];
   const [{ tones }, busy] = await Promise.all([
-    readCover(desktop.thumb),
-    detailIn(desktop.thumb),
+    readCover(desktop.smallUrl),
+    detailIn(desktop.smallUrl),
   ]);
   return [
     {
       busy,
-      desktop: desktop.url,
-      phone: phone.url,
+      desktop: desktop.fullUrl,
+      phone: phone.fullUrl,
       tone: tones[0],
       work,
     },
