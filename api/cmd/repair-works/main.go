@@ -29,6 +29,7 @@ func run(ctx context.Context, offline bool) error {
 	if err != nil {
 		return err
 	}
+	cfg.Database.IdleTransactionTimeout = 0
 	pool, err := postgres.NewPool(ctx, cfg.Database)
 	if err != nil {
 		return fmt.Errorf("connect: %w", err)
