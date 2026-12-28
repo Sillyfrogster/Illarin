@@ -426,7 +426,7 @@ Content-Type: application/json
 Report every kind of work, not only some. Use the `workId` and `versionNumber` that came with the delivery.
 
 - **`snapshot: false`** adds and updates `entries` and takes away `removed`. Send it when something changes.
-- **`snapshot: true`** is your whole library. Works you reported before and leave out now are taken away. Leave `removed` out. A delivered work that was deleted before you ever reported it is only forgotten when you name it in `removed`. Send it now and then, once an hour at most, so that a missed change repairs itself.
+- **`snapshot: true`** is your whole library. Works you leave out are taken away, also ones Illarin delivered and you never reported. Leave `removed` out. Send it now and then, once an hour at most, so that a missed change repairs itself.
 - **`versionNumber`** can be left out if you don't know it. Illarin then uses the version it delivered, or else the newest one.
 - **`appVersion`** is your app's version. Send it every time. An extension's page lists the app versions it is installed on, once five apps report the same one.
 
