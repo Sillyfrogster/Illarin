@@ -56,6 +56,11 @@ fi
 echo "Applying database migrations."
 compose --profile tools run --rm migrate
 
+echo "Starting the theme photos."
+if ! compose up -d --build --no-deps photos; then
+  echo "The theme photos did not start. New themes have no photos until this works." >&2
+fi
+
 rollback_after_failure() {
   if [[ ! "$current" =~ ^[0-9a-f]{40}$ ]]; then
     echo "The new release failed and there is no earlier release to restore." >&2

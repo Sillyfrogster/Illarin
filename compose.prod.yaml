@@ -101,8 +101,15 @@ services:
       PATREON_CLIENT_ID: "${PATREON_CLIENT_ID:-}"
       PATREON_CLIENT_SECRET: "${PATREON_CLIENT_SECRET:-}"
       PATREON_WEBHOOK_SECRET: "${PATREON_WEBHOOK_SECRET:-}"
+      PHOTOS_SOCKET: /run/photos/photos.sock
     volumes:
       - "${ILLARIN_DATA_DIR:?Set ILLARIN_DATA_DIR}/uploads:/data/uploads"
+      - type: volume
+        source: photos
+        target: /run/photos
+        read_only: true
+        volume:
+          nocopy: true
     read_only: true
     tmpfs:
       - /tmp:size=64m,mode=1777
@@ -121,6 +128,24 @@ services:
     networks:
       - backend
       - egress
+    logging: *log-options
+
+  photos:
+    image: illarin-photos:local
+    build: ./photos
+    restart: unless-stopped
+    init: true
+    network_mode: none
+    volumes:
+      - photos:/run/photos
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+    shm_size: 256mb
+    mem_limit: 2g
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     logging: *log-options
 
   web:
@@ -233,6 +258,9 @@ services:
       - backend
       - egress
     logging: *log-options
+
+volumes:
+  photos:
 
 secrets:
   restic_password:

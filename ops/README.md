@@ -27,6 +27,11 @@ Illarin answers at `SITE_URL`. The blog lives under `/blog` with the rest of the
 site. A hostname beginning with `blog.` is only a permanent redirect to that
 path, so old post addresses keep working.
 
+A separate `photos` container opens each published theme in its own app and
+photographs it. It holds copies of Lumiverse and SillyTavern, is built on the
+host from `photos/`, and has no network. The API reaches it through a socket
+file they share. The site runs without it, and new themes then have no photos.
+
 Umami counts page views and referrers without cookies. The site loads its
 tracker from `/stats/script.js` and sends views to `/stats/api/send`. Its
 dashboard answers only on a hostname beginning with `analytics.`, such as
@@ -53,6 +58,7 @@ port instead.
   a TLS-terminating reverse proxy that forwards all three to the gateway;
 - a GitHub fork or another way to build and publish both application images;
 - SMTP or Microsoft 365 credentials;
+- 4 GB of disk for the theme photo image, and 2 GB of memory while it takes photos;
 - enough persistent storage for PostgreSQL, uploads, image replacement, and the
   configured free-space reserve.
 
@@ -137,6 +143,14 @@ make prod-logs SERVICE=api
 make prod-restart SERVICE=api
 make prod-rollback
 ```
+
+## Update the apps in theme photos
+
+Change the two image versions at the top of `photos/Dockerfile` and deploy. The
+API sees the new version and photographs every theme for that app again, one at
+a time. A theme keeps its old photos until the new ones are ready. The errors
+page lists any theme that fails, and each is tried 3 times. `docker image prune`
+removes the old image.
 
 ## Choose the owner
 

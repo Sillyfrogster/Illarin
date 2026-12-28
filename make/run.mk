@@ -23,6 +23,17 @@ web: ## Run the site
 proxy: ## Run the local nginx proxy on port 8000
 	$(NGINX) -g 'daemon off;'
 
+PHOTOS_DIR = $(CURDIR)/api/uploads/photos
+
+.PHONY: photos
+photos:
+	docker build -t illarin-photos:local photos
+	mkdir -p $(PHOTOS_DIR)
+	docker run --rm --init --name illarin-photos --network none --user "$$(id -u):$$(id -g)" \
+		--read-only --tmpfs /tmp:size=1g,mode=1777 --shm-size 256m --memory 2g \
+		--cap-drop ALL --security-opt no-new-privileges \
+		-v "$(PHOTOS_DIR):/run/photos" illarin-photos:local
+
 .PHONY: web-install
 web-install: ## Install the site's locked dependencies
 	cd web && bun install --frozen-lockfile

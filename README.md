@@ -16,12 +16,14 @@ make setup   # get a fresh clone ready
 make api     # the API
 make web     # the site
 make proxy   # everything together at http://localhost:8000
+make photos  # photos of published themes, optional
 ```
 
-Run each of the last three in its own terminal. `make check` runs everything CI runs, and `make help` lists the rest.
+Run each of the last four in its own terminal. `make check` runs everything CI runs, and `make help` lists the rest.
 
 - `api/` is the API, in Go over Postgres.
 - `web/` is the site, in Next.js.
+- `photos/` is the container that photographs themes in their apps.
 - `ops/` explains how to [host it yourself](ops/README.md).
 
 ## Link your app
