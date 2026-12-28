@@ -525,3 +525,9 @@ func (s *Service) readBlob(ctx context.Context, blobID uuid.UUID) (format.Export
 	}
 	return format.ExportMedia{MediaType: http.DetectContentType(data), Data: data}, nil
 }
+
+// not counted as a download
+func (s *Service) WriteTheme(ctx context.Context, workID uuid.UUID, formatID string) ([]byte, error) {
+	export, err := s.OpenExport(ctx, workID, nil, formatID, nil)
+	return export.Body, err
+}

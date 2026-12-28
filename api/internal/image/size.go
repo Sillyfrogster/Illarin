@@ -8,6 +8,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/blog"
+	"github.com/Sillyfrogster/Illarin/api/internal/photo"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/gin-gonic/gin"
@@ -49,7 +50,7 @@ func (h *Handlers) GetImageSize(c *gin.Context) {
 		Signature: valueOrEmpty(params.Signature),
 	})
 	if errors.Is(err, work.ErrMediaNotFound) {
-		h.sharedImageSize(c, mediaID, size, uint32(imageSizeVersion), params)
+		h.sharedImageSize(c, mediaID, size, uint32(imageSizeVersion), viewerID, params)
 		return
 	}
 	if errors.Is(err, storage.ErrInsufficientSpace) {
@@ -77,10 +78,14 @@ func (h *Handlers) sharedImageSize(
 	mediaID uuid.UUID,
 	size string,
 	version uint32,
+	viewerID *uuid.UUID,
 	params GetImageSizeParams,
 ) {
 	ctx := c.Request.Context()
 	owners := []func() (string, string, bool, error){
+		func() (string, string, bool, error) {
+			return h.photos.ImageSize(ctx, mediaID, size, version, viewerID)
+		},
 		func() (string, string, bool, error) {
 			redirect, mediaType, err := h.accounts.AvatarImageSize(ctx, mediaID, size, version)
 			return redirect, mediaType, false, err
@@ -94,7 +99,8 @@ func (h *Handlers) sharedImageSize(
 		redirect, mediaType, private, err := owner()
 		switch {
 		case errors.Is(err, account.ErrProfileMediaNotFound),
-			errors.Is(err, blog.ErrPostMediaNotFound):
+			errors.Is(err, blog.ErrPostMediaNotFound),
+			errors.Is(err, photo.ErrNotFound):
 			continue
 		case errors.Is(err, storage.ErrInsufficientSpace):
 			api.Refuse(c, http.StatusServiceUnavailable, "The image is temporarily unavailable.")

@@ -20,6 +20,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
+	"github.com/Sillyfrogster/Illarin/api/internal/photo"
 	"github.com/Sillyfrogster/Illarin/api/internal/setup"
 	"github.com/Sillyfrogster/Illarin/api/internal/staff"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
@@ -53,6 +54,7 @@ type Services struct {
 	Health         *health.Service
 	Limits         *limit.Service
 	Notifications  *notify.Service
+	Photos         *photo.Service
 	Setups         *setup.Service
 	Staff          *staff.Service
 	Support        *support.Service
@@ -171,6 +173,7 @@ func NewServicesWithSends(
 		Health:         health.NewService(pool, health.Disk{Path: "/"}),
 		Limits:         limit.NewService(pool, ProofKey),
 		Notifications:  notify.NewService(pool, works, accounts, sends),
+		Photos:         photo.NewService(pool, works.Store(), MediaLibrary(works.Store()), "", nil),
 		Setups:         setup.NewService(pool, pages, sends),
 		Staff:          staff.NewService(works, ProofKey, sender),
 		Support:        support.NewService(pool, support.PatreonSettings{}),
@@ -208,6 +211,7 @@ func NewServicesOver(
 		Health:         health.NewService(pool, health.Disk{Path: "/"}),
 		Limits:         limit.NewService(pool, ProofKey),
 		Notifications:  notify.NewService(pool, works, accounts, sends),
+		Photos:         photo.NewService(pool, works.Store(), MediaLibrary(works.Store()), "", nil),
 		Setups:         setup.NewService(pool, pages, sends),
 		Staff:          staff.NewService(works, ProofKey, sender),
 		Support:        support.NewService(pool, support.PatreonSettings{}),

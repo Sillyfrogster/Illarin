@@ -57,7 +57,7 @@ func Register(r *gin.Engine, s apitest.Services, d api.Deadlines) error {
 	upload.Register(routes, upload.NewHandlers(s.Uploads, s.MaxUploadBytes))
 	upload.RegisterGitHubReleases(routes, s.GitHubReleases)
 	download.Register(routes, downloads)
-	image.Register(routes, image.NewHandlers(s.Works, s.Accounts, s.Blog, s.MaxUploadBytes))
+	image.Register(routes, image.NewHandlers(s.Works, s.Accounts, s.Blog, s.Photos, s.MaxUploadBytes))
 	private.Register(routes, private.NewHandlers(private.NewService(s.Works.Pool())))
 	connect.Register(routes, connect.NewHandlers(s.Apps, s.Sends, downloads))
 	blog.Register(routes, posts)

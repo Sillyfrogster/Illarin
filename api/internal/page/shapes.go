@@ -55,6 +55,7 @@ type WorkDetail struct {
 	HasPrivatePrompts     bool                     `json:"hasPrivatePrompts"`
 	Media                 []WorkImage              `json:"media"`
 	DisplayCover          *DisplayCover            `json:"displayCover,omitempty"`
+	Photos                []ThemePhoto             `json:"photos,omitempty"`
 	Name                  string                   `json:"name"`
 	Original              *OriginalUpload          `json:"original" tstype:"OriginalUpload | null,required"`
 	Parts                 map[string]part.WorkPart `json:"parts"`
@@ -149,6 +150,17 @@ type DisplayCover struct {
 	Width     int    `json:"width"`
 	Height    int    `json:"height"`
 	Paused    bool   `json:"paused,omitempty"`
+}
+
+type ThemePhoto struct {
+	Screen    string `json:"screen"`
+	Device    string `json:"device" tstype:"'desktop' | 'phone'"`
+	Mode      string `json:"mode" tstype:"'dark' | 'light'"`
+	FullUrl   string `json:"fullUrl"`
+	MediumUrl string `json:"mediumUrl"`
+	SmallUrl  string `json:"smallUrl"`
+	Width     int    `json:"width"`
+	Height    int    `json:"height"`
 }
 
 type WorkImageRole string
@@ -251,6 +263,7 @@ type WorkTakedown struct {
 type BrowseWork struct {
 	Apps          []string              `json:"apps"`
 	Cover         *BrowseCover          `json:"cover" tstype:"BrowseCover | null,required"`
+	Photos        []ThemePhoto          `json:"photos,omitempty"`
 	Blurb         string                `json:"blurb"`
 	Creator       string                `json:"creator"`
 	CreatorStyle  support.NameStyle     `json:"creatorStyle,omitempty"`

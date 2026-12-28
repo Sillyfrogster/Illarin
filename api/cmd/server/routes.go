@@ -18,6 +18,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/limit"
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
+	"github.com/Sillyfrogster/Illarin/api/internal/photo"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/profile"
 	"github.com/Sillyfrogster/Illarin/api/internal/setup"
@@ -46,6 +47,7 @@ type services struct {
 	Health         *health.Service
 	Limits         *limit.Service
 	Notifications  *notify.Service
+	Photos         *photo.Service
 	Setups         *setup.Service
 	Staff          *staff.Service
 	Support        *support.Service
@@ -87,7 +89,7 @@ func registerRoutes(r *gin.Engine, s services, d api.Deadlines, ready readiness)
 	upload.Register(routes, upload.NewHandlers(s.Uploads, s.MaxUploadBytes))
 	upload.RegisterGitHubReleases(routes, s.GitHubReleases)
 	download.Register(routes, downloads)
-	image.Register(routes, image.NewHandlers(s.Works, s.Accounts, s.Blog, s.MaxUploadBytes))
+	image.Register(routes, image.NewHandlers(s.Works, s.Accounts, s.Blog, s.Photos, s.MaxUploadBytes))
 	private.Register(routes, private.NewHandlers(private.NewService(s.Works.Pool())))
 	connect.Register(routes, connect.NewHandlers(s.Apps, s.Sends, downloads))
 	blog.Register(routes, posts)

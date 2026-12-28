@@ -35,6 +35,13 @@ func (s *Service) displayCover(ctx context.Context, tx pgx.Tx, version uuid.UUID
 	return &cover, nil
 }
 
+func (s *Service) addPictures(ctx context.Context, q db.DBTX, items []BrowseItem, preference work.NSFWPreference) error {
+	if err := s.wearDisplayCovers(ctx, q, items, preference); err != nil {
+		return err
+	}
+	return s.addThemePhotos(ctx, q, items, preference)
+}
+
 func (s *Service) wearDisplayCovers(ctx context.Context, q db.DBTX, items []BrowseItem, preference work.NSFWPreference) error {
 	if len(items) == 0 {
 		return nil

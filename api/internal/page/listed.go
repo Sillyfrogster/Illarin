@@ -44,7 +44,7 @@ func (s *Service) Listed(ctx context.Context, ids []uuid.UUID, preference work.N
 	for _, row := range rows {
 		items = append(items, s.browseItem(row, false, preference))
 	}
-	if err := s.wearDisplayCovers(ctx, tx, items, preference); err != nil {
+	if err := s.addPictures(ctx, tx, items, preference); err != nil {
 		return nil, err
 	}
 	for _, item := range items {

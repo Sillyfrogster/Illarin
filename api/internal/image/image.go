@@ -8,6 +8,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/blog"
 	"github.com/Sillyfrogster/Illarin/api/internal/outside"
+	"github.com/Sillyfrogster/Illarin/api/internal/photo"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 )
 
@@ -15,6 +16,7 @@ type Handlers struct {
 	works          *work.Service
 	accounts       *account.Service
 	posts          *blog.Service
+	photos         *photo.Service
 	outside        outside.Pictures
 	maxUploadBytes int64
 }
@@ -23,12 +25,14 @@ func NewHandlers(
 	works *work.Service,
 	accounts *account.Service,
 	posts *blog.Service,
+	photos *photo.Service,
 	maxUploadBytes int64,
 ) *Handlers {
 	return &Handlers{
 		works:          works,
 		accounts:       accounts,
 		posts:          posts,
+		photos:         photos,
 		outside:        outside.NewPictures(),
 		maxUploadBytes: maxUploadBytes,
 	}

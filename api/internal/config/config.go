@@ -31,6 +31,7 @@ type Config struct {
 	Patreon                      PatreonSettings
 	Database                     postgres.Settings
 	UploadsDir                   string
+	PhotosSocket                 string
 	MaxUploadBytes               int64
 	StorageFreeSpaceReserveBytes int64
 	AccountStorageCapBytes       int64
@@ -86,12 +87,13 @@ type PatreonSettings struct {
 func Load() (Config, error) {
 	databaseURL := get("DATABASE_URL", "")
 	cfg := Config{
-		Port:       get("PORT", "8080"),
-		SiteURL:    get("SITE_URL", "http://localhost:3000"),
-		Database:   postgres.DefaultSettings(databaseURL),
-		UploadsDir: get("UPLOADS_DIR", ""),
-		Server:     defaultServerTimeouts(),
-		Deadlines:  api.DefaultDeadlines(),
+		Port:         get("PORT", "8080"),
+		SiteURL:      get("SITE_URL", "http://localhost:3000"),
+		Database:     postgres.DefaultSettings(databaseURL),
+		UploadsDir:   get("UPLOADS_DIR", ""),
+		PhotosSocket: get("PHOTOS_SOCKET", ""),
+		Server:       defaultServerTimeouts(),
+		Deadlines:    api.DefaultDeadlines(),
 		SMTP: SMTPSettings{
 			Address:  get("SMTP_ADDR", ""),
 			From:     get("SMTP_FROM", ""),

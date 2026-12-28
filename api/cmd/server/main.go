@@ -30,6 +30,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/notify"
 	"github.com/Sillyfrogster/Illarin/api/internal/outside"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
+	"github.com/Sillyfrogster/Illarin/api/internal/photo"
 	"github.com/Sillyfrogster/Illarin/api/internal/postgres"
 	"github.com/Sillyfrogster/Illarin/api/internal/secrets"
 	"github.com/Sillyfrogster/Illarin/api/internal/setup"
@@ -185,7 +186,17 @@ func run() error {
 	roles := discord.NewRoles(pool, discord.RoleSettings{
 		BotToken: cfg.Discord.BotToken, ServerID: cfg.Discord.ServerID, RoleID: cfg.Discord.RoleID,
 	})
-	background.Add(10)
+	downloads := download.NewService(pool, svc)
+	photos := photo.NewService(pool, blob, images, cfg.PhotosSocket, downloads.WriteTheme)
+	background.Add(11)
+	go func() {
+		defer background.Done()
+		photos.Run(runtimeContext, func(page string, err error) {
+			failures.Note(runtimeContext, api.Failure{
+				What: "Taking a theme's photos failed.", Place: "Background job", Page: page, Err: err,
+			})
+		})
+	}()
 	go func() {
 		defer background.Done()
 		roles.Run(runtimeContext, failures.Job("Changing the supporter role on Discord failed."))
@@ -249,7 +260,7 @@ func run() error {
 		Versions:       versions,
 		Uploads:        uploads,
 		GitHubReleases: githubReleases,
-		Downloads:      download.NewService(pool, svc),
+		Downloads:      downloads,
 		Accounts:       accounts,
 		Apps:           apps,
 		Sends:          sends,
@@ -259,6 +270,7 @@ func run() error {
 		Health:         running,
 		Limits:         limits,
 		Notifications:  notifications,
+		Photos:         photos,
 		Setups:         setups,
 		Staff:          staffing,
 		Support:        supporting,

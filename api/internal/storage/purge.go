@@ -47,6 +47,7 @@ func releaseBlocked(ctx context.Context, tx pgx.Tx, blobIDs []uuid.UUID) error {
 		`update work_files set blob_id = null where blob_id = any($1)`,
 		`update post_media set blob_id = null where blob_id = any($1)`,
 		`delete from profile_media where blob_id = any($1)`,
+		`delete from theme_photos where blob_id = any($1)`,
 	} {
 		if _, err := tx.Exec(ctx, statement, blobIDs); err != nil {
 			return fmt.Errorf("take a blocked file away: %w", err)

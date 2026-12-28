@@ -38,6 +38,7 @@ Features, one per thing the product has:
 - `upload` — reading a file in, found images, replacement preview.
 - `download` — formats, the main file, download records, format comparison.
 - `image` — the pictures a work, a profile or a post owns.
+- `photo` — the photos Illarin takes of a theme, through the container in `photos/`.
 - `private` — private prompts.
 - `connect` — connected apps: connecting, permissions, sends, the app's library.
 - `integration` — outgoing announcements: `integration/blog` picks the blog's

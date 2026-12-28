@@ -47,6 +47,7 @@ type Detail struct {
 	Parts                 []part.Part
 	Media                 []work.DetailImage
 	DisplayCover          *DisplayCover
+	Photos                []ThemePhoto
 	Preview               *string
 	LatestVersion         *work.Version
 	Readiness             []work.ReadinessItem
@@ -195,6 +196,9 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, viewerID *uuid.UUID,
 	}
 	if found.DisplayCover != nil && found.DisplayCover.Paused && !working {
 		found.DisplayCover = nil
+	}
+	if found.Photos, err = s.themePhotos(ctx, tx, id, blurred); err != nil {
+		return Detail{}, err
 	}
 	if found.IsOwner {
 		if err := private.RestorePrompts(ctx, tx, versionID, found.Parts); err != nil {
