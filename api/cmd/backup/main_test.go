@@ -69,6 +69,7 @@ func TestBackupHoldsDeletionLock(t *testing.T) {
 		t.Fatalf("lock state after backup = locked %v, releases %d", lock.locked, lock.releases)
 	}
 	wantPrefixes := []string{
+		"restic unlock",
 		"restic snapshots",
 		"pg_dump --format=custom",
 		"restic backup",
@@ -82,8 +83,8 @@ func TestBackupHoldsDeletionLock(t *testing.T) {
 			t.Errorf("command %d = %q, want prefix %q", i, runner.commands[i], prefix)
 		}
 	}
-	if !strings.Contains(runner.commands[1], "--dbname=postgres://db/illarin") {
-		t.Fatalf("database dump has no connection string: %q", runner.commands[1])
+	if !strings.Contains(runner.commands[2], "--dbname=postgres://db/illarin") {
+		t.Fatalf("database dump has no connection string: %q", runner.commands[2])
 	}
 }
 
@@ -104,7 +105,7 @@ func TestFailedBackupReleasesLock(t *testing.T) {
 	if lock.locked || lock.releases != 1 {
 		t.Fatalf("lock state after failure = locked %v, releases %d", lock.locked, lock.releases)
 	}
-	if len(runner.commands) != 2 {
+	if len(runner.commands) != 3 {
 		t.Fatalf("commands after failure = %v", runner.commands)
 	}
 }

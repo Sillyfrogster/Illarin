@@ -50,7 +50,7 @@ func TestRemovalsListed(t *testing.T) {
 	}
 }
 
-func TestRestoredBackupLosesRemovedWork(t *testing.T) {
+func TestListAppliedToRestoredBackup(t *testing.T) {
 	t.Parallel()
 	stack := newRestrictedStack(t)
 	workID := uuid.MustParse(apitest.PublishedCharacter(t, stack.router, stack.owner))
@@ -58,6 +58,12 @@ func TestRestoredBackupLosesRemovedWork(t *testing.T) {
 	stack.member(t, "gone@example.com", "gone.person")
 	stack.member(t, "banned@example.com", "banned.person")
 	gone, banned := accountID(t, stack.pool, "gone.person"), accountID(t, stack.pool, "banned.person")
+	if _, err := stack.pool.Exec(t.Context(), `
+		insert into posts (id, author_id, category_id, title, body)
+		select gen_random_uuid(), $1, id, 'An old post', '' from blog_categories limit 1
+	`, gone); err != nil {
+		t.Fatal(err)
+	}
 	since, reopened := time.Now().Add(-10*24*time.Hour), accountID(t, stack.pool, "moon.reader")
 	list := removal.List{Removals: []removal.Removal{
 		{ID: workID, Kind: removal.Work, State: removal.Erased, ChangedAt: time.Now()},

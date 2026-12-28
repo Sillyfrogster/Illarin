@@ -69,11 +69,13 @@ to `600`, and replace every placeholder. Keep secret files outside the checkout:
 
 ```bash
 sudo install -d -m 0750 /etc/illarin/secrets
-sudo install -m 0600 microsoft-365-client-secret \
+sudo install -o 10001 -g 10001 -m 0400 microsoft-365-client-secret \
   /etc/illarin/secrets/microsoft-365-client-secret
-sudo install -m 0600 restic-password \
+sudo install -o 10001 -g 10001 -m 0400 restic-password \
   /etc/illarin/secrets/restic-password
 ```
+
+The containers run as user 10001 and can only read secrets that user owns.
 
 `ILLARIN_IMAGE_REGISTRY` is the namespace before the image name. For a GitHub
 fork owned by `example`, use `ghcr.io/example`; the workflows publish
@@ -226,8 +228,9 @@ A restore needs an empty database and a stopped site. Keep the same
    ```
 
 2. If the old database still answers, run `make prod-backup-removals`.
-3. Stop the site with `ops/compose.sh down`. Move the old `postgres` directory
-   aside if there is one. Do not delete it until the restored site works.
+3. Stop the site with `ILLARIN_VERSION=<sha> ops/compose.sh down`. Move the old
+   `postgres` directory aside if there is one. Do not delete it until the
+   restored site works.
 4. Restore, with the release the site ran:
 
    ```bash
@@ -237,15 +240,20 @@ A restore needs an empty database and a stopped site. Keep the same
    It takes the newest backup. Set `SNAPSHOT` to a restic snapshot id for an
    older one.
 5. Run `make prod-deploy VERSION=<the same commit>`, look at the site, then turn
-   the timers back on.
+   the timers back on. Leave them off in a rehearsal, or its older list replaces
+   the real one.
 
 The command restores the files and the database, applies newer migrations, then
 applies the list and deletes the files of erased works again. It fails when a
 file is missing. If it stops partway, erased works may be back, so start again
 from step 3 and do not open the site.
 
+If the old server died in the middle of a backup, its lock blocks the repository
+for up to 30 minutes. The restore waits, and if it gives up, run it again.
+
 Everything else that happened after the backup is lost, such as new works,
-takedowns and suspensions. Staff have to repeat a takedown that is missing.
+takedowns and suspensions. A work that its creator deleted after the backup is
+public again. Staff have to repeat a takedown that is missing.
 
 Rehearse this on another host or data directory, never over production data and
 never for the first time during an outage. A healthy deployment without a tested

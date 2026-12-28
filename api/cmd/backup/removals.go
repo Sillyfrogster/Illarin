@@ -16,7 +16,6 @@ const (
 	removalsTag  = "removals"
 	removalsFile = "removals.json"
 	dumpFile     = "database.dump"
-	keptLists    = "5"
 )
 
 func copyRemovals(ctx context.Context, cfg settings, runner commandRunner) error {
@@ -45,6 +44,9 @@ func storeRemovals(ctx context.Context, cfg settings, runner commandRunner, list
 		return err
 	}
 	defer done()
+	if err := unlock(ctx, cfg, runner); err != nil {
+		return err
+	}
 	body, err := json.Marshal(list)
 	if err != nil {
 		return fmt.Errorf("write the removals: %w", err)
@@ -59,7 +61,7 @@ func storeRemovals(ctx context.Context, cfg settings, runner commandRunner, list
 		return fmt.Errorf("store the removals: %w", err)
 	}
 	if err := restic(ctx, cfg, runner,
-		"forget", "--tag", removalsTag, "--group-by", "tags", "--keep-last", keptLists,
+		"forget", "--tag", removalsTag, "--group-by", "tags", "--keep-last", "1",
 	); err != nil {
 		return fmt.Errorf("let go of older removals: %w", err)
 	}

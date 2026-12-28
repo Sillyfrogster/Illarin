@@ -98,7 +98,7 @@ func main() {
 var failures = map[string]string{
 	"run":      "The backup failed.",
 	"check":    "The stored backups did not pass their check.",
-	"removals": "The list of what was erased was not copied.",
+	"removals": "The list of what was erased wasn't copied.",
 }
 
 // tellStaff records how it went, so the staff pages show it and a failure sends an alert
@@ -153,6 +153,9 @@ func run() error {
 		}
 		return storeRemovals(ctx, cfg, runner, removal.List{})
 	case "check":
+		if err := unlock(ctx, cfg, runner); err != nil {
+			return err
+		}
 		return restic(ctx, cfg, runner, "check")
 	case "removals":
 		return copyRemovals(ctx, cfg, runner)
@@ -238,6 +241,9 @@ func takeBackup(ctx context.Context, cfg settings, locker lockSession, runner co
 		return errors.New("blob path is not a directory")
 	}
 
+	if err := unlock(ctx, cfg, runner); err != nil {
+		return err
+	}
 	if err := restic(ctx, cfg, runner, "snapshots", "--latest", "1"); err != nil {
 		return fmt.Errorf("check backup repository: %w", err)
 	}
@@ -313,6 +319,14 @@ func workspace(cfg settings) (string, func(), error) {
 // the backup and the removals run on separate timers
 func restic(ctx context.Context, cfg settings, runner commandRunner, args ...string) error {
 	return runner.run(ctx, "restic", append(args, "--retry-lock", "30m"), resticEnvironment(cfg))
+}
+
+// restic only removes locks older than 30 minutes
+func unlock(ctx context.Context, cfg settings, runner commandRunner) error {
+	if err := restic(ctx, cfg, runner, "unlock"); err != nil {
+		return fmt.Errorf("clear old locks: %w", err)
+	}
+	return nil
 }
 
 func resticEnvironment(cfg settings) []string {

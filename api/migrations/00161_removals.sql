@@ -1,6 +1,6 @@
 -- +goose Up
 
--- erased works and closed accounts, copied outside the backups so that restoring one applies them again
+-- copied outside the backups and applied again after a restore
 create table removals (
     id            uuid primary key,
     kind          text not null check (kind in ('work', 'account')),

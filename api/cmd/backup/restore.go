@@ -19,7 +19,7 @@ import (
 
 var errNotEmpty = errors.New("the database is not empty, so nothing was changed")
 
-// restic closes a directory it makes itself to nginx
+// nginx can't read a directory that restic makes
 func restore(ctx context.Context, cfg settings, snapshot string, runner commandRunner) error {
 	pool, err := pgxpool.New(ctx, cfg.databaseURL)
 	if err != nil {
@@ -39,6 +39,9 @@ func restore(ctx context.Context, cfg settings, snapshot string, runner commandR
 		return err
 	}
 	defer done()
+	if err := unlock(ctx, cfg, runner); err != nil {
+		return err
+	}
 	list, err := fetchRemovals(ctx, cfg, runner, workDir)
 	if err != nil {
 		return err
@@ -98,9 +101,18 @@ func finishRestore(ctx context.Context, pool *pgxpool.Pool, uploadsDir string, l
 	if err := storage.NewCleanup(pool, store).DeleteBlocked(ctx); err != nil {
 		return err
 	}
+	files, err := checkFiles(ctx, pool, uploadsDir)
+	if err != nil {
+		return err
+	}
+	log.Printf("restored %d files and applied %d removals made after the backup", files, applied)
+	return nil
+}
+
+func checkFiles(ctx context.Context, pool *pgxpool.Pool, uploadsDir string) (int, error) {
 	rows, err := pool.Query(ctx, `select storage_key, byte_size from blobs`)
 	if err != nil {
-		return fmt.Errorf("list the files: %w", err)
+		return 0, fmt.Errorf("list the files: %w", err)
 	}
 	type file struct {
 		Key  string
@@ -108,7 +120,7 @@ func finishRestore(ctx context.Context, pool *pgxpool.Pool, uploadsDir string, l
 	}
 	files, err := pgx.CollectRows(rows, pgx.RowToStructByPos[file])
 	if err != nil {
-		return fmt.Errorf("list the files: %w", err)
+		return 0, fmt.Errorf("list the files: %w", err)
 	}
 	missing := 0
 	for _, one := range files {
@@ -117,11 +129,10 @@ func finishRestore(ctx context.Context, pool *pgxpool.Pool, uploadsDir string, l
 			missing++
 		}
 	}
-	log.Printf("restored %d files and applied %d removals made after the backup", len(files)-missing, applied)
 	if missing > 0 {
-		return fmt.Errorf("%d of %d files are missing or cut short", missing, len(files))
+		return 0, fmt.Errorf("%d of %d files are missing or cut short", missing, len(files))
 	}
-	return nil
+	return len(files), nil
 }
 
 func fetchRemovals(ctx context.Context, cfg settings, runner commandRunner, workDir string) (removal.List, error) {

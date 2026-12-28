@@ -15,12 +15,9 @@ fi
 
 action="${1:-run}"
 case "$action" in
-  run | init | check)
+  run | init | check | removals)
     take_operation_lock
     compose --profile tools run --rm backup "$action"
-    ;;
-  removals)
-    compose --profile tools run --rm backup removals
     ;;
   restore)
     take_operation_lock

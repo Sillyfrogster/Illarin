@@ -47,7 +47,7 @@ type BlockedFile struct {
 	BlockedBy uuid.UUID `json:"blockedBy"`
 }
 
-// BarredSignUps are hashes of email addresses and Discord ids
+// barred sign-ups are hashes of email addresses and Discord ids
 type List struct {
 	Removals      []Removal     `json:"removals"`
 	BlockedFiles  []BlockedFile `json:"blockedFiles"`
@@ -55,12 +55,22 @@ type List struct {
 }
 
 func Record(ctx context.Context, tx pgx.Tx, removed Removal) error {
+	return save(ctx, tx, removed, nil)
+}
+
+// a copied entry keeps its own time
+func RecordCopied(ctx context.Context, tx pgx.Tx, removed Removal) error {
+	return save(ctx, tx, removed, &removed.ChangedAt)
+}
+
+func save(ctx context.Context, tx pgx.Tx, removed Removal, copiedFrom *time.Time) error {
 	if _, err := tx.Exec(ctx, `
-		insert into removals (id, kind, state, closing_since) values ($1, $2, $3, $4)
+		insert into removals (id, kind, state, closing_since, changed_at, copied)
+		values ($1, $2, $3, $4, coalesce($5::timestamptz, clock_timestamp()), $5::timestamptz is not null)
 		on conflict (id) do update
 		   set state = excluded.state, closing_since = excluded.closing_since,
-		       changed_at = excluded.changed_at, copied = false
-	`, removed.ID, removed.Kind, removed.State, removed.ClosingSince); err != nil {
+		       changed_at = excluded.changed_at, copied = excluded.copied
+	`, removed.ID, removed.Kind, removed.State, removed.ClosingSince, copiedFrom); err != nil {
 		return fmt.Errorf("list a removal: %w", err)
 	}
 	return nil
@@ -140,19 +150,7 @@ func IsNewer(ctx context.Context, tx pgx.Tx, removed Removal) (bool, error) {
 	return !known, nil
 }
 
-func Restore(ctx context.Context, tx pgx.Tx, removed Removal) error {
-	if _, err := tx.Exec(ctx, `
-		insert into removals (id, kind, state, closing_since, changed_at, copied) values ($1, $2, $3, $4, $5, true)
-		on conflict (id) do update
-		   set state = excluded.state, closing_since = excluded.closing_since,
-		       changed_at = excluded.changed_at, copied = true
-	`, removed.ID, removed.Kind, removed.State, removed.ClosingSince, removed.ChangedAt); err != nil {
-		return fmt.Errorf("put a removal back on the list: %w", err)
-	}
-	return nil
-}
-
-func RestoreBarred(ctx context.Context, q db.DBTX, list List) error {
+func BarAgain(ctx context.Context, q db.DBTX, list List) error {
 	if _, err := q.Exec(ctx, `
 		insert into barred_sign_ups (hash) select unnest($1::bytea[]) on conflict do nothing
 	`, list.BarredSignUps); err != nil {
