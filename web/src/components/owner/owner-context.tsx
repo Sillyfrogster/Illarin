@@ -351,7 +351,7 @@ export function OwnerProvider({
       setWritten((now) => ({ ...now, notes: textAt(content, ["text"]) }));
     soon(
       { parts: { [role]: content }, ...(reveals ? { reveals } : null) },
-      "work",
+      role === NOTES ? "page" : "work",
     );
   };
 
