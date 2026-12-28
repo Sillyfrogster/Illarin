@@ -24,7 +24,7 @@ var (
 )
 
 // ImageSizeVersion goes up when the pictures themselves change, so browsers fetch them again
-const ImageSizeVersion uint32 = 3
+const ImageSizeVersion uint32 = 4
 
 const (
 	jpegQuality = 85
