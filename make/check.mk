@@ -6,6 +6,7 @@ check: check-go check-web workflow-check ## Everything CI runs
 check-go: format-check vet test ## Check the Go code and run its tests
 
 check-web: test-web lint ## Check the site and run its tests
+	$(MAKE) build-web
 
 .PHONY: test test-postgres test-postgres-stop
 test: test-postgres ## Run the Go tests; narrow them with TEST=./internal/work/...
@@ -32,6 +33,10 @@ test-postgres-stop: ## Remove the in-memory test Postgres and every database in 
 .PHONY: test-web
 test-web: ## Run the site tests
 	cd web && bun test $(WEB_TEST)
+
+.PHONY: build-web
+build-web: site-types
+	cd web && bun run build
 
 .PHONY: cover
 cover: test-postgres ## Report Go test coverage per package
