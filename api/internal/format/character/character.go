@@ -358,7 +358,7 @@ func (c card) text(name string) string {
 func (c card) name() string { return strings.TrimSpace(c.text("name")) }
 
 func (c card) blurb() string {
-	return truncate(strings.TrimSpace(c.text("creator_notes")), format.MaxBlurbRunes)
+	return truncate(firstParagraph(c.text("creator_notes")), format.MaxBlurbRunes)
 }
 
 func (c card) tags() []string {
