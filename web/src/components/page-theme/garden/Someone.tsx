@@ -12,9 +12,8 @@ import { PausePictures } from "@/components/media/PausePictures";
 import { PhoneCopy } from "@/components/media/PhoneCopy";
 import { Button } from "@/components/ui/button";
 import { ImageZoom } from "@/components/ui/image-zoom";
-import { usePage } from "@/components/work-page/page-context";
+import { useMovingPicture, usePage } from "@/components/work-page/page-context";
 import { leaveCover, onGoingBack } from "@/lib/cover-return";
-import { useMoving } from "@/lib/moving";
 import { workCoverTransition } from "@/lib/view-transitions";
 import type { Picture } from "@/lib/work-view";
 
@@ -42,8 +41,7 @@ export function Someone({ cover }: { cover?: Picture }) {
     () => onGoingBack(() => leaveCover(view.id, picture.current)),
     [view.id],
   );
-  const moves = clear && !view.asksAge && cover?.moving;
-  const moving = useMoving(moves ? source(moves) : undefined);
+  const { canMove, moving } = useMovingPicture(cover);
   if (!cover) return null;
   return (
     <Standing cover={cover}>
@@ -74,7 +72,7 @@ export function Someone({ cover }: { cover?: Picture }) {
               <Eye aria-hidden="true" /> Show picture
             </Button>
           )}
-          {moves && !editing ? (
+          {canMove && !editing ? (
             <PausePictures className="absolute bottom-3 left-3 z-2" />
           ) : null}
         </div>

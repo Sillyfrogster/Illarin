@@ -2,20 +2,17 @@
 
 import { type RefObject, useEffect, useRef } from "react";
 import { PhoneCopy } from "@/components/media/PhoneCopy";
-import { useMoving } from "@/lib/moving";
 import { crop } from "./Art";
-import { usePage } from "./page-context";
+import { useMovingPicture, usePage } from "./page-context";
 
 const BAR = 56;
 const REST = 40;
 const CORNER = 6;
 
 export function Dock({ info }: { info: RefObject<HTMLDivElement | null> }) {
-  const { clear, editing, picture, source, theme, view } = usePage();
+  const { editing, picture, source, theme, view } = usePage();
   const shown = picture(theme.top) ?? view.pictures[0];
-  const moving = useMoving(
-    clear && !view.asksAge && shown?.moving ? source(shown.moving) : undefined,
-  );
+  const { moving } = useMovingPicture(shown);
   const ghost = useRef<HTMLDivElement>(null);
   const { flip, layout, shape, size, style, zoom } = theme;
 

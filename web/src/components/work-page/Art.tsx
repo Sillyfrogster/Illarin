@@ -15,11 +15,10 @@ import { Button } from "@/components/ui/button";
 import { ImageZoom } from "@/components/ui/image-zoom";
 import { cn } from "@/lib/cn";
 import { leaveCover, onGoingBack } from "@/lib/cover-return";
-import { useMoving } from "@/lib/moving";
 import type { PageTheme } from "@/lib/page-theme";
 import { workCoverTransition } from "@/lib/view-transitions";
 import type { FrameView, Picture } from "@/lib/work-view";
-import { usePage } from "./page-context";
+import { useMovingPicture, usePage } from "./page-context";
 
 const SHAPED = { tall: 2 / 3, square: 1, wide: 16 / 10, circle: 1 } as const;
 const STEP = 3;
@@ -51,8 +50,7 @@ export function Art({ shown }: { shown: Picture }) {
   const { art, clear, editing, picture, show, source, theme, view } = usePage();
   const now = picture(art) ?? shown;
   const over = now === shown ? undefined : now;
-  const moves = clear && !view.asksAge && shown.moving;
-  const moving = useMoving(moves ? source(moves) : undefined);
+  const { canMove, moving } = useMovingPicture(shown);
   const box = useRef<HTMLDivElement>(null);
   useEffect(
     () => onGoingBack(() => leaveCover(view.id, box.current)),
@@ -111,7 +109,7 @@ export function Art({ shown }: { shown: Picture }) {
           )}
           {editing ? (
             <Hold shown={shown} />
-          ) : moves ? (
+          ) : canMove ? (
             <PausePictures
               className={cn(
                 "absolute bottom-3 left-3 z-2",

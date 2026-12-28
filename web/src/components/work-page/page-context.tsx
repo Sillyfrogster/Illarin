@@ -6,6 +6,7 @@ import {
   createContext,
   useContext,
 } from "react";
+import { useMoving } from "@/lib/moving";
 import type { Added, PageTheme, Worn } from "@/lib/page-theme";
 import type { LoreEntry, PageView } from "@/lib/page-view";
 import type { FrameView, Picture } from "@/lib/work-view";
@@ -79,6 +80,13 @@ export function usePage(): Page {
   const page = useContext(PageContext);
   if (!page) throw new Error("usePage needs a PageFrame above it");
   return page;
+}
+
+// covered adult pictures never move
+export function useMovingPicture(picture?: Picture) {
+  const { clear, source, view } = usePage();
+  const url = clear && !view.asksAge ? picture?.moving : undefined;
+  return { canMove: Boolean(url), moving: useMoving(url && source(url)) };
 }
 
 const escaped = (key: string) => key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
