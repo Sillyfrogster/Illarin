@@ -287,6 +287,7 @@ export function ProfileFrame({
         face={profile.restricted ? null : (profile.avatar?.url ?? null)}
         facts={[]}
         inBar={<BarAction />}
+        key={profile.restricted ? "restricted" : "open"}
         Layouts={Layouts}
         LeadOptions={Choices}
         more={null}
