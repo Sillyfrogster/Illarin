@@ -177,7 +177,7 @@ export type WorkListParams = BrowseFilters &
 export function makeQueryClient() {
   return new QueryClient({
     defaultOptions: {
-      queries: { staleTime: 30_000, gcTime: 10 * 60_000 },
+      queries: { staleTime: 30_000 },
     },
   });
 }
