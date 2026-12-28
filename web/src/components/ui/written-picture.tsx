@@ -76,7 +76,7 @@ const ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 // a downloaded file names its pictures by their full address, so one uploaded again still finds them
 export function pictureAt(address: string, site: string) {
-  if (address.startsWith("media:")) return address.slice("media:".length);
+  if (address.startsWith("media:")) return address.split(/[:#]/)[1];
   if (!URL.canParse(address)) return;
   const { origin, pathname } = new URL(address);
   const [, folder, id] = pathname.split("/");
