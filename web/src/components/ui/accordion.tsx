@@ -23,7 +23,7 @@ function AccordionTrigger({ children }: ComponentProps<"button">) {
           aria-hidden="true"
           className="size-4 shrink-0 text-mute transition-transform duration-80 group-hover/accordion:text-ink group-aria-expanded/accordion:rotate-90 motion-reduce:transition-none"
         />
-        <span>{children}</span>
+        <span className="min-w-0 flex-1">{children}</span>
       </Base.Trigger>
     </Base.Header>
   );
@@ -32,8 +32,8 @@ function AccordionTrigger({ children }: ComponentProps<"button">) {
 /** AccordionContent unfolds to its own height under its row. */
 function AccordionContent({ children, className }: ComponentProps<"div">) {
   return (
-    <Base.Panel className={cn(FOLD, "h-(--accordion-panel-height)")}>
-      <div className={className}>{children}</div>
+    <Base.Panel className={cn(FOLD, "-mx-3 h-(--accordion-panel-height)")}>
+      <div className={cn("px-3", className)}>{children}</div>
     </Base.Panel>
   );
 }

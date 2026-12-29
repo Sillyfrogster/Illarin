@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
-import { Group } from "@/components/work-page/controls";
+import { Dot, Fold } from "@/components/work-page/controls";
 import { usePage } from "@/components/work-page/page-context";
 import { cn, focusRing } from "@/lib/cn";
 import { type Dyes, NO_COVER } from "@/lib/dyes";
@@ -80,6 +80,12 @@ export function GardenChoices() {
     change({ garden: { ...planting, ...part } }, how);
   const own = Object.keys(colors).length > 0;
   const now = { ...sets(dyes), ...colors };
+  const moving = [
+    planting.breeze && "Breeze",
+    planting.butterfly && "Butterfly",
+  ]
+    .filter(Boolean)
+    .join(", ");
   const cover = sets(
     gardenOf(view.id, view.dyes ?? NO_COVER, { ...planting, colors: {} }).dyes,
   );
@@ -88,7 +94,12 @@ export function GardenChoices() {
   return (
     <>
       <Kinds beside={beside} flower={flower} onPick={(part) => set(part)} />
-      <Group name="Flower colors">
+      <Fold
+        name="Flower colors"
+        now={(["strong", "second", "pale"] as const).map((one) => (
+          <Dot color={now[one]} key={one} />
+        ))}
+      >
         <div className="grid grid-cols-3 gap-2">
           <Palette
             colors={cover}
@@ -115,8 +126,8 @@ export function GardenChoices() {
             />
           ))}
         </div>
-      </Group>
-      <Group name="How much grows">
+      </Fold>
+      <Fold name="How much grows" now={FULL[planting.full]}>
         <Segmented
           aria-label="How much grows"
           className="w-full"
@@ -140,9 +151,9 @@ export function GardenChoices() {
             onCheckedChange={(ending) => set({ ending })}
           />
         </div>
-      </Group>
+      </Fold>
       {view.pictures.length ? (
-        <Group name="Cover">
+        <Fold name="Cover" now={SIDES[planting.side]}>
           <Segmented
             aria-label="Side"
             className="w-full"
@@ -153,9 +164,9 @@ export function GardenChoices() {
             }))}
             value={planting.side}
           />
-        </Group>
+        </Fold>
       ) : null}
-      <Group name="Movement">
+      <Fold name="Movement" now={moving || "None"}>
         <div className="grid gap-1">
           <Switch
             checked={planting.breeze}
@@ -168,7 +179,7 @@ export function GardenChoices() {
             onCheckedChange={(butterfly) => set({ butterfly })}
           />
         </div>
-      </Group>
+      </Fold>
     </>
   );
 }
@@ -188,7 +199,7 @@ function Kinds({
   const { dyes } = useGarden();
   const [place, setPlace] = useState<Place>("flower");
   return (
-    <Group name="Flowers">
+    <Fold name="Flowers" now={FLOWERS[picked.flower]}>
       <Segmented
         aria-label="Which flower to choose"
         className="w-full"
@@ -217,7 +228,7 @@ function Kinds({
           </button>
         ))}
       </div>
-    </Group>
+    </Fold>
   );
 }
 

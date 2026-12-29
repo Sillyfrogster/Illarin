@@ -2,17 +2,18 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  FileUp,
   Lock,
   MoreHorizontal,
   Paintbrush,
   PencilLine,
+  Plus,
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { THEMES } from "@/components/page-theme/themes";
+import { SupportButterfly } from "@/components/support/SupportButterfly";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -28,6 +29,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Select } from "@/components/ui/select";
 import type { SavedStyle } from "@/lib/api/shapes";
 import { cn, focusRing } from "@/lib/cn";
 import { isWearing, savedFrom, wearing } from "@/lib/page-theme";
@@ -39,7 +41,11 @@ import { PageProvider, usePage } from "./page-context";
 import type { Saved } from "./use-saved-styles";
 
 const NAME_LIMIT = 40;
-const FREE = STYLE_SLOTS.free;
+const PLAIN = "plain";
+const GRID = "m-0 grid list-none grid-cols-2 gap-x-4 gap-y-5 p-0";
+const LINK = "text-accent underline-offset-4 hover:underline";
+const TILE =
+  "grid aspect-[16/10] w-full content-center justify-items-center gap-2 rounded-(--radius-control) px-3 text-center text-ui font-medium";
 
 const slotOf = (id: string) =>
   document.querySelector(`[data-style="${id}"] [data-slot]`);
@@ -53,20 +59,20 @@ export function SavedStyles({ saved }: { saved: Saved }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: The page's new style is what ends the press.
   useEffect(() => setPressed(undefined), [theme]);
   const { failed, held, load } = saved;
+  if (!held)
+    return failed ? (
+      <div className="grid justify-items-start gap-4">
+        <p className="text-ui text-mute">Your styles didn’t load.</p>
+        <Button onClick={() => void load()}>Try again</Button>
+      </div>
+    ) : null;
+
   const whole = view.type !== "profile";
-  const styles = held?.styles ?? [];
-  const slots = held?.slots ?? FREE;
-  const locked = styles.filter((one) => one.locked).length;
-  const full = styles.length >= slots;
-  const on = styles.find(
-    (one) => !one.locked && isWearing(theme, one.style, whole),
-  )?.id;
-  const dressing = styles.find((one) => one.forNew && !one.locked);
-  const empty = Math.max(
-    0,
-    slots > FREE ? Math.min(1, slots - styles.length) : slots - styles.length,
-  );
-  const shownEmpty = Math.max(empty, FREE - styles.length);
+  const { slots, styles } = held;
+  const open = styles.filter((one) => !one.locked);
+  const locked = styles.filter((one) => one.locked);
+  const on = open.find((one) => isWearing(theme, one.style, whole))?.id;
+  const dressing = open.find((one) => one.forNew);
 
   function save() {
     const id = crypto.randomUUID();
@@ -102,79 +108,109 @@ export function SavedStyles({ saved }: { saved: Saved }) {
       () => slotOf(one.id),
     );
 
-  return (
-    <Group
-      name={
-        <span className="flex min-h-control-compact items-center justify-between gap-3">
-          Saved styles
-          <Button
-            disabled={!held || full || Boolean(on)}
-            onClick={save}
-            size="compact"
-          >
-            {on ? "Saved" : "Save this style"}
-          </Button>
-        </span>
-      }
-    >
-      {failed && !held ? (
-        <p className="flex items-center justify-between text-ui text-mute">
-          Your styles didn’t load.
-          <Button onClick={() => void load()} size="compact">
-            Try again
-          </Button>
-        </p>
-      ) : (
-        <motion.ul
-          className="-mx-5 m-0 flex list-none snap-x scroll-px-5 gap-2.5 overflow-x-auto px-5 py-1 [scrollbar-width:thin]"
-          layoutScroll
+  const startWith = (id: string) => {
+    if (id !== PLAIN) saved.change(id, { forNew: true });
+    else if (dressing) saved.change(dressing.id, { forNew: false });
+  };
+
+  const cards = (some: SavedStyle[]) => (
+    <AnimatePresence initial={false} mode="popLayout">
+      {some.map((one) => (
+        <motion.li
+          className="min-w-0"
+          data-style={one.id}
+          exit={{ opacity: 0, scale: 0.85 }}
+          key={one.id}
+          layout="position"
+          transition={settle}
         >
-          <AnimatePresence initial={false} mode="popLayout">
-            {styles.map((one) => (
-              <motion.li
-                className="w-[calc((100%-1.25rem)/3)] shrink-0 snap-start"
-                data-style={one.id}
-                exit={{ opacity: 0, scale: 0.8 }}
-                key={one.id}
-                layout="position"
-                transition={settle}
-              >
-                <Card
-                  on={(pressed ?? on) === one.id}
-                  one={one}
-                  onDelete={() => setDropping(one)}
-                  onNew={() => saved.change(one.id, { forNew: !one.forNew })}
-                  onRename={(name) => saved.change(one.id, { name })}
-                  onSaveOver={() => saveOver(one)}
-                  onUse={() => use(one)}
-                  same={one.id === on}
-                />
-              </motion.li>
-            ))}
-          </AnimatePresence>
-          {Array.from({ length: shownEmpty }, (_, at) => (
-            <li
-              aria-hidden="true"
-              className="w-[calc((100%-1.25rem)/3)] shrink-0"
-              // biome-ignore lint/suspicious/noArrayIndexKey: Empty slots are all alike.
-              key={at}
-            >
-              <span className="block aspect-[16/10] rounded-(--radius-control) bg-fill/45" />
-            </li>
-          ))}
-        </motion.ul>
-      )}
-      <Line
-        dressing={dressing}
-        full={full}
-        held={Boolean(held)}
-        locked={locked}
+          <Card
+            on={(pressed ?? on) === one.id}
+            one={one}
+            onDelete={() => setDropping(one)}
+            onRename={(name) => saved.change(one.id, { name })}
+            onSaveOver={() => saveOver(one)}
+            onUse={() => use(one)}
+            same={one.id === on}
+          />
+        </motion.li>
+      ))}
+    </AnimatePresence>
+  );
+
+  return (
+    <>
+      <Group
+        name={
+          <span className="flex items-baseline justify-between">
+            Saved styles
+            <span className="font-normal text-mute tabular-nums">
+              {open.length} of {slots}
+            </span>
+          </span>
+        }
       >
-        {styles.length}
-      </Line>
+        {styles.length ? null : (
+          <p className="-mt-1 mb-1 text-ui text-mute">
+            {whole
+              ? "Keep this page’s layout, letters and colors to use on your other works."
+              : "Keep this page’s letters and colors to use on your works."}
+          </p>
+        )}
+        <ul className={GRID}>
+          {cards(open)}
+          {styles.length < slots ? (
+            <li>
+              <button
+                className={cn(
+                  TILE,
+                  "cursor-pointer bg-fill text-ink hover:bg-fill-hover disabled:cursor-default disabled:bg-fill/45 disabled:font-normal disabled:text-mute",
+                  focusRing,
+                )}
+                disabled={Boolean(on)}
+                onClick={save}
+                type="button"
+              >
+                {on ? null : (
+                  <Plus aria-hidden="true" className="size-5 text-accent" />
+                )}
+                {on ? "This page’s style is saved" : "Save this page’s style"}
+              </button>
+            </li>
+          ) : null}
+          {SUPPORT_PAGE && open.length === slots && !locked.length ? (
+            <More held={slots} />
+          ) : null}
+        </ul>
+      </Group>
+      {open.length ? (
+        <Group name="New uploads start with">
+          <Select
+            aria-label="New uploads start with"
+            onValueChange={startWith}
+            options={[
+              { label: "The plain style", value: PLAIN },
+              ...open.map(({ id, name }) => ({ label: name, value: id })),
+            ]}
+            value={dressing?.id ?? PLAIN}
+          />
+        </Group>
+      ) : null}
+      {locked.length ? (
+        <Group name="Locked">
+          <p className="-mt-1 mb-1 text-ui text-mute">
+            {locked.length === 1 ? "This opens" : "These open"} again when you{" "}
+            <Link className={LINK} href="/support">
+              support Illarin
+            </Link>
+            .
+          </p>
+          <ul className={GRID}>{cards(locked)}</ul>
+        </Group>
+      ) : null}
       <AlertDialog
-        onOpenChange={(open) => {
-          if (!open) setDropping(undefined);
+        onOpenChange={(next) => {
+          if (!next) setDropping(undefined);
         }}
         open={Boolean(dropping)}
       >
@@ -197,54 +233,27 @@ export function SavedStyles({ saved }: { saved: Saved }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Group>
+    </>
   );
 }
 
-function Line({
-  children: many,
-  dressing,
-  full,
-  held,
-  locked,
-}: {
-  children: number;
-  dressing?: SavedStyle;
-  full: boolean;
-  held: boolean;
-  locked: number;
-}) {
-  const { view } = usePage();
-  if (!held) return null;
-  const more =
-    SUPPORT_PAGE && !view.supportedMonths ? (
+function More({ held }: { held: number }) {
+  const more = STYLE_SLOTS.supporter - held;
+  if (more <= 0) return null;
+  return (
+    <li>
       <Link
-        className="text-accent underline-offset-4 hover:underline"
+        className={cn(
+          TILE,
+          "text-mute ring-1 ring-ink/12 ring-inset hover:bg-fill hover:text-ink",
+          focusRing,
+        )}
         href="/support"
       >
-        Supporters get {STYLE_SLOTS.supporter}
+        <SupportButterfly className="w-9" months={1} />
+        {more} more for supporters
       </Link>
-    ) : null;
-  return (
-    <div className="grid gap-1 text-ui text-mute empty:hidden">
-      {many ? null : (
-        <p>
-          Use this page’s style on your{" "}
-          {view.type === "profile" ? "works" : "other works"}.
-        </p>
-      )}
-      {dressing ? <p>New uploads start with {dressing.name}.</p> : null}
-      {locked ? (
-        <p>
-          {locked === 1 ? "1 style is" : `${locked} styles are`} locked until
-          you support Illarin again. {more}
-        </p>
-      ) : full ? (
-        <p>
-          All {many} are used. {more}
-        </p>
-      ) : null}
-    </div>
+    </li>
   );
 }
 
@@ -252,7 +261,6 @@ function Card({
   on,
   onDelete,
   one,
-  onNew,
   onRename,
   onSaveOver,
   onUse,
@@ -261,7 +269,6 @@ function Card({
   on: boolean;
   onDelete: () => void;
   one: SavedStyle;
-  onNew: () => void;
   onRename: (name: string) => void;
   onSaveOver: () => void;
   onUse: () => void;
@@ -272,11 +279,19 @@ function Card({
   return (
     <>
       <div className="relative">
+        <span
+          className={cn(
+            "block transition-opacity duration-300",
+            one.locked && "opacity-35 grayscale",
+          )}
+        >
+          <Shown style={one.style} />
+        </span>
         <button
           aria-label={`Use ${one.name}`}
           aria-pressed={on}
           className={cn(
-            "block w-full cursor-pointer rounded-(--radius-control) ring-1 ring-ink/15 hover:ring-2 hover:ring-ink/50 disabled:pointer-events-none",
+            "absolute inset-0 cursor-pointer rounded-(--radius-control) ring-1 ring-ink/15 hover:ring-2 hover:ring-ink/50 disabled:pointer-events-none",
             on && "ring-2 ring-accent hover:ring-accent",
             focusRing,
           )}
@@ -284,42 +299,24 @@ function Card({
           disabled={one.locked}
           onClick={onUse}
           type="button"
-        >
-          <span
-            className={cn(
-              "block transition-opacity duration-300",
-              one.locked && "opacity-35 grayscale",
-            )}
-          >
-            <Shown style={one.style} />
-          </span>
-        </button>
+        />
         {one.locked ? (
           <Lock
             aria-label="Locked"
             className="pointer-events-none absolute inset-0 m-auto size-4 text-ink"
           />
         ) : null}
-        {one.forNew && !one.locked ? (
-          <motion.span
-            className="pointer-events-none absolute -top-1 -left-1 grid size-5.5 place-items-center rounded-full bg-action text-on-accent"
-            layoutId="for-new-uploads"
-            transition={settle}
-          >
-            <FileUp aria-label="For new uploads" className="size-3" />
-          </motion.span>
-        ) : null}
       </div>
-      <div className="mt-1 flex items-center">
+      <div className="mt-1.5 -mr-1.5 flex items-center gap-1">
         {one.locked ? (
-          <span className="min-w-0 flex-1 truncate px-1 text-meta text-mute">
+          <span className="min-w-0 flex-1 truncate text-ui text-mute">
             {one.name}
           </span>
         ) : (
           <input
             aria-label={`Name of ${one.name}`}
             className={cn(
-              "h-7 w-full min-w-0 flex-1 truncate rounded-chip bg-transparent px-1 text-meta font-medium text-ink/85 hover:bg-fill focus:bg-fill",
+              "-ml-1.5 h-8 w-full min-w-0 flex-1 truncate rounded-chip bg-transparent px-1.5 text-ui font-medium text-ink/85 hover:bg-fill focus:bg-fill",
               focusRing,
             )}
             defaultValue={one.name}
@@ -344,7 +341,7 @@ function Card({
               <button
                 aria-label={`More for ${one.name}`}
                 className={cn(
-                  "grid size-7 shrink-0 cursor-pointer place-items-center rounded-chip text-mute hover:bg-fill hover:text-ink",
+                  "grid size-8 shrink-0 cursor-pointer place-items-center rounded-chip text-mute hover:bg-fill hover:text-ink",
                   focusRing,
                 )}
                 type="button"
@@ -364,12 +361,6 @@ function Card({
           >
             {one.locked ? null : (
               <>
-                <DropdownMenuItem onClick={onNew}>
-                  <FileUp aria-hidden="true" />
-                  {one.forNew
-                    ? "Stop using for uploads"
-                    : "Use for new uploads"}
-                </DropdownMenuItem>
                 <DropdownMenuItem disabled={same} onClick={onSaveOver}>
                   <Paintbrush aria-hidden="true" /> Replace with this page’s
                 </DropdownMenuItem>
@@ -405,13 +396,11 @@ function Shown({ style }: { style: object }) {
           theme: profile ? { ...theme, top: "banner" } : theme,
         }}
       >
-        <span className="block [zoom:0.7]">
-          <Mini
-            flip={theme.flip}
-            layout={profile ? "banner" : theme.layout}
-            style={theme.style}
-          />
-        </span>
+        <Mini
+          flip={theme.flip}
+          layout={profile ? "banner" : theme.layout}
+          style={theme.style}
+        />
       </PageProvider>
     );
   const { Glimpse } = THEMES[wears];

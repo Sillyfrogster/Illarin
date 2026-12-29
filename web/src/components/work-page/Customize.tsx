@@ -17,7 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { PublishBar } from "@/components/owner/PublishBar";
+import { PanelPublish, PanelTrouble } from "@/components/owner/PanelPublish";
 import { THEMES } from "@/components/page-theme/themes";
 import { SupportButterfly } from "@/components/support/SupportButterfly";
 import { Button } from "@/components/ui/button";
@@ -50,11 +50,15 @@ import {
   WORN,
   type Worn,
 } from "@/lib/page-theme";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { framed } from "./Art";
 import {
   CHOICE,
+  Dot,
   EntryFinder,
   FIELD,
+  Fold,
+  Folds,
   Group,
   Pick,
   Slide,
@@ -72,9 +76,9 @@ const TABS = [
   { value: "layout", label: "Layout" },
   { value: "style", label: "Style" },
   { value: "sections", label: "Sections" },
+  { value: "saved", label: "Saved" },
 ] as const;
-type Tab = (typeof TABS)[number]["value"] | "details" | "theme";
-const STYLED: Tab[] = ["theme", "layout", "style"];
+type Tab = (typeof TABS)[number]["value"] | "details";
 
 const middleOf = (one: Element): From => {
   const box = one.getBoundingClientRect();
@@ -98,6 +102,10 @@ export function Customize({
   const { Details, Layouts: Own, pick, picked, view, wears } = usePage();
   const [tab, setTab] = useState<Tab>(Details ? "details" : "layout");
   const themed = wears !== "none";
+  const dress = themed ? "worn" : "own";
+  const wide = useMediaQuery("(min-width: 64rem)");
+  const first = themed ? "Flowers" : "Title";
+  const [open, setOpen] = useState<{ own?: string[]; worn?: string[] }>({});
   const [saving, setSaving] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -111,7 +119,7 @@ export function Customize({
     };
   }, []);
   const follow = useEffectEvent((part: string) => {
-    if (part === "top") setTab(themed ? "theme" : "layout");
+    if (part === "top") setTab(themed ? "style" : "layout");
     else if (part === "title") setTab(Details ? "details" : "style");
     else setTab("sections");
     body.current?.scrollTo(0, 0);
@@ -134,7 +142,7 @@ export function Customize({
     body.current?.scrollTo(0, 0);
   };
   const saved = useSavedStyles();
-  const taken = <Taken onShow={() => show("theme")} />;
+  const taken = <Taken onShow={() => show("style")} />;
   return (
     <aside
       aria-label="Customize page"
@@ -150,9 +158,6 @@ export function Customize({
           onValueChange={show}
           options={[
             ...(Details ? [{ value: "details" as const, label: "About" }] : []),
-            ...(view.supportedMonths
-              ? [{ value: "theme" as const, label: <ThemeTab /> }]
-              : []),
             ...TABS,
           ]}
           value={tab}
@@ -164,70 +169,58 @@ export function Customize({
         ref={body}
       >
         {tab === "details" && Details ? <Details /> : null}
-        {STYLED.includes(tab) ? <SavedStyles saved={saved} /> : null}
-        {tab === "theme" ? <Themes /> : null}
         {tab === "layout" ? Own ? <Own /> : themed ? taken : <Layouts /> : null}
         {tab === "style" ? (
-          themed ? (
-            <>
-              <Accent />
-              {taken}
-            </>
-          ) : (
-            <Styles />
-          )
+          <>
+            {view.supportedMonths
+              ? (Object.keys(THEMES) as (keyof typeof THEMES)[]).map((name) => (
+                  <ThemeCard key={name} name={name} />
+                ))
+              : null}
+            <Folds
+              key={wears}
+              onOpen={(next) => setOpen({ ...open, [dress]: next })}
+              open={open[dress] ?? (wide ? [first] : [])}
+            >
+              {wears === "none" ? <Styles /> : <WornStyles name={wears} />}
+            </Folds>
+          </>
         ) : null}
         {tab === "sections" ? <Sections /> : null}
+        {tab === "saved" ? <SavedStyles saved={saved} /> : null}
       </div>
-      <PublishBar />
+      <PanelTrouble />
       <div className="flex items-center gap-1 border-t border-rule px-5 py-3">
-        <Button disabled={!canUndo} onClick={onUndo} variant="ghost">
-          <Undo2 aria-hidden="true" /> Undo
+        <Button
+          aria-label="Undo"
+          className="-ml-2.5"
+          disabled={!canUndo}
+          onClick={onUndo}
+          size="icon"
+          title="Undo"
+          variant="ghost"
+        >
+          <Undo2 aria-hidden="true" />
         </Button>
         <Button onClick={(event) => onReset(point(event))} variant="ghost">
           Reset
         </Button>
         <Button
-          className="ml-auto font-semibold"
+          className="mr-1 ml-auto font-semibold"
           loading={saving}
           onClick={() => void finish()}
           variant={onDone ? "primary" : "secondary"}
         >
           Done
         </Button>
+        <PanelPublish />
       </div>
     </aside>
   );
 }
 
-function ThemeTab() {
-  const { view } = usePage();
-  return (
-    <span className="flex items-center gap-1.5">
-      <SupportButterfly
-        className="w-5 max-[22rem]:hidden"
-        months={view.supportedMonths}
-      />
-      Theme
-    </span>
-  );
-}
-
-function Themes() {
-  const { wears } = usePage();
-  const Choices = wears === "none" ? undefined : THEMES[wears].Choices;
-  return (
-    <>
-      {(Object.keys(THEMES) as (keyof typeof THEMES)[]).map((name) => (
-        <ThemeCard key={name} name={name} />
-      ))}
-      {Choices ? <Choices /> : null}
-    </>
-  );
-}
-
 function ThemeCard({ name }: { name: keyof typeof THEMES }) {
-  const { change, pick, wears } = usePage();
+  const { change, pick, view, wears } = usePage();
   const card = useRef<HTMLButtonElement>(null);
   const { Glimpse } = THEMES[name];
   const on = wears === name;
@@ -240,26 +233,33 @@ function ThemeCard({ name }: { name: keyof typeof THEMES }) {
   };
   return (
     <div className="grid gap-3">
-      <Switch
-        checked={on}
-        className="-my-2 flex-row-reverse items-center justify-between py-0 font-semibold"
-        label={WORN[name]}
-        onCheckedChange={turn}
-      />
-      <button
-        aria-hidden="true"
-        className={cn(
-          "cursor-pointer rounded-(--radius-control) text-left ring-1 ring-ink/15 hover:ring-2 hover:ring-ink/50",
-          on && "ring-2 ring-accent hover:ring-accent",
-        )}
-        onClick={turn}
-        ref={card}
-        tabIndex={-1}
-        type="button"
-      >
-        <Glimpse />
-      </button>
-      <Kept name={name} />
+      <div className="flex items-center gap-4">
+        <button
+          aria-hidden="true"
+          className={cn(
+            "w-32 shrink-0 cursor-pointer rounded-(--radius-control) text-left ring-1 ring-ink/15 hover:ring-2 hover:ring-ink/50",
+            on && "ring-2 ring-accent hover:ring-accent",
+          )}
+          onClick={turn}
+          ref={card}
+          tabIndex={-1}
+          type="button"
+        >
+          <Glimpse />
+        </button>
+        <Switch
+          checked={on}
+          className="min-w-0 flex-1 flex-row-reverse items-center justify-between font-semibold"
+          label={
+            <span className="flex items-center gap-2">
+              {WORN[name]}
+              <SupportButterfly className="w-5" months={view.supportedMonths} />
+            </span>
+          }
+          onCheckedChange={turn}
+        />
+      </div>
+      {on ? <Kept name={name} /> : null}
     </div>
   );
 }
@@ -283,18 +283,32 @@ function Taken({ onShow }: { onShow: () => void }) {
   );
 }
 
+function WornStyles({ name }: { name: keyof typeof THEMES }) {
+  const { Choices } = THEMES[name];
+  return (
+    <>
+      {Choices ? <Choices /> : null}
+      <Accent />
+    </>
+  );
+}
+
 function Accent() {
   const { change, theme, view } = usePage();
   const { style } = theme;
+  const cover = view.tones[0] ? swatch(view.tones[0]) : VIOLET;
   return (
-    <Group name="Accent color">
+    <Fold
+      name="Accent color"
+      now={<Dot color={style.accent ? swatch(style.accent) : cover} />}
+    >
       <Colors
         none="From the cover"
-        noneColor={view.tones[0] ? swatch(view.tones[0]) : "#7c3aed"}
+        noneColor={cover}
         onPick={(accent) => change({ style: { ...style, accent } })}
         picked={style.accent}
       />
-    </Group>
+    </Fold>
   );
 }
 
@@ -374,6 +388,9 @@ function Arranged() {
   );
 }
 
+const VIOLET = "#7c3aed";
+const BOXES = { none: "None", solid: "Solid", clear: "See-through" } as const;
+
 function Styles() {
   const { change, theme } = usePage();
   const { style } = theme;
@@ -381,7 +398,7 @@ function Styles() {
     change({ style: { ...style, ...part } });
   return (
     <>
-      <Group name="Title">
+      <Fold name="Title" now={<Named {...LETTERINGS[style.font]} />}>
         <div className="grid grid-cols-3 gap-2">
           {(Object.keys(LETTERINGS) as (keyof typeof LETTERINGS)[]).map(
             (one) => (
@@ -403,8 +420,8 @@ function Styles() {
           onChange={(titleSize) => change({ titleSize })}
           value={theme.titleSize}
         />
-      </Group>
-      <Group name="Text">
+      </Fold>
+      <Fold name="Text" now={<Named {...READING[style.reading]} />}>
         <div className="grid grid-cols-3 gap-2">
           {(Object.keys(READING) as (keyof typeof READING)[]).map((one) => (
             <Letters
@@ -417,16 +434,27 @@ function Styles() {
             />
           ))}
         </div>
-      </Group>
-      <Group name="Accent color">
+      </Fold>
+      <Fold
+        name="Accent color"
+        now={<Dot color={style.accent ? swatch(style.accent) : VIOLET} />}
+      >
         <Colors
           none="Violet"
-          noneColor="#7c3aed"
+          noneColor={VIOLET}
           onPick={(accent) => set({ accent })}
           picked={style.accent}
         />
-      </Group>
-      <Group name="Background">
+      </Fold>
+      <Fold
+        name="Background"
+        now={
+          <>
+            {style.tint ? <Dot color={swatch(style.tint)} /> : null}
+            {SHADES[style.shade]}
+          </>
+        }
+      >
         <Segmented
           aria-label="Brightness"
           className="w-full"
@@ -463,26 +491,24 @@ function Styles() {
             />
           </>
         ) : null}
-      </Group>
+      </Fold>
       {framed(theme) ? (
-        <Group name="Picture frame">
+        <Fold name="Picture frame" now={FRAMES[style.frame]}>
           <Choices
             all={FRAMES}
             onPick={(frame) => set({ frame })}
             picked={style.frame}
           />
-        </Group>
+        </Fold>
       ) : null}
-      <Group name="Boxes">
+      <Fold name="Boxes" now={BOXES[style.boxes]}>
         <Segmented
           aria-label="Boxes"
           className="w-full"
           onValueChange={(boxes) => set({ boxes })}
-          options={[
-            { value: "none", label: "None" },
-            { value: "solid", label: "Solid" },
-            { value: "clear", label: "See-through" },
-          ]}
+          options={(Object.keys(BOXES) as (keyof typeof BOXES)[]).map(
+            (value) => ({ value, label: BOXES[value] }),
+          )}
           value={style.boxes}
         />
         <Segmented
@@ -495,15 +521,34 @@ function Styles() {
           ]}
           value={style.corners}
         />
-      </Group>
-      <Group name="Effect">
+      </Fold>
+      <Fold name="Effect" now={EFFECTS[style.effect]}>
         <Choices
           all={EFFECTS}
           onPick={(effect: Effect) => set({ effect })}
           picked={style.effect}
         />
-      </Group>
+      </Fold>
     </>
+  );
+}
+
+function Named({
+  family,
+  label,
+  weight = 400,
+}: {
+  family: string;
+  label: string;
+  weight?: number;
+}) {
+  return (
+    <span
+      className="truncate"
+      style={{ fontFamily: family, fontWeight: weight }}
+    >
+      {label}
+    </span>
   );
 }
 

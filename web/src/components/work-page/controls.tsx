@@ -1,6 +1,18 @@
 "use client";
 
-import { type MouseEvent, type ReactNode, useId, useState } from "react";
+import {
+  type MouseEvent,
+  type ReactNode,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { cn, focusRing } from "@/lib/cn";
 import { themeStyle } from "@/lib/page-theme";
 import { usePage } from "./page-context";
@@ -108,6 +120,75 @@ export function Group({
   );
 }
 
+const FOLDING_MS = 120;
+
+export function Folds({
+  children,
+  onOpen,
+  open,
+}: {
+  children: ReactNode;
+  onOpen: (open: string[]) => void;
+  open: string[];
+}) {
+  const all = useRef<HTMLDivElement>(null);
+  return (
+    <Accordion
+      className="-my-2.5"
+      onValueChange={(next: string[]) => {
+        onOpen(next);
+        setTimeout(() => {
+          const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+          all.current?.querySelector("[data-open]")?.scrollIntoView({
+            behavior: still ? "auto" : "smooth",
+            block: "nearest",
+          });
+        }, FOLDING_MS);
+      }}
+      ref={all}
+      value={open}
+    >
+      {children}
+    </Accordion>
+  );
+}
+
+export function Fold({
+  children,
+  name,
+  now,
+}: {
+  children: ReactNode;
+  name: string;
+  now: ReactNode;
+}) {
+  return (
+    <AccordionItem value={name}>
+      <AccordionTrigger>
+        <span className="flex items-center justify-between gap-4">
+          <span className="font-semibold">{name}</span>
+          <span className="flex min-w-0 items-center gap-2 text-mute">
+            {now}
+          </span>
+        </span>
+      </AccordionTrigger>
+      <AccordionContent className="grid grid-cols-1 gap-3 pt-2 pb-6">
+        {children}
+      </AccordionContent>
+    </AccordionItem>
+  );
+}
+
+export function Dot({ color }: { color: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="size-4 rounded-full ring-1 ring-ink/20"
+      style={{ background: color }}
+    />
+  );
+}
+
 export function Thumbs({
   color = false,
   none = false,
@@ -191,7 +272,7 @@ export function Slide({
         {label}
       </label>
       <input
-        className="h-6 min-w-0 flex-1 cursor-pointer accent-(--v-action)"
+        className="h-6 min-w-0 flex-1 cursor-pointer accent-(--v-accent)"
         id={id}
         max={max}
         min={min}
