@@ -34,6 +34,7 @@ import {
   useState,
 } from "react";
 import { cn, focusRing } from "@/lib/cn";
+import { PICTURE_TYPES } from "@/lib/picture-types";
 import { Button } from "../button";
 import {
   DropdownMenu,
@@ -63,7 +64,6 @@ export type Kit = "page" | "file" | "short";
 export type Lit = { marks: Mark[]; shapes: Shape[] };
 
 const FILES = ".md,.markdown,.txt";
-const PICTURES = "image/png,image/jpeg,image/webp,image/gif";
 const GRID = "| Heading | Heading |\n| --- | --- |\n|  |  |\n|  |  |";
 
 type Tool = {
@@ -223,7 +223,7 @@ export function Toolbar({
         <PicturePanel at={picked} onClose={() => onPicked()} view={view} />
       ) : null}
       <input
-        accept={PICTURES}
+        accept={PICTURE_TYPES}
         hidden
         multiple
         onChange={(event) => {

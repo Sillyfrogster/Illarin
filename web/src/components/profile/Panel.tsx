@@ -19,6 +19,7 @@ import { useAuth } from "@/lib/auth";
 import { cn, focusRing } from "@/lib/cn";
 import { movedTo } from "@/lib/item-list";
 import { themeStyle } from "@/lib/page-theme";
+import { PICTURE_TYPES } from "@/lib/picture-types";
 import {
   addLink,
   BIOGRAPHY_LIMIT,
@@ -34,7 +35,6 @@ import { LinkMark } from "./Links";
 import { useProfile } from "./profile-context";
 
 const RECOMMENDED_LIMIT = 4;
-const ACCEPTS = "image/png,image/jpeg,image/webp,image/gif";
 
 const PICTURES = {
   avatar: { aspect: 1, name: "Picture", title: "Frame your picture" },
@@ -271,7 +271,7 @@ function PictureField({ kind }: { kind: ProfilePictureKind }) {
         ) : null}
       </div>
       <input
-        accept={ACCEPTS}
+        accept={PICTURE_TYPES}
         className="hidden"
         onChange={(event) => {
           choose(event.target.files?.[0]);

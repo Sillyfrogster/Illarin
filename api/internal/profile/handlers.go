@@ -191,7 +191,7 @@ func refuseImage(c *gin.Context, err error) {
 	case errors.Is(err, storage.ErrInsufficientSpace):
 		api.Refuse(c, http.StatusServiceUnavailable, "Uploads are paused because storage is almost full. Try again later.")
 	default:
-		api.Refuse(c, http.StatusBadRequest, "That picture can't be opened. Use a PNG, JPEG, WebP or GIF.")
+		api.Refuse(c, http.StatusBadRequest, "That picture can't be opened. Use a PNG, JPEG, WebP, GIF or AVIF.")
 	}
 }
 

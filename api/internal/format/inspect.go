@@ -149,6 +149,7 @@ var imageExtensions = map[string]bool{
 	".jpeg": true,
 	".webp": true,
 	".gif":  true,
+	".avif": true,
 }
 
 var inlineMediaTypes = map[Container]string{

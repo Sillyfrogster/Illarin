@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/format/character"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
@@ -190,9 +191,16 @@ func (s *Service) readImport(
 		return preparedImport{}, format.ErrUnsupportedFormat
 	}
 
-	extracted, err := s.works.PrepareExtractedMedia(ctx, inspected, parsed.Media)
+	extracted, unopened, err := s.works.PrepareExtractedMedia(ctx, inspected, parsed.Media)
 	if err != nil {
 		return preparedImport{}, err
+	}
+	if parsed.Format == character.CharX {
+		kept, err := character.KeepPictures(ctx, inspected, unopened)
+		if err != nil {
+			return preparedImport{}, err
+		}
+		parsed.Remainder = append(parsed.Remainder, kept...)
 	}
 	supplied := append(slices.Clone(parsed.Parts), work.PartsForExtractedMedia(extracted)...)
 	if err := part.ValidateContentLimits(supplied); err != nil {

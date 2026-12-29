@@ -541,6 +541,8 @@ func mediaExtension(mediaType string) string {
 		return "webp"
 	case "image/gif":
 		return "gif"
+	case media.AVIF:
+		return "avif"
 	default:
 		return "bin"
 	}

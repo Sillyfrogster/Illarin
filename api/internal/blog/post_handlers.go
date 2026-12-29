@@ -306,7 +306,7 @@ func (h *Handlers) refusePostMedia(c *gin.Context, err error) {
 			"Uploads are paused because storage is almost full. Try again later.")
 	default:
 		refuseField(c, http.StatusBadRequest, BlogErrorCodeInvalid,
-			"That picture can't be opened. Use a PNG, JPEG, WebP or GIF.", api.FilePart)
+			"That picture can't be opened. Use a PNG, JPEG, WebP, GIF or AVIF.", api.FilePart)
 	}
 }
 

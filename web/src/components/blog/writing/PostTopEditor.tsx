@@ -13,11 +13,11 @@ import {
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { type Focus, shownFocus } from "@/lib/cover-focus";
+import { PICTURE_TYPES } from "@/lib/picture-types";
 import { titleClasses } from "../post-title";
 import { Growing } from "./Growing";
 import type { Writing } from "./use-draft";
 
-const PICTURES = "image/png,image/jpeg,image/webp,image/gif";
 const LONGEST = 300;
 
 export const focusOn = (id: string) => {
@@ -134,7 +134,7 @@ export function PostTopEditor({
         </div>
       )}
       <input
-        accept={PICTURES}
+        accept={PICTURE_TYPES}
         hidden
         onChange={(event) => {
           void add(event.target.files?.[0]);

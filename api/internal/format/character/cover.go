@@ -5,12 +5,10 @@ import (
 	"fmt"
 	"image"
 	"image/draw"
-	_ "image/gif"
-	_ "image/jpeg"
 	"image/png"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
-	_ "golang.org/x/image/webp"
+	"github.com/Sillyfrogster/Illarin/api/internal/media"
 )
 
 // SillyTavern rejects moving covers
@@ -33,7 +31,7 @@ func pngCover(cover *format.ExportMedia) ([]byte, error) {
 	if bytes.HasPrefix(data, pngSignature) {
 		return data, nil
 	}
-	picture, _, err := image.Decode(bytes.NewReader(data))
+	picture, err := media.Decode(data)
 	if err != nil {
 		return nil, nil
 	}
@@ -44,10 +42,10 @@ func pngCover(cover *format.ExportMedia) ([]byte, error) {
 	return encoded.Bytes(), nil
 }
 
-// png.Encode writes JPEG and WebP pixels as 16-bit color
+// png.Encode writes JPEG, WebP and 10-bit AVIF pixels as 16-bit color
 func eightBit(picture image.Image) image.Image {
 	switch picture.(type) {
-	case *image.YCbCr, *image.NYCbCrA, *image.CMYK:
+	case *image.YCbCr, *image.NYCbCrA, *image.CMYK, *image.RGBA64:
 		plain := image.NewNRGBA(picture.Bounds())
 		draw.Draw(plain, plain.Bounds(), picture, plain.Bounds().Min, draw.Src)
 		return plain

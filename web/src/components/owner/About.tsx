@@ -10,13 +10,13 @@ import { TagField } from "@/components/ui/tag-field";
 import { FIELD, Group } from "@/components/work-page/controls";
 import { usePage } from "@/components/work-page/page-context";
 import { cn, focusRing } from "@/lib/cn";
+import { PICTURE_TYPES } from "@/lib/picture-types";
 import { FileExtras } from "./FileExtras";
 import { BLURB_LIMIT, NAME_LIMIT, TAGS_FIELD } from "./limits";
 import { useOwner } from "./owner-context";
 import { NOTES } from "./save-part";
 
 const TAG_LIMIT = 32;
-const PICTURES = "image/png,image/jpeg,image/webp,image/gif";
 const DAY = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
   month: "short",
@@ -155,7 +155,7 @@ function PicturePicker({
         )}
       </button>
       <input
-        accept={PICTURES}
+        accept={PICTURE_TYPES}
         className="hidden"
         onChange={(event) => {
           const picked = event.target.files?.[0];

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
@@ -110,11 +111,36 @@ func archivedMembers(
 				return nil, err
 			}
 		}
-		kept = append(kept, format.Remainder{
-			Owner:     format.OwnerWork,
-			Namespace: MemberNamespace + entry.Name,
-			Payload:   keys.Must(archivedMember{Bytes: base64.StdEncoding.EncodeToString(member)}),
-		})
+		kept = append(kept, memberRow(entry.Name, member))
+	}
+	return kept, nil
+}
+
+func memberRow(name string, member []byte) format.Remainder {
+	return format.Remainder{
+		Owner:     format.OwnerWork,
+		Namespace: MemberNamespace + name,
+		Payload:   keys.Must(archivedMember{Bytes: base64.StdEncoding.EncodeToString(member)}),
+	}
+}
+
+func KeepPictures(ctx context.Context, file format.Inspection, pictures []uint32) ([]format.Remainder, error) {
+	kept := make([]format.Remainder, 0, len(pictures))
+	held := 0
+	for _, image := range file.Images {
+		if image.Location.Container != format.ZIP || !slices.Contains(pictures, image.ID) {
+			continue
+		}
+		member, err := readArchivedMember(ctx, file, image.Location.Name)
+		if err != nil {
+			return nil, err
+		}
+		if held += len(member); held > maxMemberBytes {
+			return nil, format.LimitExceeded(fmt.Errorf(
+				"the pictures in it that can't be opened take up more than %d MB", maxMemberBytes>>20,
+			))
+		}
+		kept = append(kept, memberRow(image.Location.Name, member))
 	}
 	return kept, nil
 }
@@ -179,51 +205,70 @@ func archivePath(name string) string {
 	return strings.TrimPrefix(strings.ReplaceAll(name, "\\", "/"), "./")
 }
 
-// archivedImages reads the bundled pictures a work shows, and leaves the extra icons and Lumiverse's own pictures in the archive.
+type placedPicture struct {
+	path string
+	role media.Role
+	name string
+}
+
 func archivedImages(read card, file format.Inspection, lumiverse lumiverseNames) []format.Media {
 	var files []cardFile
-	if raw, ok := read.fields["assets"]; ok {
-		_ = json.Unmarshal(raw, &files)
+	_ = json.Unmarshal(read.fields["assets"], &files)
+	images := make(map[string]uint32, len(file.Images))
+	paths := make([]string, 0, len(file.Images))
+	for _, image := range file.Images {
+		path := archivePath(image.Location.Name)
+		if _, listed := images[path]; image.Location.Container != format.ZIP || listed {
+			continue
+		}
+		images[path] = image.ID
+		paths = append(paths, path)
 	}
-	named := make(map[uint32]bool)
-	found := make([]format.Media, 0, len(file.Images))
-	hasAvatar, hasStill := false, hasStillCover(file)
-	spareIcons := make([]uint32, 0)
+	placed := placePictures(files, paths, lumiverse, false)
+	found := make([]format.Media, 0, len(placed))
+	for _, one := range placed {
+		found = append(found, format.Media{
+			Role: one.role, ImageID: images[one.path], PartRole: elementRole(one.role), Name: one.name,
+		})
+	}
+	return found
+}
+
+// extra icons and Lumiverse's own pictures stay in the archive
+func placePictures(files []cardFile, paths []string, lumiverse lumiverseNames, hasAvatar bool) []placedPicture {
+	hasStill := slices.Contains(paths, stillCoverEntry) && slices.Contains(paths, coverEntry)
+	untouched := func(path string) bool {
+		return lumiverse.untouched[path] || hasStill && path == stillCoverEntry
+	}
+	named := make(map[string]bool)
+	found := make([]placedPicture, 0, len(paths))
+	spareIcons := make([]string, 0)
 	for _, entry := range files {
-		path, embedded := strings.CutPrefix(entry.URI, embeddedPrefix)
-		if !embedded {
+		uri, embedded := strings.CutPrefix(entry.URI, embeddedPrefix)
+		path := archivePath(uri)
+		if !embedded || named[path] || !slices.Contains(paths, path) {
 			continue
 		}
-		image, located := archivedImage(file, path)
-		if !located || named[image] {
+		named[path] = true
+		if untouched(path) {
 			continue
 		}
-		named[image] = true
-		if lumiverse.untouched[archivePath(path)] || hasStill && archivePath(path) == stillCoverEntry {
-			continue
-		}
-		if hasStill && archivePath(path) == coverEntry {
+		if hasStill && path == coverEntry {
 			entry.Name = mainIconFileName
 		}
 		if entry.Type == iconFileType && (hasAvatar || entry.Name != mainIconFileName) {
-			spareIcons = append(spareIcons, image)
+			spareIcons = append(spareIcons, path)
 			continue
 		}
 		role, wanted := cardFileRole(entry)
 		if !wanted {
 			continue
 		}
-		if role == media.Avatar {
-			hasAvatar = true
-		}
-		found = append(found, format.Media{
-			Role: role, ImageID: image, PartRole: elementRole(role), Name: entry.Name,
-		})
+		hasAvatar = hasAvatar || role == media.Avatar
+		found = append(found, placedPicture{path: path, role: role, name: entry.Name})
 	}
-	for _, image := range file.Images {
-		path := archivePath(image.Location.Name)
-		if image.Location.Container != format.ZIP || named[image.ID] || lumiverse.untouched[path] ||
-			hasStill && path == stillCoverEntry {
+	for _, path := range paths {
+		if named[path] || untouched(path) {
 			continue
 		}
 		role := archivedRole(path)
@@ -237,12 +282,47 @@ func archivedImages(read card, file format.Inspection, lumiverse lumiverseNames)
 			}
 			hasAvatar = true
 		}
-		found = append(found, format.Media{
-			Role: role, ImageID: image.ID, PartRole: elementRole(role), Name: name,
-		})
+		found = append(found, placedPicture{path: path, role: role, name: name})
 	}
 	if !hasAvatar && len(spareIcons) > 0 {
-		found = append(found, format.Media{Role: media.Avatar, ImageID: spareIcons[0]})
+		found = append(found, placedPicture{path: spareIcons[0], role: media.Avatar})
+	}
+	return found
+}
+
+type KeptPicture struct {
+	Namespace string
+	Role      media.Role
+	PartRole  part.Role
+	Name      string
+	Bytes     []byte
+}
+
+func KeptAVIF(rows []format.Remainder, hasCover bool) []KeptPicture {
+	held := make(map[string]format.Remainder)
+	paths := make([]string, 0)
+	for _, row := range rows {
+		name, archived := ArchivedMemberName(row.Namespace)
+		if archived && strings.EqualFold(path.Ext(name), ".avif") {
+			held[name] = row
+			paths = append(paths, name)
+		}
+	}
+	files := make([]cardFile, 0)
+	for _, raw := range cardRecords(rows) {
+		var file cardFile
+		if json.Unmarshal(raw, &file) == nil {
+			files = append(files, file)
+		}
+	}
+	found := make([]KeptPicture, 0, len(paths))
+	for _, one := range placePictures(files, paths, keptModules(rows).names(), hasCover) {
+		row := held[one.path]
+		if data, readable := ArchivedMember(row.Payload); readable {
+			found = append(found, KeptPicture{
+				Namespace: row.Namespace, Role: one.role, PartRole: elementRole(one.role), Name: one.name, Bytes: data,
+			})
+		}
 	}
 	return found
 }

@@ -219,8 +219,9 @@ func (s *Service) PrepareExtractedMedia(
 	ctx context.Context,
 	file format.Inspection,
 	extracted []format.Media,
-) ([]PreparedMedia, error) {
+) (prepared []PreparedMedia, unopened []uint32, err error) {
 	results := make([]*PreparedMedia, len(extracted))
+	broken := make([]bool, len(extracted))
 	group, ctx := errgroup.WithContext(ctx)
 	group.SetLimit(max(1, s.upload.MediaWorkers))
 	for index, item := range extracted {
@@ -254,6 +255,7 @@ func (s *Service) PrepareExtractedMedia(
 			image, err := s.media.Prepare(ctx, stored)
 			if err != nil {
 				if errors.Is(err, mediaproc.ErrUnsupportedImage) {
+					broken[index] = true
 					return nil
 				}
 				return err
@@ -267,15 +269,18 @@ func (s *Service) PrepareExtractedMedia(
 		})
 	}
 	if err := group.Wait(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	prepared := make([]PreparedMedia, 0, len(results))
-	for _, result := range results {
+	prepared = make([]PreparedMedia, 0, len(results))
+	for index, result := range results {
 		if result != nil {
 			prepared = append(prepared, *result)
 		}
+		if broken[index] {
+			unopened = append(unopened, extracted[index].ImageID)
+		}
 	}
-	return prepared, nil
+	return prepared, unopened, nil
 }
 
 func (s *Service) PrepareMedia(ctx context.Context, file io.Reader, role MediaRole) (PreparedMedia, error) {

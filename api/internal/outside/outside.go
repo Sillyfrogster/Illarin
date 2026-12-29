@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/Sillyfrogster/Illarin/api/internal/media"
 )
 
 var (
@@ -94,7 +96,7 @@ type Pictures struct{ http *http.Client }
 func NewPictures() Pictures { return Pictures{http: Client(web)} }
 
 var kinds = map[string]bool{
-	"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true,
+	"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true, media.AVIF: true,
 }
 
 // Read answers a picture's bytes and kind, judged by its bytes and not by what the other site says
@@ -107,7 +109,7 @@ func (p Pictures) Read(ctx context.Context, address string, limit int64) ([]byte
 	if err != nil {
 		return nil, "", ErrAddress
 	}
-	request.Header.Set("Accept", "image/png,image/jpeg,image/webp,image/gif")
+	request.Header.Set("Accept", "image/png,image/jpeg,image/webp,image/gif,image/avif")
 	request.Header.Set("User-Agent", "Illarin")
 	response, err := p.http.Do(request)
 	if err != nil {
@@ -124,7 +126,7 @@ func (p Pictures) Read(ctx context.Context, address string, limit int64) ([]byte
 	if int64(len(body)) > limit {
 		return nil, "", ErrTooLarge
 	}
-	kind := http.DetectContentType(body)
+	kind := media.TypeOf(body)
 	if !kinds[kind] {
 		return nil, "", ErrNotAPicture
 	}

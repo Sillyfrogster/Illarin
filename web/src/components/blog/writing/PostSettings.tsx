@@ -9,10 +9,9 @@ import { toast } from "@/components/ui/toast";
 import { correctPostAddress, correctPostByline } from "@/lib/api/posts";
 import type { BlogCategory, Post } from "@/lib/api/query";
 import { useBlogAddress } from "@/lib/origins";
+import { PICTURE_TYPES } from "@/lib/picture-types";
 import { normalizedSlug } from "@/lib/post-link";
 import type { Writing } from "./use-draft";
-
-const PICTURES = "image/png,image/jpeg,image/webp,image/gif";
 
 export function PostSettings({
   admin,
@@ -282,7 +281,7 @@ export function SharedLink({
         </span>
       </figcaption>
       <input
-        accept={PICTURES}
+        accept={PICTURE_TYPES}
         aria-label="Picture for shared links"
         hidden
         onChange={(event) => {

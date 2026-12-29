@@ -23,7 +23,7 @@ func TestCharXKeepsExtraFiles(t *testing.T) {
 	t.Parallel()
 	expressions := make(map[string][]byte)
 	for index := range 22 {
-		expressions[fmt.Sprintf("assets/other/image/expr_%02d.avif", index)] = incompressible(200000)
+		expressions[fmt.Sprintf("assets/other/image/expr_%02d.jxl", index)] = incompressible(200000)
 	}
 	for _, test := range []struct {
 		name    string
@@ -33,7 +33,7 @@ func TestCharXKeepsExtraFiles(t *testing.T) {
 			"lumiverse_modules.json": []byte(`{"scripts":[{"type":"regex","in":"a","out":"b"}]}`),
 		}},
 		{"one extra over 1 MiB", map[string][]byte{"large.bin": incompressible(1<<20 + 1)}},
-		{"AVIF expressions over 4 MiB combined", expressions},
+		{"unread pictures over 4 MiB combined", expressions},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			parsed := resolveAndParse(t, charxWithMembers(t, plainCard, test.members))

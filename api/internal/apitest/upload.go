@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/png"
 	"io"
 	"mime/multipart"
@@ -19,6 +20,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/outside"
 	"github.com/Sillyfrogster/Illarin/api/internal/upload"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
+	"github.com/gen2brain/avif"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
@@ -125,6 +127,17 @@ func PNG(t *testing.T, width, height int) []byte {
 	var encoded bytes.Buffer
 	if err := png.Encode(&encoded, picture); err != nil {
 		t.Fatalf("encode PNG: %v", err)
+	}
+	return encoded.Bytes()
+}
+
+func AVIF(t *testing.T, shade uint8) []byte {
+	t.Helper()
+	picture := image.NewRGBA(image.Rect(0, 0, 32, 48))
+	draw.Draw(picture, picture.Bounds(), image.NewUniform(color.Gray{Y: shade}), image.Point{}, draw.Src)
+	var encoded bytes.Buffer
+	if err := avif.Encode(&encoded, picture); err != nil {
+		t.Fatalf("encode AVIF: %v", err)
 	}
 	return encoded.Bytes()
 }

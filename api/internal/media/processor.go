@@ -7,9 +7,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	_ "image/gif"
 	"image/jpeg"
-	_ "image/png"
 	"io"
 	"math"
 
@@ -218,7 +216,7 @@ func (p *Processor) decode(ctx context.Context, source io.Reader) (image.Image, 
 	if err := ctx.Err(); err != nil {
 		return nil, 0, 0, err
 	}
-	decoded, _, err := image.Decode(bytes.NewReader(encoded))
+	decoded, err := Decode(encoded)
 	if err != nil {
 		return nil, 0, 0, fmt.Errorf("decode image: %w", ErrUnsupportedImage)
 	}

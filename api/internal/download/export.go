@@ -5,13 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	mediaproc "github.com/Sillyfrogster/Illarin/api/internal/media"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -521,7 +521,7 @@ func (s *Service) blobMedia(ctx context.Context, blobID uuid.UUID, size int64) (
 	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
 		return format.ExportMedia{}, err
 	}
-	media.MediaType = http.DetectContentType(start[:read])
+	media.MediaType = mediaproc.TypeOf(start[:read])
 	return media, nil
 }
 
