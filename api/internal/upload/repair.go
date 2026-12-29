@@ -214,7 +214,7 @@ func untouchedReadings(
 	}
 	var untouched []reading
 	for _, one := range lost {
-		same, err := one.same(one.matching(parts, asRemainder(version.Preserved)))
+		same, err := one.same(one.matching(parts, version.KeptRows()))
 		if err != nil {
 			return nil, err
 		}
@@ -225,23 +225,13 @@ func untouchedReadings(
 	return untouched, nil
 }
 
-func asRemainder(kept []work.VersionPreserved) []format.Remainder {
-	rows := make([]format.Remainder, 0, len(kept))
-	for _, row := range kept {
-		rows = append(rows, format.Remainder{
-			Owner: format.Owner(row.Owner), OwnerID: row.OwnerID, Namespace: row.Namespace, Payload: []byte(row.Payload),
-		})
-	}
-	return rows
-}
-
 func restore(
 	ctx context.Context, tx pgx.Tx, file uploadedFile, version work.FullVersion, now preparedImport, untouched []reading,
 ) error {
 	if len(untouched) == 0 {
 		return nil
 	}
-	parts, rows := slices.Clone(version.Parts), asRemainder(version.Preserved)
+	parts, rows := slices.Clone(version.Parts), version.KeptRows()
 	for _, one := range untouched {
 		stored := one.matching(version.Parts, rows)
 		found, err := one.withStoredIDs(stored, one.matching(now.Parts, now.Parsed.Remainder))

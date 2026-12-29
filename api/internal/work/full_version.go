@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
+	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -131,4 +132,14 @@ func ReadPreserved(ctx context.Context, q db.DBTX, versionID uuid.UUID) ([]Versi
 		return nil, fmt.Errorf("read preserved data: %w", err)
 	}
 	return kept, nil
+}
+
+func (v FullVersion) KeptRows() []format.Remainder {
+	rows := make([]format.Remainder, 0, len(v.Preserved))
+	for _, row := range v.Preserved {
+		rows = append(rows, format.Remainder{
+			Owner: format.Owner(row.Owner), OwnerID: row.OwnerID, Namespace: row.Namespace, Payload: []byte(row.Payload),
+		})
+	}
+	return rows
 }

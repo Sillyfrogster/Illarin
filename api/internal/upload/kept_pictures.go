@@ -58,7 +58,7 @@ func (s *Service) showKeptPictures(ctx context.Context, tx pgx.Tx, workID uuid.U
 	}
 	var pictures []work.PreparedMedia
 	var namespaces []string
-	rows := asRemainder(working.Preserved)
+	rows := working.KeptRows()
 	looks, mainGreeting := character.KeptLooks(rows, working.Parts, nil)
 	if len(looks) > 0 {
 		before, err := s.uploadedParts(ctx, tx, workID, working.OriginalFileID)

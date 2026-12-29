@@ -84,7 +84,7 @@ func (f *blankFiller) fillWork(ctx context.Context, tx pgx.Tx) error {
 }
 
 func (f *blankFiller) fillVersion(ctx context.Context, tx pgx.Tx, version work.FullVersion) error {
-	parts, kept := version.Parts, asRemainder(version.Preserved)
+	parts, kept := version.Parts, version.KeptRows()
 	filled, err := f.fillItems(parts, kept)
 	if err != nil {
 		return err

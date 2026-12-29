@@ -56,7 +56,7 @@ func fillVersionRanges(ctx context.Context, tx pgx.Tx, workID uuid.UUID, version
 			continue
 		}
 		for at, option := range options.Variables {
-			for _, row := range asRemainder(version.Preserved) {
+			for _, row := range version.KeptRows() {
 				if row.OwnerID != option.ID || row.Namespace != preset.LumiverseVariables {
 					continue
 				}

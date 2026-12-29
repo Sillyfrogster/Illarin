@@ -395,7 +395,7 @@ func (subject exportSubject) carries(image part.ImageItem) bool {
 func (subject exportSubject) capability() format.CapabilitySubject {
 	return format.CapabilitySubject{
 		Type: subject.workType, OriginalFormat: subject.originalFormat, Parts: subject.parts,
-		Preserved: subject.preserved(),
+		Preserved: subject.version.KeptRows(),
 	}
 }
 
@@ -470,20 +470,9 @@ func (s *Service) travellingPreservedData(subject exportSubject, formatID string
 	if !writes || !s.reg.TravelsWithOriginalFormat(subject.originalFormat, written) {
 		return nil
 	}
-	return slices.DeleteFunc(subject.preserved(), func(row format.Remainder) bool {
+	return slices.DeleteFunc(subject.version.KeptRows(), func(row format.Remainder) bool {
 		return subject.originalFormat == format.OriginalFormatV1 && row.Namespace == draftingNotes
 	})
-}
-
-func (subject exportSubject) preserved() []format.Remainder {
-	preserved := make([]format.Remainder, 0, len(subject.version.Preserved))
-	for _, row := range subject.version.Preserved {
-		preserved = append(preserved, format.Remainder{
-			Owner: format.Owner(row.Owner), OwnerID: row.OwnerID,
-			Namespace: row.Namespace, Payload: []byte(row.Payload),
-		})
-	}
-	return preserved
 }
 
 func (s *Service) exportImages(
