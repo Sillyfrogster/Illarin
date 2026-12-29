@@ -30,7 +30,15 @@ function send(
         | (UploadOperation & { error?: string })
         | null;
       if (request.status < 300 && answer) resolve(answer);
-      else reject(new Error(answer?.error ?? "This file wasn't uploaded."));
+      else
+        reject(
+          new Error(
+            answer?.error ??
+              (request.status === 413
+                ? "That file is larger than Illarin accepts."
+                : "This file wasn't uploaded."),
+          ),
+        );
     };
     request.send(body);
   });

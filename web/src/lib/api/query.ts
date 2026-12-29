@@ -1,5 +1,4 @@
 import { QueryClient } from "@tanstack/react-query";
-import { readRefusal } from "@/lib/answer";
 import {
   type Candidate,
   reportStaleDraftedChanges,
@@ -494,7 +493,7 @@ export async function uploadWorkReplacement(
   );
   if (!data) {
     throw writeRefusal(
-      readRefusal(error),
+      error,
       response.status === 413
         ? "That file is larger than Illarin accepts."
         : "That file wasn't uploaded. Try again.",
