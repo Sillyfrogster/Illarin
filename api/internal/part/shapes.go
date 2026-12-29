@@ -272,12 +272,22 @@ type DialogueSampleContent struct {
 	} `json:"turns"`
 }
 
+// text left empty stays the character's own
+type Look struct {
+	FileID      string     `json:"fileId,omitempty"`
+	Description string     `json:"description,omitempty"`
+	Personality string     `json:"personality,omitempty"`
+	Scenario    string     `json:"scenario,omitempty"`
+	Greeting    *uuid.UUID `json:"greeting,omitempty"`
+}
+
 type ImageSetContent struct {
 	Images []struct {
 		Id                *uuid.UUID `json:"id,omitempty"`
 		MediaId           uuid.UUID  `json:"mediaId"`
 		Name              *string    `json:"name,omitempty"`
 		OmitFromDownloads *bool      `json:"omitFromDownloads,omitempty"`
+		Look              *Look      `json:"look,omitempty"`
 	} `json:"images"`
 }
 

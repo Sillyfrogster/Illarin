@@ -56,11 +56,13 @@ func (m CharXModule) Parse(
 	if err != nil {
 		return format.Parsed{}, err
 	}
+	parsed.Media = append(parsed.Media, archivedLooks(held, file, parsed.Parts)...)
+	parsed.Remainder = append(parsed.Remainder, held.mainGreeting(greetingsIn(parsed.Parts), nil)...)
 	replaced := make(map[string][]byte)
 	if left := held.unread(); left != nil {
 		replaced[lumiverseModulesEntry] = left
 	}
-	members, err := archivedMembers(ctx, file, pictures, replaced)
+	members, err := archivedMembers(ctx, file, parsed.Media, replaced)
 	if err != nil {
 		return format.Parsed{}, err
 	}
@@ -309,6 +311,7 @@ type KeptPicture struct {
 	Role      media.Role
 	PartRole  part.Role
 	Name      string
+	Look      *part.Look
 	Bytes     []byte
 }
 

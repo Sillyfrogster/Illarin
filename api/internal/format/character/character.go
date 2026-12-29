@@ -55,7 +55,7 @@ func declaration(id string) format.Declaration {
 		part.RoleGroupGreetings, part.RoleSystemPrompt,
 		part.RolePostHistoryInstructions, part.RoleCreatorNotes,
 		part.RoleLorebookEntries, part.RoleRegexScripts, part.RoleExampleDialogue,
-		part.RoleGallery, part.RoleExpressions,
+		part.RoleGallery, part.RoleExpressions, part.RoleLooks,
 	} {
 		roles[role] = format.DirectionalRoleSupport{
 			Read:  format.RoleSupport{Grade: format.SupportFull},
@@ -106,6 +106,12 @@ func declaration(id string) format.Declaration {
 			roles[role] = pictures
 		}
 	}
+	if id != CharX {
+		roles[part.RoleLooks] = format.DirectionalRoleSupport{
+			Read:  format.RoleSupport{Grade: format.SupportNone},
+			Write: format.RoleSupport{Grade: format.SupportNone},
+		}
+	}
 	consumedKeys := []string{
 		"name", "character_version", "creator", "description",
 		"personality", "scenario", "first_mes", "alternate_greetings",
@@ -134,6 +140,7 @@ func declaration(id string) format.Declaration {
 		Boilerplate: []format.Boilerplate{
 			{Namespace: "depth_prompt", Path: []string{"prompt"}},
 			{Namespace: "world"},
+			{Namespace: mainGreetingKey, Path: []string{"text"}},
 			{Namespace: "fav"},
 			{Namespace: "talkativeness", Unchosen: []string{"0.5"}},
 		},

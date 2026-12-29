@@ -23,6 +23,8 @@ var ErrFormatNotOffered = errors.New("that download is not offered for this work
 
 var ErrPrivatePrompts = errors.New("this work has private prompts, so only a send carries it")
 
+var errNoSuchLook = fmt.Errorf("%w: this work has no such look", ErrFormatNotOffered)
+
 var ErrExportImageUnreadable = errors.New("an image this download needs could not be read")
 
 // GallerySelection is one reader's choice of gallery images for one download.
@@ -57,6 +59,7 @@ type exportSubject struct {
 	version        work.FullVersion
 	// older says the reader asked for one version by its number
 	older bool
+	look  string
 }
 
 var notePicture = regexp.MustCompile(`\]\(media:[0-9a-fA-F-]{36}`)
@@ -67,6 +70,7 @@ func (s *Service) OpenExport(
 	viewerID *uuid.UUID,
 	formatID string,
 	gallery *GallerySelection,
+	look *uuid.UUID,
 ) (Export, error) {
 	tx, err := s.works.BeginReadSnapshot(ctx)
 	if err != nil {
@@ -95,6 +99,9 @@ func (s *Service) OpenExport(
 	if !writes {
 		return Export{}, ErrFormatNotOffered
 	}
+	if subject, err = subject.wearing(look, declaration); err != nil {
+		return Export{}, err
+	}
 	written, err := s.writeExport(ctx, tx, subject, writer)
 	if err != nil {
 		return Export{}, err
@@ -112,13 +119,26 @@ func (subject exportSubject) export(
 ) Export {
 	export := Export{
 		MainFile: written, Format: formatID,
-		Filename: format.Filename(subject.name, subject.versionName(), label, written.Extension),
+		Filename: format.Filename(subject.name+" "+subject.look, subject.versionName(), label, written.Extension),
 	}
 	if subject.lifecycle == work.LifecyclePublished {
 		record := newRecord(subject.workID, subject.originalFileID, subject.versionNumber, formatID, subject.ownerID, viewerID)
 		export.Record = &record
 	}
 	return export
+}
+
+// a format that holds every look ignores the one picked
+func (subject exportSubject) wearing(id *uuid.UUID, in format.Declaration) (exportSubject, error) {
+	if id == nil || in.Roles[part.RoleLooks].Write.Grade != format.SupportNone {
+		return subject, nil
+	}
+	worn, item, held := part.WearLook(subject.parts, *id)
+	if !held {
+		return exportSubject{}, errNoSuchLook
+	}
+	subject.parts, subject.cover, subject.look = worn, &item.MediaID, item.Name
+	return subject, nil
 }
 
 func (subject exportSubject) versionName() string {
@@ -565,6 +585,6 @@ func (s *Service) blobMedia(ctx context.Context, blobID uuid.UUID, size int64) (
 
 // not counted as a download
 func (s *Service) WriteTheme(ctx context.Context, workID uuid.UUID, formatID string) ([]byte, error) {
-	export, err := s.OpenExport(ctx, workID, nil, formatID, nil)
+	export, err := s.OpenExport(ctx, workID, nil, formatID, nil, nil)
 	return export.Body, err
 }

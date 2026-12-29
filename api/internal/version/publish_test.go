@@ -106,7 +106,7 @@ func TestPublishRecordsNewVersion(t *testing.T) {
 	if description.Content.(part.Prose).Text != "Second description" {
 		t.Fatal("readers still have the earlier description")
 	}
-	exported, err := apitest.Downloads(svc).OpenExport(ctx, id, nil, "test_opaque", nil)
+	exported, err := apitest.Downloads(svc).OpenExport(ctx, id, nil, "test_opaque", nil, nil)
 	if err != nil || !strings.Contains(string(exported.Body), "Second description") {
 		t.Fatalf("published download = %q, error = %v", exported.Body, err)
 	}

@@ -18,6 +18,7 @@ type Media struct {
 	ImageID  uint32
 	PartRole part.Role
 	Name     string
+	Look     *part.Look
 }
 
 type Parsed struct {

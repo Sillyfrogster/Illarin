@@ -32,6 +32,12 @@ type uploadedFile struct {
 	OwnerID            *uuid.UUID
 }
 
+const uploadedFiles = `
+	select original.id, original.work_id, original.blob_id, coalesce(original.filename, ''), blob.byte_size, work.owner_id
+	  from work_original_files original
+	  join works work on work.id = original.work_id
+	  join blobs blob on blob.id = original.blob_id`
+
 func (f uploadedFile) owner() uuid.UUID {
 	if f.OwnerID == nil {
 		return uuid.Nil
@@ -41,11 +47,7 @@ func (f uploadedFile) owner() uuid.UUID {
 
 func (s *Service) Repair(ctx context.Context, offline bool) (Repaired, error) {
 	var done Repaired
-	rows, err := s.pool.Query(ctx, `
-		select original.id, original.work_id, original.blob_id, coalesce(original.filename, ''), blob.byte_size, work.owner_id
-		  from work_original_files original
-		  join works work on work.id = original.work_id
-		  join blobs blob on blob.id = original.blob_id
+	rows, err := s.pool.Query(ctx, uploadedFiles+`
 		 where work.type in ('character', 'lorebook', 'preset', 'pack', 'theme')
 		   and exists (select from work_versions where original_file_id = original.id)
 		 order by work.created_at, work.id, original.number

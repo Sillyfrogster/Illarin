@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/format/character"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/summary"
 	"github.com/google/uuid"
@@ -13,9 +14,10 @@ import (
 )
 
 type PreservedData struct {
-	Name    string
-	Bytes   int
-	Picture *PreservedPicture
+	Name       string
+	Bytes      int
+	Picture    *PreservedPicture
+	LooseTexts []string
 }
 
 func (s *Service) PreservedData(
@@ -61,8 +63,31 @@ func (s *Service) PreservedData(
 	}
 	for i := range found {
 		found[i].Picture = pictures[found[i].Name]
+		if !character.HoldsLookText(found[i].Name) {
+			continue
+		}
+		if found[i].LooseTexts, err = s.looseTexts(ctx, workID, found[i].Name); err != nil {
+			return nil, err
+		}
 	}
 	return found, nil
+}
+
+func (s *Service) looseTexts(ctx context.Context, workID uuid.UUID, namespace string) ([]string, error) {
+	var loose []string
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		working, err := ReadWorking(ctx, tx, workID)
+		if err != nil {
+			return err
+		}
+		for _, row := range working.Preserved {
+			if row.Namespace == namespace {
+				loose = character.LooseTexts(namespace, []byte(row.Payload), working.Parts)
+			}
+		}
+		return nil
+	})
+	return loose, err
 }
 
 func (s *Service) DeletePreservedData(

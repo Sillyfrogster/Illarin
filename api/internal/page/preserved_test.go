@@ -271,7 +271,7 @@ func TestDownloadReturnsPreservedData(t *testing.T) {
 	}
 
 	export, err := download.NewService(works.Pool(), works).OpenExport(
-		context.Background(), uuid.MustParse(workID), nil, "chara_card_v3", nil,
+		context.Background(), uuid.MustParse(workID), nil, "chara_card_v3", nil, nil,
 	)
 	if err != nil {
 		t.Fatalf("export the card: %v", err)

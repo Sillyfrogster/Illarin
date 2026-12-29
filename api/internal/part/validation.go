@@ -3,6 +3,7 @@ package part
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -65,6 +66,14 @@ func validateDownloadChoice(element Part, name string) error {
 				name, index+1,
 			)
 		}
+	}
+	return nil
+}
+
+func validateLooks(element Part, name string) error {
+	set, isSet := element.Content.(ImageSet)
+	if isSet && element.Role != RoleLooks && slices.ContainsFunc(set.Images, func(one ImageItem) bool { return one.Look != nil }) {
+		return fmt.Errorf("%s holds a look, which only a character's looks can", name)
 	}
 	return nil
 }
@@ -173,6 +182,9 @@ func ValidateParts(parts []Part) error {
 			return err
 		}
 		if err := validateDownloadChoice(element, name); err != nil {
+			return err
+		}
+		if err := validateLooks(element, name); err != nil {
 			return err
 		}
 	}

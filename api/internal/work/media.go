@@ -72,6 +72,7 @@ type PreparedMedia struct {
 	Role     MediaRole
 	PartRole part.Role
 	Name     string
+	Look     *part.Look
 	Width    int
 	Height   int
 	Seeded   bool
@@ -262,7 +263,7 @@ func (s *Service) PrepareExtractedMedia(
 			}
 			results[index] = &PreparedMedia{
 				ID: uuid.New(), BlobID: stored.ID, Role: role,
-				PartRole: item.PartRole, Name: item.Name,
+				PartRole: item.PartRole, Name: item.Name, Look: item.Look,
 				Width: image.Width, Height: image.Height,
 			}
 			return nil
@@ -334,7 +335,7 @@ func PartsForExtractedMedia(media []PreparedMedia) []part.Part {
 			order = append(order, item.PartRole)
 		}
 		grouped[item.PartRole] = append(grouped[item.PartRole], part.ImageItem{
-			ID: part.NewItemID(), MediaID: item.ID, Name: item.Name,
+			ID: part.NewItemID(), MediaID: item.ID, Name: item.Name, Look: item.Look,
 		})
 	}
 	parts := make([]part.Part, 0, len(order))
@@ -402,7 +403,7 @@ func supersedeCoverMedia(ctx context.Context, tx pgx.Tx, workID, keep uuid.UUID)
 	if _, err := tx.Exec(ctx, `
 		delete from work_version_media kept using work_media media
 		 where kept.version_id = draft_of($1) and media.id = kept.media_id
-		   and media.id <> $2 and media.role in ('avatar', 'avatar_alt')
+		   and media.id <> $2 and media.role = 'avatar'
 	`, workID, keep); err != nil {
 		return fmt.Errorf("supersede cover media: %w", err)
 	}

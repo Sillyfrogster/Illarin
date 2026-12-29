@@ -43,6 +43,7 @@ const (
 	RoleCreatorNotes            Role = "creator_notes"
 	RoleGallery                 Role = "gallery"
 	RoleExpressions             Role = "expressions"
+	RoleLooks                   Role = "looks"
 	RoleLorebookEntries         Role = "lorebook_entries"
 	RolePromptFragments         Role = "prompt_fragments"
 	RolePromptVariables         Role = "prompt_variables"
@@ -69,7 +70,7 @@ func Roles() []Role {
 		RoleDescription, RolePersonality, RoleScenario, RoleGreetings,
 		RoleGroupGreetings, RoleExampleDialogue, RoleSystemPrompt,
 		RolePostHistoryInstructions, RoleCreatorNotes, RoleGallery,
-		RoleExpressions, RoleLorebookEntries,
+		RoleExpressions, RoleLooks, RoleLorebookEntries,
 		RolePromptFragments, RolePromptVariables, RoleSamplerSettings,
 		RoleCompletionSettings, RoleAdvancedSettings, RolePromptNudges,
 		RoleRegexScripts, RoleThemeTokens, RoleThemeControls, RoleStylesheets,
@@ -83,7 +84,7 @@ func (r Role) Known() bool {
 	case RoleDescription, RolePersonality, RoleScenario, RoleGreetings,
 		RoleGroupGreetings, RoleExampleDialogue, RoleSystemPrompt,
 		RolePostHistoryInstructions, RoleCreatorNotes, RoleGallery,
-		RoleExpressions, RoleLorebookEntries, RolePromptFragments,
+		RoleExpressions, RoleLooks, RoleLorebookEntries, RolePromptFragments,
 		RolePromptVariables, RoleSamplerSettings, RoleCompletionSettings,
 		RoleAdvancedSettings, RolePromptNudges, RoleRegexScripts,
 		RoleThemeTokens, RoleThemeControls, RoleStylesheets, RolePackItems,
@@ -174,6 +175,7 @@ type ImageItem struct {
 	MediaID           uuid.UUID `json:"mediaId"`
 	Name              string    `json:"name,omitempty"`
 	OmitFromDownloads bool      `json:"omitFromDownloads,omitempty"`
+	Look              *Look     `json:"look,omitempty"`
 }
 
 func (s ImageSet) Empty() bool { return len(s.Images) == 0 }
@@ -461,6 +463,7 @@ var labels = map[Role]string{
 	RolePostHistoryInstructions: "Post-history instructions",
 	RoleCreatorNotes:            "Creator’s notes",
 	RoleExpressions:             "Expressions",
+	RoleLooks:                   "Looks",
 	RoleLorebookEntries:         "Entries",
 
 	RolePromptFragments:    "Prompts",

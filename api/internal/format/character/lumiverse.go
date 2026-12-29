@@ -290,7 +290,7 @@ func writtenBooks(work format.ExportWork) ([]map[string]json.RawMessage, bool) {
 	return books, true
 }
 
-func writtenModules(records []cardFileRecord, work format.ExportWork, leftOut map[string]bool) (archivedFile, bool) {
+func writtenModules(records []cardFileRecord, work format.ExportWork, leftOut map[string]bool, looks []writtenLook, members []archivedFile) (archivedFile, bool) {
 	held := keptModules(work.Preserved)
 	written := modules{"version": keys.Must(1)}
 	for key, value := range held {
@@ -298,6 +298,7 @@ func writtenModules(records []cardFileRecord, work format.ExportWork, leftOut ma
 	}
 	changed := written.putExpressions(records)
 	changed = written.dropPictures(leftOut) || changed
+	changed = written.putLooks(work, looks, members) || changed
 	if scripts := writtenScripts(work, script.Lumiverse); len(scripts) > 0 {
 		written[scriptsKey] = keys.Must(scripts)
 		changed = true
@@ -396,7 +397,7 @@ func writtenExtensions(work format.ExportWork, formatID string) map[string]json.
 
 var carriedModules = []string{
 	"version", alternateFieldsKey, "expressions", "expression_groups", "has_nsfw_expressions",
-	otherCoversKey, layersKey,
+	otherCoversKey, bindingsKey, layersKey,
 }
 
 func (m modules) others() int {
@@ -416,6 +417,7 @@ func blank(raw json.RawMessage) bool {
 func cardLosses(rows []format.Remainder) []format.KeptLoss {
 	held := keptModules(rows)
 	listed := held.names().untouched
+	archived := make(map[string]bool)
 	folders, files := 0, 0
 	for _, row := range rows {
 		if row.Owner == format.OwnerItem && row.Namespace == lumiverseBookKey {
@@ -424,14 +426,16 @@ func cardLosses(rows []format.Remainder) []format.KeptLoss {
 				folders++
 			}
 		}
-		if name, archived := ArchivedMemberName(row.Namespace); archived &&
-			name != lumiverseModulesEntry && !listed[archivePath(name)] {
+		name, member := ArchivedMemberName(row.Namespace)
+		archived[archivePath(name)] = member
+		if member && name != lumiverseModulesEntry && !listed[archivePath(name)] {
 			files++
 		}
 	}
+	looks := slices.DeleteFunc(held.looks(), func(entry lookEntry) bool { return !archived[archivePath(entry.Path)] })
 	losses := book.FolderLoss(folders)
 	for _, lost := range []format.KeptLoss{
-		{ID: "alternate_avatars", Label: "Other covers", Count: len(held.pictures(otherCoversKey))},
+		{ID: "alternate_avatars", Label: "Other looks", Count: len(looks)},
 		{ID: "perspective_layers", Label: "Perspective layers", Count: len(held.pictures(layersKey))},
 		{ID: "charx_files", Label: "Extra files", Count: files},
 		{ID: "lumiverse_details", Label: "Extra app settings", Count: held.others()},

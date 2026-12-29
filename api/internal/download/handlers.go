@@ -45,6 +45,7 @@ func (h *Handlers) DownloadExport(c *gin.Context) {
 	params := DownloadExportParams{
 		Images:  api.QueryText[string](q, "images"),
 		Version: api.QueryNumber(q, "version"),
+		Look:    api.QueryID(q, "look"),
 	}
 	if q.Refused(c) {
 		return
@@ -61,7 +62,7 @@ func (h *Handlers) DownloadExport(c *gin.Context) {
 	var err error
 	var download Export
 	if params.Version == nil {
-		download, err = h.downloads.OpenExport(c.Request.Context(), id, viewerID, formatID, gallery)
+		download, err = h.downloads.OpenExport(c.Request.Context(), id, viewerID, formatID, gallery, params.Look)
 	} else {
 		download, err = h.downloads.OpenRecordedExport(
 			c.Request.Context(), id, viewerID, *params.Version, formatID, gallery)

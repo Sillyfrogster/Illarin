@@ -129,14 +129,16 @@ func writeCharX(work format.ExportWork) (format.MainFile, error) {
 	if err != nil {
 		return format.MainFile{}, err
 	}
-	if held, needed := writtenModules(records, work, leftOut); needed {
+	looks, lookFiles := writtenLooks(work, files, members)
+	files = append(files, lookFiles...)
+	if held, needed := writtenModules(records, work, leftOut, looks, members); needed {
 		files = append(files, held)
 	}
 	members = slices.DeleteFunc(members, func(member archivedFile) bool {
 		return slices.ContainsFunc(files, func(file archivedFile) bool { return file.path == member.path })
 	})
 	files = append(files, members...)
-	body["assets"] = keys.Must(slices.Concat(listedRecords(records), keptRecords(work, members)))
+	body["assets"] = keys.Must(slices.Concat(listedRecords(records), keptRecords(work, slices.Concat(members, lookFiles))))
 	restorePreserved(body, work.Preserved)
 	card, err := marshalCard(V3, body)
 	if err != nil {

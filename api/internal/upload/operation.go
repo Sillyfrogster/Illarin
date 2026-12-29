@@ -758,6 +758,12 @@ func (s *Service) replaceContent(
 	if err := part.SaveDraft(ctx, tx, job.Target.WorkID, parts); err != nil {
 		return err
 	}
+	if _, err := tx.Exec(ctx, `
+		insert into work_version_media (version_id, work_id, media_id)
+		select draft_of($1), $1, unnest(version_pictures(draft_of($1))) on conflict do nothing
+	`, job.Target.WorkID); err != nil {
+		return fmt.Errorf("keep the pictures of kept parts: %w", err)
+	}
 	remainder, err := retainUnrepresentableRemainder(ctx, tx, job.Target.WorkID, existing, prepared.Remainder, decisions)
 	if err != nil {
 		return err

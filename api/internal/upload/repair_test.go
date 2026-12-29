@@ -84,7 +84,7 @@ func repaired(t *testing.T, works *work.Service, pictures upload.PictureReader) 
 
 func downloaded(t *testing.T, works *work.Service, id uuid.UUID, format string) string {
 	t.Helper()
-	file, err := download.NewService(works.Pool(), works).OpenExport(t.Context(), id, nil, format, nil)
+	file, err := download.NewService(works.Pool(), works).OpenExport(t.Context(), id, nil, format, nil, nil)
 	if err != nil {
 		t.Fatalf("download: %v", err)
 	}

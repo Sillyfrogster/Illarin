@@ -61,11 +61,11 @@ func run(ctx context.Context, offline bool) error {
 		return err
 	}
 	fmt.Printf("Read %d number ranges in presets.\n", ranges)
-	shown, err := uploads.ShowKeptAVIF(ctx)
+	shown, err := uploads.ShowKeptPictures(ctx)
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Added %d AVIF pictures to the drafts of %d characters. %d can't be opened and stay in their files.\n",
+	fmt.Printf("Added %d pictures from their files to the drafts of %d characters. %d can't be opened and stay in their files.\n",
 		shown.Pictures, shown.Works, shown.Unopened)
 	_, err = summary.RecomputeStaleFormats(ctx, pool, registry)
 	return err

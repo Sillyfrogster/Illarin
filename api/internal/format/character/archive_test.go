@@ -260,16 +260,13 @@ func TestCharXKeepsUnusedPictures(t *testing.T) {
 	t.Parallel()
 	card := `{"spec":"chara_card_v3","spec_version":"3.0","data":{"name":"Ana","assets":[
 		{"type":"icon","uri":"embeded://assets/icon/image/main.png","name":"main","ext":"png"},
-		{"type":"icon","uri":"embeded://assets/icon/image/alt.png","name":"Winter","ext":"png"},
 		{"type":"user_icon","uri":"embeded://assets/user/you.png","name":"you","ext":"png"}
 	]}}`
 	members := map[string][]byte{
 		"assets/icon/image/main.png":             testPNG(t),
-		"assets/icon/image/alt.png":              testPNG(t),
 		"assets/user/you.png":                    testPNG(t),
 		"assets/other/image/landing_layer_a.png": testPNG(t),
 		lumiverseModulesEntry: []byte(`{"version":1,
-			"alternate_avatars":[{"id":"w","label":"Winter","path":"assets/icon/image/alt.png"}],
 			"landing_perspective_layers":[{"id":"a","path":"assets/other/image/landing_layer_a.png","intensity":1}]}`),
 	}
 	parsed := resolveAndParse(t, charxWithMembers(t, card, members))
@@ -286,7 +283,7 @@ func TestCharXKeepsUnusedPictures(t *testing.T) {
 	})
 	files := archiveEntries(t, wholeFile(t, written))
 	for _, name := range []string{
-		"assets/icon/image/alt.png", "assets/user/you.png", "assets/other/image/landing_layer_a.png",
+		"assets/user/you.png", "assets/other/image/landing_layer_a.png",
 	} {
 		if !bytes.Equal(files[name], members[name]) {
 			t.Errorf("the archive does not give back %s", name)
@@ -302,8 +299,7 @@ func TestCharXKeepsUnusedPictures(t *testing.T) {
 	}
 	slices.Sort(uris)
 	want := []string{
-		"embeded://assets/icon/image/alt.png", "embeded://assets/icon/image/main.png",
-		"embeded://assets/user/you.png",
+		"embeded://assets/icon/image/main.png", "embeded://assets/user/you.png",
 	}
 	if !slices.Equal(uris, want) {
 		t.Errorf("card lists %v, want %v", uris, want)

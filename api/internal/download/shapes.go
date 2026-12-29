@@ -3,11 +3,13 @@ package download
 import (
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
+	"github.com/google/uuid"
 )
 
 type DownloadExportParams struct {
-	Images  *string `json:"images,omitempty"`
-	Version *int    `json:"version,omitempty"`
+	Images  *string    `json:"images,omitempty"`
+	Version *int       `json:"version,omitempty"`
+	Look    *uuid.UUID `json:"look,omitempty"`
 }
 
 type RecordedVersionDownloads struct {

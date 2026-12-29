@@ -106,7 +106,7 @@ func TestCardLossesAreCounted(t *testing.T) {
 	if len(counts[CharX]) != 0 {
 		t.Errorf("CharX losses = %v, want none", counts[CharX])
 	}
-	want := map[string]int{"Lorebook folders and tags": 1, "Other covers": 1, "Extra app settings": 1}
+	want := map[string]int{"Lorebook folders and tags": 1}
 	if !maps.Equal(counts[V3], want) {
 		t.Errorf("V3 losses = %v, want %v", counts[V3], want)
 	}

@@ -12,6 +12,7 @@ var preservedLabels = map[string]string{
 	"regex_scripts":               "Extra regex script details",
 	"lumiverse_regex_scripts":     "Extra regex script details",
 	"lumiverse_world_book":        "Lumiverse lorebook details",
+	"lumiverse_main_greeting":     "The main cover's greeting",
 	"lorebook_entry":              "Extra entry details",
 	"lorebook_sillytavern_entry":  "Extra entry details",
 	"lorebook_lumiverse_entry":    "Extra entry details",
@@ -31,7 +32,7 @@ var preservedLabels = map[string]string{
 	"theme_lumiverse":             "Other theme details",
 	"pack_lumiverse":              "Other pack details",
 	"mes_example":                 "Spacing in the example chats",
-	"alternate_fields":            "Other versions of the character's text",
+	"alternate_fields":            "Extra text for looks",
 }
 
 // PreservedLabel names a namespace of preserved data in words a reader recognises
