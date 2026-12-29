@@ -391,7 +391,7 @@ func writtenExtensions(work format.ExportWork, formatID string) map[string]json.
 	}
 	held := modules{}
 	maps.Copy(held, keptModules(work.Preserved))
-	held.putLookTexts(work.Preserved, looksIn(work.Parts), held.removedLooks(work.Preserved, work.Parts))
+	held.putLookTexts(work.Preserved, held.namedLooks(work.Parts), held.removedLooks(work.Preserved, work.Parts))
 	if fields, written := held[alternateFieldsKey]; written {
 		extensions[alternateFieldsKey] = fields
 	}

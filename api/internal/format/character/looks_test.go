@@ -253,20 +253,60 @@ func TestLooseLookTextIsNamed(t *testing.T) {
 	}
 }
 
-func TestFirstLookTextFreesTheRest(t *testing.T) {
+func TestOtherLooksGoBackToMainText(t *testing.T) {
 	t.Parallel()
 	work, _ := dressedCharX(t)
 	setLooks(work, func(looks []part.ImageItem) []part.ImageItem {
 		look := *looks[3].Look
-		look.Personality = "Restless"
+		look.Description, look.Personality = "Plain clothes", "Restless"
 		looks[3].Look = &look
 		return looks
 	})
 	written, _ := writtenLumiverse(t, work)
-	worn := written.looks()[3].ID
-	for _, id := range []string{mainLook, written.looks()[0].ID} {
-		if back := written.binding(id); !keys.IsNull(back["personality"]) {
-			t.Errorf("%s keeps the personality of %s: %v", id, worn, back)
+	for id, key := range map[string]string{mainLook: "description", "old": "personality", "winter": "personality"} {
+		if back := written.binding(id); !keys.IsNull(back[key]) {
+			t.Errorf("%s keeps the %s of the look before it: %v", id, key, back)
+		}
+	}
+}
+
+func TestTextOfMissingLookStays(t *testing.T) {
+	t.Parallel()
+	work := exportWorkOf(resolveAndParse(t, charxWithMembers(t, dressedCard, map[string][]byte{
+		"assets/icon/image/main.png": shade(t, 1), "assets/icon/image/plain.png": shade(t, 4), lumiverseModulesEntry: []byte(dressedModules),
+	})))
+	item := part.ImageItem{ID: uuid.New(), MediaID: uuid.New(), Name: "Plain", Look: &part.Look{FileID: "plain"}}
+	work.Images = map[uuid.UUID]format.ExportMedia{item.MediaID: *held(pngMediaType, shade(t, 4))}
+	work.Parts = append(work.Parts, part.Part{
+		ID: uuid.New(), Type: part.TypeImageSet, Role: part.RoleLooks, Content: part.ImageSet{Images: []part.ImageItem{item}},
+	})
+	written, files := writtenLumiverse(t, work)
+	if got := written.boundText("scenario", written.binding("winter")["scenario"]); got != "The road is gone" {
+		t.Errorf("the text of a look with no picture = %q", got)
+	}
+	if bytes.Contains(files[cardEntry], []byte(missingLooksKey)) {
+		t.Error("the note about missing looks went into the card")
+	}
+}
+
+func TestChangedCoverOfSharedPicture(t *testing.T) {
+	t.Parallel()
+	work, _ := dressedCharX(t)
+	for at, row := range work.Preserved {
+		if row.Namespace == MemberNamespace+lumiverseModulesEntry {
+			work.Preserved[at] = memberRow(lumiverseModulesEntry, bytes.ReplaceAll([]byte(dressedModules), []byte("old.png"), []byte("winter.png")))
+		}
+	}
+	changed := *held(pngMediaType, shade(t, 9))
+	changed.Added = format.Digest{9}
+	setLooks(work, func(looks []part.ImageItem) []part.ImageItem {
+		work.Images[looks[2].MediaID] = changed
+		return looks
+	})
+	written, files := writtenLumiverse(t, work)
+	for at, want := range map[int][]byte{0: shade(t, 2), 2: shade(t, 9)} {
+		if look := written.looks()[at]; !bytes.Equal(files[look.Path], want) {
+			t.Errorf("%s has the wrong picture at %s", look.Label, look.Path)
 		}
 	}
 }

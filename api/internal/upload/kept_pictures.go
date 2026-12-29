@@ -59,13 +59,13 @@ func (s *Service) showKeptPictures(ctx context.Context, tx pgx.Tx, workID uuid.U
 	var pictures []work.PreparedMedia
 	var namespaces []string
 	rows := working.KeptRows()
-	looks, mainGreeting := character.KeptLooks(rows, working.Parts, nil)
+	looks, marks := character.KeptLooks(rows, working.Parts, nil)
 	if len(looks) > 0 {
 		before, err := s.uploadedParts(ctx, tx, workID, working.OriginalFileID)
 		if err != nil {
 			return err
 		}
-		looks, mainGreeting = character.KeptLooks(rows, working.Parts, before)
+		looks, marks = character.KeptLooks(rows, working.Parts, before)
 	}
 	for _, kept := range slices.Concat(character.KeptAVIF(rows, working.Metadata.Cover != nil), looks) {
 		picture, err := s.works.PrepareMedia(ctx, bytes.NewReader(kept.Bytes), kept.Role)
@@ -100,7 +100,7 @@ func (s *Service) showKeptPictures(ctx context.Context, tx pgx.Tx, workID uuid.U
 		return fmt.Errorf("drop the kept copies of pictures: %w", err)
 	}
 	if slices.ContainsFunc(pictures, func(one work.PreparedMedia) bool { return one.Look != nil }) {
-		if err := replaceKept(ctx, tx, workID, draft.ID, mainGreeting, mainGreeting); err != nil {
+		if err := replaceKept(ctx, tx, workID, draft.ID, marks, marks); err != nil {
 			return err
 		}
 	}

@@ -56,7 +56,9 @@ func (m CharXModule) Parse(
 	if err != nil {
 		return format.Parsed{}, err
 	}
-	parsed.Media = append(parsed.Media, archivedLooks(held, file, parsed.Parts)...)
+	looks, missing := archivedLooks(held, file, parsed.Parts)
+	parsed.Media = append(parsed.Media, looks...)
+	parsed.Remainder = append(parsed.Remainder, missing...)
 	parsed.Remainder = append(parsed.Remainder, held.mainGreeting(greetingsIn(parsed.Parts), nil)...)
 	replaced := make(map[string][]byte)
 	if left := held.unread(); left != nil {

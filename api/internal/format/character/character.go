@@ -141,6 +141,7 @@ func declaration(id string) format.Declaration {
 			{Namespace: "depth_prompt", Path: []string{"prompt"}},
 			{Namespace: "world"},
 			{Namespace: mainGreetingKey, Path: []string{"text"}},
+			{Namespace: missingLooksKey, Path: []string{"text"}},
 			{Namespace: "fav"},
 			{Namespace: "talkativeness", Unchosen: []string{"0.5"}},
 		},

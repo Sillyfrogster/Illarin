@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"path"
+	"reflect"
 	"slices"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
@@ -20,6 +21,7 @@ const (
 	greetingKey     = "greeting_index"
 	mainLook        = "primary"
 	mainGreetingKey = "lumiverse_main_greeting"
+	missingLooksKey = "lumiverse_missing_looks"
 )
 
 var lookTexts = []struct {
@@ -137,6 +139,14 @@ func (m modules) mainGreeting(now, before []part.TextItem) []format.Remainder {
 	}}
 }
 
+// looks whose picture never came with the file
+func missingLooks(ids []string) []format.Remainder {
+	if len(ids) == 0 {
+		return nil
+	}
+	return []format.Remainder{{Owner: format.OwnerWork, Namespace: missingLooksKey, Payload: keys.Must(map[string]any{"ids": ids})}}
+}
+
 func greetingsIn(parts []part.Part) []part.TextItem {
 	for _, one := range parts {
 		if set, ok := one.Content.(part.TextSet); ok && one.Role == part.RoleGreetings {
@@ -155,17 +165,20 @@ func looksIn(parts []part.Part) []part.ImageItem {
 	return nil
 }
 
-func archivedLooks(held modules, file format.Inspection, parts []part.Part) []format.Media {
+func archivedLooks(held modules, file format.Inspection, parts []part.Part) ([]format.Media, []format.Remainder) {
 	var found []format.Media
+	var missing []string
 	for _, entry := range held.looks() {
 		if image, listed := archivedImage(file, entry.Path); listed {
 			found = append(found, format.Media{
 				Role: media.AvatarAlt, ImageID: image, PartRole: part.RoleLooks, Name: entry.Label,
 				Look: held.lookOf(entry, greetingsIn(parts), nil),
 			})
+		} else {
+			missing = append(missing, entry.ID)
 		}
 	}
-	return found
+	return found, missingLooks(missing)
 }
 
 func KeptLooks(rows []format.Remainder, parts, before []part.Part) ([]KeptPicture, []format.Remainder) {
@@ -176,9 +189,14 @@ func KeptLooks(rows []format.Remainder, parts, before []part.Part) ([]KeptPictur
 		}
 	}
 	modules := keptModules(rows)
+	shown := slices.ContainsFunc(parts, func(one part.Part) bool { return one.Role == part.RoleLooks })
 	var found []KeptPicture
+	var missing []string
 	for _, entry := range modules.looks() {
 		row, kept := held[archivePath(entry.Path)]
+		if !kept && !shown {
+			missing = append(missing, entry.ID)
+		}
 		if data, readable := ArchivedMember(row.Payload); kept && readable {
 			found = append(found, KeptPicture{
 				Namespace: row.Namespace, Role: media.AvatarAlt, PartRole: part.RoleLooks, Name: entry.Label,
@@ -186,7 +204,7 @@ func KeptLooks(rows []format.Remainder, parts, before []part.Part) ([]KeptPictur
 			})
 		}
 	}
-	return found, modules.mainGreeting(greetingsIn(parts), greetingsIn(before))
+	return found, append(modules.mainGreeting(greetingsIn(parts), greetingsIn(before)), missingLooks(missing)...)
 }
 
 type writtenLook struct {
@@ -194,30 +212,43 @@ type writtenLook struct {
 	path string
 }
 
+func (m modules) entries() map[string]lookEntry {
+	entries := make(map[string]lookEntry)
+	for _, entry := range m.looks() {
+		entries[entry.ID] = entry
+	}
+	return entries
+}
+
+// Lumiverse skips a look with no label
+func (m modules) namedLooks(parts []part.Part) []part.ImageItem {
+	held, looks := m.entries(), looksIn(parts)
+	for at, item := range looks {
+		if was, known := held[item.Look.FileID]; item.Name == "" && (!known || was.Label != "") {
+			looks[at].Name = fmt.Sprintf("Look %d", at+2)
+		}
+	}
+	return looks
+}
+
 // a look keeps the path it had in the file
 func writtenLooks(work format.ExportWork, files, members []archivedFile) ([]writtenLook, []archivedFile) {
-	held := make(map[string]lookEntry)
-	for _, entry := range keptModules(work.Preserved).looks() {
-		held[entry.ID] = entry
-	}
+	kept := keptModules(work.Preserved)
+	held := kept.entries()
 	taken := make(map[string]bool)
 	for _, file := range slices.Concat(files, members) {
 		taken[file.path] = true
 	}
-	own := make(map[string]bool)
+	own := make(map[string]format.Digest)
 	var looks []writtenLook
 	var added []archivedFile
-	for index, item := range looksIn(work.Parts) {
+	for index, item := range kept.namedLooks(work.Parts) {
 		picture, stored := work.Images[item.MediaID]
 		if !stored {
 			continue
 		}
-		was, known := held[item.Look.FileID]
-		if item.Name == "" && (!known || was.Label != "") {
-			item.Name = fmt.Sprintf("Look %d", index+2)
-		}
-		entry, valid := ArchivedMemberName(MemberNamespace + archivePath(was.Path))
-		if valid && own[entry] {
+		entry, valid := ArchivedMemberName(MemberNamespace + archivePath(held[item.Look.FileID].Path))
+		if added, shared := own[entry]; valid && shared && added == picture.Added {
 			looks = append(looks, writtenLook{item: item, path: entry})
 			continue
 		}
@@ -225,7 +256,7 @@ func writtenLooks(work format.ExportWork, files, members []archivedFile) ([]writ
 			entry, valid = path.Join(archiveFolder(iconFileType),
 				fmt.Sprintf("look-%d.%s", next, mediaExtension(picture.MediaType))), true
 		}
-		taken[entry], own[entry] = true, true
+		taken[entry], own[entry] = true, picture.Added
 		looks = append(looks, writtenLook{item: item, path: entry})
 		added = append(added, archivedFile{path: entry, method: zip.Store, media: picture})
 	}
@@ -247,6 +278,13 @@ func (m modules) removedLooks(rows []format.Remainder, parts []part.Part) map[st
 	}
 	archived := make(map[string]bool)
 	for _, row := range rows {
+		if row.Namespace == missingLooksKey {
+			var missing struct{ IDs []string }
+			_ = json.Unmarshal(row.Payload, &missing)
+			for _, id := range missing.IDs {
+				left[id] = true
+			}
+		}
 		if name, member := ArchivedMemberName(row.Namespace); member {
 			archived[archivePath(name)] = true
 		}
@@ -293,31 +331,20 @@ func (m modules) putLooks(work format.ExportWork, looks []writtenLook, members [
 	if len(looks) > 0 || len(removed) > 0 {
 		m.putLookEntries(looks, members)
 	}
-	all, made := []string{mainLook}, []string{}
+	made := false
+	ids := []string{mainLook}
 	for _, one := range looks {
 		id := lookID(one.item)
-		if all = append(all, id); !known[id] {
-			made = append(made, id)
-		}
-		index, bound := boundGreeting(bindings[id])
-		switch greeting := one.item.Look.Greeting; {
-		case greeting != nil:
+		ids = append(ids, id)
+		made = made || !known[id]
+		if greeting := one.item.Look.Greeting; greeting != nil {
 			bindings.bind(id, greetingKey, number(*greeting))
-		case bound && index < len(greetings):
+		} else if _, bound := boundGreeting(bindings[id]); bound {
 			bindings.bind(id, greetingKey, unbound)
 		}
 	}
-	if len(made) > 0 {
-		made = append(made, mainLook)
-	}
-	for _, key := range []string{"description", "personality", "scenario", greetingKey} {
-		switch {
-		case !bindings.uses(key):
-		case before.uses(key):
-			bindings.fill(key, made)
-		default:
-			bindings.fill(key, all)
-		}
+	if made || !reflect.DeepEqual(bindings, before) {
+		bindings.fill(ids)
 	}
 	m.putBindings(bindings)
 	return true
@@ -378,10 +405,12 @@ func (b lookBindings) uses(key string) bool {
 }
 
 // Lumiverse keeps the last look's text for any field left out
-func (b lookBindings) fill(key string, ids []string) {
-	for _, id := range ids {
-		if _, set := b[id][key]; !set {
-			b.bind(id, key, unbound)
+func (b lookBindings) fill(ids []string) {
+	for _, key := range []string{"description", "personality", "scenario", greetingKey} {
+		for _, id := range ids {
+			if _, set := b[id][key]; !set && b.uses(key) {
+				b.bind(id, key, unbound)
+			}
 		}
 	}
 }
@@ -400,7 +429,7 @@ func (m modules) putLookTexts(rows []format.Remainder, looks []part.ImageItem, r
 				bindings.bind(id, field.key, unbound)
 			default:
 				m.addCardTexts(rows)
-				bindings.bind(id, field.key, keys.Must(m.lookTextID(field.key, item, text, bindings)))
+				bindings.bind(id, field.key, keys.Must(m.putLookText(field.key, item, text, bindings)))
 			}
 		}
 	}
@@ -437,7 +466,7 @@ func (m modules) addCardTexts(rows []format.Remainder) {
 	}
 }
 
-func (m modules) lookTextID(key string, item part.ImageItem, text string, bindings lookBindings) string {
+func (m modules) putLookText(key string, item part.ImageItem, text string, bindings lookBindings) string {
 	fields := keys.Object(m[alternateFieldsKey])
 	listed, texts := modules(fields).list(key), m.textsFor(key)
 	taken := make(map[string]bool)

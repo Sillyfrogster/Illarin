@@ -12,7 +12,7 @@ func restorePreserved(body map[string]json.RawMessage, rows []format.Remainder) 
 	extensions := keys.Object(body[extensionsKey])
 	for _, row := range rows {
 		switch {
-		case strings.HasPrefix(row.Namespace, MemberNamespace):
+		case strings.HasPrefix(row.Namespace, MemberNamespace), row.Namespace == missingLooksKey:
 		case row.Owner == format.OwnerWork && row.Namespace == bookKey && body[bookKey] != nil:
 		case row.Owner == format.OwnerWork && row.Namespace == cardNamespace:
 			keys.MergeAbsent(body, keys.Object(row.Payload))
