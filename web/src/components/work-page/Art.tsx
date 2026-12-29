@@ -10,7 +10,6 @@ import {
   ViewTransition,
 } from "react";
 import { PausePictures } from "@/components/media/PausePictures";
-import { PhoneCopy } from "@/components/media/PhoneCopy";
 import { Button } from "@/components/ui/button";
 import { ImageZoom } from "@/components/ui/image-zoom";
 import { cn } from "@/lib/cn";
@@ -18,6 +17,7 @@ import { leaveCover, onGoingBack } from "@/lib/cover-return";
 import type { PageTheme } from "@/lib/page-theme";
 import { workCoverTransition } from "@/lib/view-transitions";
 import type { FrameView, Picture } from "@/lib/work-view";
+import { Cover } from "./Cover";
 import { useMovingPicture, usePage } from "./page-context";
 
 const SHAPED = { tall: 2 / 3, square: 1, wide: 16 / 10, circle: 1 } as const;
@@ -47,10 +47,12 @@ export function crop(theme: PageTheme, view: FrameView): CSSProperties {
 }
 
 export function Art({ shown }: { shown: Picture }) {
-  const { art, clear, editing, picture, show, source, theme, view } = usePage();
+  const { art, clear, editing, look, picture, show, source, theme, view } =
+    usePage();
   const now = picture(art) ?? shown;
   const over = now === shown ? undefined : now;
-  const { canMove, moving } = useMovingPicture(shown);
+  const { canMove, moving } = useMovingPicture(look ? undefined : shown);
+  const cover = look?.picture ?? shown;
   const box = useRef<HTMLDivElement>(null);
   useEffect(
     () => onGoingBack(() => leaveCover(view.id, box.current)),
@@ -69,22 +71,18 @@ export function Art({ shown }: { shown: Picture }) {
           <ImageZoom
             alt={view.name}
             className="size-full"
-            detailSrc={(over ? undefined : moving) ?? source(now.url)}
+            detailSrc={
+              (over ? undefined : moving) ?? source((over ?? cover).url)
+            }
             disabled={view.asksAge}
             revealOnHover
           >
-            <PhoneCopy
-              url={moving ? undefined : shown.medium && source(shown.medium)}
-            >
-              {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
-              <img
-                alt={view.name}
-                className="size-full object-cover"
-                fetchPriority="high"
-                src={moving ?? source(shown.url)}
-                style={crop(theme, view)}
-              />
-            </PhoneCopy>
+            <Cover
+              className="size-full object-cover"
+              moving={moving}
+              shown={shown}
+              style={crop(theme, view)}
+            />
           </ImageZoom>
           <AnimatePresence>
             {over ? (

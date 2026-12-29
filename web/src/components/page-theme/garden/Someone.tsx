@@ -9,9 +9,9 @@ import {
   ViewTransition,
 } from "react";
 import { PausePictures } from "@/components/media/PausePictures";
-import { PhoneCopy } from "@/components/media/PhoneCopy";
 import { Button } from "@/components/ui/button";
 import { ImageZoom } from "@/components/ui/image-zoom";
+import { Cover } from "@/components/work-page/Cover";
 import { useMovingPicture, usePage } from "@/components/work-page/page-context";
 import { leaveCover, onGoingBack } from "@/lib/cover-return";
 import { workCoverTransition } from "@/lib/view-transitions";
@@ -35,13 +35,13 @@ export function Standing({
 }
 
 export function Someone({ cover }: { cover?: Picture }) {
-  const { clear, editing, pick, picked, show, source, view } = usePage();
+  const { clear, editing, look, pick, picked, show, source, view } = usePage();
   const picture = useRef<HTMLDivElement>(null);
   useEffect(
     () => onGoingBack(() => leaveCover(view.id, picture.current)),
     [view.id],
   );
-  const { canMove, moving } = useMovingPicture(cover);
+  const { canMove, moving } = useMovingPicture(look ? undefined : cover);
   if (!cover) return null;
   return (
     <Standing cover={cover}>
@@ -49,20 +49,11 @@ export function Someone({ cover }: { cover?: Picture }) {
         <div className="garden-picture" data-card-art="" ref={picture}>
           <ImageZoom
             alt={view.name}
-            detailSrc={moving ?? source(cover.url)}
+            detailSrc={moving ?? source((look?.picture ?? cover).url)}
             disabled={view.asksAge}
             revealOnHover
           >
-            <PhoneCopy
-              url={moving ? undefined : cover.medium && source(cover.medium)}
-            >
-              {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
-              <img
-                alt={view.name}
-                fetchPriority="high"
-                src={moving ?? source(cover.url)}
-              />
-            </PhoneCopy>
+            <Cover moving={moving} shown={cover} />
           </ImageZoom>
           {clear || view.asksAge ? null : (
             <Button

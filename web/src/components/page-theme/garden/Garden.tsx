@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { type CSSProperties, useEffect } from "react";
+import { Looks } from "@/components/work-page/Looks";
 import { usePage } from "@/components/work-page/page-context";
 import {
   EditableBlurb,
@@ -103,6 +104,7 @@ export function Garden({
             ) : null}
           </EditableBlurb>
           {Lead ? <Lead /> : null}
+          <Looks />
           <div className="garden-acts top-acts">
             <div className="follow-in" style={at(1)}>
               {actions}

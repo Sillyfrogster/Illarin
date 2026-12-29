@@ -13,6 +13,7 @@ import {
 } from "react";
 import { coverPicture, useCarry } from "@/components/brand/carry";
 import { Wings } from "@/components/brand/Wings";
+import { useLookChoice } from "@/components/character/look-choice";
 import { LinkPanel } from "@/components/connect/LinkPanel";
 import { useMaybeOwner } from "@/components/owner/owner-context";
 import { Button } from "@/components/ui/button";
@@ -38,8 +39,11 @@ import {
   appCalled,
   downloadAddress,
   hasLatest,
+  holdsEveryLook,
   isWaiting,
   leftOut,
+  looksInside,
+  oneLookFormat,
   sendActionLabel,
   sendFailureLine,
   unshown,
@@ -51,6 +55,7 @@ import { OlderButton, useOlderDownload } from "./history/older-download";
 import { useVersions } from "./history/versions";
 import { useGetWork, type Work } from "./use-get-work";
 
+const THIS_LOOK = "Download this look";
 const DONE_MS = 2800;
 const LATE_MS = 6000;
 const OPEN_MS = 90_000;
@@ -403,6 +408,7 @@ function MainButton({ small = false }: { small?: boolean }) {
     takeOff,
     work,
   } = useGet();
+  const { look, looks } = useLookChoice();
   const off = useSwitchedOff();
   const button = useRef<HTMLButtonElement>(null);
   const size = small ? "compact" : "default";
@@ -432,6 +438,8 @@ function MainButton({ small = false }: { small?: boolean }) {
           : "Link an app"}
       </Button>
     ) : null;
+  const usual = main.label ? `Download for ${main.label}` : "Download";
+  const words = look && !holdsEveryLook(main.format) ? THIS_LOOK : usual;
   return (
     <Button
       render={
@@ -439,6 +447,7 @@ function MainButton({ small = false }: { small?: boolean }) {
           href={downloadAddress({
             workId: work.id,
             format: main.format.format,
+            look: look?.id,
           })}
           onClick={() => {
             takeOff(button.current);
@@ -456,7 +465,7 @@ function MainButton({ small = false }: { small?: boolean }) {
         widest={
           <>
             <span className="size-5" />
-            {main.label && !small ? `Download for ${main.label}` : "Downloaded"}
+            {small ? "Downloaded" : looks.length ? THIS_LOOK : words}
           </>
         }
       >
@@ -465,11 +474,7 @@ function MainButton({ small = false }: { small?: boolean }) {
         ) : (
           <Download aria-hidden="true" />
         )}
-        {done
-          ? "Downloaded"
-          : main.label && !small
-            ? `Download for ${main.label}`
-            : "Download"}
+        {done ? "Downloaded" : small ? "Download" : words}
       </Roll>
     </Button>
   );
@@ -609,6 +614,7 @@ function AppRow({
 function Ways({ small = false }: { small?: boolean }) {
   const { connectedApps, downloads, got, link, linkable, main, takeOff, work } =
     useGet();
+  const { look, looks } = useLookChoice();
   const [open, setOpen] = useState(false);
   const heading = "px-3 pb-1 text-meta font-semibold text-mute";
   const variant = main?.kind === "send" ? quiet(main.app) : "primary";
@@ -689,6 +695,7 @@ function Ways({ small = false }: { small?: boolean }) {
                 const readers = apps.map((app) => app.label);
                 const lines = [
                   readers.length ? `For ${names.format(readers)}` : "",
+                  looksInside(format, looks.length + 1, look?.name),
                   leftOut(format),
                   unshown(format),
                   ...apps.flatMap((app) => app.note ?? []),
@@ -700,6 +707,7 @@ function Ways({ small = false }: { small?: boolean }) {
                       href={downloadAddress({
                         workId: work.id,
                         format: format.format,
+                        look: look?.id,
                       })}
                       onClick={(event) => {
                         takeOff(event.currentTarget);
@@ -743,9 +751,11 @@ const TEXT_BUTTON = cn(
 
 export function Line({
   children,
+  roomy = false,
   trouble = false,
 }: {
   children: ReactNode;
+  roomy?: boolean;
   trouble?: boolean;
 }) {
   return (
@@ -753,6 +763,7 @@ export function Line({
       aria-live="polite"
       className={cn(
         "mt-2.5 flex min-h-6 flex-wrap items-center gap-x-2 text-meta",
+        roomy && "max-sm:min-h-10 max-sm:content-start",
         trouble ? "text-stop" : "text-mute",
       )}
     >
@@ -794,6 +805,7 @@ export function Get({ aside }: { aside?: ReactNode }) {
   const get = useGet();
   const { failure, link, linkable, main, taken, target, typeLabel, work } = get;
   const { viewing } = useVersions();
+  const { look, looks } = useLookChoice();
   const older = useOlderDownload(work.id, viewing?.number ?? null);
   const button = useRef<HTMLElement>(null);
   const off = useSwitchedOff();
@@ -803,6 +815,11 @@ export function Get({ aside }: { aside?: ReactNode }) {
     if (taken && unasked)
       ring(document.querySelector("[data-follow] svg"), 900);
   }, [taken, unasked]);
+  const every = look && get.downloads.find(holdsEveryLook);
+  const alone =
+    main?.kind === "download" &&
+    every === main.format &&
+    oneLookFormat(get.downloads);
   const locked = work.hasPrivatePrompts
     ? `This ${typeLabel} has private prompts, so it can only be sent to a linked app.`
     : "";
@@ -840,16 +857,39 @@ export function Get({ aside }: { aside?: ReactNode }) {
         {aside}
       </div>
       {viewing ? (
-        <Line>An older version.</Line>
+        <Line>
+          {look && older.state === "ready" && !holdsEveryLook(older.format)
+            ? "An older version, with its main look."
+            : "An older version."}
+        </Line>
       ) : main?.kind === "send" ? (
         <SendLine
           app={main.app}
           otherwise={
-            unpublished ? "Your app gets your unpublished changes too." : locked
+            unpublished
+              ? "Your app gets your unpublished changes too."
+              : every
+                ? `${looksInside(every, looks.length + 1)}.`
+                : locked
           }
         />
+      ) : every && alone && !failure ? (
+        <Line roomy>
+          {looksInside(every, looks.length + 1)}.
+          <a
+            className={TEXT_BUTTON}
+            href={downloadAddress({
+              workId: work.id,
+              format: alone.format,
+              look: look.id,
+            })}
+            onClick={get.got}
+          >
+            Download only this look
+          </a>
+        </Line>
       ) : (
-        <Line trouble={Boolean(failure)}>
+        <Line roomy={looks.length > 0} trouble={Boolean(failure)}>
           {failure ||
             (taken && unasked
               ? `Follow to hear when this ${typeLabel} updates.`

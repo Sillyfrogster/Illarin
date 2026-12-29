@@ -10,6 +10,7 @@ import { cn, focusRing } from "@/lib/cn";
 import { workDisplayName } from "@/lib/work-name";
 import { Art, Face, ratioOf } from "./Art";
 import { Editable } from "./Editable";
+import { Looks } from "./Looks";
 import { usePage } from "./page-context";
 
 export type Fact = { label: string; value: string; to?: string };
@@ -33,7 +34,7 @@ export function Top({
   facts,
   info,
 }: TopParts) {
-  const { picture, theme, view } = usePage();
+  const { editing, looks, picture, theme, view } = usePage();
   const [cover] = view.pictures;
   const shown = picture(theme.top) ?? cover;
   const layout = shown ? theme.layout : "none";
@@ -53,6 +54,7 @@ export function Top({
         </div>
         <div className="shelf-main">
           <TopWords creator={creator} />
+          <Looks />
           {children}
           {closing}
         </div>
@@ -65,10 +67,16 @@ export function Top({
         data-face={Boolean(face)}
         data-flip={theme.flip}
         data-layout={layout}
+        data-looks={looks.length > 0 && !editing}
         ref={info}
         style={style}
       >
-        {shown ? <Art shown={shown} /> : null}
+        {shown ? (
+          <>
+            <Art shown={shown} />
+            <Looks />
+          </>
+        ) : null}
         {face ? <Face picture={face} /> : null}
         <TopWords creator={creator} />
         <TopActs actions={actions} facts={facts} />

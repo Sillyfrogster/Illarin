@@ -1,12 +1,8 @@
 import { PresetFrame } from "@/components/preset/PresetFrame";
 import { APPS } from "@/lib/apps";
+import { COMPACT } from "@/lib/page-view";
 import { presetView } from "@/lib/preset-view";
-import {
-  COMPACT,
-  COUNT,
-  WorkPageParts,
-  type WorkPageProps,
-} from "./WorkPageParts";
+import { COUNT, WorkPageParts, type WorkPageProps } from "./WorkPageParts";
 
 // a SillyTavern preset also opens in Lumiverse, but not the other way around
 const madeFor = (apps: string[]) =>

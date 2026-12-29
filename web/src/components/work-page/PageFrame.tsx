@@ -15,6 +15,7 @@ import { editorOf, toolOf } from "@/components/owner/edit-contents";
 import { useMaybeOwner } from "@/components/owner/owner-context";
 import { THEMES } from "@/components/page-theme/themes";
 import { cn } from "@/lib/cn";
+import type { Look } from "@/lib/looks";
 import {
   readSessionPreference,
   readWorkReveal,
@@ -66,6 +67,8 @@ const About = dynamic(() =>
 );
 
 const SAME_CHANGE = 900;
+const NO_LOOKS: Look[] = [];
+const noWear = () => {};
 // marks a history step made by opening an entry, which closing steps back over
 const OPENED = "openedEntry";
 const SHELVES: Record<string, string> = {
@@ -107,6 +110,8 @@ export function PageFrame({
   Layouts,
   Lead,
   LeadOptions,
+  look,
+  looks = NO_LOOKS,
   more,
   onDone,
   opened = false,
@@ -117,10 +122,14 @@ export function PageFrame({
   unsaved = false,
   usual = FIRST,
   view: drawn,
+  wear = noWear,
 }: FrameParts & {
   built: Built[];
   content: PageView;
   face?: string | null;
+  look?: Look;
+  looks?: Look[];
+  wear?: Page["wear"];
   onDone?: (look: PageTheme, changed: boolean) => Promise<boolean>;
   Opening?: ComponentType<TopParts>;
   parts: Parts;
@@ -374,6 +383,7 @@ export function PageFrame({
   );
   const clear = !view.adult || view.preference === "shown" || revealed;
   const edit = (on: boolean) => {
+    wear();
     glide("move", () => {
       setEditing(on);
       setSettled(true);
@@ -404,6 +414,8 @@ export function PageFrame({
     Layouts,
     Lead,
     LeadOptions,
+    look,
+    looks,
     lore,
     move,
     open: (id) => {
@@ -426,6 +438,7 @@ export function PageFrame({
     source: (url) => (clear ? url.replace("_blurred/", "/") : url),
     theme,
     view,
+    wear,
     wears,
   };
 

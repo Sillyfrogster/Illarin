@@ -1,9 +1,13 @@
 "use client";
 
 import { useInView } from "framer-motion";
-import { type CSSProperties, useRef, useState } from "react";
+import { type CSSProperties, useRef } from "react";
 import { useCharacter } from "@/components/character/character-context";
-import { NewGreeting, Written } from "@/components/character/Greetings";
+import {
+  NewGreeting,
+  useGreeting,
+  Written,
+} from "@/components/character/Greetings";
 import { usePage } from "@/components/work-page/page-context";
 import { Fold, Section, useArrived } from "@/components/work-page/Section";
 import { Told } from "@/components/work-page/Told";
@@ -35,7 +39,7 @@ export function Greetings() {
   const { picture, source, theme } = usePage();
   const garden = useGarden();
   const { openings } = useCharacter();
-  const [at, setAt] = useState(0);
+  const [at, setAt] = useGreeting();
   const bed = useRef<HTMLDivElement>(null);
   const text = useRef<HTMLDivElement>(null);
   const arrived = useArrived(text, 0.15);
@@ -87,10 +91,9 @@ export function Greetings() {
               "min-w-0",
               arrived ? "stream" : "motion-safe:opacity-0",
             )}
-            key={at}
             ref={text}
           >
-            <Written at={now.at}>
+            <Written at={now.at} key={at}>
               <Fold height={LONG}>
                 <Told stream text={now.text} />
               </Fold>

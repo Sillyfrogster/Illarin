@@ -2,7 +2,7 @@
 
 import { Dialog as Base } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
-import { type ComponentProps, useRef } from "react";
+import { type ComponentProps, type CSSProperties, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 
@@ -26,11 +26,13 @@ function DialogContent({
   children,
   position = "center",
   showCloseButton = true,
+  style,
 }: {
   className?: string;
   children: ComponentProps<"div">["children"];
   position?: "center" | "top";
   showCloseButton?: boolean;
+  style?: CSSProperties;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   return (
@@ -46,6 +48,7 @@ function DialogContent({
           !panel.current?.contains(document.activeElement) && panel.current
         }
         ref={panel}
+        style={style}
       >
         {children}
         {showCloseButton ? <CloseCorner /> : null}

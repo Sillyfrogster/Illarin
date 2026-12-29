@@ -52,11 +52,17 @@ export type PageView = {
   short: string;
   called: { one: string; many: string };
   premise: string;
+  opens?: string;
   lines: string[];
   lore: LoreEntry[];
   captions: Record<string, string>;
   notes: string;
 };
+
+export const COMPACT = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
 
 // English text averages about four letters to a token
 export const tokenCount = (letters: number) => Math.ceil(letters / 4);

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BrowseCard } from "@/components/browse/BrowseCard";
+import { LookChoice, type Named } from "@/components/character/look-choice";
 import {
   OwnerActions,
   OwnerInBar,
@@ -25,6 +26,7 @@ import { readCover } from "@/lib/cover-tones";
 import { BRAND_TONE } from "@/lib/dress";
 import { installedVersionsLine } from "@/lib/installed-app-versions";
 import { type Asked, startingTheme } from "@/lib/page-theme";
+import { COMPACT } from "@/lib/page-view";
 import type { SetupsWith } from "@/lib/setups";
 import { isFrozen } from "@/lib/takedown";
 import { readClaim } from "@/lib/takedown-read";
@@ -44,10 +46,8 @@ const DAY = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 export const COUNT = new Intl.NumberFormat("en-US");
-export const COMPACT = new Intl.NumberFormat("en-US", {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
+
+const NO_LOOKS: Named[] = [];
 
 export type WorkPageProps = {
   asksAge: boolean;
@@ -67,12 +67,14 @@ export async function WorkPageParts({
   connectedApps,
   creator,
   facts,
+  looks = NO_LOOKS,
   others,
   used,
   work,
 }: WorkPageProps & {
   children: (frame: FrameParts) => ReactNode;
   facts: Fact[];
+  looks?: Named[];
 }) {
   const cover = wornCover(work) ?? work.media.find((one) => one.isCover);
   const { focus, tones } = cover
@@ -96,144 +98,150 @@ export async function WorkPageParts({
       workId={work.id}
     >
       <VersionsProvider recorded={Boolean(work.latestVersion)} workId={work.id}>
-        <GetProvider
-          connectedApps={connectedApps}
-          sendable={sendable}
-          typeLabel={typeName}
-          work={light}
-        >
-          <WrittenPictures
-            held={Object.fromEntries(
-              work.media.map(({ detailUrl, height, id, width }) => [
-                id,
-                { height, url: detailUrl, width },
-              ]),
-            )}
+        <LookChoice looks={looks}>
+          <GetProvider
+            connectedApps={connectedApps}
+            sendable={sendable}
+            typeLabel={typeName}
+            work={light}
           >
-            {children({
-              actions: asksAge ? (
-                <AgeQuestion typeName={typeName} />
-              ) : work.takedown ? (
-                <>
-                  <TakedownNotice
-                    claim={work.isOwner ? await readClaim(work.id) : undefined}
-                    subject={light}
-                  />
-                  {!work.isOwner ? null : isFrozen(work) ? (
-                    <Get />
-                  ) : (
-                    <OwnerActions>
-                      <Get aside={<OwnerTools />} />
-                    </OwnerActions>
-                  )}
-                </>
-              ) : work.isOwner ? (
-                <OwnerActions>
-                  <Get aside={<OwnerTools />} />
-                </OwnerActions>
-              ) : (
-                <Get
-                  aside={
-                    <>
-                      <FollowControl />
-                      <WorkMenu work={light} />
-                    </>
-                  }
-                />
-              ),
-              creator: <CreatorLine handle={work.creator} profile={creator} />,
-              facts: asksAge
-                ? []
-                : [
-                    ...(work.lifecycle === "draft"
-                      ? []
-                      : [
-                          {
-                            label: "Downloads",
-                            value: COMPACT.format(work.downloadCount),
-                          },
-                          ...(work.viewCount === undefined
-                            ? []
-                            : [
-                                {
-                                  label: "Views, only you see this",
-                                  value: COMPACT.format(work.viewCount),
-                                },
-                              ]),
-                        ]),
-                    ...facts,
-                    { label: "Updated", value: DAY.format(updated) },
-                  ],
-              more: asksAge ? null : (
-                <>
-                  <UsedIn isOwner={work.isOwner} used={used} work={work.id} />
-                  {others.length ? (
-                    <Section
-                      action={
-                        <Link
-                          className="text-ui font-semibold text-accent hover:underline"
-                          href={`/@${work.creator}`}
-                        >
-                          See all
-                        </Link>
+            <WrittenPictures
+              held={Object.fromEntries(
+                work.media.map(({ detailUrl, height, id, width }) => [
+                  id,
+                  { height, url: detailUrl, width },
+                ]),
+              )}
+            >
+              {children({
+                actions: asksAge ? (
+                  <AgeQuestion typeName={typeName} />
+                ) : work.takedown ? (
+                  <>
+                    <TakedownNotice
+                      claim={
+                        work.isOwner ? await readClaim(work.id) : undefined
                       }
-                      id="more"
-                      title={`More from ${creatorName}`}
-                    >
-                      <ul className="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-9 p-0 @2xl:grid-cols-3 @4xl:grid-cols-6 @max-4xl:[&>li:nth-child(n+5)]:hidden">
-                        {others.slice(0, 6).map((one) => (
-                          <BrowseCard
-                            byline={false}
-                            key={one.id}
-                            mixed
-                            preference={work.nsfwPreference}
-                            work={one}
-                          />
-                        ))}
-                      </ul>
-                    </Section>
-                  ) : null}
-                </>
-              ),
-              end:
-                !asksAge &&
-                work.latestVersion &&
-                work.latestVersion.number > 1 ? (
-                  <Section id="versions" title="Versions">
-                    <VersionTimeline
-                      download={
-                        <>
-                          <GetInBar />
-                          <p className="mt-2 text-meta text-mute empty:hidden">
-                            {installedVersionsLine(work)}
-                          </p>
-                        </>
-                      }
-                      typeLabel={TYPE_LABELS[work.type]}
-                      typeName={typeName}
-                      work={light}
+                      subject={light}
                     />
-                  </Section>
-                ) : null,
-              inBar:
-                isFrozen(work) || asksAge ? null : work.isOwner ? (
-                  <OwnerInBar />
-                ) : work.takedown ? null : (
-                  <GetInBar />
+                    {!work.isOwner ? null : isFrozen(work) ? (
+                      <Get />
+                    ) : (
+                      <OwnerActions>
+                        <Get aside={<OwnerTools />} />
+                      </OwnerActions>
+                    )}
+                  </>
+                ) : work.isOwner ? (
+                  <OwnerActions>
+                    <Get aside={<OwnerTools />} />
+                  </OwnerActions>
+                ) : (
+                  <Get
+                    aside={
+                      <>
+                        <FollowControl />
+                        <WorkMenu work={light} />
+                      </>
+                    }
+                  />
                 ),
-              opened:
-                work.isOwner && !isFrozen(work) && asked.edit !== undefined,
-              start,
-              view: {
-                ...stageView(work, tones),
-                asksAge,
-                dyes,
-                focus,
-                supportedMonths,
-              },
-            })}
-          </WrittenPictures>
-        </GetProvider>
+                creator: (
+                  <CreatorLine handle={work.creator} profile={creator} />
+                ),
+                facts: asksAge
+                  ? []
+                  : [
+                      ...(work.lifecycle === "draft"
+                        ? []
+                        : [
+                            {
+                              label: "Downloads",
+                              value: COMPACT.format(work.downloadCount),
+                            },
+                            ...(work.viewCount === undefined
+                              ? []
+                              : [
+                                  {
+                                    label: "Views, only you see this",
+                                    value: COMPACT.format(work.viewCount),
+                                  },
+                                ]),
+                          ]),
+                      ...facts,
+                      { label: "Updated", value: DAY.format(updated) },
+                    ],
+                more: asksAge ? null : (
+                  <>
+                    <UsedIn isOwner={work.isOwner} used={used} work={work.id} />
+                    {others.length ? (
+                      <Section
+                        action={
+                          <Link
+                            className="text-ui font-semibold text-accent hover:underline"
+                            href={`/@${work.creator}`}
+                          >
+                            See all
+                          </Link>
+                        }
+                        id="more"
+                        title={`More from ${creatorName}`}
+                      >
+                        <ul className="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-9 p-0 @2xl:grid-cols-3 @4xl:grid-cols-6 @max-4xl:[&>li:nth-child(n+5)]:hidden">
+                          {others.slice(0, 6).map((one) => (
+                            <BrowseCard
+                              byline={false}
+                              key={one.id}
+                              mixed
+                              preference={work.nsfwPreference}
+                              work={one}
+                            />
+                          ))}
+                        </ul>
+                      </Section>
+                    ) : null}
+                  </>
+                ),
+                end:
+                  !asksAge &&
+                  work.latestVersion &&
+                  work.latestVersion.number > 1 ? (
+                    <Section id="versions" title="Versions">
+                      <VersionTimeline
+                        download={
+                          <>
+                            <GetInBar />
+                            <p className="mt-2 text-meta text-mute empty:hidden">
+                              {installedVersionsLine(work)}
+                            </p>
+                          </>
+                        }
+                        typeLabel={TYPE_LABELS[work.type]}
+                        typeName={typeName}
+                        work={light}
+                      />
+                    </Section>
+                  ) : null,
+                inBar:
+                  isFrozen(work) || asksAge ? null : work.isOwner ? (
+                    <OwnerInBar />
+                  ) : work.takedown ? null : (
+                    <GetInBar />
+                  ),
+                opened:
+                  work.isOwner && !isFrozen(work) && asked.edit !== undefined,
+                start,
+                view: {
+                  ...stageView(work, tones),
+                  asksAge,
+                  dyes,
+                  focus,
+                  supportedMonths,
+                },
+              })}
+            </WrittenPictures>
+          </GetProvider>
+        </LookChoice>
       </VersionsProvider>
     </WorkFollowProvider>
   );

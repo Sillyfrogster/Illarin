@@ -147,6 +147,21 @@ export function spokenLines(work: WorkDetail): string[] {
   return [...lines];
 }
 
+const SHORT = 170;
+
+// a text where nobody speaks gives its first sentence
+export function firstLine(text: string): string | undefined {
+  const said = quoted(text).find(
+    (line) => line.length > 11 && line.length < SHORT,
+  );
+  if (said) return `“${said.replace(/,$/, ".")}”`;
+  const begins = text
+    .replace(/[*_#>`]/g, "")
+    .split("\n")
+    .find((line) => line.trim().length > 24);
+  return begins?.trim().match(/^.{12,}?[.!?…](?=\s|$)/)?.[0] ?? begins?.trim();
+}
+
 // quotes pair up within a paragraph, so narration between two lines is never taken for speech
 function quoted(text: string): string[] {
   return text.split("\n").flatMap((paragraph) => {
@@ -329,10 +344,14 @@ const sameness = (one: WorkDetail["media"][number]) =>
 
 // an older work can have pictures and no gallery, and shows them all
 function inGallery(work: WorkDetail): WorkDetail["media"] {
-  const sets = Object.values(work.parts).filter(
-    (one) => one.type === "image_set",
+  const { looks, ...parts } = work.parts;
+  const sets = Object.values(parts).filter((one) => one.type === "image_set");
+  const covers = ((looks?.content as ImageSetContent)?.images ?? []).map(
+    (one) => one.mediaId,
   );
-  const media = work.media.filter((one) => one.role !== "notes");
+  const media = work.media.filter(
+    (one) => one.role !== "notes" && !covers.includes(one.id),
+  );
   if (!sets.length) return media;
   const order = sets.flatMap((one) =>
     (one.content as ImageSetContent).images.map((image) => image.mediaId),
@@ -376,20 +395,22 @@ function picturesOf(work: WorkDetail): WorkDetail["media"] {
 export const wornCover = (work: WorkDetail) =>
   work.displayCover?.paused ? undefined : work.displayCover;
 
+export const pictureOf = (one: WorkDetail["media"][number]): Picture => ({
+  id: one.id,
+  url: one.detailUrl,
+  medium: one.mediumUrl,
+  thumb: one.thumbUrl,
+  width: one.width,
+  height: one.height,
+  expression: one.role === "expression",
+});
+
 // the display cover takes the id of the cover it stands in for
 function shownPictures(work: WorkDetail): Picture[] {
   const pictures = picturesOf(work);
   const worn = wornCover(work);
   const own = pictures.find((one) => one.isCover);
-  const drawn = pictures.map((one) => ({
-    id: one.id,
-    url: one.detailUrl,
-    medium: one.mediumUrl,
-    thumb: one.thumbUrl,
-    width: one.width,
-    height: one.height,
-    expression: one.role === "expression",
-  }));
+  const drawn = pictures.map(pictureOf);
   if (!worn) return drawn;
   const display = {
     id: own?.id ?? "display",

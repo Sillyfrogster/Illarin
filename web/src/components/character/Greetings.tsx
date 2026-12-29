@@ -2,22 +2,25 @@
 
 import { motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { useMaybeOwner } from "@/components/owner/owner-context";
 import { Editable } from "@/components/work-page/Editable";
 import { usePage } from "@/components/work-page/page-context";
 import { Fold, Section, useArrived } from "@/components/work-page/Section";
 import { Told } from "@/components/work-page/Told";
 import { cn, focusRing } from "@/lib/cn";
+import { type Look, lookCrop } from "@/lib/looks";
 import type { Spot } from "@/lib/text-spot";
 import { timing } from "@/lib/timing";
 import { useCharacter } from "./character-context";
 
 export function Greetings() {
-  const { clear, picture, setArt, source, theme, view, writing } = usePage();
+  const { clear, look, looks, picture, setArt, source, theme, view, writing } =
+    usePage();
   const character = useCharacter();
-  const [at, setAt] = useState(0);
   const ways = character.openings;
+  const [at, setAt] = useGreeting();
+  const lookOf = (id: string) => looks.find((one) => one.greeting === id);
   const shown = picture(theme.greetings[ways[at]?.id]);
   const display = theme.display.greetings;
   const beside = view.pictures.length > 0 && theme.layout === "sidebar";
@@ -33,7 +36,7 @@ export function Greetings() {
   useEffect(() => {
     if (writing && ways.length > many.current) setAt(ways.length - 1);
     many.current = ways.length;
-  }, [ways.length, writing]);
+  }, [setAt, ways.length, writing]);
 
   if (!ways.length)
     return writing ? (
@@ -64,6 +67,7 @@ export function Greetings() {
                   <span className="min-w-0 flex-1 truncate font-medium text-ink group-open/way:text-accent">
                     {one.title}
                   </span>
+                  <LookThumb look={lookOf(one.id)} />
                   <ChevronDown
                     aria-hidden="true"
                     className="size-4 shrink-0 text-mute group-open/way:rotate-180"
@@ -84,7 +88,7 @@ export function Greetings() {
     );
 
   const now = ways[Math.min(at, ways.length - 1)];
-  const [cover] = view.pictures;
+  const cover = look?.picture ?? view.pictures[0];
   return (
     <Section
       action={
@@ -122,57 +126,60 @@ export function Greetings() {
             "max-w-[46rem] @4xl:min-h-60",
             arrived ? "stream" : "motion-safe:opacity-0",
           )}
-          key={at}
           ref={text}
         >
-          <Inline beside={beside} id={shown?.id} />
-          <Written at={now.at}>
-            {display === "chat" ? (
-              <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
-                <span className="grid size-11 place-items-center overflow-hidden rounded-full bg-fill text-mute">
-                  {cover && clear ? (
-                    // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.
-                    <img
-                      alt=""
-                      className="size-full object-cover object-[50%_12%]"
-                      src={source(cover.thumb)}
-                    />
-                  ) : (
-                    character.short[0]
-                  )}
-                </span>
-                <div className="grid justify-items-start gap-2">
-                  <p className="text-ui font-semibold text-ink">
-                    {character.short}
-                  </p>
-                  <Fold height={520}>
-                    <div className="grid justify-items-start gap-2">
-                      {now.text
-                        .split(/\n+/)
-                        .filter((line) => /[\p{L}\p{N}]/u.test(line))
-                        .map((line, index) => (
-                          <div
-                            className="rounded-[18px] rounded-tl-[6px] bg-fill px-4.5 py-3"
-                            // biome-ignore lint/suspicious/noArrayIndexKey: Bubbles follow the writing.
-                            key={index}
-                          >
-                            <Told stream text={line} />
-                          </div>
-                        ))}
-                    </div>
-                  </Fold>
+          <Fragment key={at}>
+            <Inline beside={beside} id={shown?.id} />
+            <Written at={now.at}>
+              {display === "chat" ? (
+                <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
+                  <span className="grid size-11 place-items-center overflow-hidden rounded-full bg-fill text-mute">
+                    {cover && clear ? (
+                      // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.
+                      <img
+                        alt=""
+                        className="size-full object-cover object-[50%_12%]"
+                        src={source(cover.thumb)}
+                      />
+                    ) : (
+                      character.short[0]
+                    )}
+                  </span>
+                  <div className="grid justify-items-start gap-2">
+                    <p className="text-ui font-semibold text-ink">
+                      {character.short}
+                    </p>
+                    <Fold height={520}>
+                      <div className="grid justify-items-start gap-2">
+                        {now.text
+                          .split(/\n+/)
+                          .filter((line) => /[\p{L}\p{N}]/u.test(line))
+                          .map((line, index) => (
+                            <div
+                              className="rounded-[18px] rounded-tl-[6px] bg-fill px-4.5 py-3"
+                              // biome-ignore lint/suspicious/noArrayIndexKey: Bubbles follow the writing.
+                              key={index}
+                            >
+                              <Told stream text={line} />
+                            </div>
+                          ))}
+                      </div>
+                    </Fold>
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <Fold height={420}>
-                <div
-                  className={cn(now.words < 90 && "[--reading-size:1.3125rem]")}
-                >
-                  <Told stream text={now.text} />
-                </div>
-              </Fold>
-            )}
-          </Written>
+              ) : (
+                <Fold height={420}>
+                  <div
+                    className={cn(
+                      now.words < 90 && "[--reading-size:1.3125rem]",
+                    )}
+                  >
+                    <Told stream text={now.text} />
+                  </div>
+                </Fold>
+              )}
+            </Written>
+          </Fragment>
         </div>
         {ways.length > 1 ? (
           <ol className="m-0 max-h-[32rem] list-none overflow-y-auto p-0 [scrollbar-width:thin] @max-4xl:hidden">
@@ -197,9 +204,10 @@ export function Greetings() {
                   <span className="w-5 shrink-0 text-ui text-mute tabular-nums">
                     {index + 1}
                   </span>
-                  <span className="min-w-0 truncate leading-snug">
+                  <span className="min-w-0 flex-1 truncate leading-snug">
                     {one.title}
                   </span>
+                  <LookThumb look={lookOf(one.id)} />
                 </button>
               </li>
             ))}
@@ -208,6 +216,39 @@ export function Greetings() {
       </div>
       <NewGreeting />
     </Section>
+  );
+}
+
+export function useGreeting() {
+  const { look, looks } = usePage();
+  const { openings } = useCharacter();
+  const [at, setAt] = useState(0);
+  const [worn, setWorn] = useState(look);
+  if (worn !== look) {
+    setWorn(look);
+    const place = openings.findIndex((one) => one.id === look?.greeting);
+    const now = openings[at]?.id;
+    if (place >= 0) setAt(place);
+    else if (looks.some((one) => one.greeting === now)) setAt(0);
+  }
+  return [at, setAt] as const;
+}
+
+function LookThumb({ look }: { look?: Look }) {
+  const { source } = usePage();
+  if (!look) return null;
+  return (
+    <span className="size-6 shrink-0 overflow-hidden rounded-full bg-fill">
+      {/* biome-ignore lint/performance/noImgElement: The media route already sizes its pictures. */}
+      <img
+        alt={look.name}
+        className="size-full object-cover"
+        loading="lazy"
+        src={source(look.picture.thumb)}
+        style={lookCrop(look)}
+        title={look.name}
+      />
+    </span>
   );
 }
 

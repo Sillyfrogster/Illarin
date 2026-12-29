@@ -6,6 +6,7 @@ import {
   createContext,
   useContext,
 } from "react";
+import type { Look } from "@/lib/looks";
 import { useMoving } from "@/lib/moving";
 import type { Added, PageTheme, Worn } from "@/lib/page-theme";
 import type { LoreEntry, PageView } from "@/lib/page-view";
@@ -55,6 +56,9 @@ export type Page = {
   Layouts?: ComponentType;
   Details?: ComponentType;
   dressed: CSSProperties;
+  looks: Look[];
+  look?: Look;
+  wear: (id?: string) => void;
   art?: string;
   setArt: (id?: string) => void;
   picture: (id?: string) => Picture | undefined;

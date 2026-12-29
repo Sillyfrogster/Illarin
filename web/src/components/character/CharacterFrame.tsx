@@ -4,12 +4,18 @@ import { useMemo } from "react";
 import { Gallery } from "@/components/work-page/Gallery";
 import { type FrameParts, PageFrame } from "@/components/work-page/PageFrame";
 import type { Built, Parts } from "@/components/work-page/page-context";
-import type { CharacterView } from "@/lib/character-view";
+import {
+  type CharacterLook,
+  type CharacterView,
+  wearing,
+} from "@/lib/character-view";
+import { COMPACT } from "@/lib/page-view";
 import { Card } from "./Card";
 import { CharacterProvider } from "./character-context";
 import { GreetingPictures } from "./GreetingPictures";
 import { Greetings } from "./Greetings";
 import { Lorebook } from "./Lorebook";
+import { useLookChoice } from "./look-choice";
 import { Scripts } from "./Scripts";
 
 function partsOf({ chapters, notes, turns }: CharacterView): Parts {
@@ -25,9 +31,20 @@ function partsOf({ chapters, notes, turns }: CharacterView): Parts {
 }
 
 export function CharacterFrame({
-  character,
+  character: own,
+  looks,
   ...frame
-}: FrameParts & { character: CharacterView }) {
+}: FrameParts & { character: CharacterView; looks: CharacterLook[] }) {
+  const { look: worn, wear } = useLookChoice();
+  const look = looks.find((one) => one.id === worn?.id);
+  const character = useMemo(() => wearing(own, look), [look, own]);
+  const facts = look
+    ? frame.facts.map((one) =>
+        one.label === "Tokens"
+          ? { ...one, value: COMPACT.format(look.tokens) }
+          : one,
+      )
+    : frame.facts;
   const pictures = frame.view.pictures.length;
   const built = useMemo(() => {
     const { blank, chapters, lore, notes, openings, scripts } = character;
@@ -59,7 +76,16 @@ export function CharacterFrame({
   const parts = useMemo(() => partsOf(character), [character]);
   return (
     <CharacterProvider value={character}>
-      <PageFrame {...frame} built={built} content={character} parts={parts} />
+      <PageFrame
+        {...frame}
+        built={built}
+        content={character}
+        facts={facts}
+        look={look}
+        looks={looks}
+        parts={parts}
+        wear={wear}
+      />
     </CharacterProvider>
   );
 }

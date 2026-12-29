@@ -101,8 +101,39 @@ export function sendFailureLine(
   return send.appSaid ? `${missed} It says: “${send.appSaid}”` : missed;
 }
 
+const LOOKS = "looks";
+
+export const holdsEveryLook = (format: DownloadFormat) =>
+  format.roles.some(
+    (role) => role.role === LOOKS && role.verdict === "carried",
+  );
+
+// total counts the main look too
+export function looksInside(
+  format: DownloadFormat,
+  total: number,
+  picked?: string,
+): string {
+  if (total < 2) return "";
+  if (holdsEveryLook(format))
+    return total === 2
+      ? "Comes with both looks"
+      : `Comes with all ${total} looks`;
+  return picked ? `Comes as “${picked}”` : "Comes as the main look";
+}
+
+const missingFrom = (format: DownloadFormat) =>
+  format.roles.filter(
+    (role) => role.verdict !== "carried" && role.role !== LOOKS,
+  );
+
+export const oneLookFormat = (downloads: DownloadFormat[]) =>
+  downloads
+    .filter((format) => !holdsEveryLook(format))
+    .sort((a, b) => missingFrom(a).length - missingFrom(b).length)[0];
+
 export function leftOut(format: DownloadFormat): string {
-  const missing = format.roles.filter((role) => role.verdict !== "carried");
+  const missing = missingFrom(format);
   if (missing.length === 0) return "";
   return `Leaves out ${missing.map((role) => role.label.toLowerCase()).join(", ")}`;
 }
@@ -113,16 +144,18 @@ export function unshown(format: DownloadFormat): string {
   return `The ${kept.map((role) => role.label.toLowerCase()).join(" and ")} inside won't show in ${Object.values(APPS).join(" or ")}`;
 }
 
-/** downloadAddress names the version where one is chosen. */
 export function downloadAddress({
   workId,
   format,
+  look,
   version,
 }: {
   workId: string;
   format: string;
+  look?: string;
   version?: number;
 }): string {
   const address = `/download/${workId}/${format}`;
-  return version ? `${address}?version=${version}` : address;
+  if (version) return `${address}?version=${version}`;
+  return look ? `${address}?look=${look}` : address;
 }

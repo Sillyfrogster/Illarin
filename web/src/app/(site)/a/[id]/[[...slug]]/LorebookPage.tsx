@@ -1,11 +1,7 @@
 import { LorebookFrame } from "@/components/lorebook/LorebookFrame";
 import { always, lorebookView } from "@/lib/lorebook-view";
-import {
-  COMPACT,
-  COUNT,
-  WorkPageParts,
-  type WorkPageProps,
-} from "./WorkPageParts";
+import { COMPACT } from "@/lib/page-view";
+import { COUNT, WorkPageParts, type WorkPageProps } from "./WorkPageParts";
 
 export function LorebookPage(page: WorkPageProps) {
   const lorebook = lorebookView(page.work);

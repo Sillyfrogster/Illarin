@@ -147,6 +147,11 @@
   color: var(--v-ink);
 }
 
+.garden .looks {
+  width: 100%;
+  margin: 0;
+}
+
 .garden-acts {
   display: grid;
   width: 100%;

@@ -1,4 +1,5 @@
 import type { WorkDetail } from "@/lib/api/query";
+import type { Look } from "./looks";
 import {
   captionsOf,
   ENTRIES,
@@ -12,6 +13,7 @@ import {
 import {
   element,
   fill,
+  firstLine,
   openings,
   type Script,
   scripts,
@@ -38,6 +40,10 @@ export type Chapter = {
   words: number;
   away: boolean;
 };
+export type Texts = Partial<
+  Record<"description" | "personality" | "scenario", string>
+>;
+export type CharacterLook = Look & { chapters: Chapter[]; tokens: number };
 export type CharacterView = PageView & {
   openings: Opening[];
   turns: Turn[];
@@ -139,6 +145,31 @@ function chapters(work: WorkDetail, name: string): Chapter[] {
   });
 }
 
+export function chaptersIn(work: WorkDetail, texts: Texts): Chapter[] {
+  const parts = Object.fromEntries(
+    Object.entries(texts).map(([role, text]) => [
+      role,
+      { ...work.parts[role], content: { text }, isEmpty: false },
+    ]),
+  );
+  return chapters({ ...work, parts }, shortName(work.name));
+}
+
+export function wearing(
+  character: CharacterView,
+  look?: CharacterLook,
+): CharacterView {
+  if (!look) return character;
+  return {
+    ...character,
+    chapters: PARTS.flatMap(([role]) =>
+      (look.roles.includes(role) ? look : character).chapters.filter(
+        (one) => one.role === role,
+      ),
+    ),
+  };
+}
+
 const heldIn = (work: WorkDetail, role: string, list: "texts" | "turns") =>
   (
     element(work, role)?.content as
@@ -152,6 +183,7 @@ export function characterView(work: WorkDetail): CharacterView {
     short: name,
     called: ENTRIES,
     premise: premiseOf(work, name),
+    opens: firstLine(openings(work)[0]?.text ?? ""),
     openings: openings(work).flatMap(({ at, id, text: raw }) => {
       const text = readable(raw);
       if (!/[\p{L}\p{N}]/u.test(text)) return [];

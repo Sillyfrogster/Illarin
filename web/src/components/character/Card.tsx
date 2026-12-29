@@ -145,7 +145,7 @@ const guess = (parts: { tokens?: number }[]) =>
   parts.reduce((sum, one) => sum + 90 + (one.tokens ?? 0) * 1.6, 0);
 
 export function Card() {
-  const { writing } = usePage();
+  const { look, writing } = usePage();
   const { blank } = useCharacter();
   const parts = useParts();
   const shelves = shelved(parts);
@@ -160,7 +160,7 @@ export function Card() {
   useLayoutEffect(() => {
     const box = text.current;
     if (box) setLong(box.scrollHeight > FOLDED + SPARE);
-  }, [ids]);
+  }, [ids, look]);
 
   if (!parts.length && !writing) return null;
   const folded = long && !open && !writing;
@@ -187,34 +187,47 @@ export function Card() {
             ref={text}
             style={{ maxHeight: folded ? FOLDED : room }}
           >
-            {shelves.map(({ list, name, role }) => (
-              <div className="card-shelf" key={list[0].id}>
-                <div id={list[0].under ? undefined : `card-${list[0].id}`}>
-                  <Heading>{name}</Heading>
-                </div>
-                <div className="mt-4">
-                  <Editable
-                    label={name.toLowerCase()}
-                    spot={role ? { part: role, path: ["text"] } : undefined}
+            {shelves.map(({ list, name, role }) => {
+              const own = look?.roles.includes(role ?? "") ? look : undefined;
+              return (
+                <div
+                  className="card-shelf"
+                  key={`${list[0].id} ${own?.id}`}
+                  data-own={Boolean(own)}
+                >
+                  <div
+                    className="flex flex-wrap items-baseline gap-x-4"
+                    id={list[0].under ? undefined : `card-${list[0].id}`}
                   >
-                    {list.map((one) => (
-                      <div
-                        className="card-chapter"
-                        id={one.under ? `card-${one.id}` : undefined}
-                        key={one.id}
-                      >
-                        {one.under ? (
-                          <h3 className="mb-2.5 text-[1.25em] leading-snug font-semibold text-ink">
-                            {one.title}
-                          </h3>
-                        ) : null}
-                        {one.body}
-                      </div>
-                    ))}
-                  </Editable>
+                    <Heading>{name}</Heading>
+                    {own ? (
+                      <p className="text-ui text-accent">{own.name}</p>
+                    ) : null}
+                  </div>
+                  <div className="mt-4">
+                    <Editable
+                      label={name.toLowerCase()}
+                      spot={role ? { part: role, path: ["text"] } : undefined}
+                    >
+                      {list.map((one) => (
+                        <div
+                          className="card-chapter"
+                          id={one.under ? `card-${one.id}` : undefined}
+                          key={one.id}
+                        >
+                          {one.under ? (
+                            <h3 className="mb-2.5 text-[1.25em] leading-snug font-semibold text-ink">
+                              {one.title}
+                            </h3>
+                          ) : null}
+                          {one.body}
+                        </div>
+                      ))}
+                    </Editable>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
             {writing && blank.length ? (
               <div className="mt-10 flex flex-wrap gap-2">
                 {blank.map(({ label, role }) => (

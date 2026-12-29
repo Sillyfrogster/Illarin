@@ -8,6 +8,8 @@ import { editorOf, TOOLS } from "./edit-contents";
 import { useOwner } from "./owner-context";
 import { RemoveFromFile } from "./RemoveFromFile";
 
+const TEXTS = new Intl.ListFormat("en-US");
+
 export function FileExtras() {
   const owner = useOwner();
   const { readPart, work } = owner;
@@ -55,7 +57,14 @@ export function FileExtras() {
                 className="flex items-center justify-between gap-3 text-ui"
                 key={one.name}
               >
-                <span className="min-w-0 truncate">{one.label}</span>
+                <span className="min-w-0">
+                  <span className="block truncate">{one.label}</span>
+                  {one.texts?.length ? (
+                    <span className="block text-meta text-mute">
+                      Has text the page doesn’t show: {TEXTS.format(one.texts)}.
+                    </span>
+                  ) : null}
+                </span>
                 <Button
                   aria-label={`Remove ${one.label}`}
                   onClick={() => setAsking(one)}

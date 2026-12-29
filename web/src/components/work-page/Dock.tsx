@@ -2,6 +2,7 @@
 
 import { type RefObject, useEffect, useRef } from "react";
 import { PhoneCopy } from "@/components/media/PhoneCopy";
+import { lookCrop } from "@/lib/looks";
 import { crop } from "./Art";
 import { useMovingPicture, usePage } from "./page-context";
 
@@ -10,8 +11,9 @@ const REST = 40;
 const CORNER = 6;
 
 export function Dock({ info }: { info: RefObject<HTMLDivElement | null> }) {
-  const { editing, picture, source, theme, view } = usePage();
-  const shown = picture(theme.top) ?? view.pictures[0];
+  const { editing, look, picture, source, theme, view } = usePage();
+  const own = picture(theme.top) ?? view.pictures[0];
+  const shown = look?.picture ?? own;
   const { moving } = useMovingPicture(shown);
   const ghost = useRef<HTMLDivElement>(null);
   const { flip, layout, shape, size, style, zoom } = theme;
@@ -90,7 +92,7 @@ export function Dock({ info }: { info: RefObject<HTMLDivElement | null> }) {
               alt=""
               className="size-full object-cover"
               src={moving ?? source(shown.url)}
-              style={crop(theme, view)}
+              style={look ? lookCrop(look) : crop(theme, view)}
             />
           </PhoneCopy>
         </div>

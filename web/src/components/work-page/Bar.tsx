@@ -20,9 +20,9 @@ export function Bar({
   info: RefObject<HTMLDivElement | null>;
   links: { id: string; label: string }[];
 }) {
-  const { source, theme, view } = usePage();
+  const { look, source, theme, view } = usePage();
   const [shown, setShown] = useState(false);
-  const [cover] = view.pictures;
+  const cover = look?.picture ?? view.pictures[0];
   const thumb = face === undefined ? cover && source(cover.thumb) : face;
   const beside =
     (Boolean(cover) || face !== undefined) && theme.layout === "sidebar";
