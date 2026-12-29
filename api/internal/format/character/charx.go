@@ -290,6 +290,20 @@ func placePictures(files []cardFile, paths []string, lumiverse lumiverseNames, h
 	return found
 }
 
+func PictureNames(rows []format.Remainder) map[string]string {
+	names := make(map[string]string)
+	for _, raw := range cardRecords(rows) {
+		var file cardFile
+		if json.Unmarshal(raw, &file) != nil {
+			continue
+		}
+		if uri, embedded := strings.CutPrefix(file.URI, embeddedPrefix); embedded && file.Name != "" {
+			names[archivePath(uri)] = file.Name
+		}
+	}
+	return names
+}
+
 type KeptPicture struct {
 	Namespace string
 	Role      media.Role

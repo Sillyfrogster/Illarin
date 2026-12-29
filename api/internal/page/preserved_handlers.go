@@ -3,9 +3,12 @@ package page
 import (
 	"errors"
 	"net/http"
+	"path"
+	"strings"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/format/character"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/gin-gonic/gin"
 )
@@ -28,9 +31,20 @@ func (h *Handlers) ListPreservedData(c *gin.Context) {
 	default:
 		served := make([]PreservedData, 0, len(found))
 		for _, namespace := range found {
-			served = append(served, PreservedData{
-				Name: namespace.Name, Label: format.PreservedLabel(namespace.Name), Bytes: namespace.Bytes,
-			})
+			label := format.PreservedLabel(namespace.Name)
+			if file, archived := character.ArchivedMemberName(namespace.Name); archived {
+				label = path.Base(file)
+			}
+			one := PreservedData{Name: namespace.Name, Label: label, Bytes: namespace.Bytes}
+			if picture := namespace.Picture; picture != nil {
+				if picture.Name != "" {
+					one.Label = picture.Name
+				}
+				one.Picture = &PreservedPicture{
+					Digest: picture.Digest, Width: picture.Width, Height: picture.Height, MediaId: picture.MediaID,
+				}
+			}
+			served = append(served, one)
 		}
 		c.JSON(http.StatusOK, served)
 	}
@@ -41,7 +55,7 @@ func (h *Handlers) DeletePreservedData(c *gin.Context) {
 	if !ok {
 		return
 	}
-	namespace := c.Param("namespace")
+	namespace := strings.TrimPrefix(c.Param("namespace"), "/")
 	version, ok := api.DraftedChangesVersion(c)
 	if !ok {
 		return

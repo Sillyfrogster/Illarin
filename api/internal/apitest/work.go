@@ -205,7 +205,7 @@ func WithReviewedVersion(t *testing.T, r http.Handler, req *http.Request) {
 		return
 	}
 	switch parts[3] {
-	case "details", "parts", "publish", "versions", "preserved", "media", "original-file":
+	case "details", "parts", "publish", "versions", "preserved", "preserved-picture", "media", "original-file":
 	default:
 		return
 	}

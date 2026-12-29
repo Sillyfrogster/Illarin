@@ -41,5 +41,5 @@ func Register(routes api.Routes, h *Handlers) {
 	routes.Handle(http.MethodGet, "/v1/profiles/:handle/deleted", d.JSON, h.ListDeletedWorks)
 	routes.Handle(http.MethodGet, "/v1/account/storage", d.JSON, h.GetAccountStorage)
 	routes.Handle(http.MethodGet, "/v1/works/:id/preserved", d.JSON, h.ListPreservedData)
-	routes.Handle(http.MethodDelete, "/v1/works/:id/preserved/:namespace", d.JSON, h.DeletePreservedData)
+	routes.Handle(http.MethodDelete, "/v1/works/:id/preserved/*namespace", d.JSON, h.DeletePreservedData)
 }

@@ -3,6 +3,7 @@ package format
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"io"
 	"slices"
@@ -27,11 +28,16 @@ type ExportWork struct {
 	Images     map[uuid.UUID]ExportMedia
 	Preserved  []Remainder
 	Upload     []byte
+	LeftOut    []Digest
 	RecordedAt time.Time
 }
 
+type Digest [sha256.Size]byte
+
+// only pictures added after the upload have an Added digest
 type ExportMedia struct {
 	MediaType string
+	Added     Digest
 	Size      int64
 	URL       string
 	Open      func() (io.ReadCloser, error)

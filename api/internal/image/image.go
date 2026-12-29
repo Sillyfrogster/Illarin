@@ -42,6 +42,8 @@ func Register(routes api.Routes, h *Handlers) {
 	d := routes.Deadlines
 	routes.Handle(http.MethodGet, "/v1/works/:id/media", d.JSON, h.ListMedia)
 	routes.Handle(http.MethodPost, "/v1/works/:id/media", d.Upload, h.AddMedia)
+	routes.Handle(http.MethodGet, "/v1/works/:id/preserved-picture", d.Upload, h.GetPreservedPicture)
+	routes.Handle(http.MethodPost, "/v1/works/:id/preserved-picture", d.Upload, h.AddPreservedPicture)
 	routes.Handle(http.MethodDelete, "/v1/works/:id/display-cover", d.JSON, h.RemoveDisplayCover)
 	routes.Handle(http.MethodPost, "/v1/pictures/copy", d.Upload, h.CopyPicture)
 	routes.Handle(http.MethodGet, "/media/:media_id/:size/:image_size_version", d.Download, h.GetImageSize)

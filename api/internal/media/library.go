@@ -80,6 +80,16 @@ func (l *Library) Prepare(ctx context.Context, stored storage.StoredBlob) (Prepa
 	return prepared, nil
 }
 
+func (l *Library) Render(ctx context.Context, source io.Reader, size string) ([]byte, error) {
+	release, err := l.acquireSlot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	rendered, err := l.renderer.Render(ctx, source, size)
+	return rendered.Bytes, err
+}
+
 // Serve answers with where nginx finds a picture and what kind of file it is
 func (l *Library) Serve(
 	ctx context.Context,

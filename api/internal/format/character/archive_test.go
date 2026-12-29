@@ -3,6 +3,7 @@ package character
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -76,7 +77,7 @@ func incompressible(size int) []byte {
 
 func TestExtraFilesNeverOverwrite(t *testing.T) {
 	t.Parallel()
-	written := []archivedFile{heldFile("assets/icon/image/main.png", []byte("picture"))}
+	cover := format.HeldMedia("image/png", []byte("picture"))
 	preserved := []format.Remainder{
 		archived("card.json", "card"),
 		archived("assets/icon/image/main.png", "not the picture"),
@@ -86,9 +87,45 @@ func TestExtraFilesNeverOverwrite(t *testing.T) {
 		archived("notes.txt", "keep me"),
 	}
 
-	given := archivedMemberFiles(preserved, written)
-	if len(given) != 1 || given[0].path != "notes.txt" {
-		t.Fatalf("wrote %v, want only notes.txt", given)
+	files := archiveEntries(t, wholeFile(t, write(t, CharXModule{}, format.ExportWork{
+		Type: Type, Header: format.Header{Name: "Ana"}, Cover: &cover, Preserved: preserved,
+	})))
+	names := slices.Sorted(maps.Keys(files))
+	if !slices.Equal(names, []string{coverEntry, cardEntry, "notes.txt"}) || string(files[coverEntry]) != "picture" {
+		t.Fatalf("wrote %v, want the cover, the card and notes.txt", names)
+	}
+}
+
+func TestAddedPictureOutlivesStillCover(t *testing.T) {
+	t.Parallel()
+	added := held(pngMediaType, testPNG(t))
+	added.Added = sha256.Sum256(testPNG(t))
+	id := uuid.New()
+	written := write(t, CharXModule{}, format.ExportWork{
+		Type: Type, Header: format.Header{Name: "Ana"}, Cover: held(pngMediaType, movingPNG(t)),
+		Parts:     []part.Part{{Role: part.RoleGallery, Type: part.TypeImageSet, Content: part.ImageSet{Images: []part.ImageItem{{MediaID: id}}}}},
+		Images:    map[uuid.UUID]format.ExportMedia{id: *added},
+		Preserved: []format.Remainder{archived(stillCoverEntry, string(testPNG(t)))},
+	})
+	if files := archiveEntries(t, wholeFile(t, written)); !bytes.Equal(files["assets/other/image/2.png"], testPNG(t)) {
+		t.Fatalf("the picture is missing from %v", slices.Sorted(maps.Keys(files)))
+	}
+}
+
+func TestLeftOutPictureLeavesModules(t *testing.T) {
+	t.Parallel()
+	const path = "assets/icon/image/alt.png"
+	written := write(t, CharXModule{}, format.ExportWork{
+		Type: Type, Header: format.Header{Name: "Ana"},
+		Preserved: []format.Remainder{
+			archived(path, "winter"),
+			archived(lumiverseModulesEntry, `{"version":1,"alternate_avatars":[{"id":"w","path":"`+path+`"}]}`),
+		},
+		LeftOut: []format.Digest{sha256.Sum256([]byte("winter"))},
+	})
+	files := archiveEntries(t, wholeFile(t, written))
+	if files[path] != nil || bytes.Contains(files[lumiverseModulesEntry], []byte(path)) {
+		t.Errorf("the picture left out is still in %v: %s", slices.Sorted(maps.Keys(files)), files[lumiverseModulesEntry])
 	}
 }
 

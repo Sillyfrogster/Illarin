@@ -290,13 +290,14 @@ func writtenBooks(work format.ExportWork) ([]map[string]json.RawMessage, bool) {
 	return books, true
 }
 
-func writtenModules(records []cardFileRecord, work format.ExportWork) (archivedFile, bool) {
+func writtenModules(records []cardFileRecord, work format.ExportWork, leftOut map[string]bool) (archivedFile, bool) {
 	held := keptModules(work.Preserved)
 	written := modules{"version": keys.Must(1)}
 	for key, value := range held {
 		written[key] = value
 	}
 	changed := written.putExpressions(records)
+	changed = written.dropPictures(leftOut) || changed
 	if scripts := writtenScripts(work, script.Lumiverse); len(scripts) > 0 {
 		written[scriptsKey] = keys.Must(scripts)
 		changed = true
@@ -306,6 +307,22 @@ func writtenModules(records []cardFileRecord, work format.ExportWork) (archivedF
 		changed = true
 	}
 	return heldFile(lumiverseModulesEntry, keys.Must(written)), changed
+}
+
+func (m modules) dropPictures(leftOut map[string]bool) bool {
+	dropped := false
+	for _, key := range []string{otherCoversKey, layersKey} {
+		listed := m.list(key)
+		wanted := slices.DeleteFunc(slices.Clone(listed), func(raw json.RawMessage) bool {
+			var picture pathed
+			return json.Unmarshal(raw, &picture) == nil && leftOut[archivePath(picture.Path)]
+		})
+		if len(wanted) < len(listed) {
+			m[key] = keys.Must(wanted)
+			dropped = true
+		}
+	}
+	return dropped
 }
 
 func (m modules) putExpressions(records []cardFileRecord) bool {

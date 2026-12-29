@@ -254,6 +254,9 @@ func (s *Service) writeExport(
 		return format.MainFile{}, err
 	}
 	work.Cover, work.Images = cover, images
+	if work.LeftOut, err = leftOutPictures(ctx, q, subject); err != nil {
+		return format.MainFile{}, err
+	}
 	work.Preserved = s.travellingPreservedData(subject, writer.ID())
 	if declaration, known := s.reg.Declaration(writer.ID()); known && declaration.KeepsUpload {
 		work.Upload, err = s.readUpload(ctx, q, subject)
@@ -327,6 +330,39 @@ func (subject exportSubject) travellingParts() []part.Part {
 		parts[i].Content = part.ImageSet{Images: travelling}
 	}
 	return parts
+}
+
+func leftOutPictures(ctx context.Context, q db.DBTX, subject exportSubject) ([]format.Digest, error) {
+	var left []uuid.UUID
+	for _, element := range subject.parts {
+		set, isSet := element.Content.(part.ImageSet)
+		if !isSet || element.Role != part.RoleGallery {
+			continue
+		}
+		for _, image := range set.Images {
+			if !subject.carries(image) {
+				left = append(left, image.MediaID)
+			}
+		}
+	}
+	if len(left) == 0 {
+		return nil, nil
+	}
+	rows, err := q.Query(ctx, `
+		select blob.sha256
+		  from work_media media
+		  join work_version_media kept on kept.media_id = media.id
+		  join blobs blob on blob.id = media.blob_id
+		 where kept.version_id = $1 and media.id = any($2) and not media.is_extracted
+	`, subject.version.ID, left)
+	if err != nil {
+		return nil, fmt.Errorf("list the pictures left out: %w", err)
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (format.Digest, error) {
+		var digest []byte
+		err := row.Scan(&digest)
+		return format.Digest(digest), err
+	})
 }
 
 func (subject exportSubject) carries(image part.ImageItem) bool {
@@ -460,7 +496,7 @@ func (s *Service) exportImages(
 	}
 
 	rows, err := q.Query(ctx, `
-		select media.id, media.blob_id, blob.byte_size
+		select media.id, media.blob_id, blob.byte_size, case when not media.is_extracted then blob.sha256 end
 		  from work_media media
 		  join work_version_media kept on kept.media_id = media.id
 		  join blobs blob on blob.id = media.blob_id
@@ -472,14 +508,15 @@ func (s *Service) exportImages(
 	defer rows.Close()
 	images := make(map[uuid.UUID]format.ExportMedia, len(wanted))
 	type blob struct {
-		id   uuid.UUID
-		size int64
+		id     uuid.UUID
+		size   int64
+		digest []byte
 	}
 	blobs := make(map[uuid.UUID]blob, len(wanted))
 	for rows.Next() {
 		var mediaID uuid.UUID
 		var found blob
-		if err := rows.Scan(&mediaID, &found.id, &found.size); err != nil {
+		if err := rows.Scan(&mediaID, &found.id, &found.size, &found.digest); err != nil {
 			return nil, nil, fmt.Errorf("read a picture to export: %w", err)
 		}
 		blobs[mediaID] = found
@@ -494,6 +531,7 @@ func (s *Service) exportImages(
 		if err != nil {
 			return nil, nil, fmt.Errorf("%w: picture %s: %w", ErrExportImageUnreadable, mediaID, err)
 		}
+		copy(picture.Added[:], found.digest)
 		picture.URL = s.works.ExportMediaURL(mediaID, private)
 		images[mediaID] = picture
 	}

@@ -7,6 +7,7 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"net/http"
+	"slices"
 	"sync"
 
 	_ "github.com/gen2brain/avif"
@@ -33,6 +34,10 @@ func TypeOf(start []byte) string {
 		return AVIF
 	}
 	return http.DetectContentType(start)
+}
+
+func IsPicture(start []byte) bool {
+	return slices.Contains([]string{"image/png", "image/jpeg", "image/gif", "image/webp", AVIF}, TypeOf(start))
 }
 
 func isAVIF(start []byte) bool {

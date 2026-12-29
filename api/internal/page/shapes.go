@@ -548,9 +548,17 @@ type RecordedVersion struct {
 }
 
 type PreservedData struct {
-	Bytes int    `json:"bytes"`
-	Label string `json:"label"`
-	Name  string `json:"name"`
+	Bytes   int               `json:"bytes"`
+	Label   string            `json:"label"`
+	Name    string            `json:"name"`
+	Picture *PreservedPicture `json:"picture,omitempty"`
+}
+
+type PreservedPicture struct {
+	Digest  string     `json:"digest"`
+	Height  int        `json:"height,omitempty"`
+	MediaId *uuid.UUID `json:"mediaId,omitempty"`
+	Width   int        `json:"width,omitempty"`
 }
 
 // SavePartRequest leaves content out to add an empty part the work does not have yet

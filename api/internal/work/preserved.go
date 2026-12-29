@@ -13,8 +13,9 @@ import (
 )
 
 type PreservedData struct {
-	Name  string
-	Bytes int
+	Name    string
+	Bytes   int
+	Picture *PreservedPicture
 }
 
 func (s *Service) PreservedData(
@@ -51,7 +52,17 @@ func (s *Service) PreservedData(
 		}
 		found = append(found, PreservedData{Name: name, Bytes: int(size)})
 	}
-	return found, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read preserved data: %w", err)
+	}
+	pictures, err := s.preservedPictures(ctx, workID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range found {
+		found[i].Picture = pictures[found[i].Name]
+	}
+	return found, nil
 }
 
 func (s *Service) DeletePreservedData(

@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
@@ -123,14 +124,17 @@ func withLegacyFields(card []byte, body map[string]json.RawMessage) ([]byte, err
 
 func writeCharX(work format.ExportWork) (format.MainFile, error) {
 	body := cardFields(work, CharX)
-	files, records, err := archivedFiles(work)
+	members, leftOut := archivedMemberFiles(work)
+	files, records, err := archivedFiles(work, members)
 	if err != nil {
 		return format.MainFile{}, err
 	}
-	if held, needed := writtenModules(records, work); needed {
+	if held, needed := writtenModules(records, work, leftOut); needed {
 		files = append(files, held)
 	}
-	members := archivedMemberFiles(work.Preserved, files)
+	members = slices.DeleteFunc(members, func(member archivedFile) bool {
+		return slices.ContainsFunc(files, func(file archivedFile) bool { return file.path == member.path })
+	})
 	files = append(files, members...)
 	body["assets"] = keys.Must(slices.Concat(listedRecords(records), keptRecords(work, members)))
 	restorePreserved(body, work.Preserved)
@@ -188,14 +192,18 @@ func writeArchive(to io.Writer, files []archivedFile) error {
 	return nil
 }
 
-// archivedMemberFiles puts back the archived files this card came in with.
-func archivedMemberFiles(preserved []format.Remainder, written []archivedFile) []archivedFile {
-	taken := map[string]bool{cardEntry: true}
-	for _, file := range written {
-		taken[file.path] = true
+func archivedMemberFiles(work format.ExportWork) ([]archivedFile, map[string]bool) {
+	unwanted := make(map[format.Digest]bool)
+	for _, digest := range work.LeftOut {
+		unwanted[digest] = true
 	}
-	given := make([]archivedFile, 0, len(preserved))
-	for _, row := range preserved {
+	for _, picture := range work.Images {
+		delete(unwanted, picture.Added)
+	}
+	taken := map[string]bool{cardEntry: true}
+	leftOut := make(map[string]bool)
+	given := make([]archivedFile, 0, len(work.Preserved))
+	for _, row := range work.Preserved {
 		name, archived := ArchivedMemberName(row.Namespace)
 		if !archived || taken[name] {
 			continue
@@ -204,10 +212,15 @@ func archivedMemberFiles(preserved []format.Remainder, written []archivedFile) [
 		if !readable {
 			continue
 		}
+		file := heldFile(name, data)
+		if unwanted[file.digest] {
+			leftOut[archivePath(name)] = true
+			continue
+		}
 		taken[name] = true
-		given = append(given, heldFile(name, data))
+		given = append(given, file)
 	}
-	return given
+	return given, leftOut
 }
 
 func listedRecords(records []cardFileRecord) []json.RawMessage {
@@ -220,10 +233,11 @@ func listedRecords(records []cardFileRecord) []json.RawMessage {
 
 // keptRecords lists the card's own records for the files given back untouched and for pictures held elsewhere.
 func keptRecords(work format.ExportWork, members []archivedFile) []json.RawMessage {
-	given := make(map[string]bool, len(members))
+	given := make(map[string]archivedFile, len(members))
 	for _, member := range members {
-		given[member.path] = true
+		given[member.path] = member
 	}
+	listed := make(map[string]bool)
 	original := cardRecords(work.Preserved)
 	kept := make([]json.RawMessage, 0, len(original))
 	for _, raw := range original {
@@ -234,10 +248,27 @@ func keptRecords(work format.ExportWork, members []archivedFile) []json.RawMessa
 		if work.Cover != nil && record.Type == iconFileType && record.Name == mainIconFileName {
 			continue
 		}
-		if entry, embedded := strings.CutPrefix(record.URI, embeddedPrefix); embedded && !given[entry] {
-			continue
+		if entry, embedded := strings.CutPrefix(record.URI, embeddedPrefix); embedded {
+			member, held := given[entry]
+			if !held {
+				continue
+			}
+			listed[entry] = true
+			if member.inGallery != nil && member.inGallery.typed {
+				fields := keys.Object(raw)
+				fields["name"] = keys.Must(member.inGallery.name)
+				raw = keys.Must(fields)
+			}
 		}
 		kept = append(kept, raw)
+	}
+	for _, member := range members {
+		if member.inGallery != nil && !listed[member.path] {
+			kept = append(kept, keys.Must(cardFileRecord{
+				Type: member.inGallery.workType, URI: embeddedPrefix + member.path,
+				Name: member.inGallery.name, Ext: mediaExtension(member.inGallery.media.MediaType),
+			}))
+		}
 	}
 	return kept
 }
@@ -377,13 +408,15 @@ type cardFileRecord struct {
 }
 
 type archivedFile struct {
-	path   string
-	method uint16
-	media  format.ExportMedia
+	path      string
+	method    uint16
+	media     format.ExportMedia
+	digest    format.Digest
+	inGallery *exportedPicture
 }
 
 func heldFile(name string, data []byte) archivedFile {
-	return archivedFile{path: name, method: zip.Deflate, media: format.HeldMedia("", data)}
+	return archivedFile{path: name, method: zip.Deflate, media: format.HeldMedia("", data), digest: sha256.Sum256(data)}
 }
 
 func inlineFiles(work format.ExportWork, embedded bool) (json.RawMessage, error) {
@@ -409,28 +442,46 @@ func inlineFiles(work format.ExportWork, embedded bool) (json.RawMessage, error)
 	return keys.Must(slices.Concat(listedRecords(records), keptRecords(work, nil))), nil
 }
 
-func archivedFiles(work format.ExportWork) ([]archivedFile, []cardFileRecord, error) {
+func coverPath(cover format.ExportMedia) string {
+	return path.Join(archiveFolder(iconFileType), "main."+mediaExtension(cover.MediaType))
+}
+
+// a picture added from the archive is written once, at its own path
+func archivedFiles(work format.ExportWork, members []archivedFile) ([]archivedFile, []cardFileRecord, error) {
 	files := make([]archivedFile, 0)
 	records := make([]cardFileRecord, 0)
 	taken := make(map[string]bool)
+	written := make(map[string]bool)
+	for _, member := range members {
+		taken[member.path] = true
+	}
 	for index, picture := range exportedPictures(work) {
-		extension := mediaExtension(picture.media.MediaType)
-		entry := path.Join(
-			archiveFolder(picture.workType), fmt.Sprintf("%d.%s", index+1, extension),
-		)
-		if picture.workType == iconFileType && index == 0 {
-			entry = path.Join(archiveFolder(iconFileType), "main."+extension)
-		}
-		if taken[entry] {
+		at := slices.IndexFunc(members, func(member archivedFile) bool {
+			return picture.isGallery && member.digest == picture.media.Added && !written[member.path]
+		})
+		if at >= 0 {
+			if members[at].inGallery == nil {
+				members[at].inGallery = &picture
+			}
 			continue
 		}
-		taken[entry] = true
+		extension := mediaExtension(picture.media.MediaType)
+		entry := coverPath(picture.media)
+		if picture.workType != iconFileType {
+			folder := archiveFolder(picture.workType)
+			entry = path.Join(folder, fmt.Sprintf("%d.%s", index+1, extension))
+			for next := 2; taken[entry]; next++ {
+				entry = path.Join(folder, fmt.Sprintf("%d-%d.%s", index+1, next, extension))
+			}
+		}
+		taken[entry], written[entry] = true, true
 		if entry == coverEntry {
 			data, err := picture.media.Read()
 			if err != nil {
 				return nil, nil, fmt.Errorf("read the cover: %w", err)
 			}
 			if still, moving := stillPicture(data); moving {
+				written[stillCoverEntry] = true
 				files = append(files, heldFile(stillCoverEntry, still))
 				records = append(records, cardFileRecord{
 					Type: iconFileType, URI: embeddedPrefix + stillCoverEntry,
@@ -469,9 +520,11 @@ func archiveFolder(workType string) string {
 }
 
 type exportedPicture struct {
-	workType string
-	name     string
-	media    format.ExportMedia
+	workType  string
+	name      string
+	media     format.ExportMedia
+	isGallery bool
+	typed     bool
 }
 
 func exportedPictures(work format.ExportWork) []exportedPicture {
@@ -507,9 +560,11 @@ func exportedPictures(work format.ExportWork) []exportedPicture {
 					workType = own
 				}
 				pictures = append(pictures, exportedPicture{
-					workType: workType,
-					name:     pictureName(image.Name, index),
-					media:    found,
+					workType:  workType,
+					name:      pictureName(image.Name, index),
+					media:     found,
+					isGallery: role.role == part.RoleGallery,
+					typed:     image.Name != "",
 				})
 			}
 		}
