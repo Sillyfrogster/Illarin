@@ -122,7 +122,7 @@ func (h *Handlers) AddWorkOriginalFile(c *gin.Context) {
 	c.JSON(http.StatusAccepted, toAPIUpload(operation))
 }
 
-const CharXMaxBytes int64 = 50 << 20
+const CharXMaxBytes int64 = 128 << 20
 
 func fileUploadLimit(filename string, defaultLimit int64) int64 {
 	if strings.EqualFold(filepath.Ext(filename), ".charx") {

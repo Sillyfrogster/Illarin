@@ -12,6 +12,7 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
+	"github.com/Sillyfrogster/Illarin/api/internal/format/character"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -29,6 +30,15 @@ var ErrExportImageUnreadable = errors.New("an image this download needs could no
 
 // MaxExportBytes is the largest file a download may produce.
 const MaxExportBytes = 64 << 20
+
+const maxCharXExportBytes = 160 << 20
+
+func exportLimit(formatID string) int64 {
+	if formatID == character.CharX {
+		return maxCharXExportBytes
+	}
+	return MaxExportBytes
+}
 
 // GallerySelection is one reader's choice of gallery images for one download.
 type GallerySelection struct {
@@ -251,7 +261,7 @@ func (s *Service) writeExport(
 		ID: subject.workID, RecordedAt: subject.version.RecordedAt,
 		Type: subject.workType, Header: subject.header, Parts: travelling,
 	}
-	cover, images, err := s.exportImages(ctx, q, subject, travelling)
+	cover, images, err := s.exportImages(ctx, q, subject, travelling, exportLimit(writer.ID()))
 	if err != nil {
 		return format.MainFile{}, err
 	}
@@ -267,7 +277,7 @@ func (s *Service) writeExport(
 	if err != nil {
 		return format.MainFile{}, fmt.Errorf("write %s: %w", writer.ID(), err)
 	}
-	if len(written.Body) > MaxExportBytes {
+	if int64(len(written.Body)) > exportLimit(writer.ID()) {
 		return format.MainFile{}, ErrExportTooLarge
 	}
 	return written, nil
@@ -437,6 +447,7 @@ func (s *Service) exportImages(
 	q db.DBTX,
 	subject exportSubject,
 	travelling []part.Part,
+	limit int64,
 ) (*format.ExportMedia, map[uuid.UUID]format.ExportMedia, error) {
 	wanted := make([]uuid.UUID, 0)
 	for _, element := range travelling {
@@ -486,7 +497,7 @@ func (s *Service) exportImages(
 	if err := rows.Err(); err != nil {
 		return nil, nil, fmt.Errorf("list the pictures to export: %w", err)
 	}
-	if total > MaxExportBytes {
+	if total > limit {
 		return nil, nil, ErrExportTooLarge
 	}
 
