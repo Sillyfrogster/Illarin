@@ -40,7 +40,7 @@ export function Message({
   return (
     <Empty className="bg-deep">
       <EmptyHeader>
-        <EmptyTitle as="h3">{title}</EmptyTitle>
+        <EmptyTitle>{title}</EmptyTitle>
         {body ? <EmptyDescription>{body}</EmptyDescription> : null}
       </EmptyHeader>
       {action ? <EmptyContent>{action}</EmptyContent> : null}

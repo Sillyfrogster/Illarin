@@ -84,7 +84,7 @@ export function FilterLine({
   const sort = filters.sort ?? usualSort(filters);
 
   return (
-    <fieldset className="m-0 flex min-w-0 items-center gap-1 border-0 p-0 max-lg:-ml-3 max-lg:overflow-x-auto max-lg:[scrollbar-width:none] max-sm:gap-0 max-sm:[&_button]:px-2.5 max-sm:[&_.lucide-chevron-down]:hidden">
+    <fieldset className="m-0 flex min-w-0 items-center gap-1 border-0 p-0 max-lg:-ml-3 max-lg:flex-wrap max-sm:gap-0 max-sm:[&_button]:px-2.5 max-sm:[&_.lucide-chevron-down]:hidden">
       <legend className="sr-only">Filters</legend>
       {groups.map(({ name, tags }) => (
         <Pick

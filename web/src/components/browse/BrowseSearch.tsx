@@ -46,18 +46,19 @@ export function BrowseSearch({
   }, [autoFocus]);
 
   useEffect(() => {
-    function focusOnSlash(event: KeyboardEvent) {
+    function focusOnShortcut(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       if (
-        event.key !== "/" ||
+        event.key !== "k" ||
+        !(event.metaKey || event.ctrlKey) ||
         target?.closest("input, textarea, select, [contenteditable]")
       )
         return;
       event.preventDefault();
       field.current?.focus();
     }
-    window.addEventListener("keydown", focusOnSlash);
-    return () => window.removeEventListener("keydown", focusOnSlash);
+    window.addEventListener("keydown", focusOnShortcut);
+    return () => window.removeEventListener("keydown", focusOnShortcut);
   }, []);
 
   const suggestions = useSearchSuggestions(suggest ? written : "");
@@ -106,7 +107,7 @@ export function BrowseSearch({
               </Button>
             ) : (
               <Kbd className="group-focus-within/search:opacity-0 max-md:hidden">
-                /
+                Ctrl K
               </Kbd>
             )}
           </InputGroupAddon>

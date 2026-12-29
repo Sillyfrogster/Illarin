@@ -40,7 +40,10 @@ export function DeviceRows({
       value={
         <ul className="grid w-full list-none gap-3 pt-1 sm:pt-1.5">
           {(all ? ordered : ordered.slice(0, SHOWN)).map((one) => (
-            <li className="flex items-start gap-4" key={one.id}>
+            <li
+              className="flex items-start gap-4 bigtext:flex-col bigtext:gap-1"
+              key={one.id}
+            >
               <span className="min-w-0 flex-1">
                 {one.name || "Unknown device"}
                 <span className="block text-meta text-mute">
@@ -50,7 +53,7 @@ export function DeviceRows({
               {one.here ? null : (
                 <RowAction
                   about={one.name || "Unknown device"}
-                  className="-my-0.5 -mr-4"
+                  className="-my-0.5 -mr-4 bigtext:ml-[-1rem]"
                   loading={busy === one.id}
                   onClick={() => void signOut(one.id)}
                 >
@@ -68,6 +71,7 @@ export function DeviceRows({
               ) : null}
               {others > 1 ? (
                 <Button
+                  className="bigtext:h-auto bigtext:max-w-full bigtext:shrink bigtext:py-2 bigtext:text-left bigtext:whitespace-normal"
                   loading={busy === "all"}
                   onClick={() => void signOut("")}
                   variant="ghost"

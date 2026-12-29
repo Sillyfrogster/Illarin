@@ -36,7 +36,7 @@ export function Listing({
   const moving = useMoving(work.cover?.movingUrl, resting);
   return (
     <li
-      className="group/card relative flex min-w-0 gap-4 has-[[data-returning]]:z-60 sm:gap-5"
+      className="group/card relative flex min-w-0 gap-4 has-[[data-returning]]:z-60 sm:gap-5 bigtext:flex-col"
       data-opening={opening}
       {...watch}
     >
@@ -98,9 +98,9 @@ function Name({
 
 function Foot({ app, work }: { app?: string; work: BrowseWork }) {
   return (
-    <p className="mt-auto flex min-w-0 items-center gap-3 pt-1.5 text-ui text-mute">
+    <p className="mt-auto flex min-w-0 flex-wrap items-center gap-x-3 pt-1.5 text-ui text-mute">
       <Link
-        className="relative z-2 truncate hover:text-ink hover:underline"
+        className="relative z-2 -my-0.5 max-w-full truncate py-0.5 hover:text-ink hover:underline"
         href={`/@${work.creator}`}
         prefetch={false}
       >

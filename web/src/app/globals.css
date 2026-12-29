@@ -28,6 +28,13 @@
   }
 }
 
+/* text enlarged until a small screen holds few words */
+@custom-variant bigtext {
+  @media (max-width: 18rem) {
+    @slot;
+  }
+}
+
 /* a button whose menu or panel is open */
 @custom-variant opened (&[aria-haspopup][aria-expanded="true"]);
 

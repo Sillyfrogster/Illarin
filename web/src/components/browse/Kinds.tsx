@@ -28,7 +28,7 @@ export function Kinds({
 
   return (
     <nav aria-label="Kinds of work" className="kinds min-w-0">
-      <ul className="m-0 grid list-none grid-cols-[repeat(6,auto)] p-0 sm:flex sm:gap-1">
+      <ul className="m-0 grid list-none grid-cols-[repeat(6,auto)] p-0 max-[21rem]:grid-cols-3 bigtext:grid-cols-2 sm:flex sm:gap-1">
         {WORK_TYPES.map((type) => {
           const here = chosen === type;
           const none =
@@ -41,7 +41,6 @@ export function Kinds({
                   "group/kind relative isolate flex min-h-control flex-col items-center justify-center gap-1 rounded-control py-2 text-[0.6875rem] font-medium whitespace-nowrap transition-colors duration-160 sm:flex-row sm:gap-2 sm:px-3.5 sm:py-0 sm:text-ui",
                   focusRing,
                   here ? "text-ink" : "text-mute hover:text-ink",
-                  none && !here && "opacity-50",
                 )}
                 href={buildBrowseHref(only(type))}
                 onClick={(event) => {
@@ -66,7 +65,7 @@ export function Kinds({
                 <TypeMark
                   className={cn(
                     "size-5 transition-colors duration-160 sm:size-4.5",
-                    here && "text-accent",
+                    here ? "text-accent" : none && "opacity-50",
                   )}
                   type={type}
                 />

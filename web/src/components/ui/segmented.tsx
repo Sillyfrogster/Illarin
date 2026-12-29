@@ -19,7 +19,7 @@ export function Segmented<T extends string>({
     <Base
       {...labelled}
       className={cn(
-        "inline-flex max-w-full items-center gap-0.5 rounded-control bg-fill p-1 select-none",
+        "inline-flex max-w-full items-center gap-0.5 rounded-control bg-fill p-1 select-none bigtext:w-full bigtext:flex-col bigtext:items-stretch",
         className,
       )}
       disabled={disabled}
@@ -30,7 +30,7 @@ export function Segmented<T extends string>({
       {options.map((option) => (
         <Radio.Root
           className={cn(
-            "inline-flex h-segment min-w-16 flex-1 cursor-pointer items-center justify-center rounded-chip px-3 text-ui font-medium whitespace-nowrap text-mute transition-colors duration-80 hover:text-ink data-disabled:cursor-default data-disabled:opacity-50 data-checked:bg-action data-checked:text-on-accent focus-visible:ring-offset-1 focus-visible:ring-offset-fill",
+            "inline-flex h-segment min-w-16 flex-1 bigtext:flex-none cursor-pointer items-center justify-center rounded-chip px-3 text-ui font-medium whitespace-nowrap text-mute transition-colors duration-80 hover:text-ink data-disabled:cursor-default data-disabled:opacity-50 data-checked:bg-action data-checked:text-on-accent focus-visible:ring-offset-1 focus-visible:ring-offset-fill",
             focusRing,
           )}
           disabled={option.disabled}

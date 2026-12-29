@@ -28,6 +28,7 @@ import {
   writeSessionPreference,
 } from "@/lib/nsfw-preference";
 import { TYPE_PLURALS, WORK_TYPES } from "@/lib/work-types";
+import { workHref } from "@/lib/work-url";
 import { BrowseLoading, Message } from "./BrowseStates";
 import { Creators } from "./Creators";
 import { FilterLine } from "./FilterLine";
@@ -36,6 +37,9 @@ import { useBrowseNavigation } from "./use-browse-navigation";
 import { WorkList } from "./WorkList";
 
 const PAGE = 24;
+
+const count = (works: number) =>
+  works === 0 ? "No works" : works === 1 ? "1 work" : `${works} works`;
 
 export function BrowseSurface({
   creators,
@@ -50,6 +54,8 @@ export function BrowseSurface({
   const { account } = useAuth();
   const { navigate: open, pending } = useBrowseNavigation("/browse");
   const top = useRef<HTMLDivElement>(null);
+  const results = useRef<HTMLDivElement>(null);
+  const before = useRef<number>(undefined);
 
   const [preferenceOverride, setPreferenceOverride] =
     useState<NsfwPreference>();
@@ -92,16 +98,34 @@ export function BrowseSurface({
   const preference =
     preferenceOverride ?? overview?.nsfwPreference ?? "blurred";
   const settling = pending || (query.isFetching && !query.isFetchingNextPage);
+  const outcome =
+    pending || query.isPending || query.isPlaceholderData
+      ? ""
+      : works.length || !query.isError
+        ? count(overview?.total ?? 0)
+        : "Browse didn’t load";
   const { q, tag, type } = filters;
   const found = q ?? (type ? "" : (tag ?? []).join(", "));
   const kinds = type
     ? [type]
     : WORK_TYPES.filter((one) => works.some((work) => work.type === one));
 
+  useEffect(() => {
+    const first = before.current === undefined ? null : works[before.current];
+    if (!first) return;
+    before.current = undefined;
+    results.current
+      ?.querySelector<HTMLElement>(
+        `a[href="${CSS.escape(workHref(first.id, first.name))}"]`,
+      )
+      ?.focus({ preventScroll: true });
+  }, [works]);
+
   // a new list starts at its first work, even when the reader changed it from far down the old one
   function navigate(next: BrowseFilters) {
     const from = top.current?.getBoundingClientRect().top ?? 0;
     if (from < 0) top.current?.scrollIntoView();
+    before.current = undefined;
     open(next);
   }
 
@@ -164,7 +188,7 @@ export function BrowseSurface({
       <div className="scroll-mt-(--header-height)" ref={top} />
       <div
         data-under-header
-        className="bar-fade sticky top-(--site-header-offset) z-20 -mx-(--gutter) flex flex-wrap items-center justify-between gap-x-6 gap-y-1 bg-field px-(--gutter) py-2 transition-[top] duration-240 ease-(--ease-wipe) max-lg:flex-col max-lg:flex-nowrap max-lg:items-stretch"
+        className="bar-fade sticky top-(--site-header-offset) z-20 -mx-(--gutter) flex flex-wrap items-center justify-between gap-x-6 gap-y-1 bg-field px-(--gutter) py-2 transition-[top] duration-240 ease-(--ease-wipe) max-lg:flex-col max-lg:flex-nowrap max-lg:items-stretch max-[21rem]:static"
       >
         <Kinds filters={filters} navigate={navigate} overview={overview} />
         <FilterLine
@@ -187,7 +211,13 @@ export function BrowseSurface({
         </p>
       ) : null}
 
-      <div aria-busy={settling || undefined} className="mt-4 lg:mt-5">
+      <output className="sr-only">{outcome}</output>
+
+      <div
+        aria-busy={settling || undefined}
+        className="mt-4 lg:mt-5"
+        ref={results}
+      >
         {query.isPending ? <BrowseLoading type={type} /> : null}
 
         {query.isError && !works.length ? (
@@ -214,7 +244,6 @@ export function BrowseSurface({
 
         {kinds.map((kind) => (
           <section
-            aria-label={TYPE_PLURALS[kind]}
             className={cn(
               "transition-opacity duration-160 not-first:mt-14",
               settling && "opacity-60",
@@ -244,7 +273,10 @@ export function BrowseSurface({
             ) : null}
             <Button
               loading={query.isFetchingNextPage}
-              onClick={() => void query.fetchNextPage()}
+              onClick={() => {
+                before.current = works.length;
+                void query.fetchNextPage();
+              }}
             >
               Show more
             </Button>

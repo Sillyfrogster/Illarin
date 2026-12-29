@@ -150,7 +150,7 @@ export function BrowseCard({
           {byline ? (
             <CreatorHover handle={work.creator}>
               <Link
-                className="relative z-2 min-w-0 truncate hover:text-ink hover:underline"
+                className="relative z-2 -my-0.5 min-w-0 truncate py-0.5 hover:text-ink hover:underline"
                 href={`/@${work.creator}`}
                 prefetch={false}
               >

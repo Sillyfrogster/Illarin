@@ -14,7 +14,7 @@ export function NameChoice({
   value: NameStyle;
 }) {
   return (
-    <div className="grid w-full grid-cols-3 gap-2">
+    <div className="grid w-full grid-cols-3 gap-2 bigtext:grid-cols-2">
       {NAME_STYLES.map((one) => (
         <button
           aria-pressed={value === one.value}
@@ -43,7 +43,7 @@ export function ColorChoice({
   value: SiteColor;
 }) {
   return (
-    <div className="grid w-fit grid-cols-6 gap-3.5">
+    <div className="grid w-fit grid-cols-6 gap-3.5 bigtext:grid-cols-3">
       {SITE_COLORS.map((one) => (
         <button
           aria-label={one.label}

@@ -45,7 +45,7 @@ export function SettingsRow({
   value?: ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 py-2.5 sm:grid-cols-[9rem_minmax(0,1fr)_auto]">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 py-2.5 sm:grid-cols-[9rem_minmax(0,1fr)_auto] bigtext:grid-cols-1">
       <h3 className="pt-1.5 text-ui text-mute max-sm:col-start-1 max-sm:pt-0">
         {label}
       </h3>
@@ -63,7 +63,7 @@ export function SettingsRow({
         {note ? <div className="text-meta text-mute">{note}</div> : null}
       </div>
       {action && !open ? (
-        <div className="-mr-4 flex flex-wrap justify-end max-sm:row-span-2 max-sm:self-center">
+        <div className="-mr-4 flex flex-wrap justify-end max-sm:row-span-2 max-sm:self-center bigtext:-ml-4 bigtext:row-auto bigtext:mr-0 bigtext:justify-start">
           {action}
         </div>
       ) : null}

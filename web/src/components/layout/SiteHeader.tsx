@@ -16,7 +16,7 @@ import { HomeLink } from "./HomeLink";
 import { shellClasses } from "./Shell";
 
 const ROW =
-  "flex h-[var(--header-height)] items-center gap-x-2 sm:gap-x-3 md:gap-x-5";
+  "flex h-[var(--header-height)] items-center gap-x-2 sm:gap-x-3 md:gap-x-5 max-[340px]:gap-x-1 bigtext:h-auto bigtext:flex-wrap bigtext:gap-y-2 bigtext:py-3 bigtext:[--control:44px]";
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -88,7 +88,7 @@ export function SiteHeader() {
               {BROWSE.label}
             </Link>
             <HeaderSearch />
-            <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
+            <div className="ml-auto flex items-center gap-1.5 sm:gap-3 max-[340px]:gap-0 bigtext:w-full bigtext:justify-between">
               {pathname === BROWSE.href ? null : (
                 <Button
                   className="text-ink md:hidden"

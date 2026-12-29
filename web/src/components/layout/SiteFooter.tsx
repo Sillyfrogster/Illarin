@@ -74,7 +74,7 @@ export function SiteFooter() {
               </li>
             </ul>
           </nav>
-          <div className="flex items-center gap-4 max-sm:w-full max-sm:justify-between">
+          <div className="flex flex-wrap items-center gap-4 max-sm:w-full max-sm:justify-between">
             <p className="text-meta text-mute">© 2026 Illarin</p>
             <FooterAppearance />
           </div>

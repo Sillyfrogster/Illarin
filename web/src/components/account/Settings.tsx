@@ -64,7 +64,7 @@ export function Settings({
 
   return (
     <Shell className="grid items-start gap-x-16 gap-y-10 pt-10 pb-chapter lg:grid-cols-[17rem_minmax(0,48rem)]">
-      <aside className="flex items-center gap-4 lg:sticky lg:top-[calc(var(--header-height)+2.5rem)] lg:grid lg:justify-items-start lg:gap-5">
+      <aside className="flex items-center bigtext:flex-wrap gap-4 lg:sticky lg:top-[calc(var(--header-height)+2.5rem)] lg:grid lg:justify-items-start lg:gap-5">
         <Avatar className="size-20 rounded-plate lg:size-44">
           {identity.avatarUrl ? (
             <AvatarImage alt="" src={identity.avatarUrl} />
