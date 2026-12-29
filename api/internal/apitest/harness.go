@@ -24,6 +24,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/setup"
 	"github.com/Sillyfrogster/Illarin/api/internal/staff"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
+	"github.com/Sillyfrogster/Illarin/api/internal/style"
 	"github.com/Sillyfrogster/Illarin/api/internal/support"
 	"github.com/Sillyfrogster/Illarin/api/internal/testdb"
 	"github.com/Sillyfrogster/Illarin/api/internal/upload"
@@ -57,6 +58,7 @@ type Services struct {
 	Photos         *photo.Service
 	Setups         *setup.Service
 	Staff          *staff.Service
+	Styles         *style.Service
 	Support        *support.Service
 	MaxUploadBytes int64
 }
@@ -176,6 +178,7 @@ func NewServicesWithSends(
 		Photos:         photo.NewService(pool, works.Store(), MediaLibrary(works.Store()), "", nil),
 		Setups:         setup.NewService(pool, pages, sends),
 		Staff:          staff.NewService(works, ProofKey, sender),
+		Styles:         style.NewService(pool),
 		Support:        support.NewService(pool, support.PatreonSettings{}),
 		MaxUploadBytes: maxUploadBytes,
 	}
@@ -214,6 +217,7 @@ func NewServicesOver(
 		Photos:         photo.NewService(pool, works.Store(), MediaLibrary(works.Store()), "", nil),
 		Setups:         setup.NewService(pool, pages, sends),
 		Staff:          staff.NewService(works, ProofKey, sender),
+		Styles:         style.NewService(pool),
 		Support:        support.NewService(pool, support.PatreonSettings{}),
 		MaxUploadBytes: 1 << 20,
 	}

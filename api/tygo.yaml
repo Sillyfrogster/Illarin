@@ -234,6 +234,14 @@ packages:
       page.WorkTakedown: "WorkTakedown"
     include_files:
       - "shapes.go"
+  - path: "github.com/Sillyfrogster/Illarin/api/internal/style"
+    output_path: "../web/src/lib/api/shapes/style.ts"
+    enum_style: "union"
+    preserve_comments: "none"
+    type_mappings:
+      uuid.UUID: "string"
+    include_files:
+      - "shapes.go"
   - path: "github.com/Sillyfrogster/Illarin/api/internal/support"
     output_path: "../web/src/lib/api/shapes/support.ts"
     enum_style: "union"
@@ -256,6 +264,7 @@ packages:
       export * from "./shapes/profile";
       export * from "./shapes/setup";
       export * from "./shapes/staff";
+      export * from "./shapes/style";
       export * from "./shapes/support";
       export * from "./shapes/upload";
       export * from "./shapes/version";

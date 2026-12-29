@@ -36,6 +36,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/setup"
 	"github.com/Sillyfrogster/Illarin/api/internal/staff"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
+	"github.com/Sillyfrogster/Illarin/api/internal/style"
 	"github.com/Sillyfrogster/Illarin/api/internal/summary"
 	"github.com/Sillyfrogster/Illarin/api/internal/support"
 	"github.com/Sillyfrogster/Illarin/api/internal/upload"
@@ -272,6 +273,7 @@ func run() error {
 		Photos:         photos,
 		Setups:         setups,
 		Staff:          staffing,
+		Styles:         style.NewService(pool),
 		Support:        supporting,
 		MaxUploadBytes: cfg.MaxUploadBytes,
 	}

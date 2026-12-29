@@ -85,6 +85,29 @@ func TestSpindleArchiveUnchanged(t *testing.T) {
 	}
 }
 
+func TestNewUploadWearsSavedStyle(t *testing.T) {
+	t.Parallel()
+	r, session, works, pool := harness.NewExtensionRouter(t)
+	if _, err := pool.Exec(t.Context(), `
+		insert into saved_styles (id, user_id, name, style, for_new) select gen_random_uuid(), id, 'Mine', '{"layout":"banner"}', true from users
+	`); err != nil {
+		t.Fatal(err)
+	}
+	workID := apitest.UploadExtension(t, r, session, works, apitest.ExtensionZip(t, map[string]string{
+		"spindle.json": apitest.ToolboxManifest, "dist/frontend.js": "export default {}", "README.md": "# Toolbox\n\nHow to use it.",
+	}))
+	var layout string
+	var sections int
+	if err := pool.QueryRow(t.Context(), `
+		select look ->> 'layout', jsonb_array_length(look -> 'added') from work_versions where work_id = $1
+	`, workID).Scan(&layout, &sections); err != nil {
+		t.Fatal(err)
+	}
+	if layout != "banner" || sections == 0 {
+		t.Errorf("the new page has layout %q and %d README sections", layout, sections)
+	}
+}
+
 func TestSillyTavernArchiveUnchanged(t *testing.T) {
 	t.Parallel()
 	r, session, works, _ := harness.NewExtensionRouter(t)

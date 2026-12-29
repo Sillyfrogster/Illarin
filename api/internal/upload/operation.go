@@ -20,6 +20,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
+	"github.com/Sillyfrogster/Illarin/api/internal/style"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -728,13 +729,18 @@ func (s *Service) writeUploadResultWithDecisions(
 	if err := writeOriginalFile(ctx, tx, workID, 1, job, prepared); err != nil {
 		return uuid.Nil, err
 	}
+	look, err := style.ForNew(ctx, tx, job.OwnerID)
+	if err != nil {
+		return uuid.Nil, err
+	}
 	if len(prepared.Sections) > 0 {
-		look, err := work.AddSections(nil, prepared.Sections, prepared.HiddenSections)
-		if err != nil {
+		if look, err = work.AddSections(look, prepared.Sections, prepared.HiddenSections); err != nil {
 			return uuid.Nil, err
 		}
+	}
+	if look != nil {
 		if _, err := tx.Exec(ctx, `update work_versions set look = $2 where id = draft_of($1)`, workID, look); err != nil {
-			return uuid.Nil, fmt.Errorf("add the README to the page: %w", err)
+			return uuid.Nil, fmt.Errorf("dress the new page: %w", err)
 		}
 	}
 	return workID, s.writeSummary(ctx, tx, workID)

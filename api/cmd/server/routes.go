@@ -23,6 +23,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/profile"
 	"github.com/Sillyfrogster/Illarin/api/internal/setup"
 	"github.com/Sillyfrogster/Illarin/api/internal/staff"
+	"github.com/Sillyfrogster/Illarin/api/internal/style"
 	"github.com/Sillyfrogster/Illarin/api/internal/support"
 	"github.com/Sillyfrogster/Illarin/api/internal/upload"
 	"github.com/Sillyfrogster/Illarin/api/internal/version"
@@ -50,6 +51,7 @@ type services struct {
 	Photos         *photo.Service
 	Setups         *setup.Service
 	Staff          *staff.Service
+	Styles         *style.Service
 	Support        *support.Service
 	MaxUploadBytes int64
 }
@@ -97,6 +99,7 @@ func registerRoutes(r *gin.Engine, s services, d api.Deadlines, ready readiness)
 	staff.Register(routes, staff.NewHandlers(s.Staff, s.Accounts, s.Alerts, s.Limits))
 	failure.Register(routes, failure.NewHandlers(s.Failures, s.Limits))
 	health.Register(routes, s.Health)
+	style.Register(routes, s.Styles)
 	support.Register(routes, s.Support)
 	return nil
 }

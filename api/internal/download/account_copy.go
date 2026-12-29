@@ -61,6 +61,8 @@ const accountDetails = `
 					from setup_items where setup_id = made.id and live = page.live)) order by made.created_at, page.live)
 			from setups made join setup_pages page on page.setup_id = made.id
 			 where made.maker_id = person.id and (not page.live or setup_has_edits(made.id))),
+		'savedStyles', (select jsonb_agg(jsonb_build_object('name', name, 'style', style, 'forNewUploads', for_new, 'savedAt', created_at) order by created_at)
+			from saved_styles where user_id = person.id),
 		'support', jsonb_build_object('nameStyle', person.name_style, 'named', person.named_as_supporter,
 			'given', (select jsonb_agg(jsonb_build_object('from', starts_on, 'until', ends_on) order by starts_on)
 				from given_support where user_id = person.id),
