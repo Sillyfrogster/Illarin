@@ -143,10 +143,7 @@ export function Workbench({
   const list = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLElement>(null);
 
-  const changing = useRef<string>(undefined);
-  const covers = usePictures("avatar_alt", (ids, names) => {
-    const replaces = changing.current;
-    changing.current = undefined;
+  const covers = usePictures("avatar_alt", (ids, names, replaces) => {
     const now = nodes.find((one) => one.id === replaces);
     if (now)
       write(
@@ -290,13 +287,10 @@ export function Workbench({
       adding={covers.adding}
       className={primary ? undefined : "flex-1"}
       many
-      onFiles={(files) => {
-        changing.current = undefined;
-        void covers.add(files);
-      }}
+      onFiles={(files) => void covers.add(files)}
       variant={primary ? "primary" : undefined}
     >
-      {primary ? "Add a look" : "New look"}
+      Add a look
     </AddPictures>
   );
   const drag = (on: boolean) => (event: DragEvent) => {
@@ -318,7 +312,6 @@ export function Workbench({
       onDrop={(event) => {
         if (!isLooks || !event.dataTransfer.files.length) return;
         drag(false)(event);
-        changing.current = undefined;
         void covers.add(event.dataTransfer.files);
       }}
     >
@@ -458,14 +451,12 @@ export function Workbench({
                 onGreetings={(texts) =>
                   onWrite("greetings", { texts }, `${picked.id} look`)
                 }
-                onPicture={(file) => {
-                  changing.current = picked.id;
-                  void covers.add([file]);
-                }}
+                onPicture={(file) => void covers.add([file], picked.id)}
                 onRemove={() => remove(picked.id)}
                 own={all}
                 picture={covers.whole(picked.item.mediaId)}
-                saving={covers.adding && changing.current === picked.id}
+                adding={covers.adding}
+                saving={covers.replacing === picked.id}
                 unnamed={nameless(picked, nodes.indexOf(picked), content)}
               />
             ) : (

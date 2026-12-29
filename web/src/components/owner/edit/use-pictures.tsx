@@ -19,22 +19,24 @@ import type { WriterPictures } from "@/components/ui/writer/Writer";
 // the list may change during an upload, so the newest onAdded is the one called
 export function usePictures(
   role: "avatar_alt" | "expression" | "gallery" | "pack_item",
-  onAdded: (ids: string[], names: string[]) => void,
+  onAdded: (ids: string[], names: string[], replaces?: string) => void,
 ) {
   const { addPicture, work } = useOwner();
   const [adding, setAdding] = useState(false);
+  const [replacing, setReplacing] = useState<string>();
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const latest = useRef(onAdded);
   latest.current = onAdded;
   const made = useRef<string[]>([]);
   useEffect(() => () => made.current.forEach(URL.revokeObjectURL), []);
 
-  async function add(files: Iterable<File> | null) {
+  async function add(files: Iterable<File> | null, replaces?: string) {
     const chosen = [...(files ?? [])].filter((one) =>
       one.type.startsWith("image/"),
     );
     if (!chosen.length || adding) return;
     setAdding(true);
+    setReplacing(replaces);
     const ids: string[] = [];
     try {
       for (const file of chosen) {
@@ -55,8 +57,10 @@ export function usePictures(
       latest.current(
         ids,
         chosen.map((one) => one.name.replace(/\.[^.]+$/, "")),
+        replaces,
       );
     setAdding(false);
+    setReplacing(undefined);
   }
 
   const { media } = work;
@@ -71,6 +75,7 @@ export function usePictures(
   return {
     add,
     adding,
+    replacing,
     thumb,
     whole: (id: string) =>
       previews[id] ??

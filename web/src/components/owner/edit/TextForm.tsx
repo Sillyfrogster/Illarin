@@ -51,7 +51,7 @@ export function TextForm({
             onText={(text) => onChange({ text })}
             placeholder={
               called === "greeting"
-                ? "The first message of a new chat"
+                ? "What the character says first"
                 : "Write it here"
             }
             value={item.text}

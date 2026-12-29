@@ -36,6 +36,7 @@ export function useLooseTexts(wanted: boolean): LooseText[] {
 }
 
 export function LookForm({
+  adding,
   fresh,
   item,
   loose,
@@ -48,6 +49,7 @@ export function LookForm({
   saving,
   unnamed,
 }: {
+  adding: boolean;
   fresh: boolean;
   item: LookItem;
   loose: LooseText[];
@@ -68,6 +70,7 @@ export function LookForm({
     <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-x-6 gap-y-8 @3xl:grid-cols-[15rem_minmax(0,1fr)] @3xl:gap-x-12">
       <div className="@3xl:sticky @3xl:top-12 @3xl:row-span-2">
         <PicturePicker
+          disabled={adding}
           label="cover of this look"
           onPick={onPicture}
           picture={picture}
@@ -227,7 +230,8 @@ function Opens({
 }) {
   const [fresh, setFresh] = useState<string>();
   const at = greetings.findIndex((one) => one.id && one.id === greeting);
-  const id = at < 0 ? fresh : greeting;
+  const unwritten = fresh && !greetings.some((one) => one.id === fresh);
+  const id = unwritten ? fresh : at < 0 ? undefined : greeting;
   const options = [
     { label: SAME, value: "" },
     ...greetings.flatMap((one, at) =>
@@ -240,7 +244,7 @@ function Opens({
           ]
         : [],
     ),
-    ...(fresh && at < 0 ? [{ label: "New greeting", value: fresh }] : []),
+    ...(unwritten ? [{ label: "New greeting", value: fresh }] : []),
   ];
   return (
     <section>
@@ -256,12 +260,7 @@ function Opens({
           options={options}
           value={id ?? ""}
         />
-        <Button
-          onClick={() => {
-            setFresh(crypto.randomUUID());
-            onPick(undefined);
-          }}
-        >
+        <Button onClick={() => setFresh(crypto.randomUUID())}>
           <PenLine aria-hidden="true" /> New greeting
         </Button>
       </div>
@@ -274,7 +273,7 @@ function Opens({
             kit="file"
             label="Greeting"
             onText={(text) => {
-              if (at >= 0)
+              if (!unwritten)
                 return onWrite(
                   greetings.map((one) =>
                     one.id === id ? { ...one, text } : one,
@@ -284,10 +283,10 @@ function Opens({
               onWrite([...greetings, { id, text }]);
               onPick(id);
             }}
-            placeholder="The first message of a new chat"
-            value={greetings[at]?.text ?? ""}
+            placeholder="What the character says first"
+            value={unwritten ? "" : greetings[at].text}
           />
-          {at < 0 ? null : (
+          {unwritten ? null : (
             <p className="mt-2 text-meta text-mute">
               This is also one of the character’s greetings.
             </p>

@@ -96,9 +96,9 @@ export const heldBy = (work: WorkDetail): string[] => [
   ...(drawsGuide(work.type) && guideOf(work).length ? [OWN] : []),
 ];
 
-// options made of prompts to switch on and off are edited as prompts
 type PartEditor = { title: string; start: (item?: string) => void };
 
+// options made of prompts to switch on and off are edited as prompts
 export function editorOf(
   owner: Owner | null,
   tool?: Tool,

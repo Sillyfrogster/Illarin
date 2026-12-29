@@ -7,11 +7,13 @@ import { PICTURE_TYPES } from "@/lib/picture-types";
 import { useOwner } from "./owner-context";
 
 export function PicturePicker({
+  disabled = false,
   label,
   onPick,
   picture,
   saving,
 }: {
+  disabled?: boolean;
   label: string;
   onPick: (file: File) => void;
   picture?: string;
@@ -28,7 +30,7 @@ export function PicturePicker({
           saving && "animate-pulse",
           focusRing,
         )}
-        disabled={Boolean(busy)}
+        disabled={disabled || Boolean(busy)}
         onClick={() => picker.current?.click()}
         type="button"
       >
