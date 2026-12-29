@@ -5,6 +5,8 @@ export const PRICE = 3;
 // hides everything about support while empty
 export const SUPPORT_PAGE: string = "https://www.patreon.com/Illarin";
 
+export const STYLE_SLOTS = { free: 3, supporter: 20 };
+
 export const AGES = [
   { label: "First month", months: 1 },
   { label: "3 months", months: 3 },

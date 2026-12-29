@@ -40,7 +40,7 @@ import { Bar } from "./Bar";
 import { Dock } from "./Dock";
 import { loadLiveText } from "./Editable";
 import { Effect } from "./Effect";
-import { glide } from "./glide";
+import { fold, glide } from "./glide";
 import { Piece } from "./Piece";
 import {
   type Built,
@@ -276,6 +276,7 @@ export function PageFrame({
       const apply = () => keep((before) => ({ ...before, ...part }));
       if (!how) apply();
       else if (how === "move") glide("move", apply);
+      else if (how instanceof Element) void fold("wear", apply, () => how);
       else glide("paint", apply, how);
     },
     [keep, theme],

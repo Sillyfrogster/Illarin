@@ -1,7 +1,7 @@
 "use client";
 
 import { SiDiscord } from "@icons-pack/react-simple-icons";
-import { Flower2, HardDrive, ImagePlay } from "lucide-react";
+import { Flower2, HardDrive, ImagePlay, SwatchBook } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CreatorCard } from "@/components/profile/CreatorCard";
 import type { Profile } from "@/lib/api/query";
@@ -9,7 +9,7 @@ import type { NameStyle, SiteColor } from "@/lib/api/shapes";
 import { useAuth } from "@/lib/auth";
 import { cn, focusRing } from "@/lib/cn";
 import { showColor } from "@/lib/site-color";
-import { AGES } from "@/lib/support";
+import { AGES, STYLE_SLOTS } from "@/lib/support";
 import { ColorChoice, NameChoice } from "./Choices";
 import { SupportButterfly } from "./SupportButterfly";
 
@@ -20,6 +20,11 @@ const ALSO = [
     note: "Profile picture, banner and covers",
   },
   { icon: Flower2, name: "Garden", note: "A page theme for your works" },
+  {
+    icon: SwatchBook,
+    name: `${STYLE_SLOTS.supporter} saved styles`,
+    note: `Instead of ${STYLE_SLOTS.free}`,
+  },
   { icon: HardDrive, name: "5 GB of space", note: "Instead of 1 GB" },
   {
     icon: SiDiscord,
@@ -112,9 +117,12 @@ export function Benefits() {
         </div>
       </div>
 
-      <ul className="m-0 mt-16 grid list-none grid-cols-2 gap-x-6 gap-y-8 p-0 lg:grid-cols-4">
+      <ul className="m-0 mt-16 grid list-none grid-cols-2 gap-x-6 gap-y-8 p-0 lg:grid-cols-5 [&>li:last-child:nth-child(odd)]:max-lg:col-span-2">
         {ALSO.map(({ icon: Icon, name: title, note }) => (
-          <li className="grid justify-items-center text-center" key={title}>
+          <li
+            className="grid content-start justify-items-center text-center"
+            key={title}
+          >
             <Icon aria-hidden="true" className="size-6 text-accent" />
             <p className="mt-3 text-article font-semibold text-ink">{title}</p>
             <p className="text-ui text-mute">{note}</p>

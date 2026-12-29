@@ -329,6 +329,39 @@ const plantingOf = (kept?: Partial<Planting>): Planting => ({
   flower: flowerOf(kept?.flower),
 });
 
+// pictures and writing stay with their page
+export function savedFrom(theme: PageTheme, whole = true): object {
+  const { flip, garden, layout, shape, size, style, titleSize, worn } =
+    readKept(theme);
+  const { backdrop: _, ...rest } = style;
+  return whole
+    ? { style: rest, titleSize, worn, garden, layout, flip, size, shape }
+    : { style: rest, titleSize };
+}
+
+// a style saved from a profile has no layout
+export function wearing(
+  theme: PageTheme,
+  saved: object,
+  whole = true,
+): PageTheme {
+  const { flip, garden, layout, shape, size, style, titleSize, worn } =
+    readKept(saved);
+  return {
+    ...theme,
+    style: { ...style, backdrop: theme.style.backdrop },
+    titleSize,
+    ...(whole ? { worn } : null),
+    ...(whole && "layout" in saved
+      ? { flip, garden, layout, shape, size }
+      : null),
+  };
+}
+
+export const isWearing = (theme: PageTheme, saved: object, whole = true) =>
+  JSON.stringify(savedFrom(theme, whole)) ===
+  JSON.stringify(savedFrom(wearing(theme, saved, whole), whole));
+
 type Plain = Record<string, unknown>;
 
 const CHOICES: Record<string, object> = {

@@ -21,7 +21,7 @@ export type LoreIndex = {
 
 type Part = Partial<PageTheme>;
 
-export type Change = (part: Part, how?: "move" | From) => void;
+export type Change = (part: Part, how?: "move" | From | Element) => void;
 
 // a section made from the work itself, where the last ones follow anything the creator added
 export type Built = {
