@@ -9,7 +9,10 @@ import { cn } from "@/lib/cn";
 const AlertDialog = Base.Root;
 const AlertDialogCancel = Base.Close;
 
-function AlertDialogContent({ children }: ComponentProps<"div">) {
+function AlertDialogContent({
+  children,
+  finalFocus,
+}: Pick<ComponentProps<typeof Base.Popup>, "children" | "finalFocus">) {
   return (
     <Base.Portal>
       <Base.Backdrop className={SCRIM} forceRender />
@@ -18,6 +21,7 @@ function AlertDialogContent({ children }: ComponentProps<"div">) {
           PANEL,
           "top-1/2 max-w-[32rem] -translate-y-1/2 gap-3 p-6",
         )}
+        finalFocus={finalFocus}
       >
         {children}
       </Base.Popup>

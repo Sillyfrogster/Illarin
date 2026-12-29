@@ -1,7 +1,7 @@
 "use client";
 
 import { ImagePlus } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 import { useOwner } from "@/components/owner/owner-context";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
@@ -56,6 +56,11 @@ export function usePictures(
     adding,
     thumb: (id: string) =>
       previews[id] ?? work.media.find((one) => one.id === id)?.thumbUrl,
+    whole: (id: string) =>
+      previews[id] ??
+      work.media
+        .find((one) => one.id === id)
+        ?.mediumUrl.replace("_blurred/", "/"),
   };
 }
 
@@ -67,19 +72,28 @@ export function useNotePictures(): WriterPictures {
 
 export function AddPictures({
   adding,
+  button,
   children,
+  className,
   many = false,
   onFiles,
 }: {
   adding: boolean;
+  button?: Ref<HTMLButtonElement>;
   children: ReactNode;
+  className?: string;
   many?: boolean;
   onFiles: (files: FileList | null) => void;
 }) {
   const picker = useRef<HTMLInputElement>(null);
   return (
     <>
-      <Button loading={adding} onClick={() => picker.current?.click()}>
+      <Button
+        className={className}
+        loading={adding}
+        ref={button}
+        onClick={() => picker.current?.click()}
+      >
         {adding ? null : <ImagePlus aria-hidden="true" />} {children}
       </Button>
       <input

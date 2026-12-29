@@ -125,7 +125,7 @@ class Drag {
   }
 }
 
-function scrollerOf(node: HTMLElement): Element {
+export function scrollerOf(node: HTMLElement): Element {
   for (let up = node.parentElement; up; up = up.parentElement)
     if (
       up.scrollHeight > up.clientHeight &&

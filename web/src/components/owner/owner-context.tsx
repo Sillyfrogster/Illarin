@@ -14,7 +14,9 @@ import {
 } from "react";
 import { toast } from "@/components/ui/toast";
 import {
+  addFilePicture,
   addWorkImage,
+  deletePreservedData,
   discardDraftedChanges,
   fetchWork,
   publishWorkVersion,
@@ -62,6 +64,8 @@ export type Owner = {
   busy?: "add" | "cover" | "display" | "publish" | "discard";
   addMissing: (missing: Missing) => void;
   addPicture: (file: File, role: PictureRole) => Promise<string>;
+  addFromFile: (name: string) => Promise<string>;
+  removeFromFile: (name: string) => Promise<void>;
   // pictures in the writing are still on their way, and leaving now would lose them
   arriving: boolean;
   setArriving: (arriving: boolean) => void;
@@ -80,6 +84,7 @@ export type Owner = {
   named: Record<string, string>;
   openEditor: (tool: Tool, item?: string) => void;
   opened?: Opened;
+  readPart: (role: string) => Promise<PartContent | null | undefined>;
   readParts: (tool: Tool) => Promise<EditPart[]>;
   readText: (spot: Spot) => Promise<string | null>;
   removeText: (spot: Spot) => void;
@@ -403,12 +408,27 @@ export function OwnerProvider({
     },
     [candidate, settle, work.id],
   );
+  const addFromFile: Owner["addFromFile"] = async (name) => {
+    await settle();
+    const id = await addFilePicture(candidate, work.id, name);
+    setTouched("work");
+    behind.current = true;
+    return id;
+  };
+  const removeFromFile: Owner["removeFromFile"] = async (name) => {
+    await settle();
+    await deletePreservedData(candidate, work.id, name);
+    setTouched("work");
+    refresh();
+  };
   const owner: Owner = {
     arriving,
     setArriving,
     busy,
     addMissing,
     addPicture,
+    addFromFile,
+    removeFromFile,
     closeEditor: () => {
       setOpened(undefined);
       release();
@@ -448,6 +468,7 @@ export function OwnerProvider({
     named,
     openEditor,
     opened,
+    readPart,
     readParts: async (tool) => {
       const now = await fetchWork(work.id, undefined, true);
       if (!now) throw new Error("This work didn't load.");

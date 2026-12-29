@@ -7,9 +7,10 @@ import {
   type PartContent,
 } from "@/components/owner/save-part";
 import { DialogueForm } from "./DialogueForm";
+import { ExpressionsForm } from "./ExpressionsForm";
 import { WrittenField } from "./fields";
+import { GalleryForm } from "./GalleryForm";
 import { FactsForm, LinksForm } from "./LinksForm";
-import { PicturesForm } from "./PicturesForm";
 import { SettingsForm } from "./SettingsForm";
 import { useNotePictures } from "./use-pictures";
 
@@ -60,12 +61,11 @@ export function PartForm({
       ) : "turns" in content ? (
         <DialogueForm content={content} onChange={onChange} />
       ) : "images" in content ? (
-        <PicturesForm
-          content={content}
-          downloads={id === "gallery"}
-          onChange={onChange}
-          role={id === "expressions" ? "expression" : "gallery"}
-        />
+        id === "gallery" ? (
+          <GalleryForm content={content} onChange={onChange} />
+        ) : (
+          <ExpressionsForm content={content} onChange={onChange} />
+        )
       ) : "settings" in content ? (
         <SettingsForm content={content} onChange={onChange} />
       ) : "links" in content ? (

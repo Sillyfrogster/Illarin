@@ -9,7 +9,6 @@ import {
   SortableItem,
   SortableItemHandle,
 } from "@/components/ui/sortable";
-import { Switch } from "@/components/ui/switch";
 import type { ImageSetContent } from "@/lib/api/query";
 import { cn } from "@/lib/cn";
 import { movedTo } from "@/lib/item-list";
@@ -17,23 +16,18 @@ import type { PartFormProps } from "./PartForm";
 import { AddPictures, usePictures } from "./use-pictures";
 
 // an app finds an expression by its name, and its file is usually named after it
-export function PicturesForm({
+export function ExpressionsForm({
   content: { images },
-  downloads,
   onChange,
-  role,
-}: PartFormProps<ImageSetContent> & {
-  downloads: boolean;
-  role: "expression" | "gallery";
-}) {
-  const { add, adding, thumb } = usePictures(role, (ids, names) =>
+}: PartFormProps<ImageSetContent>) {
+  const { add, adding, thumb } = usePictures("expression", (ids, names) =>
     onChange(
       {
         images: [
           ...images,
           ...ids.map((mediaId, at) => ({
             mediaId,
-            name: role === "expression" ? names[at] : undefined,
+            name: names[at],
           })),
         ],
       },
@@ -108,45 +102,28 @@ export function PicturesForm({
                     onChange={(event) =>
                       change(at, { name: event.target.value || undefined })
                     }
-                    placeholder={
-                      role === "expression"
-                        ? "Name, such as happy"
-                        : "Name (optional)"
-                    }
+                    placeholder="Name, such as happy"
                     value={one.name ?? ""}
                   />
-                  <div className="mt-1 flex items-center">
-                    {downloads ? (
-                      <Switch
-                        checked={!one.omitFromDownloads}
-                        label="In the download"
-                        onCheckedChange={(on) =>
-                          change(at, {
-                            omitFromDownloads: on ? undefined : true,
-                          })
-                        }
-                      />
+                  <div className="mt-1 flex justify-end">
+                    {images.length > 1 ? (
+                      <SortableItemHandle label={`Move ${name}`} />
                     ) : null}
-                    <div className="ml-auto flex">
-                      {images.length > 1 ? (
-                        <SortableItemHandle label={`Move ${name}`} />
-                      ) : null}
-                      <Button
-                        aria-label={`Remove ${name}`}
-                        onClick={() =>
-                          onChange(
-                            {
-                              images: images.filter((_, other) => other !== at),
-                            },
-                            `remove ${one.mediaId}`,
-                          )
-                        }
-                        size="icon"
-                        variant="ghost"
-                      >
-                        <X aria-hidden="true" />
-                      </Button>
-                    </div>
+                    <Button
+                      aria-label={`Remove ${name}`}
+                      onClick={() =>
+                        onChange(
+                          {
+                            images: images.filter((_, other) => other !== at),
+                          },
+                          `remove ${one.mediaId}`,
+                        )
+                      }
+                      size="icon"
+                      variant="ghost"
+                    >
+                      <X aria-hidden="true" />
+                    </Button>
                   </div>
                 </div>
               </SortableItem>

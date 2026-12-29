@@ -1,64 +1,56 @@
 "use client";
 
-import { Download, X } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { Download, Images, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { toast } from "@/components/ui/toast";
-import {
-  deletePreservedData,
-  fetchPreservedData,
-  type PreservedData,
-} from "@/lib/api/query";
-import { useDraftedChanges } from "@/lib/drafted-changes";
+import { fetchPreservedData, type PreservedData } from "@/lib/api/query";
+import { editorOf, TOOLS } from "./edit-contents";
 import { useOwner } from "./owner-context";
+import { RemoveFromFile } from "./RemoveFromFile";
 
 export function FileExtras() {
-  const { work } = useOwner();
-  const candidate = useDraftedChanges();
-  const router = useRouter();
+  const owner = useOwner();
+  const { readPart, work } = owner;
   const [all, setAll] = useState<PreservedData[]>([]);
   const [asking, setAsking] = useState<PreservedData>();
-  const [removing, setRemoving] = useState(false);
+  const [shown, setShown] = useState<string[]>([]);
   useEffect(() => {
-    void fetchPreservedData(work.id).then(setAll);
-  }, [work.id]);
-
-  async function remove({ name }: PreservedData) {
-    setRemoving(true);
-    try {
-      await deletePreservedData(candidate, work.id, name);
-      setAll((now) => now.filter((one) => one.name !== name));
-      setAsking(undefined);
-      router.refresh();
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "It wasn’t removed. Try again.",
-      );
-    }
-    setRemoving(false);
-  }
+    void Promise.all([fetchPreservedData(work.id), readPart("gallery")]).then(
+      ([held, gallery]) => {
+        setAll(held);
+        setShown(
+          gallery && "images" in gallery
+            ? gallery.images.map((one) => one.mediaId)
+            : [],
+        );
+      },
+    );
+  }, [readPart, work]);
 
   const old = work.preservedPrompts ?? 0;
+  const others = all.filter((one) => !one.picture);
+  const left = all.filter(
+    ({ picture }) =>
+      picture && !(picture.mediaId && shown.includes(picture.mediaId)),
+  ).length;
+  const gallery = left ? editorOf(owner, TOOLS.gallery) : undefined;
   return (
     <>
-      {all.length ? (
+      {gallery ? (
+        <Button className="justify-self-start" onClick={() => gallery.start()}>
+          <Images aria-hidden="true" />
+          {left === 1
+            ? "1 picture not in the gallery"
+            : `${left} pictures not in the gallery`}
+        </Button>
+      ) : null}
+      {others.length ? (
         <div>
           <p className="text-ui text-mute">
             Also in the file, but not shown on the page:
           </p>
           <ul className="m-0 mt-1 list-none p-0">
-            {all.map((one) => (
+            {others.map((one) => (
               <li
                 className="flex items-center justify-between gap-3 text-ui"
                 key={one.name}
@@ -92,30 +84,13 @@ export function FileExtras() {
           </Button>
         </div>
       ) : null}
-      <AlertDialog
-        onOpenChange={(open) => !open && setAsking(undefined)}
-        open={Boolean(asking)}
-      >
-        <AlertDialogContent>
-          <AlertDialogTitle>Remove {asking?.label}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Downloads won’t have it anymore. To get it back, you’d have to
-            upload your file again.
-          </AlertDialogDescription>
-          <AlertDialogFooter>
-            <AlertDialogCancel render={<Button variant="ghost" />}>
-              Cancel
-            </AlertDialogCancel>
-            <Button
-              loading={removing}
-              onClick={() => asking && void remove(asking)}
-              variant="stop"
-            >
-              Remove
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <RemoveFromFile
+        asking={asking}
+        onClose={() => setAsking(undefined)}
+        onRemoved={(name) =>
+          setAll((now) => now.filter((one) => one.name !== name))
+        }
+      />
     </>
   );
 }

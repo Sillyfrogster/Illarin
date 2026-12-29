@@ -414,6 +414,26 @@ export async function addWorkImage(
   return added.id;
 }
 
+export const filePictureUrl = (
+  workId: string,
+  { name, picture }: PreservedData,
+) =>
+  `/api/v1/works/${workId}/preserved-picture?${new URLSearchParams({ name, digest: picture?.digest ?? "" })}`;
+
+export async function addFilePicture(
+  candidate: Candidate,
+  workId: string,
+  name: string,
+): Promise<string> {
+  const { data, error } = await api<{ id: string }>(
+    "POST",
+    `/v1/works/${workId}/preserved-picture`,
+    { candidate, query: { name } },
+  );
+  if (!data) throw writeRefusal(error, "The picture wasn’t added. Try again.");
+  return data.id;
+}
+
 export async function removeDisplayCover(candidate: Candidate, workId: string) {
   const { error } = await api<void>(
     "DELETE",
