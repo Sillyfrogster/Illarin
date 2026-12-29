@@ -21,8 +21,8 @@ type Deadlines struct {
 func DefaultDeadlines() Deadlines {
 	return Deadlines{
 		JSON:     5 * time.Second,
-		Upload:   15 * time.Minute,
-		Download: 15 * time.Minute,
+		Upload:   2 * time.Hour,
+		Download: 2 * time.Hour,
 		Collect:  45 * time.Second,
 		Verify:   20 * time.Second,
 	}

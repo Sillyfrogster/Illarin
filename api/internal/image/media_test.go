@@ -190,7 +190,6 @@ func TestFullDiskStopsNewImageSizes(t *testing.T) {
 
 	limited, err := storage.NewStoreWithCapacity(pool, root, storage.Capacity{
 		FreeSpaceReserveBytes: int64(^uint64(0) >> 1),
-		MaximumBlobWriteBytes: 1,
 	})
 	if err != nil {
 		t.Fatalf("open limited store: %v", err)

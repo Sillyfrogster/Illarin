@@ -46,7 +46,7 @@ func (SillyTavern) Declaration() format.Declaration {
 		},
 		Limits: format.ContentLimits{
 			PayloadBytes: part.MaxPayloadBytes, CollectionItems: part.MaxCollectionItems,
-			ItemBytes: part.MaxItemBytes, ArchiveFiles: MaxArchiveFiles,
+			ItemBytes: part.MaxItemBytes, ArchiveFiles: MaxArchiveFiles, ArchiveBytes: format.MaxArchiveBytes,
 		},
 		ConsumedKeys: []string{
 			"display_name", "js", "author", "version", "description", "dependencies",

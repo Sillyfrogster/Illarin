@@ -49,7 +49,7 @@ func (Spindle) Declaration() format.Declaration {
 		},
 		Limits: format.ContentLimits{
 			PayloadBytes: part.MaxPayloadBytes, CollectionItems: part.MaxCollectionItems,
-			ItemBytes: part.MaxItemBytes, ArchiveFiles: MaxArchiveFiles,
+			ItemBytes: part.MaxItemBytes, ArchiveFiles: MaxArchiveFiles, ArchiveBytes: format.MaxArchiveBytes,
 		},
 		ConsumedKeys: []string{
 			"version", "name", "identifier", "author", "github", "homepage", "description",

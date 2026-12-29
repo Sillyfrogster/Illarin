@@ -344,6 +344,31 @@ type DeletedWorkList struct {
 	Items []DeletedWork `json:"items"`
 }
 
+// LimitBytes is missing where accounts have no limit
+type AccountStorage struct {
+	UsedBytes  int64         `json:"usedBytes"`
+	LimitBytes *int64        `json:"limitBytes,omitempty"`
+	Works      []StorageWork `json:"works"`
+}
+
+type StorageWork struct {
+	Id               uuid.UUID      `json:"id"`
+	Name             string         `json:"name"`
+	Type             BrowseWorkType `json:"type"`
+	Cover            *StorageCover  `json:"cover,omitempty"`
+	Bytes            int64          `json:"bytes"`
+	Pictures         int            `json:"pictures"`
+	Files            int            `json:"files"`
+	RecoverableUntil *time.Time     `json:"recoverableUntil,omitempty"`
+}
+
+type StorageCover struct {
+	Url      string `json:"url"`
+	ThumbUrl string `json:"thumbUrl"`
+	Width    int    `json:"width"`
+	Height   int    `json:"height"`
+}
+
 type DependencyWork struct {
 	Creator string    `json:"creator"`
 	Id      uuid.UUID `json:"id"`

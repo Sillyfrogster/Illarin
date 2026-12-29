@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/testdb"
 )
@@ -169,4 +170,38 @@ func TestClearingImageCacheKeepsSources(t *testing.T) {
 		t.Fatalf("Open source after clearing the image cache: %v", err)
 	}
 	source.Close()
+}
+
+func TestSlowWriteBlocksNoOther(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	slow, sender := io.Pipe()
+	stored := make(chan error, 1)
+	go func() {
+		_, err := store.Put(t.Context(), slow)
+		stored <- err
+	}()
+	if _, err := sender.Write([]byte("first half, ")); err != nil {
+		t.Fatalf("start the slow write: %v", err)
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	other := make(chan error, 1)
+	go func() {
+		_, err := store.Put(ctx, strings.NewReader("someone else's file"))
+		other <- err
+	}()
+	select {
+	case err := <-other:
+		if err != nil {
+			t.Errorf("the other write: %v", err)
+		}
+	case <-ctx.Done():
+		t.Error("the other write waited for the slow one")
+	}
+	sender.Close()
+	if err := <-stored; err != nil {
+		t.Errorf("the slow write: %v", err)
+	}
 }

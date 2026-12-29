@@ -19,7 +19,6 @@ var (
 
 type Capacity struct {
 	FreeSpaceReserveBytes int64
-	MaximumBlobWriteBytes int64
 }
 
 type StoredBlob struct {

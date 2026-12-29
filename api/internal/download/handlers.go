@@ -3,12 +3,14 @@ package download
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/account"
 	"github.com/Sillyfrogster/Illarin/api/internal/api"
 	"github.com/Sillyfrogster/Illarin/api/internal/connect"
+	"github.com/Sillyfrogster/Illarin/api/internal/format"
 	"github.com/Sillyfrogster/Illarin/api/internal/page"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/readerkey"
@@ -96,7 +98,7 @@ func Refuse(c *gin.Context, err error) {
 	case errors.Is(err, work.ErrNotFound), errors.Is(err, ErrFormatNotOffered),
 		errors.Is(err, ErrPrivatePrompts):
 		api.Refuse(c, http.StatusNotFound, "no such download")
-	case errors.Is(err, ErrExportTooLarge):
+	case errors.Is(err, format.ErrExportTooLarge):
 		api.Refuse(c, http.StatusRequestEntityTooLarge, oversizedDownload)
 	case errors.Is(err, ErrExportImageUnreadable):
 		api.Refuse(c, http.StatusServiceUnavailable, unreadableDownloadImage)
@@ -127,7 +129,13 @@ func (h *Handlers) HandOffExport(c *gin.Context, download Export) {
 	c.Header("Content-Disposition", `attachment; filename="`+download.Filename+`"`)
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("X-Illarin-Format", download.Format)
-	c.Data(http.StatusOK, download.MediaType, download.Body)
+	c.Header("Content-Type", download.MediaType)
+	c.Header("Content-Length", strconv.FormatInt(download.Size(), 10))
+	c.Status(http.StatusOK)
+	if err := download.Send(c.Writer); err != nil {
+		api.Noted(c, err, "A download stopped halfway.")
+		panic(http.ErrAbortHandler)
+	}
 }
 
 func (h *Handlers) GetRecordedVersionDownloads(c *gin.Context) {

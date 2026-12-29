@@ -42,7 +42,7 @@ func TestCharXKeepsExtraFiles(t *testing.T) {
 				Parts: parsed.Parts, Preserved: parsed.Remainder,
 			})
 			for name, original := range test.members {
-				if held := archiveEntry(t, written.Body, name); !bytes.Equal(held, original) {
+				if held := archiveEntry(t, wholeFile(t, written), name); !bytes.Equal(held, original) {
 					t.Fatalf("%s changed on download: got %d bytes, want %d unchanged bytes", name, len(held), len(original))
 				}
 			}
@@ -61,7 +61,7 @@ func TestExtraFilesStayOutOfCard(t *testing.T) {
 			Type: Type, Header: format.Header{Name: "Ana"},
 			Parts: parsed.Parts, Preserved: parsed.Remainder,
 		})
-		if strings.Contains(string(written.Body), "archive:") {
+		if strings.Contains(string(wholeFile(t, written)), "archive:") {
 			t.Fatalf("%s carried an archived file into the card", module.ID())
 		}
 	}
@@ -76,7 +76,7 @@ func incompressible(size int) []byte {
 
 func TestExtraFilesNeverOverwrite(t *testing.T) {
 	t.Parallel()
-	written := []archivedFile{{path: "assets/icon/image/main.png", data: []byte("picture")}}
+	written := []archivedFile{heldFile("assets/icon/image/main.png", []byte("picture"))}
 	preserved := []format.Remainder{
 		archived("card.json", "card"),
 		archived("assets/icon/image/main.png", "not the picture"),
@@ -181,12 +181,12 @@ func TestExpressionsListedForLumiverse(t *testing.T) {
 					),
 				},
 				Images: map[uuid.UUID]format.ExportMedia{
-					happy: {MediaType: "image/png", Data: []byte("happy-bytes")},
-					sad:   {MediaType: "image/png", Data: []byte("sad-bytes")},
+					happy: format.HeldMedia("image/png", []byte("happy-bytes")),
+					sad:   format.HeldMedia("image/png", []byte("sad-bytes")),
 				},
 				Preserved: test.preserved,
 			})
-			files := archiveEntries(t, written.Body)
+			files := archiveEntries(t, wholeFile(t, written))
 			var modules struct {
 				Version     int `json:"version"`
 				Expressions struct {
@@ -244,10 +244,10 @@ func TestCharXKeepsUnusedPictures(t *testing.T) {
 
 	written := write(t, CharXModule{}, format.ExportWork{
 		Type: Type, Header: format.Header{Name: "Ana"}, Parts: parsed.Parts,
-		Cover:     &format.ExportMedia{MediaType: "image/png", Data: testPNG(t)},
+		Cover:     held("image/png", testPNG(t)),
 		Preserved: parsed.Remainder,
 	})
-	files := archiveEntries(t, written.Body)
+	files := archiveEntries(t, wholeFile(t, written))
 	for _, name := range []string{
 		"assets/icon/image/alt.png", "assets/user/you.png", "assets/other/image/landing_layer_a.png",
 	} {

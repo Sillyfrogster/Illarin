@@ -29,7 +29,7 @@ func TestNewCharacterWritesEveryFormat(t *testing.T) {
 	for _, module := range Modules() {
 		t.Run(module.ID(), func(t *testing.T) {
 			artifact := write(t, module, work)
-			body := writtenBody(t, artifact.Body, module.ID())
+			body := writtenBody(t, wholeFile(t, artifact), module.ID())
 			if got := text(t, body["name"]); got != "Ana" {
 				t.Errorf("name = %q, want Ana", got)
 			}
@@ -87,7 +87,7 @@ func TestCardIsWrittenIntoItsPNG(t *testing.T) {
 		Type:   Type,
 		Header: format.Header{Name: "Ana"},
 		Parts:  []part.Part{prose(part.RoleDescription, "Quiet"), greetings("Hello")},
-		Cover:  &format.ExportMedia{MediaType: "image/png", Data: picture},
+		Cover:  held("image/png", picture),
 	}
 	embedded := write(t, CCv3Module{}, withCover)
 	if embedded.MediaType != "image/png" || embedded.Extension != ".png" {
@@ -115,13 +115,13 @@ func TestUnreadableCoverIsInlined(t *testing.T) {
 		Type:   Type,
 		Header: format.Header{Name: "Ana"},
 		Parts:  []part.Part{prose(part.RoleDescription, "Quiet"), greetings("Hello")},
-		Cover:  &format.ExportMedia{MediaType: "image/jpeg", Data: []byte("\xff\xd8\xff not a png")},
+		Cover:  held("image/jpeg", []byte("\xff\xd8\xff not a png")),
 	}
 	written := write(t, CCv3Module{}, work)
 	if written.MediaType != "application/json" {
 		t.Fatalf("media type = %q, want a JSON document", written.MediaType)
 	}
-	body := writtenBody(t, written.Body, V3)
+	body := writtenBody(t, wholeFile(t, written), V3)
 	if !bytes.Contains(body["assets"], []byte("data:image/jpeg;base64,")) {
 		t.Errorf("works = %s, want the cover inlined", body["assets"])
 	}
@@ -141,10 +141,10 @@ func TestCharXHoldsEveryPicture(t *testing.T) {
 			}),
 			images(part.RoleGallery, part.ImageItem{ID: uuid.New(), MediaID: galleryID}),
 		},
-		Cover: &format.ExportMedia{MediaType: "image/png", Data: testPNG(t)},
+		Cover: held("image/png", testPNG(t)),
 		Images: map[uuid.UUID]format.ExportMedia{
-			expressionID: {MediaType: "image/png", Data: []byte("happy-bytes")},
-			galleryID:    {MediaType: "image/webp", Data: []byte("gallery-bytes")},
+			expressionID: format.HeldMedia("image/png", []byte("happy-bytes")),
+			galleryID:    format.HeldMedia("image/webp", []byte("gallery-bytes")),
 		},
 	}
 
@@ -152,7 +152,7 @@ func TestCharXHoldsEveryPicture(t *testing.T) {
 	if written.Extension != ".charx" {
 		t.Fatalf("extension = %q, want .charx", written.Extension)
 	}
-	files := archiveEntries(t, written.Body)
+	files := archiveEntries(t, wholeFile(t, written))
 	var records []cardFileRecord
 	body := writtenBody(t, files["card.json"], V3)
 	if err := json.Unmarshal(body["assets"], &records); err != nil {
@@ -195,7 +195,7 @@ func TestCardSurvivesRoundTrip(t *testing.T) {
 	}`
 	parsed := resolveAndParse(t, jsonCard(t, source))
 	written := write(t, CCv3Module{}, exportWorkOf(parsed))
-	reread := resolveAndParse(t, inspect(t, written.Body, "ana.json"))
+	reread := resolveAndParse(t, inspect(t, wholeFile(t, written), "ana.json"))
 
 	for _, role := range []part.Role{
 		part.RoleDescription, part.RolePersonality, part.RoleScenario,
@@ -347,7 +347,7 @@ func TestCardConvertsToEveryFormat(t *testing.T) {
 			t.Run(originalFormat+"-to-"+module.ID(), func(t *testing.T) {
 				parsed := resolveAndParse(t, file)
 				written := write(t, module, exportWorkOf(parsed))
-				fields := writtenBody(t, written.Body, module.ID())
+				fields := writtenBody(t, wholeFile(t, written), module.ID())
 				if got := text(t, fields["description"]); got != "Keeps the archive." {
 					t.Errorf("description = %q", got)
 				}
@@ -368,7 +368,7 @@ func TestV3CardHoldsV2Copy(t *testing.T) {
 		Type:   Type,
 		Header: format.Header{Name: "Ana", Nickname: "Archivist"},
 		Parts:  []part.Part{prose(part.RoleDescription, "Quiet"), greetings("Hello")},
-		Cover:  &format.ExportMedia{MediaType: "image/png", Data: testPNG(t)},
+		Cover:  held("image/png", testPNG(t)),
 	}
 	picture := write(t, CCv3Module{}, work).Body
 	chunks := cardChunks(t, picture)
@@ -402,10 +402,10 @@ func TestV3CardRepeatsOldFields(t *testing.T) {
 		Parts:  []part.Part{prose(part.RoleDescription, "Quiet"), greetings("Hello")},
 	}
 	written := write(t, CCv3Module{}, work)
-	document := decodeObject(t, written.Body)
+	document := decodeObject(t, wholeFile(t, written))
 	if text(t, document["name"]) != "Ana" || text(t, document["description"]) != "Quiet" ||
 		text(t, document["first_mes"]) != "Hello" {
-		t.Fatalf("the document has no legacy fields: %s", written.Body)
+		t.Fatalf("the document has no legacy fields: %s", wholeFile(t, written))
 	}
 	if text(t, decodeObject(t, document["data"])["description"]) != "Quiet" {
 		t.Errorf("the spec body lost the description: %s", document["data"])
@@ -480,7 +480,7 @@ func TestDeclaredHeaderIsWritten(t *testing.T) {
 	for _, module := range Modules() {
 		t.Run(module.ID(), func(t *testing.T) {
 			declaration := module.Declaration()
-			body := writtenBody(t, write(t, module, subject).Body, module.ID())
+			body := writtenBody(t, wholeFile(t, write(t, module, subject)), module.ID())
 			for field, key := range written {
 				value, carried := body[key]
 				declared := slices.Contains(declaration.Header, field)
@@ -509,8 +509,8 @@ func TestMissingPictureIsNotListed(t *testing.T) {
 			}),
 		},
 		Images: map[uuid.UUID]format.ExportMedia{
-			travelling: {MediaType: "image/png", Data: []byte("door-bytes")},
-			left:       {MediaType: "image/png", Data: []byte("stair-bytes")},
+			travelling: format.HeldMedia("image/png", []byte("door-bytes")),
+			left:       format.HeldMedia("image/png", []byte("stair-bytes")),
 		},
 	}
 
@@ -534,7 +534,24 @@ func writtenCard(
 ) map[string]json.RawMessage {
 	t.Helper()
 	if module.ID() != CharX {
-		return writtenBody(t, written.Body, V3)
+		return writtenBody(t, wholeFile(t, written), V3)
 	}
-	return writtenBody(t, archiveEntries(t, written.Body)["card.json"], V3)
+	return writtenBody(t, archiveEntries(t, wholeFile(t, written))["card.json"], V3)
+}
+
+func held(mediaType string, data []byte) *format.ExportMedia {
+	media := format.HeldMedia(mediaType, data)
+	return &media
+}
+
+func wholeFile(t *testing.T, written format.MainFile) []byte {
+	t.Helper()
+	body, err := written.Bytes()
+	if err != nil {
+		t.Fatalf("write the file: %v", err)
+	}
+	if int64(len(body)) != written.Size() {
+		t.Fatalf("the file has %d bytes and promised %d", len(body), written.Size())
+	}
+	return body
 }

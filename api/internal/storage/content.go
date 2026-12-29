@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/postgres"
@@ -42,8 +43,8 @@ func NewStore(pool *pgxpool.Pool, root string) (Store, error) {
 }
 
 func NewStoreWithCapacity(pool *pgxpool.Pool, root string, capacity Capacity) (Store, error) {
-	if capacity.FreeSpaceReserveBytes < 0 || capacity.MaximumBlobWriteBytes < 0 {
-		return nil, fmt.Errorf("storage capacity values cannot be negative")
+	if capacity.FreeSpaceReserveBytes < 0 {
+		return nil, fmt.Errorf("the storage reserve cannot be negative")
 	}
 	for _, directory := range []string{filepath.Join(root, "blobs"), filepath.Join(root, "image-cache")} {
 		if err := os.MkdirAll(directory, 0o755); err != nil {
@@ -56,13 +57,8 @@ func NewStoreWithCapacity(pool *pgxpool.Pool, root string, capacity Capacity) (S
 }
 
 func (s *contentStore) Put(ctx context.Context, r io.Reader) (StoredBlob, error) {
-	s.writes.Lock()
-	defer s.writes.Unlock()
-	if err := s.makeSpace(ctx, s.capacity.MaximumBlobWriteBytes); err != nil {
-		return StoredBlob{}, err
-	}
 	hash := sha256.New()
-	temporaryName, byteSize, err := stage(filepath.Join(s.root, "blobs"), r, hash)
+	temporaryName, byteSize, err := stage(filepath.Join(s.root, "blobs"), &spaceReader{ctx: ctx, store: s, from: r}, hash)
 	if err != nil {
 		return StoredBlob{}, fmt.Errorf("stage blob: %w", err)
 	}
@@ -124,6 +120,38 @@ func (s *contentStore) Put(ctx context.Context, r io.Reader) (StoredBlob, error)
 	return stored, nil
 }
 
+const spaceStep = 16 << 20
+
+// other writes can use up the disk during a long one
+type spaceReader struct {
+	ctx     context.Context
+	store   *contentStore
+	from    io.Reader
+	checked int64
+}
+
+func (r *spaceReader) Read(p []byte) (int, error) {
+	if r.checked <= 0 {
+		if err := r.store.spaceForBlob(r.ctx); err != nil {
+			return 0, err
+		}
+		r.checked = spaceStep
+	}
+	n, err := r.from.Read(p)
+	r.checked -= int64(n)
+	return n, err
+}
+
+func (s *contentStore) spaceForBlob(ctx context.Context) error {
+	err := s.ensureSpace(ctx, spaceStep)
+	if !errors.Is(err, ErrInsufficientSpace) {
+		return err
+	}
+	s.writes.Lock()
+	defer s.writes.Unlock()
+	return s.makeSpace(ctx, spaceStep)
+}
+
 func (s *contentStore) makeSpace(ctx context.Context, maximumWriteBytes int64) error {
 	err := s.ensureSpace(ctx, maximumWriteBytes)
 	if !errors.Is(err, ErrInsufficientSpace) {
@@ -139,7 +167,7 @@ func (s *contentStore) ensureSpace(ctx context.Context, maximumWriteBytes int64)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if s.capacity.FreeSpaceReserveBytes == 0 && maximumWriteBytes == 0 {
+	if s.capacity.FreeSpaceReserveBytes == 0 {
 		return nil
 	}
 	var filesystem unix.Statfs_t
@@ -188,6 +216,9 @@ func (s *contentStore) RecordOrphans(ctx context.Context) (int, error) {
 			return nil
 		}
 		encoded := entry.Name()
+		if strings.HasPrefix(encoded, stagedPrefix) {
+			return removeAbandoned(path, entry)
+		}
 		digestBytes, err := hex.DecodeString(encoded)
 		if err != nil || len(digestBytes) != sha256.Size || filepath.Base(filepath.Dir(path)) != encoded[:2] {
 			return nil
@@ -492,8 +523,25 @@ func installFile(from, to string) error {
 	return err
 }
 
+const stagedPrefix = ".incoming-"
+
+// a restart leaves half-written files behind
+func removeAbandoned(path string, entry os.DirEntry) error {
+	info, err := entry.Info()
+	if os.IsNotExist(err) || err == nil && time.Since(info.ModTime()) < CleanupDelay {
+		return nil
+	}
+	if err == nil {
+		err = os.Remove(path)
+	}
+	if err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("remove a half-written file: %w", err)
+	}
+	return nil
+}
+
 func stage(directory string, r io.Reader, observer io.Writer) (name string, byteSize int64, err error) {
-	temporary, err := os.CreateTemp(directory, ".incoming-*")
+	temporary, err := os.CreateTemp(directory, stagedPrefix+"*")
 	if err != nil {
 		return "", 0, err
 	}

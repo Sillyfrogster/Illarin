@@ -12,7 +12,6 @@ import (
 
 	"github.com/Sillyfrogster/Illarin/api/internal/db"
 	"github.com/Sillyfrogster/Illarin/api/internal/format"
-	"github.com/Sillyfrogster/Illarin/api/internal/format/character"
 	"github.com/Sillyfrogster/Illarin/api/internal/part"
 	"github.com/Sillyfrogster/Illarin/api/internal/private"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
@@ -24,21 +23,7 @@ var ErrFormatNotOffered = errors.New("that download is not offered for this work
 
 var ErrPrivatePrompts = errors.New("this work has private prompts, so only a send carries it")
 
-var ErrExportTooLarge = errors.New("that choice of images makes a file too large to produce")
-
 var ErrExportImageUnreadable = errors.New("an image this download needs could not be read")
-
-// MaxExportBytes is the largest file a download may produce.
-const MaxExportBytes = 64 << 20
-
-const maxCharXExportBytes = 160 << 20
-
-func exportLimit(formatID string) int64 {
-	if formatID == character.CharX {
-		return maxCharXExportBytes
-	}
-	return MaxExportBytes
-}
 
 // GallerySelection is one reader's choice of gallery images for one download.
 type GallerySelection struct {
@@ -50,11 +35,10 @@ func (g *GallerySelection) holds(mediaID uuid.UUID) bool {
 }
 
 type Export struct {
-	Body      []byte
-	MediaType string
-	Filename  string
-	Format    string
-	Record    *Record
+	format.MainFile
+	Filename string
+	Format   string
+	Record   *Record
 }
 
 type exportSubject struct {
@@ -127,7 +111,7 @@ func (subject exportSubject) export(
 	viewerID *uuid.UUID,
 ) Export {
 	export := Export{
-		Body: written.Body, MediaType: written.MediaType, Format: formatID,
+		MainFile: written, Format: formatID,
 		Filename: format.Filename(subject.name, subject.versionName(), label, written.Extension),
 	}
 	if subject.lifecycle == work.LifecyclePublished {
@@ -219,7 +203,11 @@ type VersionFile struct {
 func (s *Service) EveryFile(ctx context.Context, q db.DBTX, workID uuid.UUID, version work.FullVersion) ([]VersionFile, error) {
 	var files []VersionFile
 	err := s.writeOffered(ctx, q, subjectOf(workID, version), func(offered format.Offered, written format.MainFile, failed error) error {
-		files = append(files, VersionFile{Format: offered.Format, Body: written.Body, Failed: failed})
+		body, err := written.Bytes()
+		if failed == nil {
+			failed = err
+		}
+		files = append(files, VersionFile{Format: offered.Format, Body: body, Failed: failed})
 		return nil
 	})
 	return files, err
@@ -261,7 +249,7 @@ func (s *Service) writeExport(
 		ID: subject.workID, RecordedAt: subject.version.RecordedAt,
 		Type: subject.workType, Header: subject.header, Parts: travelling,
 	}
-	cover, images, err := s.exportImages(ctx, q, subject, travelling, exportLimit(writer.ID()))
+	cover, images, err := s.exportImages(ctx, q, subject, travelling)
 	if err != nil {
 		return format.MainFile{}, err
 	}
@@ -277,8 +265,8 @@ func (s *Service) writeExport(
 	if err != nil {
 		return format.MainFile{}, fmt.Errorf("write %s: %w", writer.ID(), err)
 	}
-	if int64(len(written.Body)) > exportLimit(writer.ID()) {
-		return format.MainFile{}, ErrExportTooLarge
+	if len(written.Body) > format.MaxHeldBytes {
+		return format.MainFile{}, format.ErrExportTooLarge
 	}
 	return written, nil
 }
@@ -312,11 +300,11 @@ func (s *Service) readUpload(ctx context.Context, q db.DBTX, subject exportSubje
 	).Scan(&blobID); err != nil {
 		return nil, fmt.Errorf("find the upload to export: %w", err)
 	}
-	upload, err := s.readBlob(ctx, blobID)
+	upload, err := s.blobMedia(ctx, blobID, 0)
 	if err != nil {
 		return nil, fmt.Errorf("read the upload to export: %w", err)
 	}
-	return upload.Data, nil
+	return upload.Read()
 }
 
 // travellingParts drops the gallery images this download leaves behind
@@ -447,7 +435,6 @@ func (s *Service) exportImages(
 	q db.DBTX,
 	subject exportSubject,
 	travelling []part.Part,
-	limit int64,
 ) (*format.ExportMedia, map[uuid.UUID]format.ExportMedia, error) {
 	wanted := make([]uuid.UUID, 0)
 	for _, element := range travelling {
@@ -483,28 +470,27 @@ func (s *Service) exportImages(
 		return nil, nil, fmt.Errorf("list the pictures to export: %w", err)
 	}
 	defer rows.Close()
-	blobs := make(map[uuid.UUID]uuid.UUID)
-	var total int64
+	images := make(map[uuid.UUID]format.ExportMedia, len(wanted))
+	type blob struct {
+		id   uuid.UUID
+		size int64
+	}
+	blobs := make(map[uuid.UUID]blob, len(wanted))
 	for rows.Next() {
-		var mediaID, blobID uuid.UUID
-		var size int64
-		if err := rows.Scan(&mediaID, &blobID, &size); err != nil {
+		var mediaID uuid.UUID
+		var found blob
+		if err := rows.Scan(&mediaID, &found.id, &found.size); err != nil {
 			return nil, nil, fmt.Errorf("read a picture to export: %w", err)
 		}
-		blobs[mediaID] = blobID
-		total += size
+		blobs[mediaID] = found
 	}
 	if err := rows.Err(); err != nil {
 		return nil, nil, fmt.Errorf("list the pictures to export: %w", err)
 	}
-	if total > limit {
-		return nil, nil, ErrExportTooLarge
-	}
 
-	images := make(map[uuid.UUID]format.ExportMedia, len(blobs))
 	private := subject.lifecycle == work.LifecycleDraft
-	for mediaID, blobID := range blobs {
-		picture, err := s.readBlob(ctx, blobID)
+	for mediaID, found := range blobs {
+		picture, err := s.blobMedia(ctx, found.id, found.size)
 		if err != nil {
 			return nil, nil, fmt.Errorf("%w: picture %s: %w", ErrExportImageUnreadable, mediaID, err)
 		}
@@ -521,20 +507,22 @@ func (s *Service) exportImages(
 	return cover, images, nil
 }
 
-func (s *Service) readBlob(ctx context.Context, blobID uuid.UUID) (format.ExportMedia, error) {
-	opened, err := s.store.Open(ctx, blobID)
+func (s *Service) blobMedia(ctx context.Context, blobID uuid.UUID, size int64) (format.ExportMedia, error) {
+	media := format.ExportMedia{
+		Size: size, Open: func() (io.ReadCloser, error) { return s.store.Open(ctx, blobID) },
+	}
+	opened, err := media.Open()
 	if err != nil {
 		return format.ExportMedia{}, err
 	}
-	data, readErr := io.ReadAll(opened)
-	closeErr := opened.Close()
-	if readErr != nil {
-		return format.ExportMedia{}, readErr
+	defer opened.Close()
+	start := make([]byte, 512)
+	read, err := io.ReadFull(opened, start)
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return format.ExportMedia{}, err
 	}
-	if closeErr != nil {
-		return format.ExportMedia{}, closeErr
-	}
-	return format.ExportMedia{MediaType: http.DetectContentType(data), Data: data}, nil
+	media.MediaType = http.DetectContentType(start[:read])
+	return media, nil
 }
 
 // not counted as a download

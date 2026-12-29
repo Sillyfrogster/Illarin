@@ -1,7 +1,10 @@
 package format
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"io"
 	"slices"
 	"strings"
 	"time"
@@ -29,8 +32,25 @@ type ExportWork struct {
 
 type ExportMedia struct {
 	MediaType string
-	Data      []byte
+	Size      int64
 	URL       string
+	Open      func() (io.ReadCloser, error)
+}
+
+func HeldMedia(mediaType string, data []byte) ExportMedia {
+	return ExportMedia{
+		MediaType: mediaType, Size: int64(len(data)),
+		Open: func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(data)), nil },
+	}
+}
+
+func (m ExportMedia) Read() ([]byte, error) {
+	opened, err := m.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer opened.Close()
+	return io.ReadAll(opened)
 }
 
 func (a ExportWork) Element(role part.Role) (part.Part, bool) {
@@ -62,10 +82,41 @@ func (a ExportWork) Text(role part.Role) string {
 	return prose.Text
 }
 
+var ErrExportTooLarge = errors.New("the file is too large to produce")
+
+const MaxHeldBytes = 64 << 20
+
+// Stream replaces Body in files too large for memory
 type MainFile struct {
-	Body      []byte
-	MediaType string
-	Extension string
+	Body       []byte
+	Stream     func(io.Writer) error
+	StreamSize int64
+	MediaType  string
+	Extension  string
+}
+
+func (f MainFile) Size() int64 {
+	if f.Stream != nil {
+		return f.StreamSize
+	}
+	return int64(len(f.Body))
+}
+
+func (f MainFile) Send(to io.Writer) error {
+	if f.Stream != nil {
+		return f.Stream(to)
+	}
+	_, err := to.Write(f.Body)
+	return err
+}
+
+func (f MainFile) Bytes() ([]byte, error) {
+	if f.Stream == nil {
+		return f.Body, nil
+	}
+	var whole bytes.Buffer
+	err := f.Stream(&whole)
+	return whole.Bytes(), err
 }
 
 type Writer interface {

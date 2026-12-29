@@ -305,7 +305,7 @@ func writtenModules(records []cardFileRecord, work format.ExportWork) (archivedF
 		written[booksKey] = keys.Must(books)
 		changed = true
 	}
-	return archivedFile{path: lumiverseModulesEntry, data: keys.Must(written)}, changed
+	return heldFile(lumiverseModulesEntry, keys.Must(written)), changed
 }
 
 func (m modules) putExpressions(records []cardFileRecord) bool {

@@ -2,6 +2,7 @@ package character
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/draw"
 	_ "image/gif"
@@ -21,22 +22,26 @@ const (
 	animationControl = "acTL"
 )
 
-func pngCover(cover *format.ExportMedia) []byte {
+func pngCover(cover *format.ExportMedia) ([]byte, error) {
 	if cover == nil {
-		return nil
+		return nil, nil
 	}
-	if bytes.HasPrefix(cover.Data, pngSignature) {
-		return cover.Data
-	}
-	picture, _, err := image.Decode(bytes.NewReader(cover.Data))
+	data, err := cover.Read()
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("read the cover: %w", err)
+	}
+	if bytes.HasPrefix(data, pngSignature) {
+		return data, nil
+	}
+	picture, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, nil
 	}
 	var encoded bytes.Buffer
 	if png.Encode(&encoded, eightBit(picture)) != nil {
-		return nil
+		return nil, nil
 	}
-	return encoded.Bytes()
+	return encoded.Bytes(), nil
 }
 
 // png.Encode writes JPEG and WebP pixels as 16-bit color

@@ -19,6 +19,11 @@ const embeddedPrefix = "embeded://"
 
 type CharXModule struct{}
 
+const maxArchiveFiles = 4096
+
+// files that are not pictures live in the database
+const maxMemberBytes = 128 << 20
+
 func (CharXModule) ID() string { return CharX }
 
 func (CharXModule) Declaration() format.Declaration { return declaration(CharX) }
@@ -88,21 +93,27 @@ func archivedMembers(
 		pictures[stillCoverEntry] = true
 	}
 	kept := make([]format.Remainder, 0)
+	var held uint64
 	for _, entry := range file.ZIPEntries {
 		if entry.Directory || entry.Name == cardEntry || pictures[entry.Name] {
 			continue
 		}
-		held, changed := replaced[entry.Name]
+		if held += entry.UncompressedSize; held > maxMemberBytes {
+			return nil, format.LimitExceeded(fmt.Errorf(
+				"the files in it that are not pictures take up more than %d MB", maxMemberBytes>>20,
+			))
+		}
+		member, changed := replaced[entry.Name]
 		if !changed {
 			var err error
-			if held, err = readArchivedMember(ctx, file, entry.Name); err != nil {
+			if member, err = readArchivedMember(ctx, file, entry.Name); err != nil {
 				return nil, err
 			}
 		}
 		kept = append(kept, format.Remainder{
 			Owner:     format.OwnerWork,
 			Namespace: MemberNamespace + entry.Name,
-			Payload:   keys.Must(archivedMember{Bytes: base64.StdEncoding.EncodeToString(held)}),
+			Payload:   keys.Must(archivedMember{Bytes: base64.StdEncoding.EncodeToString(member)}),
 		})
 	}
 	return kept, nil

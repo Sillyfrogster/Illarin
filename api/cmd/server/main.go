@@ -74,7 +74,6 @@ func run() error {
 	running := health.NewService(pool, health.Disk{Path: cfg.UploadsDir, Reserve: cfg.StorageFreeSpaceReserveBytes})
 	blob, err := storage.NewStoreWithCapacity(pool, cfg.UploadsDir, storage.Capacity{
 		FreeSpaceReserveBytes: cfg.StorageFreeSpaceReserveBytes,
-		MaximumBlobWriteBytes: max(cfg.MaxUploadBytes, int64(cfg.ProbeLimits.MaxEntryBytes), upload.CharXMaxBytes),
 	})
 	if err != nil {
 		return fmt.Errorf("storage: %w", err)

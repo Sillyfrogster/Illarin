@@ -47,7 +47,7 @@ func TestFullDiskRefusesUpload(t *testing.T) {
 	r, session, _, pool := harness.NewVerifiedUploadRouterWithStoreFactory(
 		t, format.NewRegistry(), work.DefaultUploadSettings(),
 		func(pool *pgxpool.Pool) (storage.Store, error) {
-			return storage.NewStoreWithCapacity(pool, t.TempDir(), storage.Capacity{MaximumBlobWriteBytes: math.MaxInt64})
+			return storage.NewStoreWithCapacity(pool, t.TempDir(), storage.Capacity{FreeSpaceReserveBytes: math.MaxInt64})
 		},
 	)
 
@@ -138,6 +138,34 @@ func TestStorageCapCountsFilesOnce(t *testing.T) {
 	))
 	if charged.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("cross-account upload status = %d, want 413: %s", charged.Code, charged.Body.String())
+	}
+}
+
+func TestCharXLimitedByStorageLeft(t *testing.T) {
+	t.Parallel()
+	registry := format.NewRegistry()
+	for _, module := range character.Modules() {
+		if err := registry.Register(module); err != nil {
+			t.Fatalf("register %s: %v", module.ID(), err)
+		}
+	}
+	settings := work.DefaultUploadSettings()
+	settings.AccountStorageCapBytes = 4 << 20
+	r, session, works, _ := harness.NewVerifiedUploadRouterWithSettings(t, registry, settings)
+	card := []byte(`{"spec":"chara_card_v3","spec_version":"3.0","data":{"name":"Ana"}}`)
+	sized := func(bytes int) []byte {
+		return zipCharacterCardWithFiles(t, card, map[string][]byte{"voice.bin": make([]byte, bytes)})
+	}
+	metadata := apitest.ExampleMetadata("Ana")
+	metadata["filename"] = "ana.charx"
+	metadata["_keepDraft"] = true
+
+	apitest.WorkIDFromUpload(t, apitest.UploadAndFinish(t, r, session, works, metadata, sized(2<<20)))
+
+	delete(metadata, "_keepDraft")
+	refused := apitest.Send(t, r, apitest.Authorized(apitest.UploadRequest(t, metadata, sized(3<<20)), session))
+	if refused.Code != http.StatusRequestEntityTooLarge || !strings.Contains(refused.Body.String(), "storage left") {
+		t.Fatalf("status = %d, want 413 about storage: %s", refused.Code, refused.Body.String())
 	}
 }
 

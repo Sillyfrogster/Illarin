@@ -258,11 +258,15 @@ type SlotDeclaration struct {
 // MaxArchiveFiles is how many files an archive a module reads may hold, unless the module allows more.
 const MaxArchiveFiles = 512
 
+// themes and extensions are read into memory
+const MaxArchiveBytes = 128 << 20
+
 type ContentLimits struct {
 	PayloadBytes    int
 	CollectionItems int
 	ItemBytes       int
 	ArchiveFiles    int
+	ArchiveBytes    uint64
 }
 
 type Boilerplate struct {

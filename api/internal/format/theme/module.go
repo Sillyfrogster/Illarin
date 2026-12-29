@@ -130,7 +130,7 @@ func themeDeclaration(
 		Slots:  append(declaredColorSlots(colors), declaredControlSlots(controls)...),
 		Limits: format.ContentLimits{
 			PayloadBytes: part.MaxPayloadBytes, CollectionItems: part.MaxCollectionItems,
-			ItemBytes: part.MaxItemBytes, ArchiveFiles: format.MaxArchiveFiles,
+			ItemBytes: part.MaxItemBytes, ArchiveFiles: format.MaxArchiveFiles, ArchiveBytes: format.MaxArchiveBytes,
 		},
 		ConsumedKeys:          themeConsumedKeys(id, colors, controls),
 		Boilerplate:           themeBoilerplate(id),

@@ -4,7 +4,7 @@ import {
   reportStaleDraftedChanges,
 } from "@/lib/drafted-changes";
 import { markBrowserMutation } from "./browser-mutation";
-import { api } from "./client";
+import { type ApiOptions, api } from "./client";
 import type {
   AddMediaRequest,
   AppFormat,
@@ -476,20 +476,37 @@ export async function fetchWaitingReplacement(
   return data;
 }
 
-export async function uploadWorkReplacement(
+type OnSent = (share: number) => void;
+
+export function uploadWork(
+  file: File,
+  onSent: OnSent,
+): Promise<UploadOperation> {
+  const body = new FormData();
+  body.append("metadata", JSON.stringify({ confirmed: true }));
+  body.append("file", file, file.name);
+  return upload("/v1/works", { body, onSent });
+}
+
+export function uploadWorkReplacement(
   candidate: Candidate,
   id: string,
   file: File,
+  onSent: OnSent,
 ): Promise<UploadOperation> {
   const body = new FormData();
   body.append("file", file, file.name);
+  return upload(`/v1/works/${id}/original-file`, { candidate, body, onSent });
+}
+
+async function upload(
+  path: string,
+  options: ApiOptions,
+): Promise<UploadOperation> {
   const { data, error, response } = await api<UploadOperation>(
     "POST",
-    `/v1/works/${id}/original-file`,
-    {
-      candidate,
-      body,
-    },
+    path,
+    options,
   );
   if (!data) {
     throw writeRefusal(

@@ -13,6 +13,7 @@ import (
 	"github.com/Sillyfrogster/Illarin/api/internal/storage"
 	"github.com/Sillyfrogster/Illarin/api/internal/work"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 func (h *Handlers) CreateWork(c *gin.Context) {
@@ -43,7 +44,11 @@ func (h *Handlers) CreateWork(c *gin.Context) {
 		RefuseFile(c, api.FormRefusal{Reason: "confirm the details before uploading"}, h.maxUploadBytes)
 		return
 	}
-	limit := fileUploadLimit(file.FileName(), h.maxUploadBytes)
+	limit, err := h.uploadLimit(c, owner.ID, file.FileName())
+	if err != nil {
+		RefuseFile(c, err, limit)
+		return
+	}
 	limitedFile := http.MaxBytesReader(c.Writer, file, limit)
 	defer limitedFile.Close()
 
@@ -91,7 +96,11 @@ func (h *Handlers) AddWorkOriginalFile(c *gin.Context) {
 		RefuseFile(c, err, h.maxUploadBytes)
 		return
 	}
-	limit := fileUploadLimit(file.FileName(), h.maxUploadBytes)
+	limit, err := h.uploadLimit(c, owner.ID, file.FileName())
+	if err != nil {
+		RefuseFile(c, err, limit)
+		return
+	}
 	limitedFile := http.MaxBytesReader(c.Writer, file, limit)
 	defer limitedFile.Close()
 
@@ -122,13 +131,19 @@ func (h *Handlers) AddWorkOriginalFile(c *gin.Context) {
 	c.JSON(http.StatusAccepted, toAPIUpload(operation))
 }
 
-const CharXMaxBytes int64 = 128 << 20
-
-func fileUploadLimit(filename string, defaultLimit int64) int64 {
-	if strings.EqualFold(filepath.Ext(filename), ".charx") {
-		return CharXMaxBytes
+// only character archives may fill the storage that is left
+func (h *Handlers) uploadLimit(c *gin.Context, ownerID uuid.UUID, filename string) (int64, error) {
+	if !strings.EqualFold(filepath.Ext(filename), ".charx") {
+		return h.maxUploadBytes, nil
 	}
-	return defaultLimit
+	left, err := h.uploads.works.StorageLeft(c.Request.Context(), ownerID)
+	if err != nil {
+		return 0, err
+	}
+	if c.Request.ContentLength > left {
+		return left, work.ErrStorageCap
+	}
+	return left, nil
 }
 
 func (h *Handlers) GetWorkReplacement(c *gin.Context) {

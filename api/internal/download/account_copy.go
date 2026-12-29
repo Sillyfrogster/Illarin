@@ -189,7 +189,15 @@ func (s *Service) putWork(ctx context.Context, archive *zip.Writer, owner uuid.U
 			missing = append(missing, name)
 			return nil
 		}
-		return put(archive, name, written.Body)
+		method := zip.Deflate
+		if written.Stream != nil {
+			method = zip.Store
+		}
+		file, err := create(archive, name, method)
+		if err != nil {
+			return err
+		}
+		return written.Send(file)
 	})
 	if err != nil {
 		return nil, err
@@ -237,7 +245,7 @@ func (s *Service) putPictures(ctx context.Context, archive *zip.Writer, folder, 
 	missing := []string{}
 	for _, one := range pictures {
 		name := folder + one.id.String()
-		read, err := s.readBlob(ctx, one.blob)
+		mediaType, data, err := s.readPicture(ctx, one.blob)
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
@@ -245,14 +253,23 @@ func (s *Service) putPictures(ctx context.Context, archive *zip.Writer, folder, 
 			missing = append(missing, name)
 			continue
 		}
-		if _, kind, found := strings.Cut(read.MediaType, "image/"); found {
+		if _, kind, found := strings.Cut(mediaType, "image/"); found {
 			name += "." + kind
 		}
-		if err := put(archive, name, read.Data); err != nil {
+		if err := put(archive, name, data); err != nil {
 			return nil, err
 		}
 	}
 	return missing, nil
+}
+
+func (s *Service) readPicture(ctx context.Context, blobID uuid.UUID) (mediaType string, data []byte, err error) {
+	media, err := s.blobMedia(ctx, blobID, 0)
+	if err != nil {
+		return "", nil, err
+	}
+	data, err = media.Read()
+	return media.MediaType, data, err
 }
 
 func putJSON(archive *zip.Writer, name string, value any) error {
@@ -267,8 +284,12 @@ func putJSON(archive *zip.Writer, name string, value any) error {
 	return put(archive, name, readable.Bytes())
 }
 
+func create(archive *zip.Writer, name string, method uint16) (io.Writer, error) {
+	return archive.CreateHeader(&zip.FileHeader{Name: name, Method: method, Modified: time.Now()})
+}
+
 func put(archive *zip.Writer, name string, body []byte) error {
-	file, err := archive.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Deflate, Modified: time.Now()})
+	file, err := create(archive, name, zip.Deflate)
 	if err != nil {
 		return err
 	}

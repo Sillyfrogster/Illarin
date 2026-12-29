@@ -128,7 +128,7 @@ func declaration(id string) format.Declaration {
 		Recognition: recognition, Roles: roles, Header: header, WritesCover: true,
 		Limits: format.ContentLimits{
 			PayloadBytes: part.MaxPayloadBytes, CollectionItems: part.MaxCollectionItems,
-			ItemBytes: part.MaxItemBytes, ArchiveFiles: format.MaxArchiveFiles,
+			ItemBytes: part.MaxItemBytes, ArchiveFiles: maxArchiveFiles,
 		},
 		ConsumedKeys: consumedKeys,
 		Boilerplate: []format.Boilerplate{

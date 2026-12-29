@@ -18,6 +18,10 @@ Traffic should reach a TLS-terminating reverse proxy before it reaches Illarin:
 Internet -> DNS and TLS proxy -> Illarin gateway -> web and API -> PostgreSQL
 ```
 
+Character archives can be as large as the storage their owner has left. The proxy
+in front must not limit request bodies or keep them in memory; the gateway and
+API apply the limits.
+
 The Compose stack runs PostgreSQL, the Go API, the Next.js site, an internal
 nginx gateway, and Umami for page view counts. Uploaded blobs remain on the
 host. nginx may serve a blob only after the API authorizes it with

@@ -64,6 +64,7 @@ function Review() {
   const failed =
     operation?.status === "failed" ? operation.failure?.message : undefined;
   const reading = !preview && !failed && !file.trouble;
+  const sending = reading && !operation && file.sent < 1;
   const undecided = preview?.unrepresentable ?? [];
   const same = preview?.groups.length === 0;
   return (
@@ -77,18 +78,33 @@ function Review() {
                 : "What this file changes"
               : failed || file.trouble
                 ? "This file can't be used"
-                : "Reading your file"}
+                : sending
+                  ? "Sending your file"
+                  : "Reading your file"}
           </DialogTitle>
           {file.name || preview ? (
             <p className="mt-1 text-ui wrap-anywhere text-mute">
-              {[file.name, preview?.format].filter(Boolean).join(" · ")}
+              {[
+                file.name,
+                preview?.format,
+                sending && `${Math.floor(file.sent * 100)}% sent`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
           ) : null}
         </div>
         <div className="grid min-h-0 grid-cols-1 gap-6 overflow-y-auto px-6 py-6 sm:px-8">
           {reading ? (
             <span className="relative block h-1 overflow-hidden rounded-full bg-fill">
-              <span className="absolute inset-y-0 w-2/5 animate-sweep rounded-full bg-accent" />
+              {sending ? (
+                <span
+                  className="absolute inset-y-0 left-0 rounded-full bg-accent"
+                  style={{ width: `${file.sent * 100}%` }}
+                />
+              ) : (
+                <span className="absolute inset-y-0 w-2/5 animate-sweep rounded-full bg-accent" />
+              )}
             </span>
           ) : null}
           {failed || file.trouble ? (

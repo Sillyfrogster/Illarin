@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/crc32"
+	"io"
 	"path"
 	"slices"
 	"strings"
@@ -45,10 +46,15 @@ func (CharXModule) Write(_ context.Context, work format.ExportWork) (format.Main
 }
 
 func writeCard(work format.ExportWork, formatID string) (format.MainFile, error) {
-	picture := pngCover(work.Cover)
+	picture, err := pngCover(work.Cover)
+	if err != nil {
+		return format.MainFile{}, err
+	}
 	body := cardFields(work, formatID)
 	if formatID != V2 {
-		body["assets"] = inlineFiles(work, picture != nil)
+		if body["assets"], err = inlineFiles(work, picture != nil); err != nil {
+			return format.MainFile{}, err
+		}
 	}
 	restorePreserved(body, work.Preserved)
 	if formatID == V2 {
@@ -117,7 +123,10 @@ func withLegacyFields(card []byte, body map[string]json.RawMessage) ([]byte, err
 
 func writeCharX(work format.ExportWork) (format.MainFile, error) {
 	body := cardFields(work, CharX)
-	files, records := archivedFiles(work)
+	files, records, err := archivedFiles(work)
+	if err != nil {
+		return format.MainFile{}, err
+	}
 	if held, needed := writtenModules(records, work); needed {
 		files = append(files, held)
 	}
@@ -130,22 +139,53 @@ func writeCharX(work format.ExportWork) (format.MainFile, error) {
 		return format.MainFile{}, err
 	}
 
-	var output bytes.Buffer
-	archive := zip.NewWriter(&output)
-	if err := writeArchiveFile(archive, cardEntry, card); err != nil {
+	files = append([]archivedFile{heldFile(cardEntry, card)}, files...)
+	blank := slices.Clone(files)
+	for i, file := range blank {
+		if file.method == zip.Store {
+			blank[i].media.Open = blankFile(file.media.Size)
+		}
+	}
+	var size byteCounter
+	if err := writeArchive(&size, blank); err != nil {
 		return format.MainFile{}, err
 	}
+	return format.MainFile{
+		Stream:     func(to io.Writer) error { return writeArchive(to, files) },
+		StreamSize: int64(size), MediaType: "application/zip", Extension: ".charx",
+	}, nil
+}
+
+type byteCounter int64
+
+func (c *byteCounter) Write(p []byte) (int, error) {
+	*c += byteCounter(len(p))
+	return len(p), nil
+}
+
+type zeros struct{}
+
+func (zeros) Read(p []byte) (int, error) {
+	clear(p)
+	return len(p), nil
+}
+
+// an uncompressed entry takes the same space whatever its bytes are
+func blankFile(size int64) func() (io.ReadCloser, error) {
+	return func() (io.ReadCloser, error) { return io.NopCloser(io.LimitReader(zeros{}, size)), nil }
+}
+
+func writeArchive(to io.Writer, files []archivedFile) error {
+	archive := zip.NewWriter(to)
 	for _, file := range files {
-		if err := writeArchiveFile(archive, file.path, file.data); err != nil {
-			return format.MainFile{}, err
+		if err := writeArchiveFile(archive, file); err != nil {
+			return err
 		}
 	}
 	if err := archive.Close(); err != nil {
-		return format.MainFile{}, fmt.Errorf("close CharX: %w", err)
+		return fmt.Errorf("close CharX: %w", err)
 	}
-	return format.MainFile{
-		Body: output.Bytes(), MediaType: "application/zip", Extension: ".charx",
-	}, nil
+	return nil
 }
 
 // archivedMemberFiles puts back the archived files this card came in with.
@@ -165,7 +205,7 @@ func archivedMemberFiles(preserved []format.Remainder, written []archivedFile) [
 			continue
 		}
 		taken[name] = true
-		given = append(given, archivedFile{path: name, data: data})
+		given = append(given, heldFile(name, data))
 	}
 	return given
 }
@@ -226,13 +266,18 @@ func galleryTypes(preserved []format.Remainder) map[string]string {
 	return types
 }
 
-func writeArchiveFile(archive *zip.Writer, name string, data []byte) error {
-	destination, err := archive.Create(name)
+func writeArchiveFile(archive *zip.Writer, file archivedFile) error {
+	destination, err := archive.CreateHeader(&zip.FileHeader{Name: file.path, Method: file.method})
 	if err != nil {
-		return fmt.Errorf("create CharX entry %q: %w", name, err)
+		return fmt.Errorf("create CharX entry %q: %w", file.path, err)
 	}
-	if _, err := destination.Write(data); err != nil {
-		return fmt.Errorf("write CharX entry %q: %w", name, err)
+	source, err := file.media.Open()
+	if err != nil {
+		return fmt.Errorf("open CharX entry %q: %w", file.path, err)
+	}
+	defer source.Close()
+	if _, err := io.Copy(destination, source); err != nil {
+		return fmt.Errorf("write CharX entry %q: %w", file.path, err)
 	}
 	return nil
 }
@@ -332,26 +377,39 @@ type cardFileRecord struct {
 }
 
 type archivedFile struct {
-	path string
-	data []byte
+	path   string
+	method uint16
+	media  format.ExportMedia
 }
 
-func inlineFiles(work format.ExportWork, embedded bool) json.RawMessage {
+func heldFile(name string, data []byte) archivedFile {
+	return archivedFile{path: name, method: zip.Deflate, media: format.HeldMedia("", data)}
+}
+
+func inlineFiles(work format.ExportWork, embedded bool) (json.RawMessage, error) {
 	records := make([]cardFileRecord, 0)
+	var total int64
 	for _, picture := range exportedPictures(work) {
 		record := cardFileRecord{Type: picture.workType, Name: picture.name}
 		if picture.workType == iconFileType && embedded {
 			record.URI, record.Ext = defaultFileURI, mediaExtension(pngMediaType)
 		} else {
-			record.URI = dataURI(picture.media.MediaType, picture.media.Data)
+			if total += picture.media.Size; total > format.MaxHeldBytes {
+				return nil, format.ErrExportTooLarge
+			}
+			data, err := picture.media.Read()
+			if err != nil {
+				return nil, fmt.Errorf("read the picture %q: %w", picture.name, err)
+			}
+			record.URI = dataURI(picture.media.MediaType, data)
 			record.Ext = mediaExtension(picture.media.MediaType)
 		}
 		records = append(records, record)
 	}
-	return keys.Must(slices.Concat(listedRecords(records), keptRecords(work, nil)))
+	return keys.Must(slices.Concat(listedRecords(records), keptRecords(work, nil))), nil
 }
 
-func archivedFiles(work format.ExportWork) ([]archivedFile, []cardFileRecord) {
+func archivedFiles(work format.ExportWork) ([]archivedFile, []cardFileRecord, error) {
 	files := make([]archivedFile, 0)
 	records := make([]cardFileRecord, 0)
 	taken := make(map[string]bool)
@@ -368,8 +426,12 @@ func archivedFiles(work format.ExportWork) ([]archivedFile, []cardFileRecord) {
 		}
 		taken[entry] = true
 		if entry == coverEntry {
-			if still, moving := stillPicture(picture.media.Data); moving {
-				files = append(files, archivedFile{path: stillCoverEntry, data: still})
+			data, err := picture.media.Read()
+			if err != nil {
+				return nil, nil, fmt.Errorf("read the cover: %w", err)
+			}
+			if still, moving := stillPicture(data); moving {
+				files = append(files, heldFile(stillCoverEntry, still))
 				records = append(records, cardFileRecord{
 					Type: iconFileType, URI: embeddedPrefix + stillCoverEntry,
 					Name: mainIconFileName, Ext: extension,
@@ -377,13 +439,13 @@ func archivedFiles(work format.ExportWork) ([]archivedFile, []cardFileRecord) {
 				picture.name = movingCoverName
 			}
 		}
-		files = append(files, archivedFile{path: entry, data: picture.media.Data})
+		files = append(files, archivedFile{path: entry, method: zip.Store, media: picture.media})
 		records = append(records, cardFileRecord{
 			Type: picture.workType, URI: embeddedPrefix + entry,
 			Name: picture.name, Ext: extension,
 		})
 	}
-	return files, records
+	return files, records, nil
 }
 
 const (

@@ -57,7 +57,7 @@ func DefaultLimits() Limits {
 	return Limits{
 		MaxArchiveEntries:   4096,
 		MaxEntryBytes:       32 << 20,
-		MaxArchiveBytes:     128 << 20,
+		MaxArchiveBytes:     5 << 30,
 		MaxCompressionRatio: 100,
 	}
 }

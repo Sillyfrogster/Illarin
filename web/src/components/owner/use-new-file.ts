@@ -28,6 +28,7 @@ export type FileStep = {
   open: boolean;
   operation: UploadOperation | null;
   review: () => void;
+  sent: number;
   take: (file: File) => void;
   trouble: string;
 };
@@ -50,6 +51,7 @@ export function useNewFile({
   const [exposed, setExposed] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [trouble, setTrouble] = useState("");
+  const [sent, setSent] = useState(0);
   const working = useRef(false);
 
   const { id } = work;
@@ -142,8 +144,10 @@ export function useNewFile({
     open,
     operation,
     review: () => setOpen(true),
+    sent,
     take: (file) => {
       setName(file.name);
+      setSent(0);
       setOpen(true);
       void run(async () => {
         if (!(await settle()))
@@ -154,7 +158,7 @@ export function useNewFile({
           await cancelWorkReplacement(id, operation.id);
         setOperation(null);
         setDecisions({});
-        setOperation(await uploadWorkReplacement(candidate, id, file));
+        setOperation(await uploadWorkReplacement(candidate, id, file, setSent));
       });
     },
     trouble,

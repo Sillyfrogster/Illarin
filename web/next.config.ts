@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const apiUrl = process.env.API_URL ?? "http://localhost:8080";
 
 /** Leaves oversized-upload refusal to the API. */
-const uploadBodyCeiling = "130mb";
+const uploadBodyCeiling = "52mb";
 
 // these addresses carry account and connection secrets
 const privateRequestPaths = [

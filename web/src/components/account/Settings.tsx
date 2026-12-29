@@ -24,6 +24,7 @@ import { DeviceRows } from "./DeviceRows";
 import { NotificationRows } from "./NotificationRows";
 import { ask } from "./request";
 import { RowAction, SettingsRow, SettingsSection } from "./SettingsRow";
+import { StorageRows } from "./StorageRows";
 import { TwoStepRow } from "./TwoStepRow";
 
 const SECURITY_KEY = ["account", "security"] as const;
@@ -155,6 +156,7 @@ export function Settings({
           <ConnectedApps />
         </SettingsSection>
         <SupportRows />
+        <StorageRows handle={account.handle} />
         <SettingsSection id="your-data" title="Your data">
           <DataRows account={account} />
         </SettingsSection>

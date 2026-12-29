@@ -16,6 +16,7 @@ export type ApiOptions = {
   cache?: RequestCache;
   keepalive?: boolean;
   candidate?: Candidate;
+  onSent?: (share: number) => void;
 };
 
 const candidateWrites = new WeakMap<Candidate, Promise<unknown>>();
@@ -52,7 +53,7 @@ export async function api<T>(
     );
     return pending;
   }
-  const { body, query, signal, cache, keepalive } = options;
+  const { body, query, signal, cache, keepalive, onSent } = options;
   const headers = new Headers(options.headers);
   const isForm = body instanceof FormData;
   if (body !== undefined && !isForm && !headers.has("Content-Type")) {
@@ -62,14 +63,23 @@ export async function api<T>(
   const page = globalThis.location?.pathname;
   if (page) headers.set("X-Illarin-Page", encodeURI(page));
 
-  const response = await fetch(`${baseUrl}${path}${searchOf(query)}`, {
-    method,
-    headers,
-    signal,
-    cache,
-    keepalive,
-    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
-  });
+  const address = `${baseUrl}${path}${searchOf(query)}`;
+  const response =
+    isForm && onSent
+      ? await sendForm(method, address, headers, body, onSent)
+      : await fetch(address, {
+          method,
+          headers,
+          signal,
+          cache,
+          keepalive,
+          body:
+            body === undefined
+              ? undefined
+              : isForm
+                ? body
+                : JSON.stringify(body),
+        });
 
   const length = response.headers.get("Content-Length");
   if (response.status === 204 || length === "0") {
@@ -86,6 +96,48 @@ export async function api<T>(
   } catch {
     return { error: text, response };
   }
+}
+
+// fetch cannot report how much of a file has gone up
+function sendForm(
+  method: ApiMethod,
+  address: string,
+  headers: Headers,
+  body: FormData,
+  onSent: (share: number) => void,
+): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open(method, address);
+    headers.forEach((value, name) => {
+      request.setRequestHeader(name, value);
+    });
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onSent(event.loaded / event.total);
+    };
+    request.onerror = () =>
+      reject(
+        new Error(
+          "Illarin didn't answer. Check your connection and try again.",
+        ),
+      );
+    request.onload = () => {
+      onSent(1);
+      const answered = new Headers();
+      for (const line of request.getAllResponseHeaders().trim().split("\r\n")) {
+        const split = line.indexOf(":");
+        if (split > 0)
+          answered.append(line.slice(0, split), line.slice(split + 1).trim());
+      }
+      resolve(
+        new Response(request.responseText, {
+          headers: answered,
+          status: request.status,
+        }),
+      );
+    };
+    request.send(body);
+  });
 }
 
 function searchOf(query: ApiOptions["query"]): string {

@@ -107,7 +107,7 @@ func rewritten(t *testing.T, parsed format.Parsed) map[string]json.RawMessage {
 	file := write(t, CCv3Module{}, format.ExportWork{
 		Type: Type, Header: parsed.Header, Parts: parsed.Parts, Preserved: parsed.Remainder,
 	})
-	return writtenBody(t, file.Body, V3)
+	return writtenBody(t, wholeFile(t, file), V3)
 }
 
 func cardBody(t *testing.T, source string) map[string]json.RawMessage {

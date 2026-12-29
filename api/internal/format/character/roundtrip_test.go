@@ -42,7 +42,7 @@ func TestLumiverseCharXComesBack(t *testing.T) {
 	t.Parallel()
 	written := write(t, CharXModule{}, exportWorkOf(lumiverseCharX(t)))
 
-	held := keys.Object(archiveEntry(t, written.Body, lumiverseModulesEntry))
+	held := keys.Object(archiveEntry(t, wholeFile(t, written), lumiverseModulesEntry))
 	original := keys.Object([]byte(lumiverseModules))
 	for _, key := range []string{"alternate_fields", "alternate_avatars", "avatar_bindings"} {
 		if string(mustCompact(t, held[key])) != string(mustCompact(t, original[key])) {
@@ -160,9 +160,9 @@ func TestEditReachesLumiverseLorebook(t *testing.T) {
 		}
 	}
 	written := write(t, CharXModule{}, exportWorkOf(parsed))
-	held := keys.Object(archiveEntry(t, written.Body, lumiverseModulesEntry))
+	held := keys.Object(archiveEntry(t, wholeFile(t, written), lumiverseModulesEntry))
 	for name, book := range map[string]string{
-		"Lumiverse's": string(held[booksKey]), "the card's": string(archiveEntry(t, written.Body, cardEntry)),
+		"Lumiverse's": string(held[booksKey]), "the card's": string(archiveEntry(t, wholeFile(t, written), cardEntry)),
 	} {
 		if !strings.Contains(book, "It is silent.") || !strings.Contains(book, "Changed elsewhere.") {
 			t.Errorf("%s lorebook = %s, want the edit and the card's own entry", name, book)
@@ -178,7 +178,7 @@ func TestRemovedExpressionsAreUnlisted(t *testing.T) {
 	})))
 	work.Parts = slices.DeleteFunc(work.Parts, func(one part.Part) bool { return one.Role == part.RoleExpressions })
 	written := write(t, CharXModule{}, work)
-	if held := archiveEntry(t, written.Body, lumiverseModulesEntry); bytes.Contains(held, []byte("joy")) {
+	if held := archiveEntry(t, wholeFile(t, written), lumiverseModulesEntry); bytes.Contains(held, []byte("joy")) {
 		t.Errorf("modules = %s, want no removed expression", held)
 	}
 }
@@ -207,20 +207,20 @@ func TestMovingCoverHasStillCopy(t *testing.T) {
 	work := format.ExportWork{
 		Type: Type, Header: format.Header{Name: "Ana"},
 		Parts: []part.Part{prose(part.RoleDescription, "Quiet"), greetings("Hello")},
-		Cover: &format.ExportMedia{MediaType: pngMediaType, Data: moving},
+		Cover: held(pngMediaType, moving),
 	}
 	written := write(t, CharXModule{}, work)
-	if !bytes.Equal(archiveEntry(t, written.Body, coverEntry), moving) {
+	if !bytes.Equal(archiveEntry(t, wholeFile(t, written), coverEntry), moving) {
 		t.Error("the moving cover changed")
 	}
-	if still := archiveEntry(t, written.Body, stillCoverEntry); !bytes.Equal(still, testPNG(t)) {
+	if still := archiveEntry(t, wholeFile(t, written), stillCoverEntry); !bytes.Equal(still, testPNG(t)) {
 		t.Error("the still copy is not the cover's first picture")
 	}
 	if card := write(t, CCv2Module{}, work); !bytes.Contains(card.Body, []byte(animationControl)) {
 		t.Error("a V2 card's cover stopped moving")
 	}
 
-	file := inspect(t, written.Body, "ana.charx")
+	file := inspect(t, wholeFile(t, written), "ana.charx")
 	parsed := resolveAndParse(t, file)
 	if len(parsed.Media) != 1 || parsed.Media[0].Role != media.Avatar {
 		t.Fatalf("read %+v, want one cover", parsed.Media)
@@ -244,16 +244,16 @@ func TestJPEGCoverBecomesEightBitPNG(t *testing.T) {
 	written := write(t, CCv2Module{}, format.ExportWork{
 		Type: Type, Header: format.Header{Name: "Ana"},
 		Parts: []part.Part{prose(part.RoleDescription, "Quiet"), greetings("Hello")},
-		Cover: &format.ExportMedia{MediaType: "image/jpeg", Data: picture.Bytes()},
+		Cover: held("image/jpeg", picture.Bytes()),
 	})
-	config, kind, err := image.DecodeConfig(bytes.NewReader(written.Body))
+	config, kind, err := image.DecodeConfig(bytes.NewReader(wholeFile(t, written)))
 	if err != nil || kind != "png" || config.Width != 4 {
 		t.Fatalf("wrote a %q picture %d wide, error %v; want the cover as a PNG", kind, config.Width, err)
 	}
 	if config.ColorModel == color.RGBA64Model || config.ColorModel == color.NRGBA64Model {
 		t.Error("the cover was written as 16-bit color")
 	}
-	if len(cardChunks(t, written.Body)) == 0 {
+	if len(cardChunks(t, wholeFile(t, written))) == 0 {
 		t.Error("the picture holds no card")
 	}
 }

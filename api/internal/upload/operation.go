@@ -158,6 +158,12 @@ func (s *Service) readImport(
 		))
 	}
 
+	if limit := declaration.Limits.ArchiveBytes; limit > 0 && unpackedBytes(inspected) > limit {
+		return preparedImport{}, format.LimitExceeded(fmt.Errorf(
+			"the archive unpacks to more than %d MB", limit>>20,
+		))
+	}
+
 	parsed, err := resolution.Module.Parse(ctx, inspected, resolution.Match)
 	if err != nil {
 		if _, classified := format.FailureOf(err); classified {
@@ -205,6 +211,14 @@ func (s *Service) readImport(
 	}, nil
 }
 
+func unpackedBytes(file format.Inspection) uint64 {
+	var total uint64
+	for _, entry := range file.ZIPEntries {
+		total += entry.UncompressedSize
+	}
+	return total
+}
+
 func heaviestNamespace(payload format.Payload, declaration format.Declaration) string {
 	container := payload.Root
 	for _, part := range declaration.Preservation.Container {
@@ -244,11 +258,32 @@ func refusal(err error) string {
 	return message
 }
 
+const pastStorageCap = "Your account does not have enough storage left for this file."
+
+func (s *Service) renewLease(ctx context.Context, job uploadJob) {
+	ticker := time.NewTicker(s.settings.LeaseDuration / 3)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			_, _ = s.pool.Exec(ctx, `
+				update upload_operations set lease_expires_at = $3
+				 where id = $1 and lease_token = $2 and status = 'processing'
+			`, job.ID, job.LeaseToken, s.now().Add(s.settings.LeaseDuration))
+		}
+	}
+}
+
 func (s *Service) ProcessNextUpload(ctx context.Context) (bool, error) {
 	job, ok, err := s.leaseNextUpload(ctx)
 	if err != nil || !ok {
 		return ok, err
 	}
+	working, stopRenewing := context.WithCancel(ctx)
+	defer stopRenewing()
+	go s.renewLease(working, job)
 
 	inspected, err := format.InspectWithLimits(
 		ctx, s.store, job.BlobID, job.ByteSize, job.Filename, s.settings.ProbeLimits,
@@ -265,6 +300,13 @@ func (s *Service) ProcessNextUpload(ctx context.Context) (bool, error) {
 			return true, s.finishUploadFailure(ctx, job, format.FailureMalformedInput)
 		}
 		return true, s.finishUploadFailure(ctx, job, format.FailureInternal)
+	}
+	allowed, err := s.works.StorageCap(ctx, s.pool, job.OwnerID)
+	if err != nil {
+		return true, s.finishUploadFailure(ctx, job, format.FailureInternal)
+	}
+	if unpackedBytes(inspected) > uint64(allowed) {
+		return true, s.finishUploadFailure(ctx, job, format.FailureLimitExceeded, pastStorageCap)
 	}
 	expectedType := ""
 	if job.Target != nil {
@@ -320,8 +362,7 @@ func (s *Service) ProcessNextUpload(ctx context.Context) (bool, error) {
 		}
 		if errors.Is(err, work.ErrStorageCap) {
 			return true, s.finishUploadFailure(
-				ctx, job, format.FailureLimitExceeded,
-				"The imported file would take this account past its storage cap.",
+				ctx, job, format.FailureLimitExceeded, pastStorageCap,
 			)
 		}
 		if classified, why, ok := format.Explain(err); ok {
