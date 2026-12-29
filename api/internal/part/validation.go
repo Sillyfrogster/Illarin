@@ -72,7 +72,14 @@ func validateDownloadChoice(element Part, name string) error {
 
 func validateLooks(element Part, name string) error {
 	set, isSet := element.Content.(ImageSet)
-	if isSet && element.Role != RoleLooks && slices.ContainsFunc(set.Images, func(one ImageItem) bool { return one.Look != nil }) {
+	if !isSet {
+		return nil
+	}
+	if element.Role == RoleLooks {
+		if slices.ContainsFunc(set.Images, func(one ImageItem) bool { return one.Look == nil }) {
+			return fmt.Errorf("%s holds a picture that isn't a look", name)
+		}
+	} else if slices.ContainsFunc(set.Images, func(one ImageItem) bool { return one.Look != nil }) {
 		return fmt.Errorf("%s holds a look, which only a character's looks can", name)
 	}
 	return nil

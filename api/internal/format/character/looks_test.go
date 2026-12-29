@@ -133,11 +133,140 @@ func TestLooksFollowMovedGreetings(t *testing.T) {
 	}
 }
 
+func setLooks(work format.ExportWork, change func([]part.ImageItem) []part.ImageItem) {
+	for at := range work.Parts {
+		if set, ok := work.Parts[at].Content.(part.ImageSet); ok && work.Parts[at].Role == part.RoleLooks {
+			work.Parts[at].Content = part.ImageSet{Images: change(slices.Clone(set.Images))}
+		}
+	}
+}
+
+func writtenLumiverse(t *testing.T, work format.ExportWork) (modules, map[string][]byte) {
+	t.Helper()
+	files := archiveEntries(t, wholeFile(t, write(t, CharXModule{}, work)))
+	return keys.Object(files[lumiverseModulesEntry]), files
+}
+
+func TestEditedLookTextReplacesOld(t *testing.T) {
+	t.Parallel()
+	work, _ := dressedCharX(t)
+	setLooks(work, func(looks []part.ImageItem) []part.ImageItem {
+		winter, old := *looks[0].Look, *looks[2].Look
+		winter.Description, winter.Scenario = "Wrapped in silk", "The road is back"
+		old.Description, old.Greeting = "Nobody wears this", nil
+		looks[0].Look, looks[2].Look = &winter, &old
+		return looks
+	})
+	written, _ := writtenLumiverse(t, work)
+	for id, want := range map[string]string{"winter": "Wrapped in silk", "old": "Nobody wears this"} {
+		if got := written.boundText("description", written.binding(id)["description"]); got != want {
+			t.Errorf("%s describes %q, want %q", id, got, want)
+		}
+	}
+	if texts := written.textsFor("description"); len(texts) != 2 {
+		t.Errorf("descriptions = %+v, want no old text and no copies", texts)
+	}
+	if want := []lookText{{ID: "snowed", Label: "Snowed in", Content: "The road is back"}}; !slices.Equal(written.textsFor("scenario"), want) {
+		t.Errorf("scenarios = %+v, want %+v", written.textsFor("scenario"), want)
+	}
+	if _, bound := boundGreeting(written.binding("old")); bound {
+		t.Error("a look kept the greeting taken from it")
+	}
+	card := writtenBody(t, wholeFile(t, write(t, CCv3Module{}, withoutPictures(work))), V3)
+	if bytes.Contains(card[extensionsKey], []byte("Wrapped in wool")) {
+		t.Errorf("the card still has the old text: %s", card[extensionsKey])
+	}
+}
+
+func withoutPictures(work format.ExportWork) format.ExportWork {
+	work.Cover = nil
+	return work
+}
+
+func TestRemovedLookLeavesFile(t *testing.T) {
+	t.Parallel()
+	work, members := dressedCharX(t)
+	work.Preserved = append(work.Preserved, memberRow("assets/icon/image/broken.avif", members["assets/icon/image/broken.avif"]))
+	setLooks(work, func([]part.ImageItem) []part.ImageItem { return nil })
+	written, files := writtenLumiverse(t, work)
+	if files["assets/icon/image/winter.png"] != nil {
+		t.Error("the picture of a removed look is still in the file")
+	}
+	if looks := written.looks(); len(looks) != 1 || looks[0].ID != "broken" {
+		t.Errorf("looks = %+v, want only the one that can't be opened", looks)
+	}
+	if left := written.bindings(); len(left) != 1 || left[mainLook] == nil {
+		t.Errorf("bindings = %v, want only the main look's", left)
+	}
+	if want := []lookText{{ID: "spare", Label: "Unused", Content: "Nobody wears this"}}; !slices.Equal(written.textsFor("description"), want) {
+		t.Errorf("descriptions = %+v, want %+v", written.textsFor("description"), want)
+	}
+}
+
+func TestAddedLookIsWritten(t *testing.T) {
+	t.Parallel()
+	work := exportWorkOf(resolveAndParse(t, charxWithMembers(t, dressedCard, nil)))
+	work.Preserved = append(work.Preserved, format.Remainder{
+		Owner: format.OwnerWork, Namespace: alternateFieldsKey,
+		Payload: []byte(`{"description":[{"id":"spare","label":"Unused","content":"Nobody wears this"}]}`),
+	})
+	greetings := greetingsIn(work.Parts)
+	item := part.ImageItem{ID: uuid.New(), MediaID: uuid.New(), Look: &part.Look{Description: "Older now", Greeting: &greetings[2].ID}}
+	cover := part.ImageItem{ID: uuid.New(), MediaID: uuid.New(), Name: "Spring", Look: &part.Look{}}
+	work.Images = map[uuid.UUID]format.ExportMedia{item.MediaID: *held(pngMediaType, shade(t, 5)), cover.MediaID: *held(pngMediaType, shade(t, 6))}
+	work.Parts = append(work.Parts, part.Part{
+		ID: uuid.New(), Type: part.TypeImageSet, Role: part.RoleLooks, Content: part.ImageSet{Images: []part.ImageItem{item, cover}},
+	})
+	written, files := writtenLumiverse(t, work)
+	looks := written.looks()
+	if len(looks) != 2 || looks[0].Label != "Look 2" || looks[1].Label != "Spring" || !bytes.Equal(files[looks[0].Path], shade(t, 5)) {
+		t.Fatalf("looks = %+v, want both with a name and a picture", looks)
+	}
+	binding := written.binding(looks[0].ID)
+	if at, _ := boundGreeting(binding); at != 2 || written.boundText("description", binding["description"]) != "Older now" {
+		t.Errorf("the look opens with greeting %d and %s", at, binding["description"])
+	}
+	for _, id := range []string{mainLook, looks[1].ID} {
+		if back := written.binding(id); !keys.IsNull(back["description"]) || !keys.IsNull(back[greetingKey]) {
+			t.Errorf("%s doesn't go back to the main text: %v", id, back)
+		}
+	}
+	if texts := written.textsFor("description"); len(texts) != 2 || texts[0].ID != "spare" {
+		t.Errorf("descriptions = %+v, want the card's own text kept", texts)
+	}
+}
+
 func TestLooseLookTextIsNamed(t *testing.T) {
 	t.Parallel()
 	work, _ := dressedCharX(t)
-	held := slices.IndexFunc(work.Preserved, func(row format.Remainder) bool { return HoldsLookText(row.Namespace) })
-	if loose := LooseTexts(work.Preserved[held].Namespace, work.Preserved[held].Payload, work.Parts); !slices.Equal(loose, []string{"Unused (Description)"}) {
-		t.Errorf("loose text = %v, want only the one no look wears", loose)
+	namespace := MemberNamespace + lumiverseModulesEntry
+	want := []LooseText{{Role: part.RoleDescription, Name: "Unused", Text: "Nobody wears this"}}
+	if loose := LooseTexts(namespace, work.Preserved, work.Parts); !slices.Equal(loose, want) {
+		t.Errorf("loose text = %+v, want only the one no look wears", loose)
+	}
+	setLooks(work, func(looks []part.ImageItem) []part.ImageItem {
+		looks[3].Look = &part.Look{FileID: looks[3].Look.FileID, Description: want[0].Text}
+		return looks[3:]
+	})
+	if loose := LooseTexts(namespace, work.Preserved, work.Parts); len(loose) != 0 {
+		t.Errorf("loose text = %+v, want none once a look wears it", loose)
+	}
+}
+
+func TestFirstLookTextFreesTheRest(t *testing.T) {
+	t.Parallel()
+	work, _ := dressedCharX(t)
+	setLooks(work, func(looks []part.ImageItem) []part.ImageItem {
+		look := *looks[3].Look
+		look.Personality = "Restless"
+		looks[3].Look = &look
+		return looks
+	})
+	written, _ := writtenLumiverse(t, work)
+	worn := written.looks()[3].ID
+	for _, id := range []string{mainLook, written.looks()[0].ID} {
+		if back := written.binding(id); !keys.IsNull(back["personality"]) {
+			t.Errorf("%s keeps the personality of %s: %v", id, worn, back)
+		}
 	}
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Images, X } from "lucide-react";
+import { Download, Images, Layers2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { fetchPreservedData, type PreservedData } from "@/lib/api/query";
@@ -36,6 +36,8 @@ export function FileExtras() {
       picture && !(picture.mediaId && shown.includes(picture.mediaId)),
   ).length;
   const gallery = left ? editorOf(owner, TOOLS.gallery) : undefined;
+  const texts = others.flatMap((one) => one.texts ?? []).length;
+  const looks = texts ? editorOf(owner, TOOLS.looks) : undefined;
   return (
     <>
       {gallery ? (
@@ -61,7 +63,13 @@ export function FileExtras() {
                   <span className="block truncate">{one.label}</span>
                   {one.texts?.length ? (
                     <span className="block text-meta text-mute">
-                      Has text the page doesn’t show: {TEXTS.format(one.texts)}.
+                      Has text the page doesn’t show:{" "}
+                      {TEXTS.format(
+                        one.texts.map(({ label, name }) =>
+                          name ? `${name} (${label})` : label,
+                        ),
+                      )}
+                      .
                     </span>
                   ) : null}
                 </span>
@@ -76,6 +84,11 @@ export function FileExtras() {
               </li>
             ))}
           </ul>
+          {looks ? (
+            <Button className="mt-2" onClick={() => looks.start()}>
+              <Layers2 aria-hidden="true" /> Use the text in a look
+            </Button>
+          ) : null}
         </div>
       ) : null}
       {old ? (

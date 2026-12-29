@@ -389,7 +389,10 @@ func writtenExtensions(work format.ExportWork, formatID string) map[string]json.
 		own[scriptsKey] = keys.Must(writtenScripts(work, script.Lumiverse))
 		extensions[modulesKey] = keys.Must(own)
 	}
-	if fields, held := keptModules(work.Preserved)[alternateFieldsKey]; held {
+	held := modules{}
+	maps.Copy(held, keptModules(work.Preserved))
+	held.putLookTexts(work.Preserved, looksIn(work.Parts), held.removedLooks(work.Preserved, work.Parts))
+	if fields, written := held[alternateFieldsKey]; written {
 		extensions[alternateFieldsKey] = fields
 	}
 	return extensions

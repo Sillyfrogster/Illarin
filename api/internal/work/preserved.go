@@ -17,7 +17,7 @@ type PreservedData struct {
 	Name       string
 	Bytes      int
 	Picture    *PreservedPicture
-	LooseTexts []string
+	LooseTexts []character.LooseText
 }
 
 func (s *Service) PreservedData(
@@ -73,18 +73,14 @@ func (s *Service) PreservedData(
 	return found, nil
 }
 
-func (s *Service) looseTexts(ctx context.Context, workID uuid.UUID, namespace string) ([]string, error) {
-	var loose []string
+func (s *Service) looseTexts(ctx context.Context, workID uuid.UUID, namespace string) ([]character.LooseText, error) {
+	var loose []character.LooseText
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		working, err := ReadWorking(ctx, tx, workID)
 		if err != nil {
 			return err
 		}
-		for _, row := range working.Preserved {
-			if row.Namespace == namespace {
-				loose = character.LooseTexts(namespace, []byte(row.Payload), working.Parts)
-			}
-		}
+		loose = character.LooseTexts(namespace, working.KeptRows(), working.Parts)
 		return nil
 	})
 	return loose, err

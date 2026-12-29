@@ -2,6 +2,7 @@
 
 import { ArrowLeft, Heading, Plus } from "lucide-react";
 import {
+  type DragEvent,
   useCallback,
   useDeferredValue,
   useEffect,
@@ -20,6 +21,7 @@ import {
   contentOf,
   freshHeading,
   freshItem,
+  freshLook,
   hasSections,
   type Item,
   isHeading,
@@ -38,8 +40,10 @@ import { nameSlot } from "@/lib/preset-slots";
 import { calledIn, isEmpty, isKeyed, nameless } from "./called";
 import { HeadingForm } from "./HeadingForm";
 import { ItemForm } from "./ItemForm";
+import { LookForm, useLooseTexts } from "./LookForm";
 import { PartForm } from "./PartForm";
 import { NAMELESS, type Row, Rows, sameRows } from "./Rows";
+import { AddPictures, usePictures } from "./use-pictures";
 
 const SEARCHED = 12;
 
@@ -59,6 +63,10 @@ function stateOf(item: Item): Row["state"] {
 
 const textOf = (item?: Item): string => {
   if (!item) return "";
+  if ("mediaId" in item) {
+    const { description, personality, scenario } = item.look ?? {};
+    return [description, personality, scenario].filter(Boolean).join("\n");
+  }
   if ("text" in item) return item.text;
   if ("find" in item) return `${item.find}\n${item.replace}`;
   if ("css" in item) return item.css;
@@ -68,7 +76,19 @@ const textOf = (item?: Item): string => {
   return "";
 };
 
-function rowsOf(from: EditPart, nodes: Node[]): Row[] {
+// camera file names are mostly digits
+const lookName = (file: string) => {
+  const name = file.replace(/[_-]+/g, " ").trim();
+  return /^\p{L}{3,}( \p{L}+)*( \d{1,2})?$/u.test(name)
+    ? name[0].toUpperCase() + name.slice(1)
+    : undefined;
+};
+
+function rowsOf(
+  from: EditPart,
+  nodes: Node[],
+  thumb: (id: string) => string | undefined,
+): Row[] {
   const { content, id: part, name } = from;
   const keyed = isKeyed(from);
   if (!isList(content))
@@ -93,6 +113,10 @@ function rowsOf(from: EditPart, nodes: Node[]): Row[] {
       (keyed ? nameSlot(nameOf(node)).name : nameOf(node)) ||
       (isHeading(node) ? "" : nameless(node, at, content)),
     part,
+    picture:
+      node.item && "mediaId" in node.item
+        ? thumb(node.item.mediaId)
+        : undefined,
     state: node.item ? stateOf(node.item) : "",
     text: textOf(node.item),
   }));
@@ -103,27 +127,43 @@ export function Workbench({
   id: wantedId,
   onPick,
   onWrite,
-  parts,
+  parts: all,
 }: {
   id?: string;
   onPick: (id?: string) => void;
   onWrite: Write;
   parts: EditPart[];
 }) {
+  const parts = useMemo(() => all.filter((one) => !one.beside), [all]);
   const [listed, setListed] = useState(!wantedId);
   const [wanted, setWanted] = useState("");
   const [fresh, setFresh] = useState<string>();
+  const [over, setOver] = useState(false);
   const query = useDeferredValue(wanted.trim().toLowerCase());
   const list = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLElement>(null);
 
+  const changing = useRef<string>(undefined);
+  const covers = usePictures("avatar_alt", (ids, names) => {
+    const replaces = changing.current;
+    changing.current = undefined;
+    const now = nodes.find((one) => one.id === replaces);
+    if (now)
+      write(
+        replaced(nodes, now.id, changed(now, { mediaId: ids[0] })),
+        `${now.id} picture`,
+      );
+    else if (!replaces)
+      add(...ids.map((one, at) => freshLook(one, lookName(names[at]))));
+  });
+  const { thumb } = covers;
   const shelves = useMemo(
     () =>
       parts.map((part) => {
         const nodes = isList(part.content) ? nodesOf(part.content) : [];
-        return { nodes, part, rows: rowsOf(part, nodes) };
+        return { nodes, part, rows: rowsOf(part, nodes, thumb) };
       }),
-    [parts],
+    [parts, thumb],
   );
   const items = useMemo(
     () => shelves.flatMap(({ rows }) => rows.filter((one) => !one.heading)),
@@ -149,6 +189,8 @@ export function Workbench({
   const picked = nodes.find((one) => one.id === id);
   const at = matches.findIndex((one) => one.id === id);
   const called = calledIn(part);
+  const isLooks = "looks" in content;
+  const loose = useLooseTexts(isLooks);
   const many = parts.every((one) => calledIn(one).many === called.many)
     ? called.many
     : "parts";
@@ -190,11 +232,15 @@ export function Workbench({
     [],
   );
 
-  function add(node: Node) {
+  function add(...added: Node[]) {
+    const [node] = added;
     const after =
       id && isHeading(node) ? lastIn(nodes, sectionOf(nodes, id) ?? id) : id;
     const to = nodes.findIndex((one) => one.id === after) + 1;
-    write([...nodes.slice(0, to), node, ...nodes.slice(to)], `add ${node.id}`);
+    write(
+      [...nodes.slice(0, to), ...added, ...nodes.slice(to)],
+      `add ${node.id}`,
+    );
     setWanted("");
     pick(node.id);
     setFresh(node.id);
@@ -239,12 +285,42 @@ export function Workbench({
       id && write(moved(nodes, id, lastIn(nodes, to)), `move ${id}`),
   };
 
+  const newLook = (primary = false) => (
+    <AddPictures
+      adding={covers.adding}
+      className={primary ? undefined : "flex-1"}
+      many
+      onFiles={(files) => {
+        changing.current = undefined;
+        void covers.add(files);
+      }}
+      variant={primary ? "primary" : undefined}
+    >
+      {primary ? "Add a look" : "New look"}
+    </AddPictures>
+  );
+  const drag = (on: boolean) => (event: DragEvent) => {
+    if (!isLooks || !event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    setOver(on);
+  };
+
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: The button for a new look does the same.
     <div
       className={cn(
         "grid min-h-0 flex-1 grid-cols-1",
         !alone && "lg:grid-cols-[21rem_minmax(0,1fr)]",
+        over && "bg-fill",
       )}
+      onDragLeave={drag(false)}
+      onDragOver={drag(true)}
+      onDrop={(event) => {
+        if (!isLooks || !event.dataTransfer.files.length) return;
+        drag(false)(event);
+        changing.current = undefined;
+        void covers.add(event.dataTransfer.files);
+      }}
     >
       {alone ? null : (
         <div
@@ -289,7 +365,11 @@ export function Workbench({
           </div>
           {shelves.some((one) => isList(one.part.content)) ? (
             <div className="flex gap-2 border-t border-rule px-4 py-3 empty:hidden">
-              {isList(content) && !isKeyed(part) ? (
+              {isLooks ? (
+                items.length ? (
+                  newLook()
+                ) : null
+              ) : isList(content) && !isKeyed(part) ? (
                 <Button
                   className="flex-1"
                   onClick={() => add(freshItem(content, picked?.item))}
@@ -347,6 +427,14 @@ export function Workbench({
                 }
                 part={part}
               />
+            ) : !picked && isLooks ? (
+              <div className="grid min-h-[50svh] place-content-center justify-items-center gap-5 text-center">
+                <p className="max-w-88 text-article leading-relaxed text-mute">
+                  A look is another cover for this character. It can have its
+                  own text and greeting too.
+                </p>
+                {newLook(true)}
+              </div>
             ) : !picked ? (
               <Button onClick={() => add(freshItem(content))} variant="primary">
                 <Plus aria-hidden="true" /> New {called.one}
@@ -360,6 +448,25 @@ export function Workbench({
                   write(replaced(nodes, picked.id, next), `${picked.id} name`)
                 }
                 onRemove={() => remove(picked.id)}
+              />
+            ) : picked.item && "mediaId" in picked.item ? (
+              <LookForm
+                fresh={fresh === picked.id}
+                item={picked.item}
+                loose={loose}
+                onChange={change}
+                onGreetings={(texts) =>
+                  onWrite("greetings", { texts }, `${picked.id} look`)
+                }
+                onPicture={(file) => {
+                  changing.current = picked.id;
+                  void covers.add([file]);
+                }}
+                onRemove={() => remove(picked.id)}
+                own={all}
+                picture={covers.whole(picked.item.mediaId)}
+                saving={covers.adding && changing.current === picked.id}
+                unnamed={nameless(picked, nodes.indexOf(picked), content)}
               />
             ) : (
               <ItemForm

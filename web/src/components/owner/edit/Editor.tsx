@@ -79,7 +79,9 @@ function Inside({ opened }: { opened: Opened }) {
       latest.current.key === key && now - latest.current.at < SAME_CHANGE;
     latest.current = { key, at: now };
     if (!same) setPast([...past.slice(-REMEMBERED), { id, parts }]);
-    setParts(parts.map((one) => (one.id === part ? { ...one, content } : one)));
+    setParts((now) =>
+      now?.map((one) => (one.id === part ? { ...one, content } : one)),
+    );
     setWrote(true);
     writePart(part, content, reveals);
   }

@@ -350,7 +350,10 @@ function inGallery(work: WorkDetail): WorkDetail["media"] {
     (one) => one.mediaId,
   );
   const media = work.media.filter(
-    (one) => one.role !== "notes" && !covers.includes(one.id),
+    (one) =>
+      one.role !== "notes" &&
+      !covers.includes(one.id) &&
+      (one.isCover || !looks || one.role !== "avatar_alt"),
   );
   if (!sets.length) return media;
   const order = sets.flatMap((one) =>

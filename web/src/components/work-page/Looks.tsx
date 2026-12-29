@@ -2,7 +2,11 @@
 
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
+import { PenLine, Plus } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { editorOf, TOOLS } from "@/components/owner/edit-contents";
+import { useMaybeOwner } from "@/components/owner/owner-context";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Scroller } from "@/components/ui/scroller";
 import { cn, focusRing } from "@/lib/cn";
@@ -41,7 +45,14 @@ function loaded(url: string) {
   ]);
 }
 
+export function useLookEditor() {
+  const { writing } = usePage();
+  const editor = editorOf(useMaybeOwner(), TOOLS.looks);
+  return writing ? editor : undefined;
+}
+
 export function Looks() {
+  const editor = useLookEditor();
   const { content, dressed, editing, look, looks, source, theme, view, wear } =
     usePage();
   const [picked, setPicked] = useState(MAIN);
@@ -69,7 +80,16 @@ export function Looks() {
     });
   }, [picked]);
   const [cover] = view.pictures;
-  if (!looks.length || !cover || editing || view.asksAge) return null;
+  if (!cover || view.asksAge) return null;
+  if (editor && !looks.length)
+    return (
+      <div className="looks live relative z-4">
+        <Button onClick={() => editor.start()}>
+          <Plus aria-hidden="true" /> Add a look
+        </Button>
+      </div>
+    );
+  if (!looks.length || (editing && !editor)) return null;
 
   const fetched = ({ medium, url }: Picture) =>
     source(
@@ -83,14 +103,15 @@ export function Looks() {
     if (latest.current === id) wear(next?.id);
   }
   const plain = looks.every((one) => changes(one) === ONLY);
+  const main: Card = {
+    id: MAIN,
+    line: plain ? undefined : content.opens,
+    name: "Main look",
+    style: crop({ ...theme, zoom: 1 }, view),
+    thumb: source(cover.thumb),
+  };
   const cards: Card[] = [
-    {
-      id: MAIN,
-      line: plain ? undefined : content.opens,
-      name: "Main look",
-      style: crop({ ...theme, zoom: 1 }, view),
-      thumb: source(cover.thumb),
-    },
+    ...(editor ? [] : [main]),
     ...looks.map((one) => ({
       changes: plain ? undefined : changes(one),
       id: one.id,
@@ -112,16 +133,24 @@ export function Looks() {
   const rest = cards.filter((one) => !shown.includes(one));
   return (
     <div
-      className="looks follow-in"
+      className={cn("looks follow-in", editor && "live relative z-4")}
       data-count={many ? FEW : cards.length}
       data-plain={plain}
       style={{ "--at": 3 } as CSSProperties}
     >
       <div className="mb-3 flex items-baseline justify-between gap-4">
         <p className="text-ui font-semibold text-ink" id="looks">
-          Pick a look
+          {editor ? "Looks" : "Pick a look"}
         </p>
-        {many ? (
+        {editor ? (
+          <Button
+            className="h-9 rounded-full font-semibold"
+            onClick={() => editor.start()}
+            variant="primary"
+          >
+            <PenLine aria-hidden="true" /> Edit looks
+          </Button>
+        ) : many ? (
           <span className="looks-every">
             <More onClick={() => setOpen(true)}>All {cards.length} looks</More>
           </span>
@@ -129,28 +158,43 @@ export function Looks() {
       </div>
       <Scroller buttonClassName="top-1/2 -translate-y-1/2 pointer-coarse:hidden">
         <div className="looks-row" ref={row}>
-          <RadioGroup
-            aria-labelledby="looks"
-            className="contents"
-            onValueChange={(id) => pick(String(id))}
-            value={picked}
-          >
-            {shown.map((one) => (
-              <Radio.Root
-                className={cn("look-tile", focusRing)}
-                data-look={one.id}
-                key={one.id}
-                onPointerEnter={one.onNear}
-                value={one.id}
-              >
-                <Inside card={one} />
-              </Radio.Root>
-            ))}
-          </RadioGroup>
+          {editor
+            ? shown.map((one) => (
+                <button
+                  className={cn("look-tile", focusRing)}
+                  key={one.id}
+                  onClick={() => editor.start(one.id)}
+                  type="button"
+                >
+                  <span className="sr-only">Edit </span>
+                  <Inside card={one} />
+                </button>
+              ))
+            : null}
+          {editor ? null : (
+            <RadioGroup
+              aria-labelledby="looks"
+              className="contents"
+              onValueChange={(id) => pick(String(id))}
+              value={picked}
+            >
+              {shown.map((one) => (
+                <Radio.Root
+                  className={cn("look-tile", focusRing)}
+                  data-look={one.id}
+                  key={one.id}
+                  onPointerEnter={one.onNear}
+                  value={one.id}
+                >
+                  <Inside card={one} />
+                </Radio.Root>
+              ))}
+            </RadioGroup>
+          )}
           {many ? (
             <button
               className={cn("look-tile look-rest", focusRing)}
-              onClick={() => setOpen(true)}
+              onClick={() => (editor ? editor.start() : setOpen(true))}
               type="button"
             >
               <span className="look-stack">

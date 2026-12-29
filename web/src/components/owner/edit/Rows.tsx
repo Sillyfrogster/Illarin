@@ -19,6 +19,7 @@ export type Row = {
   keys: string[];
   name: string;
   part: string;
+  picture?: string;
   state: "" | "Always on" | "App" | "Empty" | "Off" | "Private";
   text: string;
 };
@@ -30,6 +31,7 @@ export const sameRows = (before: Row[], now: Row[]) =>
       one.id === now[at].id &&
       one.name === now[at].name &&
       one.state === now[at].state &&
+      one.picture === now[at].picture &&
       one.heading === now[at].heading,
   );
 
@@ -71,6 +73,7 @@ export const Rows = memo(function Rows({
             name={one.name}
             on={one.id === current}
             onOpen={onOpen}
+            picture={one.picture}
             query={query}
             state={one.state}
             text={query ? one.text : ""}
@@ -88,6 +91,7 @@ const ListRow = memo(function ListRow({
   name,
   on,
   onOpen,
+  picture,
   query,
   state,
   text,
@@ -98,6 +102,7 @@ const ListRow = memo(function ListRow({
   name: string;
   on: boolean;
   onOpen: (id: string) => void;
+  picture?: string;
   query: string;
   state: Row["state"];
   text: string;
@@ -128,8 +133,27 @@ const ListRow = memo(function ListRow({
         onClick={() => onOpen(id)}
         type="button"
       >
-        <span className="flex items-baseline justify-between gap-3 text-ui">
-          <span className={cn("truncate", heading && "text-meta")}>
+        <span
+          className={cn(
+            "flex justify-between gap-3 text-ui",
+            picture ? "items-center" : "items-baseline",
+          )}
+        >
+          {picture ? (
+            // biome-ignore lint/performance/noImgElement: The media route already sizes its pictures.
+            <img
+              alt=""
+              className="h-14 w-10.5 shrink-0 rounded-chip bg-fill object-cover object-[50%_25%]"
+              src={picture}
+            />
+          ) : null}
+          <span
+            className={cn(
+              "truncate",
+              heading && "text-meta",
+              picture && "flex-1",
+            )}
+          >
             <Marked query={query} text={label} />
           </span>
           {heading ? null : state === "Private" ? (
@@ -151,7 +175,7 @@ const ListRow = memo(function ListRow({
       </button>
       {moves ? (
         <SortableItemHandle
-          className="absolute top-0 right-0 size-9.5 opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+          className="absolute top-1/2 right-0 size-9.5 -translate-y-1/2 opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
           label={`Move ${label}`}
         />
       ) : null}

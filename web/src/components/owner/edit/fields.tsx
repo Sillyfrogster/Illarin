@@ -24,11 +24,13 @@ export function NameField({
   fresh,
   label = "Name",
   onChange,
+  placeholder = label,
   value,
 }: {
   fresh: boolean;
   label?: string;
   onChange: (name: string) => void;
+  placeholder?: string;
   value: string;
 }) {
   return (
@@ -42,7 +44,7 @@ export function NameField({
       )}
       onChange={(event) => onChange(event.target.value.replace(/\n/g, " "))}
       onFocus={fresh ? (event) => event.target.select() : undefined}
-      placeholder={label}
+      placeholder={placeholder}
       rows={1}
       value={value}
     />
@@ -85,6 +87,7 @@ export function TextField({
 
 // the same as TextField, for text that visitors see formatted
 export function WrittenField({
+  className,
   counted,
   ...props
 }: ComponentProps<typeof Writer> & { counted?: boolean }) {
@@ -92,7 +95,10 @@ export function WrittenField({
     <>
       <Writer
         {...props}
-        className="reading text-ink/90 [--writer-height:min(24rem,50svh)]"
+        className={cn(
+          "reading text-ink/90 [--writer-height:min(24rem,50svh)]",
+          className,
+        )}
       />
       {counted ? <Tokens text={props.value} /> : null}
     </>

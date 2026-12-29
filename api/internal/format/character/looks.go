@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"path"
 	"slices"
 
@@ -68,7 +69,7 @@ func (m modules) textsFor(key string) []lookText {
 }
 
 func (m modules) binding(id string) map[string]json.RawMessage {
-	return keys.Object(keys.Object(m[bindingsKey])[id])
+	return m.bindings()[id]
 }
 
 func (m modules) boundText(key string, bound json.RawMessage) string {
@@ -148,7 +149,7 @@ func greetingsIn(parts []part.Part) []part.TextItem {
 func looksIn(parts []part.Part) []part.ImageItem {
 	for _, one := range parts {
 		if set, ok := one.Content.(part.ImageSet); ok && one.Role == part.RoleLooks {
-			return set.Images
+			return slices.DeleteFunc(slices.Clone(set.Images), func(item part.ImageItem) bool { return item.Look == nil })
 		}
 	}
 	return nil
@@ -195,9 +196,9 @@ type writtenLook struct {
 
 // a look keeps the path it had in the file
 func writtenLooks(work format.ExportWork, files, members []archivedFile) ([]writtenLook, []archivedFile) {
-	held := make(map[string]string)
+	held := make(map[string]lookEntry)
 	for _, entry := range keptModules(work.Preserved).looks() {
-		held[entry.ID] = archivePath(entry.Path)
+		held[entry.ID] = entry
 	}
 	taken := make(map[string]bool)
 	for _, file := range slices.Concat(files, members) {
@@ -208,10 +209,14 @@ func writtenLooks(work format.ExportWork, files, members []archivedFile) ([]writ
 	var added []archivedFile
 	for index, item := range looksIn(work.Parts) {
 		picture, stored := work.Images[item.MediaID]
-		if !stored || item.Look == nil {
+		if !stored {
 			continue
 		}
-		entry, valid := ArchivedMemberName(MemberNamespace + held[item.Look.FileID])
+		was, known := held[item.Look.FileID]
+		if item.Name == "" && (!known || was.Label != "") {
+			item.Name = fmt.Sprintf("Look %d", index+2)
+		}
+		entry, valid := ArchivedMemberName(MemberNamespace + archivePath(was.Path))
 		if valid && own[entry] {
 			looks = append(looks, writtenLook{item: item, path: entry})
 			continue
@@ -227,61 +232,94 @@ func writtenLooks(work format.ExportWork, files, members []archivedFile) ([]writ
 	return looks, added
 }
 
+func lookItems(looks []writtenLook) []part.ImageItem {
+	items := make([]part.ImageItem, len(looks))
+	for at, one := range looks {
+		items[at] = one.item
+	}
+	return items
+}
+
+func (m modules) removedLooks(rows []format.Remainder, parts []part.Part) map[string]bool {
+	left := make(map[string]bool)
+	for _, item := range looksIn(parts) {
+		left[lookID(item)] = true
+	}
+	archived := make(map[string]bool)
+	for _, row := range rows {
+		if name, member := ArchivedMemberName(row.Namespace); member {
+			archived[archivePath(name)] = true
+		}
+	}
+	hasLooks := slices.ContainsFunc(parts, func(one part.Part) bool { return one.Role == part.RoleLooks })
+	removed := make(map[string]bool)
+	for _, entry := range m.looks() {
+		if hasLooks && !left[entry.ID] && !archived[archivePath(entry.Path)] {
+			removed[entry.ID] = true
+		}
+	}
+	return removed
+}
+
 func (m modules) putLooks(work format.ExportWork, looks []writtenLook, members []archivedFile) bool {
 	marked := slices.IndexFunc(work.Preserved, func(row format.Remainder) bool { return row.Namespace == mainGreetingKey })
-	if len(looks) == 0 && marked < 0 {
+	removed := m.removedLooks(work.Preserved, work.Parts)
+	if len(looks) == 0 && marked < 0 && len(removed) == 0 {
 		return false
 	}
+	known := make(map[string]bool)
+	for _, entry := range m.looks() {
+		known[entry.ID] = true
+	}
+	before := m.bindings()
+	m.putLookTexts(work.Preserved, lookItems(looks), removed)
 	greetings := greetingsIn(work.Parts)
 	number := func(id uuid.UUID) json.RawMessage {
 		at := slices.IndexFunc(greetings, func(item part.TextItem) bool { return item.ID == id })
 		if at < 0 {
-			return json.RawMessage(`null`)
+			return unbound
 		}
 		return keys.Must(at)
 	}
-	bindings := keys.Object(m[bindingsKey])
-	if bindings == nil {
-		bindings = make(map[string]json.RawMessage)
-	}
-	if main := m.binding(mainLook); main != nil {
+	bindings := m.bindings()
+	if main := bindings[mainLook]; main != nil && (len(looks) > 0 || marked >= 0) {
 		if _, bound := boundGreeting(main); bound {
-			main[greetingKey] = json.RawMessage(`null`)
+			main[greetingKey] = unbound
 			if marked >= 0 {
 				main[greetingKey] = number(work.Preserved[marked].OwnerID)
 			}
-			bindings[mainLook] = keys.Must(main)
 		}
 	}
-	if len(looks) > 0 {
+	if len(looks) > 0 || len(removed) > 0 {
 		m.putLookEntries(looks, members)
 	}
+	all, made := []string{mainLook}, []string{}
 	for _, one := range looks {
-		look := one.item.Look
 		id := lookID(one.item)
-		binding := m.binding(id)
-		if binding == nil {
-			binding = make(map[string]json.RawMessage)
+		if all = append(all, id); !known[id] {
+			made = append(made, id)
 		}
-		for _, field := range lookTexts {
-			switch text := *field.of(look); text {
-			case m.boundText(field.key, binding[field.key]):
-			case "":
-				binding[field.key] = json.RawMessage(`null`)
-			default:
-				binding[field.key] = keys.Must(m.addLookText(field.key, one.item, text))
-			}
-		}
-		if look.Greeting != nil {
-			binding[greetingKey] = number(*look.Greeting)
-		}
-		if len(binding) > 0 {
-			bindings[id] = keys.Must(binding)
+		index, bound := boundGreeting(bindings[id])
+		switch greeting := one.item.Look.Greeting; {
+		case greeting != nil:
+			bindings.bind(id, greetingKey, number(*greeting))
+		case bound && index < len(greetings):
+			bindings.bind(id, greetingKey, unbound)
 		}
 	}
-	if len(bindings) > 0 {
-		m[bindingsKey] = keys.Must(bindings)
+	if len(made) > 0 {
+		made = append(made, mainLook)
 	}
+	for _, key := range []string{"description", "personality", "scenario", greetingKey} {
+		switch {
+		case !bindings.uses(key):
+		case before.uses(key):
+			bindings.fill(key, made)
+		default:
+			bindings.fill(key, all)
+		}
+	}
+	m.putBindings(bindings)
 	return true
 }
 
@@ -292,15 +330,139 @@ func lookID(item part.ImageItem) string {
 	return item.ID.String()
 }
 
-func (m modules) addLookText(key string, item part.ImageItem, text string) string {
-	fields := keys.Object(m[alternateFieldsKey])
-	if fields == nil {
-		fields = make(map[string]json.RawMessage)
+var unbound = json.RawMessage(`null`)
+
+type lookBindings map[string]map[string]json.RawMessage
+
+func (m modules) bindings() lookBindings {
+	bindings := make(lookBindings)
+	for id, raw := range keys.Object(m[bindingsKey]) {
+		bindings[id] = keys.Object(raw)
 	}
-	added := lookText{ID: item.ID.String(), Label: item.Name, Content: text}
-	fields[key] = keys.Must(append(modules(fields).list(key), keys.Must(added)))
+	return bindings
+}
+
+func (m modules) putBindings(bindings lookBindings) {
+	if len(bindings) > 0 {
+		m[bindingsKey] = keys.Must(bindings)
+	} else {
+		delete(m, bindingsKey)
+	}
+}
+
+func (b lookBindings) bind(id, key string, to json.RawMessage) {
+	if b[id] == nil {
+		b[id] = make(map[string]json.RawMessage)
+	}
+	b[id][key] = to
+}
+
+func (b lookBindings) users(key, textID string) int {
+	count := 0
+	for _, fields := range b {
+		var id string
+		if json.Unmarshal(fields[key], &id) == nil && id == textID {
+			count++
+		}
+	}
+	return count
+}
+
+func (b lookBindings) uses(key string) bool {
+	for _, fields := range b {
+		if !blank(fields[key]) {
+			return true
+		}
+	}
+	return false
+}
+
+// Lumiverse keeps the last look's text for any field left out
+func (b lookBindings) fill(key string, ids []string) {
+	for _, id := range ids {
+		if _, set := b[id][key]; !set {
+			b.bind(id, key, unbound)
+		}
+	}
+}
+
+func (m modules) putLookTexts(rows []format.Remainder, looks []part.ImageItem, removed map[string]bool) {
+	bindings, before := m.bindings(), m.bindings()
+	for id := range removed {
+		delete(bindings, id)
+	}
+	for _, item := range looks {
+		id := lookID(item)
+		for _, field := range lookTexts {
+			switch text := *field.of(item.Look); text {
+			case m.boundText(field.key, bindings[id][field.key]):
+			case "":
+				bindings.bind(id, field.key, unbound)
+			default:
+				m.addCardTexts(rows)
+				bindings.bind(id, field.key, keys.Must(m.lookTextID(field.key, item, text, bindings)))
+			}
+		}
+	}
+	fields := keys.Object(m[alternateFieldsKey])
+	for _, field := range lookTexts {
+		texts := m.textsFor(field.key)
+		var left []json.RawMessage
+		for at, raw := range modules(fields).list(field.key) {
+			if id := texts[at].ID; before.users(field.key, id) == 0 || bindings.users(field.key, id) > 0 {
+				left = append(left, raw)
+			}
+		}
+		if len(left) == len(texts) {
+			continue
+		}
+		if fields[field.key] = keys.Must(left); len(left) == 0 {
+			delete(fields, field.key)
+		}
+		if m[alternateFieldsKey] = keys.Must(fields); len(fields) == 0 {
+			delete(m, alternateFieldsKey)
+		}
+	}
+	m.putBindings(bindings)
+}
+
+// Lumiverse drops the card's own list when the archive has one
+func (m modules) addCardTexts(rows []format.Remainder) {
+	for _, row := range rows {
+		if row.Owner == format.OwnerWork && row.Namespace == alternateFieldsKey {
+			fields := keys.Object(row.Payload)
+			maps.Copy(fields, keys.Object(m[alternateFieldsKey]))
+			m[alternateFieldsKey] = keys.Must(fields)
+		}
+	}
+}
+
+func (m modules) lookTextID(key string, item part.ImageItem, text string, bindings lookBindings) string {
+	fields := keys.Object(m[alternateFieldsKey])
+	listed, texts := modules(fields).list(key), m.textsFor(key)
+	taken := make(map[string]bool)
+	for _, one := range texts {
+		if one.ID != "" && one.Content == text {
+			return one.ID
+		}
+		taken[one.ID] = true
+	}
+	var bound string
+	_ = json.Unmarshal(bindings[lookID(item)][key], &bound)
+	if at := slices.IndexFunc(texts, func(one lookText) bool { return one.ID == bound }); bound != "" && at >= 0 && bindings.users(key, bound) == 1 {
+		edited := keys.Object(listed[at])
+		edited["content"] = keys.Must(text)
+		listed[at] = keys.Must(edited)
+	} else {
+		bound = item.ID.String()
+		for next := 2; taken[bound]; next++ {
+			bound = fmt.Sprintf("%s-%d", item.ID, next)
+		}
+		listed = append(listed, keys.Must(lookText{ID: bound, Label: item.Name, Content: text}))
+	}
+	fields[key] = keys.Must(listed)
 	m[alternateFieldsKey] = keys.Must(fields)
-	return added.ID
+	return bound
 }
 
 // a look whose picture can't be opened keeps its place in the list
@@ -334,7 +496,9 @@ func (m modules) putLookEntries(looks []writtenLook, members []archivedFile) {
 	for len(waiting) > 0 {
 		next()
 	}
-	m[otherCoversKey] = keys.Must(written)
+	if m[otherCoversKey] = keys.Must(written); len(written) == 0 {
+		delete(m, otherCoversKey)
+	}
 }
 
 func (l writtenLook) entry(raw json.RawMessage) json.RawMessage {
@@ -344,9 +508,6 @@ func (l writtenLook) entry(raw json.RawMessage) json.RawMessage {
 		return raw
 	}
 	fields := keys.Object(raw)
-	if fields == nil {
-		fields = make(map[string]json.RawMessage)
-	}
 	fields["id"], fields["path"] = keys.Must(lookID(l.item)), keys.Must(l.path)
 	if was.Label != l.item.Name {
 		fields["label"] = keys.Must(l.item.Name)
@@ -358,35 +519,37 @@ func HoldsLookText(namespace string) bool {
 	return namespace == alternateFieldsKey || namespace == MemberNamespace+lumiverseModulesEntry
 }
 
-func LooseTexts(namespace string, payload []byte, parts []part.Part) []string {
-	held := modules{alternateFieldsKey: payload}
-	if namespace != alternateFieldsKey {
-		held = keptModules([]format.Remainder{{Namespace: namespace, Payload: payload}})
-	}
-	used := make(map[string]bool)
-	for _, item := range looksIn(parts) {
-		if item.Look == nil {
-			continue
-		}
-		binding := held.binding(item.Look.FileID)
-		for _, field := range lookTexts {
-			var id string
-			if json.Unmarshal(binding[field.key], &id) == nil {
-				used[field.key+id] = true
-			}
+type LooseText struct {
+	Role part.Role
+	Name string
+	Text string
+}
+
+func LooseTexts(namespace string, rows []format.Remainder, parts []part.Part) []LooseText {
+	kept := keptModules(rows)
+	held := kept
+	for _, row := range rows {
+		if namespace == alternateFieldsKey && row.Namespace == namespace {
+			held = modules{alternateFieldsKey: row.Payload}
 		}
 	}
-	var loose []string
+	bindings := kept.bindings()
+	removed := kept.removedLooks(rows, parts)
+	used := func(key string, of func(*part.Look) *string, text lookText) bool {
+		wears := func(id string) bool {
+			var bound string
+			return json.Unmarshal(bindings[id][key], &bound) == nil && bound == text.ID
+		}
+		return slices.ContainsFunc(looksIn(parts), func(item part.ImageItem) bool {
+			return *of(item.Look) == text.Content || wears(lookID(item))
+		}) || slices.ContainsFunc(slices.Collect(maps.Keys(removed)), wears)
+	}
+	var loose []LooseText
 	for _, field := range lookTexts {
 		for _, text := range held.textsFor(field.key) {
-			if text.Content == "" || used[field.key+text.ID] {
-				continue
+			if text.Content != "" && !used(field.key, field.of, text) {
+				loose = append(loose, LooseText{Role: field.role, Name: text.Label, Text: text.Content})
 			}
-			name := field.role.Label()
-			if text.Label != "" {
-				name = text.Label + " (" + field.role.Label() + ")"
-			}
-			loose = append(loose, name)
 		}
 	}
 	return loose

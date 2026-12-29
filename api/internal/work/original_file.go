@@ -58,26 +58,6 @@ func setCoverMedia(ctx context.Context, tx pgx.Tx, workID uuid.UUID, mediaID *uu
 	return nil
 }
 
-func setAlternateCoverMedia(ctx context.Context, tx pgx.Tx, workID, mediaID uuid.UUID) error {
-	if _, err := tx.Exec(ctx, `
-		update work_versions draft
-		   set cover_media_id = $2
-		 where draft.work_id = $1 and draft.number is null
-		   and (
-		       draft.cover_media_id is null
-		       or exists (
-		           select 1
-		             from work_media cover
-		            where cover.id = draft.cover_media_id
-		              and cover.role = 'avatar_alt'
-		       )
-		   )
-	`, workID, mediaID); err != nil {
-		return fmt.Errorf("set alternate cover media: %w", err)
-	}
-	return nil
-}
-
 func clearSupersededCover(ctx context.Context, tx pgx.Tx, workID uuid.UUID) error {
 	if _, err := tx.Exec(ctx, `
 		update work_versions draft

@@ -8,6 +8,7 @@ export const OWN = "own";
 export type Tool = {
   title: string;
   parts: string[];
+  beside?: string[];
 };
 
 const ENTRIES: Tool = { title: "entries", parts: ["lorebook_entries"] };
@@ -18,6 +19,11 @@ const NOTES: Tool = { title: "notes", parts: ["creator_notes"] };
 const PICTURES: Tool = {
   title: "pictures",
   parts: ["gallery", "expressions"],
+};
+const LOOKS: Tool = {
+  title: "looks",
+  parts: ["looks"],
+  beside: ["greetings", "description", "personality", "scenario"],
 };
 const SETTINGS: Tool = {
   title: "settings",
@@ -53,6 +59,7 @@ export const TOOLS: Record<string, Tool> = {
   greetings: { title: "greetings", parts: ["greetings", "group_greetings"] },
   guide: { title: "guide", parts: ["creator_notes", OWN] },
   lorebook: ENTRIES,
+  looks: LOOKS,
   notes: NOTES,
   options: {
     title: "options",
@@ -90,7 +97,12 @@ export const heldBy = (work: WorkDetail): string[] => [
 ];
 
 // options made of prompts to switch on and off are edited as prompts
-export function editorOf(owner: Owner | null, tool?: Tool) {
+type PartEditor = { title: string; start: (item?: string) => void };
+
+export function editorOf(
+  owner: Owner | null,
+  tool?: Tool,
+): PartEditor | undefined {
   if (!owner || !tool) return;
   const { addMissing, held, missing, openEditor } = owner;
   const real =
@@ -113,6 +125,7 @@ const OFFERS: Tool[] = [
   { ...ENTRIES, title: "lorebook" },
   { ...PICTURES, parts: ["gallery"] },
   { title: "expressions", parts: ["expressions"] },
+  LOOKS,
   {
     title: "system prompt",
     parts: ["system_prompt", "post_history_instructions"],
@@ -127,6 +140,7 @@ const OFFERS: Tool[] = [
 export function missingFrom(work: WorkDetail): Missing[] {
   return OFFERS.flatMap((tool) => {
     if (work.type === "extension" && tool === NOTES) return [];
+    if (tool === LOOKS && !work.media.some((one) => one.isCover)) return [];
     const own = tool.parts.flatMap((role) => work.parts[role] ?? []);
     if (own.length)
       return own.every((one) => one.isEmpty) ? [{ ...tool, add: [] }] : [];

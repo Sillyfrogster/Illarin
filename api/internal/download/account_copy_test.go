@@ -59,7 +59,12 @@ func accountCopy(t *testing.T, router http.Handler, session *http.Cookie) map[st
 	if response.Code != http.StatusOK {
 		t.Fatalf("copy = %d: %s", response.Code, response.Body.String())
 	}
-	archive, err := zip.NewReader(bytes.NewReader(response.Body.Bytes()), int64(response.Body.Len()))
+	return zipFiles(t, response.Body.Bytes())
+}
+
+func zipFiles(t *testing.T, body []byte) map[string]string {
+	t.Helper()
+	archive, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
 	if err != nil {
 		t.Fatal(err)
 	}

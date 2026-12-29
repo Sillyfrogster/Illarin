@@ -1,6 +1,7 @@
 import type {
   ColorSetContent,
   EntryTableContent,
+  ImageSetContent,
   LorebookEntry,
   LumiaRecord,
   PresetVariable,
@@ -18,16 +19,20 @@ import type {
 import { isRuled, itemName, tidy } from "./work-view";
 
 type Text = TextSetContent["texts"][number];
+export type LookItem = ImageSetContent["images"][number];
+export type LooksContent = { looks: LookItem[] };
 type Sectioned = EntryTableContent | PromptListContent;
 export type ListContent =
   | Sectioned
   | ColorSetContent
+  | LooksContent
   | RecordListContent
   | ScriptListContent
   | StylesheetSetContent
   | TextSetContent
   | VariableSchemaContent;
 export type Item =
+  | LookItem
   | LorebookEntry
   | LumiaRecord
   | PresetVariable
@@ -51,7 +56,14 @@ const isPrompts = (content: object): content is PromptListContent =>
 const isSheets = (content: object): content is StylesheetSetContent =>
   "stylesheets" in content || "global" in content;
 
-const PLAIN = ["texts", "scripts", "variables", "records", "modes"] as const;
+const PLAIN = [
+  "texts",
+  "scripts",
+  "variables",
+  "records",
+  "modes",
+  "looks",
+] as const;
 const plainKey = (content: object) => PLAIN.find((key) => key in content);
 
 // the stylesheet every theme has, which can't be moved, named or removed
@@ -167,6 +179,7 @@ const start = (text: string) =>
 
 function named(item: Item): string {
   if ("css" in item) return item.name.trim();
+  if ("mediaId" in item) return item.name?.trim() ?? "";
   if ("lumiaName" in item) return item.lumiaName.trim();
   if ("widget" in item) return item.label?.trim() || item.name.trim();
   if ("find" in item) return item.name?.trim() || item.find.trim();
@@ -250,6 +263,11 @@ export function freshItem(content: ListContent, beside?: Item): Node {
   given.set(item, id);
   return { id, item };
 }
+
+export const freshLook = (mediaId: string, name?: string): Node => {
+  const id = crypto.randomUUID();
+  return { id, item: { id, look: {}, mediaId, name } };
+};
 
 // a second set of colors starts with the names and values of the first
 function blank(content: ListContent, id: string, beside?: Item): Item {

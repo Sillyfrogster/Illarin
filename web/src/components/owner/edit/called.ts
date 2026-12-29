@@ -12,6 +12,7 @@ export function calledIn({ content, id }: EditPart): Called {
   if ("fragments" in content) return called("prompt");
   if ("scripts" in content) return called("script");
   if ("variables" in content) return called("option");
+  if ("looks" in content) return called("look");
   if ("records" in content) return called("character");
   if ("modes" in content) return called("color set");
   if ("stylesheets" in content || "global" in content)
@@ -24,6 +25,7 @@ export function calledIn({ content, id }: EditPart): Called {
 export function nameless(node: Node, at: number, content: ListContent): string {
   if (node.id === MAIN) return "Main stylesheet";
   if ("modes" in content && content.modes.length === 1) return "Colors";
+  if ("looks" in content) return `Look ${at + 2}`;
   const { one } = calledIn({ content, id: "", name: "" });
   return `${one[0].toUpperCase()}${one.slice(1)} ${at + 1}`;
 }

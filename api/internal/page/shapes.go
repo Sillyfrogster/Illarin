@@ -552,7 +552,14 @@ type PreservedData struct {
 	Label   string            `json:"label"`
 	Name    string            `json:"name"`
 	Picture *PreservedPicture `json:"picture,omitempty"`
-	Texts   []string          `json:"texts,omitempty"`
+	Texts   []LooseText       `json:"texts,omitempty"`
+}
+
+type LooseText struct {
+	Label string `json:"label"`
+	Name  string `json:"name,omitempty"`
+	Role  string `json:"role"`
+	Text  string `json:"text"`
 }
 
 type PreservedPicture struct {

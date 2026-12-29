@@ -1,7 +1,15 @@
 "use client";
 
 import { ImagePlus } from "lucide-react";
-import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  type Ref,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useOwner } from "@/components/owner/owner-context";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
@@ -10,7 +18,7 @@ import type { WriterPictures } from "@/components/ui/writer/Writer";
 
 // the list may change during an upload, so the newest onAdded is the one called
 export function usePictures(
-  role: "expression" | "gallery" | "pack_item",
+  role: "avatar_alt" | "expression" | "gallery" | "pack_item",
   onAdded: (ids: string[], names: string[]) => void,
 ) {
   const { addPicture, work } = useOwner();
@@ -21,7 +29,7 @@ export function usePictures(
   const made = useRef<string[]>([]);
   useEffect(() => () => made.current.forEach(URL.revokeObjectURL), []);
 
-  async function add(files: FileList | null) {
+  async function add(files: Iterable<File> | null) {
     const chosen = [...(files ?? [])].filter((one) =>
       one.type.startsWith("image/"),
     );
@@ -51,16 +59,22 @@ export function usePictures(
     setAdding(false);
   }
 
+  const { media } = work;
+  const thumb = useCallback(
+    (id: string) =>
+      (previews[id] ?? media.find((one) => one.id === id)?.thumbUrl)?.replace(
+        "_blurred/",
+        "/",
+      ),
+    [media, previews],
+  );
   return {
     add,
     adding,
-    thumb: (id: string) =>
-      previews[id] ?? work.media.find((one) => one.id === id)?.thumbUrl,
+    thumb,
     whole: (id: string) =>
       previews[id] ??
-      work.media
-        .find((one) => one.id === id)
-        ?.mediumUrl.replace("_blurred/", "/"),
+      media.find((one) => one.id === id)?.mediumUrl.replace("_blurred/", "/"),
   };
 }
 
@@ -77,6 +91,7 @@ export function AddPictures({
   className,
   many = false,
   onFiles,
+  variant,
 }: {
   adding: boolean;
   button?: Ref<HTMLButtonElement>;
@@ -84,6 +99,7 @@ export function AddPictures({
   className?: string;
   many?: boolean;
   onFiles: (files: FileList | null) => void;
+  variant?: ComponentProps<typeof Button>["variant"];
 }) {
   const picker = useRef<HTMLInputElement>(null);
   return (
@@ -93,6 +109,7 @@ export function AddPictures({
         loading={adding}
         ref={button}
         onClick={() => picker.current?.click()}
+        variant={variant}
       >
         {adding ? null : <ImagePlus aria-hidden="true" />} {children}
       </Button>

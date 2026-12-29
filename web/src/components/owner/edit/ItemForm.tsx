@@ -41,7 +41,7 @@ export function ItemForm({
   section: Section;
 }) {
   const { item } = node;
-  if (!item) return null;
+  if (!item || "mediaId" in item) return null;
   if ("css" in item)
     return <SheetForm {...rest} files={files} item={item} main={main} />;
   if ("lumiaName" in item) return <PersonForm {...rest} item={item} />;

@@ -27,10 +27,9 @@ var (
 type MediaRole = mediaproc.Role
 
 const (
-	MediaAvatar    = mediaproc.Avatar
-	MediaGallery   = mediaproc.Gallery
-	MediaAvatarAlt = mediaproc.AvatarAlt
-	MediaPackItem  = mediaproc.PackItem
+	MediaAvatar   = mediaproc.Avatar
+	MediaGallery  = mediaproc.Gallery
+	MediaPackItem = mediaproc.PackItem
 
 	MediaDisplayCover = mediaproc.DisplayCover
 )
@@ -155,10 +154,6 @@ func (s *Service) AddMedia(ctx context.Context, in AddMediaInput, candidate *Can
 			return Media{}, err
 		}
 		if err := setCoverMedia(ctx, tx, in.WorkID, &id); err != nil {
-			return Media{}, err
-		}
-	case MediaAvatarAlt:
-		if err := setAlternateCoverMedia(ctx, tx, in.WorkID, id); err != nil {
 			return Media{}, err
 		}
 	}

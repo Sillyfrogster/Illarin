@@ -35,7 +35,12 @@ func (h *Handlers) ListPreservedData(c *gin.Context) {
 			if file, archived := character.ArchivedMemberName(namespace.Name); archived {
 				label = path.Base(file)
 			}
-			one := PreservedData{Name: namespace.Name, Label: label, Bytes: namespace.Bytes, Texts: namespace.LooseTexts}
+			one := PreservedData{Name: namespace.Name, Label: label, Bytes: namespace.Bytes}
+			for _, text := range namespace.LooseTexts {
+				one.Texts = append(one.Texts, LooseText{
+					Label: text.Role.Label(), Name: text.Name, Role: string(text.Role), Text: text.Text,
+				})
+			}
 			if picture := namespace.Picture; picture != nil {
 				if picture.Name != "" {
 					one.Label = picture.Name

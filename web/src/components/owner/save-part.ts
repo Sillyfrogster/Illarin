@@ -1,26 +1,41 @@
 import { saveWorkPart, type WorkDetail, type WorkPart } from "@/lib/api/query";
 import type { Candidate } from "@/lib/drafted-changes";
+import type { LooksContent } from "@/lib/item-list";
 import { guideOf } from "@/lib/page-view";
 import { tidy } from "@/lib/work-view";
 import { OWN, type Tool } from "./edit-contents";
 
-export type PartContent = WorkPart["content"];
+export type PartContent = WorkPart["content"] | LooksContent;
 
 export const NOTES = "creator_notes";
+const LOOKS = "looks";
 
 const EMPTY_NOTES: PartContent = { text: "" };
+
+const editable = (role: string, content: WorkPart["content"]): PartContent =>
+  role === LOOKS && "images" in content ? { looks: content.images } : content;
 
 // the creator's own writing on the page goes by its id, and everything in the file by its role
 export function partIn(work: WorkDetail, part: string): PartContent | null {
   const guide = guideOf(work).find((one) => one.id === part);
   if (guide) return { text: guide.text };
-  return work.parts[part]?.content ?? null;
+  const held = work.parts[part];
+  return held ? editable(part, held.content) : null;
 }
 
-export type EditPart = { id: string; name: string; content: PartContent };
+// parts marked beside never show in the list
+export type EditPart = {
+  beside?: boolean;
+  content: PartContent;
+  id: string;
+  name: string;
+};
 
-export function partsIn(work: WorkDetail, { parts }: Tool): EditPart[] {
-  return parts.flatMap((part): EditPart[] => {
+export function partsIn(
+  work: WorkDetail,
+  { beside = [], parts }: Tool,
+): EditPart[] {
+  return [...parts, ...beside].flatMap((part): EditPart[] => {
     if (part === OWN)
       return guideOf(work).map(({ id, text, title }) => ({
         id,
@@ -29,10 +44,17 @@ export function partsIn(work: WorkDetail, { parts }: Tool): EditPart[] {
       }));
     const held = work.parts[part];
     const content = held
-      ? !held.fromFile && held.content
+      ? !held.fromFile && editable(part, held.content)
       : part === NOTES && EMPTY_NOTES;
     return content
-      ? [{ id: part, name: part === NOTES ? "Notes" : held.label, content }]
+      ? [
+          {
+            beside: beside.includes(part),
+            content,
+            id: part,
+            name: part === NOTES ? "Notes" : held.label,
+          },
+        ]
       : [];
   });
 }
@@ -51,7 +73,7 @@ export async function savePart(
   reveals = false,
 ) {
   await saveWorkPart(candidate, work.id, role, {
-    content,
+    content: "looks" in content ? { images: content.looks } : content,
     makePromptsPublic: reveals || undefined,
   });
 }
