@@ -115,7 +115,7 @@ function Words({
       <h2 className="text-display font-semibold tracking-[-0.03em] text-ink">
         {TYPE_PLURALS[part]}
       </h2>
-      <p className="text-lede text-ink/80">{SAYS[part]}</p>
+      <p className="text-lede text-mute">{SAYS[part]}</p>
       {children}
       {works.length ? (
         <ul className="m-0 mt-2 flex list-none gap-2 p-0">

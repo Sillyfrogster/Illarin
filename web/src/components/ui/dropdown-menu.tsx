@@ -4,6 +4,7 @@ import { Menu as Base } from "@base-ui/react/menu";
 import { Check } from "lucide-react";
 import Link from "next/link";
 import type { ComponentProps } from "react";
+import { usePopupDress } from "@/components/ui/popup-dress";
 import { cn, popupRow, popupSurface } from "@/lib/cn";
 
 /** DropdownMenu is a menu of actions or choices that never locks the page behind it. */
@@ -21,6 +22,7 @@ function DropdownMenuContent({
   ...props
 }: ComponentProps<typeof Base.Popup> &
   Pick<ComponentProps<typeof Base.Positioner>, "align">) {
+  const dress = usePopupDress();
   return (
     <Base.Portal>
       <Base.Positioner
@@ -28,6 +30,7 @@ function DropdownMenuContent({
         className="z-90"
         collisionPadding={16}
         sideOffset={6}
+        style={dress}
       >
         <Base.Popup
           className={cn(

@@ -5,6 +5,7 @@ import { Check, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { useFieldControl } from "@/components/ui/field";
 import { inputClasses } from "@/components/ui/input";
+import { usePopupDress } from "@/components/ui/popup-dress";
 import { cn, popupRow, popupSurface } from "@/lib/cn";
 
 type SelectProps<T extends string> = {
@@ -25,6 +26,7 @@ export function Select<T extends string>({
   ...props
 }: SelectProps<T>) {
   const field = useFieldControl(props);
+  const dress = usePopupDress();
   return (
     <Base.Root
       items={options}
@@ -56,6 +58,7 @@ export function Select<T extends string>({
           className="z-90"
           collisionPadding={16}
           sideOffset={6}
+          style={dress}
         >
           <Base.Popup
             className={cn(

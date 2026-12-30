@@ -3,6 +3,7 @@
 import { AlertDialog as Base } from "@base-ui/react/alert-dialog";
 import type { ComponentProps } from "react";
 import { PANEL, SCRIM } from "@/components/ui/dialog";
+import { usePopupDress } from "@/components/ui/popup-dress";
 import { cn } from "@/lib/cn";
 
 // focus starts on the first button, so the safe choice goes first
@@ -13,6 +14,7 @@ function AlertDialogContent({
   children,
   finalFocus,
 }: Pick<ComponentProps<typeof Base.Popup>, "children" | "finalFocus">) {
+  const dress = usePopupDress();
   return (
     <Base.Portal>
       <Base.Backdrop className={SCRIM} forceRender />
@@ -22,6 +24,7 @@ function AlertDialogContent({
           "top-1/2 max-w-[32rem] -translate-y-1/2 gap-3 p-6",
         )}
         finalFocus={finalFocus}
+        style={dress}
       >
         {children}
       </Base.Popup>

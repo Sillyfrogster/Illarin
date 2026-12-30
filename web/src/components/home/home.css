@@ -261,13 +261,21 @@
     height: 52svh;
   }
 
-  .scene-words {
+  .scene-words :is(h2, p) {
+    transition: color 320ms;
+  }
+
+  .scene-work img {
     transition: opacity 320ms;
   }
 
   .scene-words[data-on="false"],
   [data-on="false"] > .scene-words {
-    opacity: 0.3;
+    --v-ink: var(--v-mute);
+  }
+
+  [data-on="false"] .scene-work:not(:focus-visible) img {
+    opacity: 0.4;
   }
 }
 

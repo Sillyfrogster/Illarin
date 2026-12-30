@@ -500,7 +500,7 @@
   line-height: 1.6;
 }
 
-.garden .reading :is(h4, h5, h6) {
+.garden .reading :is(h3, h4, h5, h6) {
   font-family: var(--dress-family);
   font-size: 1.5em;
   font-weight: 400;
@@ -740,8 +740,8 @@
   line-height: 1.75rem;
   color: color-mix(in oklab, var(--v-ink) 72%, transparent);
   text-shadow:
-    0 0 0.4rem #000,
-    0 0 0.8rem #000;
+    0 0 0.4rem var(--v-field),
+    0 0 0.8rem var(--v-field);
 }
 
 .row-flower:hover .row-number,

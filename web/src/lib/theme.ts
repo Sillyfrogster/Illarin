@@ -38,4 +38,14 @@ export function applyThemePreference(
       destination.setItem(THEME_STORAGE_KEY, preference);
     }
   } catch {}
+  for (const tell of listeners) tell();
+}
+
+const listeners = new Set<() => void>();
+
+export function onThemeChange(tell: () => void) {
+  listeners.add(tell);
+  return () => {
+    listeners.delete(tell);
+  };
 }

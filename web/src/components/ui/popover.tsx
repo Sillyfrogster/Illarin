@@ -2,6 +2,7 @@
 
 import { Popover as Base } from "@base-ui/react/popover";
 import type { ComponentProps } from "react";
+import { usePopupDress } from "@/components/ui/popup-dress";
 import { cn, popupSurface } from "@/lib/cn";
 
 const Popover = Base.Root;
@@ -18,6 +19,7 @@ function PopoverContent({
     ComponentProps<typeof Base.Positioner>,
     "align" | "anchor" | "collisionPadding"
   >) {
+  const dress = usePopupDress();
   return (
     <Base.Portal>
       <Base.Positioner
@@ -26,6 +28,7 @@ function PopoverContent({
         className="z-90"
         collisionPadding={collisionPadding}
         sideOffset={6}
+        style={dress}
       >
         <Base.Popup
           className={cn(

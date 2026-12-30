@@ -232,6 +232,7 @@ const ACCENTS = {
   light: { text: 0.46, wash: 0.9, band: 0.89 },
 } as const;
 
+// inline color-scheme does not switch the compiled light-dark()
 export function themeStyle(look: Partial<Style>): CSSProperties {
   const style = { ...PLAIN, ...look };
   const { accent = BRAND_TONE, shade, tint } = style;
@@ -256,6 +257,8 @@ export function themeStyle(look: Partial<Style>): CSSProperties {
   return {
     ...Object.fromEntries(grounds),
     colorScheme: light ? "light" : "dark",
+    "--lightningcss-light": light ? "initial" : "/**/",
+    "--lightningcss-dark": light ? "/**/" : "initial",
     "--v-accent": site(
       light ? "deep" : "own-accent",
       shade === "dark" && !style.accent
@@ -268,7 +271,7 @@ export function themeStyle(look: Partial<Style>): CSSProperties {
     ),
     "--v-action-hover": site(
       light ? "deep" : "own-hover",
-      style.accent ? lch(0.55, strength, accent.hue) : "#8b4df5",
+      style.accent ? lch(0.45, strength, accent.hue) : "#8b4df5",
     ),
     "--v-accent-wash": site(
       light ? "own-tint" : "own-wash",

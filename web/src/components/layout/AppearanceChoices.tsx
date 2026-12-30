@@ -3,13 +3,9 @@
 import { Menu } from "@base-ui/react/menu";
 import { motion, useReducedMotion } from "framer-motion";
 import { Monitor, Moon, Sun } from "lucide-react";
-import { useState } from "react";
 import { cn, focusRing } from "@/lib/cn";
-import {
-  applyThemePreference,
-  readThemePreference,
-  type ThemePreference,
-} from "@/lib/theme";
+import { applyThemePreference, type ThemePreference } from "@/lib/theme";
+import { useThemePreference } from "@/lib/use-theme-preference";
 
 export const APPEARANCES = [
   { value: "system", label: "System", Icon: Monitor },
@@ -19,19 +15,14 @@ export const APPEARANCES = [
 
 /** AppearanceChoices is the account menu's row for light, dark or the system's theme; picking one keeps the menu open. */
 export function AppearanceChoices() {
-  const [preference, setPreference] =
-    useState<ThemePreference>(readThemePreference);
+  const preference = useThemePreference();
   const still = useReducedMotion();
 
   return (
     <Menu.RadioGroup
       aria-label="Appearance"
       className="grid grid-cols-3 gap-0.5 rounded-control bg-inset p-0.5"
-      onValueChange={(value) => {
-        const next = value as ThemePreference;
-        setPreference(next);
-        applyThemePreference(next);
-      }}
+      onValueChange={(value) => applyThemePreference(value as ThemePreference)}
       value={preference}
     >
       {APPEARANCES.map(({ value, label, Icon }) => (

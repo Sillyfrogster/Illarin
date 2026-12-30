@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  type ComponentProps,
   type MouseEvent,
   useEffectEvent,
   useLayoutEffect,
@@ -21,6 +22,7 @@ import { PanelPublish, PanelTrouble } from "@/components/owner/PanelPublish";
 import { THEMES } from "@/components/page-theme/themes";
 import { SupportButterfly } from "@/components/support/SupportButterfly";
 import { Button } from "@/components/ui/button";
+import { PopupDress } from "@/components/ui/popup-dress";
 import { Segmented } from "@/components/ui/segmented";
 import {
   Sortable,
@@ -80,13 +82,23 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["value"] | "details";
 
+const PANEL_STYLE = themeStyle({});
+
 const middleOf = (one: Element): From => {
   const box = one.getBoundingClientRect();
   return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
 };
 const point = (event: MouseEvent<HTMLElement>) => middleOf(event.currentTarget);
 
-export function Customize({
+export function Customize(props: ComponentProps<typeof Panel>) {
+  return (
+    <PopupDress value={PANEL_STYLE}>
+      <Panel {...props} />
+    </PopupDress>
+  );
+}
+
+function Panel({
   canUndo,
   onDone,
   onOpen,
@@ -148,7 +160,7 @@ export function Customize({
       aria-label="Customize page"
       className="dock outline-none fixed right-0 bottom-0 z-75 flex w-full flex-col border-l border-rule bg-plane text-ink shadow-popover max-lg:h-[56svh] max-lg:rounded-t-card max-lg:border-t lg:w-(--panel-width)"
       ref={panel}
-      style={themeStyle({})}
+      style={PANEL_STYLE}
       tabIndex={-1}
     >
       <div className="border-b border-rule px-5 py-3">

@@ -1,17 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  applyThemePreference,
-  readThemePreference,
-  type ThemePreference,
-} from "@/lib/theme";
+import { applyThemePreference } from "@/lib/theme";
+import { useThemePreference } from "@/lib/use-theme-preference";
 import { APPEARANCES } from "./AppearanceChoices";
 
 export function FooterAppearance() {
-  const [preference, setPreference] = useState<ThemePreference>();
-  useEffect(() => setPreference(readThemePreference()), []);
+  const preference = useThemePreference();
   return (
     <fieldset className="-mr-2.5 flex flex-wrap border-0 p-0">
       <legend className="sr-only">Appearance</legend>
@@ -21,10 +16,7 @@ export function FooterAppearance() {
           aria-pressed={preference === value}
           className="aria-pressed:text-accent"
           key={value}
-          onClick={() => {
-            setPreference(value);
-            applyThemePreference(value);
-          }}
+          onClick={() => applyThemePreference(value)}
           size="icon"
           title={label}
           variant="ghost"

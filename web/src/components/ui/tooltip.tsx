@@ -2,6 +2,7 @@
 
 import { Tooltip as Base } from "@base-ui/react/tooltip";
 import type { ReactElement, ReactNode } from "react";
+import { usePopupDress } from "@/components/ui/popup-dress";
 
 /** TooltipProvider lets the reader move between neighbouring tooltips without waiting the delay again. */
 export function TooltipProvider({ children }: { children: ReactNode }) {
@@ -22,6 +23,7 @@ export function Tooltip({
   children: ReactElement;
   side?: "top" | "right" | "bottom" | "left";
 }) {
+  const dress = usePopupDress();
   return (
     <Base.Root>
       <Base.Trigger render={children} />
@@ -31,6 +33,7 @@ export function Tooltip({
           collisionPadding={8}
           side={side}
           sideOffset={8}
+          style={dress}
         >
           <Base.Popup className="max-w-64 animate-pop rounded-chip bg-ink px-2 py-1 text-label font-medium text-field data-closed:animate-leave">
             {content}

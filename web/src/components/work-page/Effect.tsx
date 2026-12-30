@@ -13,6 +13,14 @@ type Mote = {
   phase: number;
 };
 
+const COLOR: Record<Exclude<Kind, "none">, string> = {
+  embers: "var(--v-accent)",
+  snow: "light-dark(#8da2bd, #ffffff)",
+  rain: "light-dark(rgb(70 95 130 / 0.32), rgb(200 215 235 / 0.28))",
+  petals: "var(--v-accent)",
+  dust: "var(--v-accent)",
+};
+
 const COUNT: Record<Exclude<Kind, "none">, number> = {
   embers: 46,
   snow: 90,
@@ -30,7 +38,7 @@ function draw(
 ) {
   const glow = 0.5 + 0.5 * Math.sin(time * 1.6 + mote.phase);
   if (kind === "rain") {
-    pen.strokeStyle = "rgb(200 215 235 / 0.28)";
+    pen.strokeStyle = color;
     pen.lineWidth = mote.size * 0.35;
     pen.beginPath();
     pen.moveTo(mote.x, mote.y);
@@ -58,7 +66,7 @@ function draw(
   }
   pen.globalAlpha =
     kind === "snow" ? 0.3 + mote.size * 0.16 : 0.15 + glow * 0.75;
-  pen.fillStyle = kind === "snow" ? "#ffffff" : color;
+  pen.fillStyle = color;
   pen.beginPath();
   pen.arc(mote.x, mote.y, mote.size * (kind === "dust" ? 0.6 : 0.8), 0, 7);
   pen.fill();
@@ -72,7 +80,7 @@ export function Effect({ kind }: { kind: Kind }) {
     const pen = box?.getContext("2d");
     if (!box || !pen || kind === "none") return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const color = getComputedStyle(box).getPropertyValue("--v-accent");
+    const style = getComputedStyle(box);
     const size = { width: 0, height: 0 };
     const between = (low: number, high: number) =>
       low + Math.random() * (high - low);
@@ -114,6 +122,7 @@ export function Effect({ kind }: { kind: Kind }) {
       const passed = Math.min(0.05, (now - last) / 1000);
       last = now;
       pen.clearRect(0, 0, size.width, size.height);
+      const { color } = style;
       for (const mote of motes) {
         mote.y += mote.fall * passed;
         mote.x +=
@@ -143,5 +152,11 @@ export function Effect({ kind }: { kind: Kind }) {
     };
   }, [kind]);
   if (kind === "none") return null;
-  return <canvas className="absolute inset-0 size-full" ref={canvas} />;
+  return (
+    <canvas
+      className="absolute inset-0 size-full"
+      ref={canvas}
+      style={{ color: COLOR[kind] }}
+    />
+  );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { Broken } from "@/components/layout/Broken";
+import { StoredTheme } from "@/components/layout/StoredTheme";
 import { FONT_VARIABLES } from "@/lib/fonts";
 import "./globals.css";
 
@@ -14,6 +15,7 @@ export default function GlobalError(props: {
         <title>This page didn’t load</title>
       </head>
       <body>
+        <StoredTheme />
         <main>
           <Broken {...props} />
         </main>

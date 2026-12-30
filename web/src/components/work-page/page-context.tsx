@@ -4,8 +4,10 @@ import {
   type ComponentType,
   type CSSProperties,
   createContext,
+  type ReactNode,
   useContext,
 } from "react";
+import { PopupDress } from "@/components/ui/popup-dress";
 import type { Look } from "@/lib/looks";
 import { useMoving } from "@/lib/moving";
 import type { Added, PageTheme, Worn } from "@/lib/page-theme";
@@ -79,7 +81,20 @@ export type Page = {
 };
 
 const PageContext = createContext<Page | null>(null);
-export const PageProvider = PageContext.Provider;
+
+export function PageProvider({
+  children,
+  value,
+}: {
+  children: ReactNode;
+  value: Page;
+}) {
+  return (
+    <PageContext value={value}>
+      <PopupDress value={value.dressed}>{children}</PopupDress>
+    </PageContext>
+  );
+}
 
 export function usePage(): Page {
   const page = useContext(PageContext);

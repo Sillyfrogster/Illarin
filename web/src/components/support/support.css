@@ -138,7 +138,15 @@
 }
 
 .supporter-name {
-  background: var(--paint) 0 0 / 220% 100%;
+  background:
+    linear-gradient(
+      100deg,
+      var(--name-edge),
+      var(--name-shine) 30%,
+      var(--name-deep) 58%,
+      var(--name-edge)
+    )
+    0 0 / 220% 100%;
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
@@ -146,35 +154,51 @@
 }
 
 .supporter-name[data-name="violet"] {
-  --paint: linear-gradient(100deg, #b89aff, #e6d9ff 28%, #a583ff 55%, #b89aff);
+  --name-edge: light-dark(#6d28d9, #b89aff);
+  --name-shine: light-dark(#8b3fe8, #e6d9ff);
+  --name-deep: light-dark(#4c1d95, #a583ff);
 }
 
 .supporter-name[data-name="gold"] {
-  --paint: linear-gradient(100deg, #e0b25a, #fff0c2 28%, #cf9a3f 55%, #e0b25a);
+  --name-edge: light-dark(#855700, #e0b25a);
+  --name-shine: light-dark(#8a5f00, #fff0c2);
+  --name-deep: light-dark(#6b4300, #cf9a3f);
 }
 
 .supporter-name[data-name="dusk"] {
-  --paint: linear-gradient(100deg, #ff9fc2, #c9a2ff 32%, #86b8ff 62%, #ff9fc2);
+  --name-edge: light-dark(#b0246a, #ff9fc2);
+  --name-shine: light-dark(#7c3aed, #c9a2ff);
+  --name-deep: light-dark(#1f5fc4, #86b8ff);
 }
 
 .supporter-name[data-name="frost"] {
-  --paint: linear-gradient(100deg, #9fdcf5, #f4fcff 28%, #7fc4ea 55%, #9fdcf5);
+  --name-edge: light-dark(#0b6687, #9fdcf5);
+  --name-shine: light-dark(#0a6e8f, #f4fcff);
+  --name-deep: light-dark(#084d74, #7fc4ea);
 }
 
 .supporter-name[data-name="rose"] {
-  --paint: linear-gradient(100deg, #ff8fb0, #ffd9e4 28%, #ff7aa5 55%, #ff8fb0);
+  --name-edge: light-dark(#b8194f, #ff8fb0);
+  --name-shine: light-dark(#c42558, #ffd9e4);
+  --name-deep: light-dark(#8f1140, #ff7aa5);
 }
 
 .supporter-name[data-name="ember"] {
-  --paint: linear-gradient(100deg, #ff8a5c, #ffd27a 32%, #ff6b5e 62%, #ff8a5c);
+  --name-edge: light-dark(#b23a0e, #ff8a5c);
+  --name-shine: light-dark(#915400, #ffd27a);
+  --name-deep: light-dark(#b01f2e, #ff6b5e);
 }
 
 .supporter-name[data-name="mint"] {
-  --paint: linear-gradient(100deg, #6fdcae, #d8ffe9 28%, #55c9a4 55%, #6fdcae);
+  --name-edge: light-dark(#0b6e4f, #6fdcae);
+  --name-shine: light-dark(#0b7555, #d8ffe9);
+  --name-deep: light-dark(#07553f, #55c9a4);
 }
 
 .supporter-name[data-name="silver"] {
-  --paint: linear-gradient(100deg, #b4bac4, #ffffff 28%, #949ca9 55%, #b4bac4);
+  --name-edge: light-dark(#565d69, #b4bac4);
+  --name-shine: light-dark(#666d78, #ffffff);
+  --name-deep: light-dark(#3d434d, #949ca9);
 }
 
 @media (forced-colors: active) {

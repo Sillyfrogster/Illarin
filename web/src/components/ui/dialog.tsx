@@ -4,6 +4,7 @@ import { Dialog as Base } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 import { type ComponentProps, type CSSProperties, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { usePopupDress } from "@/components/ui/popup-dress";
 import { cn } from "@/lib/cn";
 
 /** SCRIM is the dimmed page behind a dialog, alert dialog, sheet or drawer. */
@@ -34,6 +35,7 @@ function DialogContent({
   showCloseButton?: boolean;
   style?: CSSProperties;
 }) {
+  const dress = usePopupDress();
   const panel = useRef<HTMLDivElement>(null);
   return (
     <Base.Portal>
@@ -48,7 +50,7 @@ function DialogContent({
           !panel.current?.contains(document.activeElement) && panel.current
         }
         ref={panel}
-        style={style}
+        style={{ ...dress, ...style }}
       >
         {children}
         {showCloseButton ? <CloseCorner /> : null}

@@ -2,6 +2,7 @@
 
 import { PreviewCard as Base } from "@base-ui/react/preview-card";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
+import { usePopupDress } from "@/components/ui/popup-dress";
 import { cn } from "@/lib/cn";
 
 export function PreviewCard({
@@ -15,6 +16,7 @@ export function PreviewCard({
   content: ReactNode;
   style?: CSSProperties;
 }) {
+  const dress = usePopupDress();
   return (
     <Base.Root>
       <Base.Trigger closeDelay={160} delay={260} render={children} />
@@ -25,6 +27,7 @@ export function PreviewCard({
           collisionPadding={16}
           side="bottom"
           sideOffset={10}
+          style={dress}
         >
           <Base.Popup
             className={cn(
