@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { RichText } from "@/components/ui/RichText";
 import { Editable } from "@/components/work-page/Editable";
 import { usePage } from "@/components/work-page/page-context";
-import { Heading, Section } from "@/components/work-page/Section";
+import { Heading, Section, showFocused } from "@/components/work-page/Section";
 import { Told } from "@/components/work-page/Told";
 import { useReading } from "@/components/work-page/use-reading";
 import type { Chapter } from "@/lib/character-view";
@@ -181,9 +181,14 @@ export function Card() {
     <Section id="card">
       <div className="card-grid" data-parts={parts.length > 1}>
         <div className="sheet min-w-0">
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: Focus inside the text opens it. */}
           <div
             className="card-text"
             data-folded={folded}
+            onFocus={(event) => {
+              if (folded && event.target.matches(":focus-visible"))
+                showFocused(event.target, () => setOpen(true));
+            }}
             ref={text}
             style={{ maxHeight: folded ? FOLDED : room }}
           >

@@ -6,7 +6,6 @@ import {
   loreOf,
   notesOf,
   type PageView,
-  plain,
   premiseOf,
   readable,
 } from "./page-view";
@@ -15,6 +14,7 @@ import {
   fill,
   firstLine,
   openings,
+  plain,
   type Script,
   scripts,
   shortName,

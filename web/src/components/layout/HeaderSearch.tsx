@@ -19,7 +19,7 @@ export function HeaderSearch() {
 
 export function PhoneSearch() {
   return (
-    <div className="px-(--gutter) pt-3 pb-1 md:hidden">
+    <div className="relative z-70 px-(--gutter) pt-3 pb-1 md:hidden">
       <Suspense fallback={<div className="h-control" />}>
         <Field id="phone-search" />
       </Suspense>

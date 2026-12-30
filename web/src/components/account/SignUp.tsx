@@ -113,6 +113,7 @@ export function SignUp({
             if (of("terms")) setTrouble(undefined);
           }}
           ref={terms}
+          required
         />
         {of("terms") ? (
           <p

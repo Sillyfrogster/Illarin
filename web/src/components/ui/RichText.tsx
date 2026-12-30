@@ -1,6 +1,7 @@
 import { Check, Info, TriangleAlert } from "lucide-react";
 import { memo, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { headingRanks } from "@/lib/heading-ranks";
 import {
   type RichAlign,
   type RichBlock,
@@ -15,30 +16,50 @@ import { WrittenPicture } from "./written-picture";
 export const RichText = memo(function RichText({
   text,
   className,
+  belowHeading = 2,
 }: {
   text: string;
   className?: string;
+  belowHeading?: number;
 }) {
   const { blocks } = readRichText(text);
   if (blocks.length === 0) return null;
   return (
     <div
       className={cn(
-        "flow-root [&>*+*]:mt-[0.85em] [&>*+:is(h4,h5,h6)]:mt-[1.5em]",
+        "flow-root [&>*+*]:mt-[0.85em] [&>*+:is(h2,h3,h4,h5,h6)]:mt-[1.5em]",
         className,
       )}
     >
-      <Blocks blocks={blocks} />
+      <Blocks blocks={blocks} belowHeading={belowHeading} />
     </div>
   );
 });
 
-function Blocks({ blocks }: { blocks: RichBlock[] }) {
+function Blocks({
+  blocks,
+  belowHeading,
+}: {
+  blocks: RichBlock[];
+  belowHeading: number;
+}) {
+  const ranks = headingRanks(
+    blocks.flatMap((one) => (one.kind === "heading" ? one.depth : [])),
+  );
+  let at = 0;
   return (
     <>
       {blocks.map((block, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: Blocks follow the writing and hold no local state.
-        <Block block={block} key={index} />
+        <Block
+          block={block}
+          // biome-ignore lint/suspicious/noArrayIndexKey: Blocks follow the writing and hold no local state.
+          key={index}
+          belowHeading={
+            block.kind === "heading"
+              ? belowHeading + ranks[at++] - 1
+              : belowHeading
+          }
+        />
       ))}
     </>
   );
@@ -101,7 +122,13 @@ function Pictures({
 
 const HEADINGS = ["text-[1.5em]", "text-[1.25em]", "text-[1.1em]"];
 
-export function Block({ block }: { block: RichBlock }) {
+export function Block({
+  block,
+  belowHeading = 2,
+}: {
+  block: RichBlock;
+  belowHeading?: number;
+}) {
   if (block.kind === "clear") return <div className="clear-both" />;
 
   if (block.kind === "paragraph") {
@@ -138,14 +165,19 @@ export function Block({ block }: { block: RichBlock }) {
           {block.title ? (
             <p className="font-ui font-medium text-ink">{block.title}</p>
           ) : null}
-          <Blocks blocks={block.children} />
+          <Blocks blocks={block.children} belowHeading={belowHeading} />
         </div>
       </aside>
     );
   }
 
   if (block.kind === "heading") {
-    const Tag = `h${Math.min(block.depth + 3, 6)}` as "h4" | "h5" | "h6";
+    const Tag = `h${Math.min(belowHeading + 1, 6)}` as
+      | "h2"
+      | "h3"
+      | "h4"
+      | "h5"
+      | "h6";
     return (
       <Tag
         className={cn(
@@ -178,7 +210,7 @@ export function Block({ block }: { block: RichBlock }) {
   if (block.kind === "quote") {
     return (
       <blockquote className="border-rule border-l-2 pl-[1em] text-mute italic">
-        <Blocks blocks={block.children} />
+        <Blocks blocks={block.children} belowHeading={belowHeading} />
       </blockquote>
     );
   }
@@ -189,7 +221,7 @@ export function Block({ block }: { block: RichBlock }) {
         {block.items.map((item, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: Items follow the writing and hold no local state.
           <li key={index}>
-            <Blocks blocks={item} />
+            <Blocks blocks={item} belowHeading={belowHeading} />
           </li>
         ))}
       </ol>
@@ -223,7 +255,7 @@ export function Block({ block }: { block: RichBlock }) {
               </span>
             </span>
             <div className="min-w-0 flex-1">
-              <Blocks blocks={item} />
+              <Blocks blocks={item} belowHeading={belowHeading} />
             </div>
           </li>
         ))}
@@ -236,7 +268,7 @@ export function Block({ block }: { block: RichBlock }) {
       {block.items.map((item, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: Items follow the writing and hold no local state.
         <li key={index}>
-          <Blocks blocks={item} />
+          <Blocks blocks={item} belowHeading={belowHeading} />
         </li>
       ))}
     </ul>

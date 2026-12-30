@@ -16,7 +16,7 @@ import type { SetupWork, ShownItem } from "@/lib/setups";
 import { workDisplayName } from "@/lib/work-name";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
-import { fill, shortName } from "@/lib/work-view";
+import { blurbOf } from "@/lib/work-view";
 import { FindWork } from "./FindWork";
 import { Maker } from "./Maker";
 import { picked, useSetup, without } from "./setup-context";
@@ -83,8 +83,7 @@ function Head({ item }: { item: ShownItem }) {
   );
 }
 
-const aboutOf = (work: SetupWork) =>
-  fill(work.blurb, shortName(work.name)).trim();
+const aboutOf = (work: SetupWork) => blurbOf(work);
 
 function Cover({ work }: { work: SetupWork }) {
   return (

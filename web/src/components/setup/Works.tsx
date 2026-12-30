@@ -8,7 +8,7 @@ import { RichText } from "@/components/ui/RichText";
 import { cn, focusRing } from "@/lib/cn";
 import type { ShownItem } from "@/lib/setups";
 import { workDisplayName } from "@/lib/work-name";
-import { fill, shortName } from "@/lib/work-view";
+import { blurbOf } from "@/lib/work-view";
 import { GetOne } from "./Get";
 import { plainWords } from "./plain";
 import { useSetup } from "./setup-context";
@@ -50,9 +50,7 @@ export function Works() {
 function wordsOf(item: ShownItem) {
   if (item.words.trim()) return <Words item={item} />;
   const { shown } = item;
-  const about = shown?.cover
-    ? fill(shown.blurb, shortName(shown.name)).trim()
-    : "";
+  const about = shown?.cover ? blurbOf(shown) : "";
   return about.length > 8 ? (
     <p className="mt-2.5 line-clamp-4 text-ui leading-normal text-mute">
       {about}

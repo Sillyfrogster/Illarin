@@ -9,6 +9,7 @@ import { Section } from "@/components/work-page/Section";
 import { fetchStats } from "@/lib/api/profile";
 import type { StatVersion } from "@/lib/api/shapes";
 import { type Bar, barsOf, gridOf, type Range } from "@/lib/creator-stats";
+import { useTapAway } from "@/lib/use-tap-away";
 import { workDisplayName } from "@/lib/work-name";
 import { useProfile } from "./profile-context";
 
@@ -48,6 +49,7 @@ export function Numbers() {
     queryFn: fetchStats,
     staleTime: 60_000,
   });
+  const box = useTapAway<HTMLDivElement>(at !== null, () => setAt(null));
   const works = (all?.items ?? []).filter((one) => one.ownerState !== "draft");
   const covers = Object.fromEntries(
     works.map((one) => [one.id, one.cover?.url]),
@@ -94,7 +96,7 @@ export function Numbers() {
           Your numbers didn’t load. Reload the page to try again.
         </p>
       ) : drawn ? (
-        <div className="numbers" key={`${range}-${work}`}>
+        <div className="numbers" key={`${range}-${work}`} ref={box}>
           <Plot
             at={at}
             bars={drawn.bars}

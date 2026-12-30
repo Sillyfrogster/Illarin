@@ -37,7 +37,7 @@ export function ArticleBody({
   const shown = blocks.map((block) => (showWorks ? worksOf(block, site) : []));
   return (
     <WrittenPictures held={heldIn(media)}>
-      <div className="post-body flow-root text-ink/90 [overflow-wrap:anywhere] [&>*+:not(h2,h3,h4)]:mt-5 [&>:first-child]:mt-0">
+      <div className="post-body flow-root text-ink/90 [overflow-wrap:anywhere] [&>*+:not(h2,h3,h4,h5,h6)]:mt-5 [&>:first-child]:mt-0">
         {blocks.map((block, index) => {
           const key = index;
           const heading = headings.get(index);
@@ -63,7 +63,7 @@ export function ArticleBody({
             );
           if (block.kind !== "heading" || !heading)
             return <Block block={block} key={key} />;
-          const Tag = `h${heading.level + 1}` as "h2" | "h3" | "h4";
+          const Tag = `h${Math.min(heading.rank + 1, 6)}` as "h2" | "h3";
           return (
             <Tag
               className={cn(

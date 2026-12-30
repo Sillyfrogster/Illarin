@@ -24,6 +24,7 @@ import { NeedsTwoStep } from "@/components/account/NeedsTwoStep";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { AccountMenu } from "@/components/layout/AccountMenu";
 import { Missing } from "@/components/layout/Missing";
+import { SkipLink } from "@/components/layout/SkipLink";
 import { Button } from "@/components/ui/button";
 import { CommandMenu } from "@/components/ui/command-menu";
 import {
@@ -139,6 +140,7 @@ function Frame({
 
   return (
     <div className="staff">
+      <SkipLink />
       <aside className="flex w-56 shrink-0 flex-col bg-[var(--staff-rail)] max-lg:hidden">
         <Rail groups={groups} here={here.href} />
       </aside>
@@ -149,7 +151,7 @@ function Frame({
       >
         <Rail groups={groups} here={here.href} onGo={() => setMenu(false)} />
       </MobileDrawer>
-      <main className="staff-main">
+      <main className="staff-main" id="main-content">
         <header className="flex h-14 shrink-0 items-center gap-2 px-3 md:px-4">
           <Button
             aria-label="Staff pages"

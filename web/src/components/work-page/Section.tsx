@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { Arrive } from "@/components/ui/arrive";
 import { cn } from "@/lib/cn";
 import { usePage } from "./page-context";
@@ -128,13 +129,19 @@ export function More({
 }) {
   return (
     <button
-      className="cursor-pointer rounded-chip text-ui font-semibold text-accent outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent"
+      className="relative cursor-pointer rounded-chip text-ui after:absolute after:-inset-3 pointer-fine:after:hidden font-semibold text-accent outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent"
       onClick={onClick}
       type="button"
     >
       {children}
     </button>
   );
+}
+
+// focus scrolls the folded box and leaves it scrolled
+export function showFocused(target: Element, unfold: () => void) {
+  flushSync(unfold);
+  target.scrollIntoView({ block: "center" });
 }
 
 export function Fold({
@@ -152,11 +159,16 @@ export function Fold({
   }, [height]);
   return (
     <>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: Focus inside the text opens it. */}
       <div
         className={cn(
           "overflow-hidden",
           long && !open && "[mask-image:linear-gradient(#000_65%,transparent)]",
         )}
+        onFocus={(event) => {
+          if (long && !open && event.target.matches(":focus-visible"))
+            showFocused(event.target, () => setOpen(true));
+        }}
         ref={inner}
         style={open ? undefined : { maxHeight: long ? height : height + 90 }}
       >

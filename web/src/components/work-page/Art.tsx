@@ -158,6 +158,9 @@ function Hold({ shown }: { shown: Picture }) {
       onClick={() => {
         if (!moved.current) pick("top");
       }}
+      onLostPointerCapture={() => {
+        from.current = null;
+      }}
       onKeyDown={(event) => {
         const by = {
           ArrowLeft: [1, 0],
@@ -175,9 +178,6 @@ function Hold({ shown }: { shown: Picture }) {
         moved.current = false;
       }}
       onPointerMove={drag}
-      onPointerUp={() => {
-        from.current = null;
-      }}
       type="button"
     >
       <span className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full whitespace-nowrap bg-media/90 px-3.5 py-2 text-meta font-semibold text-on-media">

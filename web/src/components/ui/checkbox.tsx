@@ -10,6 +10,7 @@ type CheckboxProps = {
   disabled?: boolean;
   id?: string;
   name?: string;
+  required?: boolean;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
   "aria-invalid"?: boolean;

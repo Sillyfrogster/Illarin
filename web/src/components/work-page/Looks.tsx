@@ -144,7 +144,7 @@ export function Looks() {
         </p>
         {editor ? (
           <Button
-            className="h-9 rounded-full font-semibold"
+            className="rounded-full font-semibold"
             onClick={() => editor.start()}
             variant="primary"
           >

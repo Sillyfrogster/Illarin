@@ -52,7 +52,11 @@ export function Topics({
             spot={shown.spot}
           >
             <Fold height={460}>
-              <RichText className="reading text-ink/90" text={shown.text} />
+              <RichText
+                className="reading text-ink/90"
+                text={shown.text}
+                belowHeading={divided ? 3 : 2}
+              />
             </Fold>
           </Editable>
         </div>

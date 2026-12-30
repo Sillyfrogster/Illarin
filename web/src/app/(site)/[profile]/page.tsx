@@ -13,11 +13,11 @@ import {
 import { buildBrowseHref, readBrowseFilters } from "@/lib/browse-url";
 import { pictureAt, sharedMetadata } from "@/lib/link-address";
 import { readKept } from "@/lib/page-theme";
-import { plain } from "@/lib/page-view";
 import { profilePath, readProfileAddress } from "@/lib/profile-address";
 import { lookCovers, profileTones, showcaseOf } from "@/lib/profile-view";
 import { deletedSetups, setupsBy } from "@/lib/setup-view";
 import { metadataFor, siteUrl } from "@/lib/site-metadata";
+import { plain } from "@/lib/work-view";
 
 const loadProfile = cache(async (segment: string) => {
   const handle = readProfileAddress(decodeURIComponent(segment));

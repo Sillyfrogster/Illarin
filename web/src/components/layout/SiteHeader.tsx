@@ -77,16 +77,18 @@ export function SiteHeader() {
         <HomeLink />
         {shut ? null : (
           <>
-            <Link
-              aria-current={pathname === BROWSE.href ? "page" : undefined}
-              className={cn(
-                navLink,
-                "px-1 hover:no-underline hover:text-accent",
-              )}
-              href={BROWSE.href}
-            >
-              {BROWSE.label}
-            </Link>
+            <nav aria-label="Site">
+              <Link
+                aria-current={pathname === BROWSE.href ? "page" : undefined}
+                className={cn(
+                  navLink,
+                  "px-1 hover:no-underline hover:text-accent",
+                )}
+                href={BROWSE.href}
+              >
+                {BROWSE.label}
+              </Link>
+            </nav>
             <HeaderSearch />
             <div className="ml-auto flex items-center gap-1.5 sm:gap-3 max-[340px]:gap-0 bigtext:w-full bigtext:justify-between">
               {pathname === BROWSE.href ? null : (

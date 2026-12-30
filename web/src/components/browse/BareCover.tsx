@@ -10,11 +10,11 @@ export function BareCover({
 }) {
   return (
     <span
-      aria-hidden="true"
+      aria-hidden={!words}
       className="absolute inset-0 flex bg-inset p-[9%] [container-type:inline-size]"
     >
       {words ? (
-        <span className="line-clamp-7 text-[clamp(1rem,10.5cqi,1.75rem)] leading-[1.22] font-medium text-ink/90 [overflow-wrap:anywhere]">
+        <span className="line-clamp-7 text-[clamp(1rem,10.5cqi,1.75rem)] leading-snug font-medium text-ink/90 [overflow-wrap:anywhere]">
           {words}
         </span>
       ) : (

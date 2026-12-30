@@ -124,6 +124,7 @@ export function DisputeForm({
               setName(event.target.value);
               clear("name");
             }}
+            required
             value={name}
           />
         </Field>
@@ -142,6 +143,7 @@ export function DisputeForm({
               clear("address");
             }}
             rows={2}
+            required
             value={address}
           />
         </Field>
@@ -160,6 +162,7 @@ export function DisputeForm({
               clear("phone");
             }}
             type="tel"
+            required
             value={phone}
           />
         </Field>

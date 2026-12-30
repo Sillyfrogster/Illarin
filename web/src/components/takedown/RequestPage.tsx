@@ -232,6 +232,7 @@ function More({ act, note }: { act: Act; note: string }) {
               setEmpty(false);
             }}
             rows={4}
+            required
             value={words}
           />
         </Field>
@@ -311,6 +312,7 @@ function Disputed({ act, place }: { act: Act; place: Place }) {
                 className={TALL}
                 maxLength={200}
                 onChange={(event) => setCourt(event.target.value)}
+                required
                 value={court}
               />
             </Field>
@@ -324,6 +326,7 @@ function Disputed({ act, place }: { act: Act; place: Place }) {
                 className={TALL}
                 maxLength={100}
                 onChange={(event) => setNumber(event.target.value)}
+                required
                 value={number}
               />
             </Field>

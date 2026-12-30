@@ -246,6 +246,7 @@ export function TakedownForm({
                 <Textarea
                   maxLength={1000}
                   placeholder="My character Mirelle, and the painting I made of her"
+                  required
                   rows={3}
                   {...field("what")}
                 />
@@ -320,6 +321,7 @@ export function TakedownForm({
                     autoComplete="off"
                     className={TALL}
                     maxLength={200}
+                    required
                     {...field("forWhom")}
                   />
                 </Field>
@@ -351,6 +353,7 @@ export function TakedownForm({
                   autoComplete="name"
                   className={TALL}
                   maxLength={200}
+                  required
                   {...field("name")}
                 />
               </Field>
@@ -364,6 +367,7 @@ export function TakedownForm({
                   className="min-h-20"
                   maxLength={500}
                   rows={2}
+                  required
                   {...field("address")}
                 />
               </Field>
@@ -377,6 +381,7 @@ export function TakedownForm({
                   className={TALL}
                   maxLength={50}
                   type="tel"
+                  required
                   {...field("phone")}
                 />
               </Field>
@@ -396,6 +401,7 @@ export function TakedownForm({
               maxLength={320}
               spellCheck={false}
               type="email"
+              required
               {...field("email")}
             />
           </Field>
@@ -519,6 +525,7 @@ export function Agree({
         id={id}
         label={label}
         onCheckedChange={onChange}
+        required
       />
       {trouble ? (
         <p

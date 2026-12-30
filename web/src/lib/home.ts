@@ -13,7 +13,7 @@ import {
 import { mediaUrl } from "./site-metadata";
 import { workDisplayName } from "./work-name";
 import { workHref } from "./work-url";
-import { fill, shortName, spokenLines } from "./work-view";
+import { blurbOf, spokenLines } from "./work-view";
 
 const WALL = 36;
 const EXAMPLES = 4;
@@ -121,7 +121,7 @@ async function madeOf(characters: BrowseWork[]): Promise<HomeWorks["made"]> {
       : undefined;
     if (line)
       return {
-        about: fill(work.blurb, shortName(work.name)),
+        about: blurbOf(work),
         line,
         work: shown(work),
       };

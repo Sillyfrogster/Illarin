@@ -14,7 +14,7 @@ import { stamp } from "./link-address";
 import { drawLink, type LinkPicture, shortened } from "./link-picture";
 import { hexOf } from "./oklab";
 import { readKept } from "./page-theme";
-import { plain, premiseOf } from "./page-view";
+import { premiseOf } from "./page-view";
 import { ADULT, fromManyCreators, popular, sharp } from "./popular-works";
 import { profilePath, readProfileAddress } from "./profile-address";
 import { chosen } from "./profile-view";
@@ -24,7 +24,7 @@ import { siteAddress } from "./site-address";
 import { shotPart } from "./theme-view";
 import { TYPE_LABELS } from "./work-types";
 import { isWorkId, workHref } from "./work-url";
-import { shortName, spokenLines } from "./work-view";
+import { plain, shortName, spokenLines } from "./work-view";
 
 // read without the visitor's cookie, so a link never holds more than a stranger may see
 type SharedLink = {

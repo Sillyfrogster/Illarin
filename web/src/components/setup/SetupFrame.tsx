@@ -66,6 +66,7 @@ function Page({ creator }: { creator: ReactNode }) {
                   <RichText
                     className="text-ui leading-relaxed text-ink/85"
                     text={setup.note}
+                    belowHeading={1}
                   />
                 </Fold>
               ) : null}
@@ -81,6 +82,7 @@ function Page({ creator }: { creator: ReactNode }) {
           <Editing />
         ) : (
           <>
+            <h2 className="sr-only">Works</h2>
             <Works />
             <TurnOn />
           </>

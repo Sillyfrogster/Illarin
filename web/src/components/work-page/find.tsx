@@ -1,4 +1,4 @@
-import { plain } from "@/lib/page-view";
+import { plain } from "@/lib/work-view";
 
 type Findable = { keys: string[]; name: string; text: string };
 

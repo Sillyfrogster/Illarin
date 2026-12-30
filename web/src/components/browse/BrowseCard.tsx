@@ -14,14 +14,13 @@ import { workDisplayName } from "@/lib/work-name";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
 import {
+  blurbOf,
   entries,
   facts,
-  fill,
   fragments,
   groups,
   openings,
   scripts,
-  shortName,
   spokenLines,
 } from "@/lib/work-view";
 import { BareCover } from "./BareCover";
@@ -72,7 +71,7 @@ export function BrowseCard({
   const { resting, watch } = useResting(() => prefetch(work.id));
   const blurred = work.isNsfw === true && preference !== "shown";
   const name = workDisplayName(work.name);
-  const about = fill(work.blurb, shortName(work.name)).trim();
+  const about = blurbOf(work);
   const app = appOnly(work);
   const kind = [mixed ? TYPE_LABELS[work.type] : "", app ? `${app} only` : ""]
     .filter(Boolean)

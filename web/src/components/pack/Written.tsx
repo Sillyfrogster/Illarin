@@ -12,7 +12,11 @@ export function Written({ parts }: { parts: Person["parts"] }) {
         label={(part.name || "description").toLowerCase()}
         spot={part.spot}
       >
-        <RichText className="reading text-ink/85" text={part.text} />
+        <RichText
+          className="reading text-ink/85"
+          text={part.text}
+          belowHeading={part.name ? 4 : 3}
+        />
       </Editable>
     </div>
   ));

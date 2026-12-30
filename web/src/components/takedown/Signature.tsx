@@ -28,6 +28,7 @@ export function Signature({
         id={id}
         maxLength={200}
         onChange={(event) => onChange(event.target.value)}
+        required
         value={value}
       />
     </Field>

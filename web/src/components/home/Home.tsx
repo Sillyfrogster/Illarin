@@ -21,7 +21,7 @@ export async function Home() {
               Free to download, for SillyTavern and Lumiverse.
             </p>
           </div>
-          <div className="flex gap-3 lg:pb-1.5">
+          <div className="relative flex gap-3 lg:pb-1.5">
             <Button
               render={<Link href="/browse" />}
               className="h-12 px-7"
@@ -33,7 +33,7 @@ export async function Home() {
               Upload
             </Button>
             <a
-              className="sr-only rounded-control bg-plane px-4 text-ui text-ink shadow-popover focus:not-sr-only focus:flex focus:h-12 focus:items-center"
+              className="sr-only rounded-control bg-plane text-ui text-ink shadow-popover focus:not-sr-only focus:absolute focus:right-0 focus:bottom-full focus:mb-3 focus:flex focus:h-12 focus:items-center focus:px-4 focus:whitespace-nowrap"
               href="#kinds"
             >
               Skip the covers

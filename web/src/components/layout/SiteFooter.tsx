@@ -24,7 +24,7 @@ export function SiteFooter() {
       <div className={shellClasses}>
         <div className="flex flex-wrap items-center justify-between gap-x-14 gap-y-8">
           {SUPPORT_PAGE ? <FooterBill /> : null}
-          <nav aria-label="Site">
+          <nav aria-label="Footer">
             <ul className="-my-1 flex list-none flex-wrap gap-x-7">
               {PLACES.map(({ href, label }) => (
                 <li key={href}>

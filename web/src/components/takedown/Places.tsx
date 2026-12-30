@@ -161,6 +161,7 @@ export function Places({
         onChange={(event) => setTyped(event.target.value)}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
+        required={!places.length}
         placeholder={places.length ? "Paste another link" : "Paste its link"}
         spellCheck={false}
         value={typed}

@@ -10,7 +10,7 @@ import type { PostWorks as Held } from "@/lib/post-works";
 import { workDisplayName } from "@/lib/work-name";
 import { TYPE_LABELS } from "@/lib/work-types";
 import { workHref } from "@/lib/work-url";
-import { fill, shortName } from "@/lib/work-view";
+import { blurbOf } from "@/lib/work-view";
 
 export function PostWorks({ ids, held }: { held: Held; ids: string[] }) {
   const works = ids.flatMap(
@@ -38,7 +38,7 @@ export function PostWorks({ ids, held }: { held: Held; ids: string[] }) {
 
 function Single({ work }: { work: BrowseWork }) {
   const { open } = useOpening(work.id);
-  const about = fill(work.blurb, shortName(work.name)).trim();
+  const about = blurbOf(work);
   return (
     <div className="post-work group/work relative flex items-center gap-5 rounded-card bg-plane p-4 transition-colors duration-160 hover:bg-fill sm:gap-6">
       <div className="w-28 shrink-0 overflow-hidden rounded-control bg-inset sm:w-36">

@@ -131,6 +131,8 @@ function blocks(nodes: readonly RootContent[]): ReactNode {
           <div
             className="mt-6 overflow-x-auto rounded-plate ring-1 ring-rule"
             key={key}
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: A block that scrolls sideways has to be reachable by keyboard.
+            tabIndex={0}
           >
             <table className="w-full min-w-[34rem] border-collapse text-left text-ui">
               <thead className="bg-inset">

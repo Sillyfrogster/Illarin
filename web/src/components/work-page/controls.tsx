@@ -272,7 +272,7 @@ export function Slide({
         {label}
       </label>
       <input
-        className="h-6 min-w-0 flex-1 cursor-pointer accent-(--v-accent)"
+        className="h-6 pointer-coarse:h-control min-w-0 flex-1 cursor-pointer accent-(--v-accent)"
         id={id}
         max={max}
         min={min}

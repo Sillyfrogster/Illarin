@@ -50,6 +50,14 @@ export function fill(text: string, name: string): string {
     .replace(/\r/g, "");
 }
 
+export function plain(text: string): string {
+  return text
+    .replace(/^\s*(#{1,6}|[-•*]|\d{1,2}[.)])\s+/gm, "")
+    .replace(/[*_`]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 // some names are a drawn face followed by the real name in brackets
 export function shortName(name: string): string {
   const clean = name
@@ -58,6 +66,9 @@ export function shortName(name: string): string {
   const first = clean.split(/[,(|[]/)[0].trim();
   return (/\p{L}{2}|^[\p{L}\p{N}]/u.test(first) && first) || clean || name;
 }
+
+export const blurbOf = (work: { blurb: string; name: string }) =>
+  plain(fill(work.blurb, shortName(work.name)));
 
 export function openings(
   work: WorkDetail,

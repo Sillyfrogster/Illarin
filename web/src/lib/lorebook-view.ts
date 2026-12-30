@@ -7,10 +7,9 @@ import {
   loreOf,
   notesOf,
   type PageView,
-  plain,
   premiseOf,
 } from "./page-view";
-import { entries, fill, shortName } from "./work-view";
+import { entries, fill, plain, shortName } from "./work-view";
 
 export type LorebookView = PageView & {
   opening?: string;

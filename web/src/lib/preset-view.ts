@@ -12,7 +12,6 @@ import {
   notesOf,
   type Option,
   type PageView,
-  plain,
   premiseOf,
   readable,
   scriptEntry,
@@ -22,7 +21,7 @@ import {
 import { nameSlot } from "./preset-slots";
 import { mightDraw } from "./replies";
 import type { Spot } from "./text-spot";
-import { element, fill, scripts, shortName, tidy } from "./work-view";
+import { element, fill, plain, scripts, shortName, tidy } from "./work-view";
 
 export type PresetView = PageView & {
   guide: Topic[];

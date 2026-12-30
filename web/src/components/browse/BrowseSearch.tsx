@@ -46,6 +46,7 @@ export function BrowseSearch({
   }, [autoFocus]);
 
   useEffect(() => {
+    if (!suggest) return;
     function focusOnShortcut(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       if (
@@ -59,7 +60,7 @@ export function BrowseSearch({
     }
     window.addEventListener("keydown", focusOnShortcut);
     return () => window.removeEventListener("keydown", focusOnShortcut);
-  }, []);
+  }, [suggest]);
 
   const suggestions = useSearchSuggestions(suggest ? written : "");
 
@@ -105,11 +106,11 @@ export function BrowseSearch({
                 <X aria-hidden="true" />
                 <span className="sr-only">Clear the search</span>
               </Button>
-            ) : (
+            ) : suggest ? (
               <Kbd className="group-focus-within/search:opacity-0 max-md:hidden">
                 Ctrl K
               </Kbd>
-            )}
+            ) : null}
           </InputGroupAddon>
         </InputGroup>
       </form>

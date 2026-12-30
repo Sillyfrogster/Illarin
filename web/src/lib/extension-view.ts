@@ -12,12 +12,11 @@ import {
   guideOf,
   guideSpot,
   type PageView,
-  plain,
   premiseOf,
   type Topic,
 } from "./page-view";
 import type { Spot } from "./text-spot";
-import { element, shortName } from "./work-view";
+import { element, plain, shortName } from "./work-view";
 
 type Feature = { name: string; text: string };
 type Told = { features: Feature[]; before: string; after: string };

@@ -223,7 +223,10 @@ function Inside({ wantedEntry }: { wantedEntry: string }) {
         >
           <div className="mx-auto flex min-h-full w-full max-w-[52rem] flex-col px-(--gutter) py-8 lg:px-12 lg:py-14">
             <button
-              className="mb-6 flex cursor-pointer items-center gap-2 self-start text-ui font-semibold text-accent lg:hidden"
+              className={cn(
+                "mb-4 flex min-h-control cursor-pointer items-center gap-2 self-start rounded-chip text-ui font-semibold text-accent lg:hidden",
+                focusRing,
+              )}
               onClick={() => setListed(true)}
               type="button"
             >

@@ -56,6 +56,7 @@ export function Features() {
                       : "leading-relaxed text-ink/90"
                   }
                   text={one.text}
+                  belowHeading={one.name ? 3 : 2}
                 />
               </li>
             ))}

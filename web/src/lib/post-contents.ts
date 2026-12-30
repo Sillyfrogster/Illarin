@@ -1,4 +1,5 @@
 import { headingId } from "@/lib/heading-id";
+import { headingRanks } from "@/lib/heading-ranks";
 import { type RichBlock, type RichInline, readRichText } from "@/lib/rich-text";
 
 const CONTENTS_FLOOR = 3;
@@ -25,8 +26,11 @@ export function postHeadings(blocks: RichBlock[]) {
   const top = Math.min(
     ...blocks.map((one) => (one.kind === "heading" ? one.depth : 6)),
   );
+  const ranks = headingRanks(
+    blocks.flatMap((one) => (one.kind === "heading" ? one.depth : [])),
+  );
   const used = new Map<string, number>();
-  const found = new Map<number, PostContentsEntry>();
+  const found = new Map<number, PostContentsEntry & { rank: number }>();
   blocks.forEach((block, index) => {
     if (block.kind !== "heading") return;
     const label = words(block.children).trim();
@@ -37,6 +41,7 @@ export function postHeadings(blocks: RichBlock[]) {
       anchor: count > 1 ? `${name}-${count}` : name,
       label,
       level: Math.min(block.depth - top + 1, 3),
+      rank: ranks[found.size],
     });
   });
   return found;

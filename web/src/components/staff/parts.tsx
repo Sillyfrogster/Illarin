@@ -483,17 +483,25 @@ export function Inspector({
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
     const here = panel.current;
-    if (!here || !window.matchMedia("(max-width: 1100px)").matches) return;
+    if (!here) return;
+    const over = window.matchMedia("(max-width: 1100px)");
     const from = document.activeElement as HTMLElement | null;
     const behind = [
       here.previousElementSibling,
       here.closest(".staff-main")?.querySelector(":scope > header"),
+      here.closest(".staff")?.querySelector(":scope > aside"),
     ];
-    for (const one of behind) one?.toggleAttribute("inert", true);
-    here.focus();
+    const cover = (on: boolean) => {
+      for (const one of behind) one?.toggleAttribute("inert", on);
+      if (on) here.focus();
+    };
+    const onResize = () => cover(over.matches);
+    if (over.matches) cover(true);
+    over.addEventListener("change", onResize);
     return () => {
-      for (const one of behind) one?.toggleAttribute("inert", false);
-      from?.focus();
+      over.removeEventListener("change", onResize);
+      cover(false);
+      if (over.matches) from?.focus();
     };
   }, []);
   return (

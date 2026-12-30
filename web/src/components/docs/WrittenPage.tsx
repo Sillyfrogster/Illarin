@@ -46,7 +46,7 @@ export function WrittenPage({
             label="On this page"
           />
         </aside>
-        <article className="min-w-0 max-w-[70ch]">
+        <article className="min-w-0 max-w-[40rem]">
           <h1 className="text-display font-semibold tracking-[-0.035em] text-balance text-ink">
             {pages.find((page) => page.slug === slug)?.title}
           </h1>

@@ -9,7 +9,7 @@ import { appOnly } from "@/lib/apps";
 import { useMoving } from "@/lib/moving";
 import { workDisplayName } from "@/lib/work-name";
 import { workHref } from "@/lib/work-url";
-import { fill, shortName } from "@/lib/work-view";
+import { blurbOf } from "@/lib/work-view";
 import { BareCover } from "./BareCover";
 import { useOpening } from "./use-opening";
 import { useResting } from "./use-resting";
@@ -29,7 +29,7 @@ export function Listing({
   work: BrowseWork;
 }) {
   const [failed, setFailed] = useState(false);
-  const about = fill(work.blurb, shortName(work.name)).trim();
+  const about = blurbOf(work);
   const app = appOnly(work);
   const { box, open, opening, travels } = useOpening(work.id);
   const { resting, watch } = useResting();

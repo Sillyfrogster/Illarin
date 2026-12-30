@@ -1,7 +1,15 @@
 import type { WorkDetail } from "@/lib/api/query";
 import { type Guide, isGuide, readKept } from "./page-theme";
 import type { Spot } from "./text-spot";
-import { entries, fill, groups, prose, type Script, tidy } from "./work-view";
+import {
+  entries,
+  fill,
+  groups,
+  plain,
+  prose,
+  type Script,
+  tidy,
+} from "./work-view";
 
 export type LoreEntry = {
   id: string;
@@ -78,14 +86,6 @@ export function readable(text: string): string {
     .replace(/<\/?[^>\n]{1,200}>/g, "")
     .replace(/^[\s═━─=*_~-]{3,}$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
-export function plain(text: string): string {
-  return text
-    .replace(/^\s*(#{1,6}|[-•*]|\d{1,2}[.)])\s+/gm, "")
-    .replace(/[*_`]/g, "")
-    .replace(/\s+/g, " ")
     .trim();
 }
 

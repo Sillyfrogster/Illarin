@@ -173,7 +173,7 @@
 }
 
 .post-body > :not(.post-works) {
-  max-width: 44rem;
+  max-width: 40rem;
 }
 
 .post-body > .post-works[data-many="2"] {

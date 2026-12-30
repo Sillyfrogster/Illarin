@@ -4,6 +4,7 @@ import { type PointerEvent, useId, useState } from "react";
 import { cn } from "@/lib/cn";
 import { gridOf } from "@/lib/creator-stats";
 import { count, reportDate } from "@/lib/report";
+import { useTapAway } from "@/lib/use-tap-away";
 
 const lineOf = (values: number[], top: number) =>
   values
@@ -62,6 +63,7 @@ export function DayChart({
 }) {
   const id = useId();
   const [at, setAt] = useState<number | null>(null);
+  const box = useTapAway<HTMLDivElement>(at !== null, () => setAt(null));
   const grid = gridOf(Math.max(...values, ...before));
   const top = grid[grid.length - 1];
   const last = values.length - 1;
@@ -85,6 +87,7 @@ export function DayChart({
         onPointerDown={point}
         onPointerLeave={(event) => event.pointerType === "mouse" && setAt(null)}
         onPointerMove={point}
+        ref={box}
       >
         {[0, ...grid].map((line) => (
           <span
